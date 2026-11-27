@@ -1,0 +1,139 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\CashFlow;
+use App\Models\Budget;
+use App\Models\Category;
+use App\Models\DebtAccount;
+use App\Models\TrackingEntry;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Tests\TestCase;
+
+/**
+ * The Year-End Forecast as a page: its route under the year, its empty states,
+ * the closing card's two forms and its CSV. The arithmetic is
+ * BudgetForecastServiceTest's.
+ */
+class BudgetForecastReportTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $user;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(Carbon::create(2026, 10, 15));
+        $this->user = $this->signIn();
+    }
+
+    private function line(string $name, CashFlow $flow, float $budget, array $tracked): void
+    {
+        $category = Category::factory()->for($this->user)->create(['name' => $name, 'cash_flow' => $flow, 'group_name' => 'Home']);
+
+        if ($budget > 0) {
+            Budget::factory()->for($this->user)->create(['category_id' => $category->id, 'year' => 2026, 'amount' => $budget]);
+        }
+
+        foreach ($tracked as $year => $months) {
+            foreach ($months as $month => $amount) {
+                TrackingEntry::factory()->for($this->user)->create([
+                    'category_id' => $category->id, 'year' => $year, 'month' => $month, 'amount' => $amount,
+                ]);
+            }
+        }
+    }
+
+    private function household(): void
+    {
+        $this->line('Pay', CashFlow::Income, 60000, [2026 => array_fill(1, 10, 5000.0)]);
+        $this->line('Rent', CashFlow::Expense, 24000, [2026 => array_fill(1, 10, 2100.0)]);
+    }
+
+    public function test_the_forecast_leads_with_what_is_left_over(): void
+    {
+        $this->household();
+
+        $this->get('/reports/budget/2026/forecast')
+            ->assertOk()
+            ->assertSee('Year-End Forecast — 2026')
+            ->assertSeeInOrder(['Projected left over at year end', '$34,800.00', 'Against the budget', '$1,200.00', 'Left over so far', '$29,000.00'])
+            ->assertSeeInOrder(['If the rest of the year', 'The rest of the year goes to budget', '$35,000.00'])
+            ->assertSeeInOrder(['Furthest from plan', 'Rent'])
+            ->assertSee('Show every line')
+            ->assertSee('>Year-End Forecast</option>', false)
+            ->assertSee('id="exportReportModal"', false);
+    }
+
+    public function test_spare_money_lists_destinations_without_ranking_them(): void
+    {
+        $this->household();
+        DebtAccount::factory()->for($this->user)->create(['balance' => 4000]);
+
+        $this->get('/reports/budget/2026/forecast')
+            ->assertOk()
+            ->assertSeeInOrder(['Where it could go', 'Debts', '$4,000.00', 'Retirement', 'In alphabetical order'])
+            ->assertDontSee('is projected to end');
+    }
+
+    public function test_a_year_ending_short_points_at_where_to_focus_instead(): void
+    {
+        $this->line('Rent', CashFlow::Expense, 24000, [2026 => array_fill(1, 10, 2100.0)]);
+
+        $this->get('/reports/budget/2026/forecast')
+            ->assertOk()
+            ->assertSee('2026 is projected to end')
+            ->assertSee(route('reports.budget.focus', 2026), false)
+            ->assertDontSee('Where it could go');
+    }
+
+    public function test_earlier_years_appear_once_there_are_some(): void
+    {
+        $this->line('Pay', CashFlow::Income, 0, [2025 => array_fill(1, 12, 4000.0), 2026 => array_fill(1, 10, 5000.0)]);
+
+        $this->get('/reports/budget/2026/forecast')
+            ->assertOk()
+            ->assertSeeInOrder(['The same point in earlier years', '2026', '$50,000.00', '2025', '$40,000.00']);
+    }
+
+    public function test_a_finished_year_reads_as_how_it_ended(): void
+    {
+        $this->line('Pay', CashFlow::Income, 0, [2025 => array_fill(1, 12, 4000.0)]);
+
+        $this->get('/reports/budget/2025/forecast')
+            ->assertOk()
+            ->assertSee('2025 is complete')
+            ->assertSee('Left over at year end')
+            ->assertDontSee('If the rest of the year');
+    }
+
+    public function test_the_empty_states_keep_the_selector_and_drop_the_export(): void
+    {
+        $this->get('/reports/budget/2026/forecast')
+            ->assertOk()
+            ->assertSee('There are no categories to forecast yet')
+            ->assertSee('id="reportSelect"', false)
+            ->assertDontSee('id="exportReportModal"', false);
+
+        $this->line('Rent', CashFlow::Expense, 24000, []);
+
+        $this->get('/reports/budget/2026/forecast')->assertOk()->assertSee('Nothing is tracked for 2026 yet');
+        $this->get('/reports/budget/2027/forecast')->assertOk()->assertSee('2027 has not started');
+    }
+
+    public function test_the_csv_export_carries_the_forecast(): void
+    {
+        $this->household();
+
+        $response = $this->get('/reports/budget/2026/export?report=forecast')->assertOk();
+        $this->assertStringContainsString('finuoso-budget-forecast-2026.csv', $response->headers->get('content-disposition'));
+
+        $body = $response->streamedContent();
+        $this->assertStringContainsString('Year-End Forecast 2026', $body);
+        $this->assertStringContainsString('"Projected year end",34800.00', $body);
+        $this->assertStringContainsString('Rent,Home,24000.00,21000.00,25200.00,25000.00,25200.00,-1200.00', $body);
+    }
+}

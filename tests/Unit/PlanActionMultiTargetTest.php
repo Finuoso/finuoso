@@ -1,0 +1,313 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\DebtPlanning\ActionRegistry;
+use App\DebtPlanning\PlanContext;
+use App\Enums\PayoffStrategy;
+use App\Models\DebtAccount;
+use App\Models\DebtPlan;
+use App\Models\DebtPlanAction;
+use App\Services\DebtPayoffCalculator;
+use App\Services\DebtPlanProjector;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Tests\TestCase;
+
+/**
+ * Actions that touch several debts, the money that overruns them, and the
+ * narration that finally tells the truth about a plan holding more than one.
+ */
+class PlanActionMultiTargetTest extends TestCase
+{
+    private ActionRegistry $registry;
+
+    private DebtPlanProjector $projector;
+
+    private Carbon $today;
+
+    private int $nextId = 1;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->registry = new ActionRegistry(app());
+        $this->projector = new DebtPlanProjector(new DebtPayoffCalculator, $this->registry);
+        $this->today = Carbon::create(2026, 7, 1);
+    }
+
+    private function debt(array $attributes): DebtAccount
+    {
+        $id = $this->nextId++;
+
+        return (new DebtAccount)->forceFill($attributes + [
+            'id' => $id,
+            'name' => 'Debt '.$id,
+            'balance_target' => null,
+            'promo_apr_pct' => null,
+            'promo_ends_on' => null,
+            'deferred_interest' => false,
+        ]);
+    }
+
+    private function context(PayoffStrategy $strategy = PayoffStrategy::Avalanche): PlanContext
+    {
+        return new PlanContext($this->today, $strategy);
+    }
+
+    private function transferParams(array $overrides = []): array
+    {
+        return $overrides + [
+            'fee_pct' => 3,
+            'promo_months' => 12,
+            'promo_apr_pct' => 0,
+            'goto_apr_pct' => 19.99,
+        ];
+    }
+
+    // --- balance transfer -------------------------------------------------
+
+    public function test_several_sources_land_on_one_card_with_one_fee(): void
+    {
+        $visa = $this->debt(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);
+        $store = $this->debt(['name' => 'Store', 'balance' => 2000, 'apr_pct' => 27, 'minimum_payment' => 60]);
+        $debts = collect([$visa, $store]);
+
+        $action = $this->registry->get('balance_transfer');
+        $params = $this->transferParams([
+            'sources' => [
+                ['debt_id' => $visa->id, 'amount' => null],
+                ['debt_id' => $store->id, 'amount' => null],
+            ],
+            'name' => 'Zero card',
+        ]);
+
+        // One fee over the combined $8,000 — charging 3% per source would be
+        // the same number here, but a floor or a cap would not.
+        $this->assertSame(240.0, $action->fee($debts, $params));
+
+        $result = $action->apply($debts, $params, $this->context());
+        $new = $result->firstWhere('name', 'Zero card');
+
+        $this->assertCount(3, $result);
+        $this->assertSame(8240.0, (float) $new->balance);
+        $this->assertSame(0.0, (float) $visa->balance);
+        $this->assertSame(0.0, (float) $store->balance);
+        // And exactly one copy of the monthly payment, not one per source.
+        $this->assertSame(210.0, (float) $new->minimum_payment);
+    }
+
+    public function test_the_fee_floor_and_cap_apply_once_to_the_whole_move(): void
+    {
+        $a = $this->debt(['balance' => 500, 'apr_pct' => 20, 'minimum_payment' => 25]);
+        $b = $this->debt(['balance' => 500, 'apr_pct' => 20, 'minimum_payment' => 25]);
+
+        $params = $this->transferParams([
+            'sources' => [['debt_id' => $a->id, 'amount' => null], ['debt_id' => $b->id, 'amount' => null]],
+            'fee_min' => 50,
+        ]);
+
+        // 3% of $1,000 is $30, so the floor bites — once, at $50, not twice.
+        $this->assertSame(50.0, $this->registry->get('balance_transfer')->fee(collect([$a, $b]), $params));
+    }
+
+    public function test_the_old_scalar_spelling_still_works(): void
+    {
+        $visa = $this->debt(['balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);
+        $params = $this->transferParams(['from_debt_id' => $visa->id, 'amount' => 3000, 'minimum_payment' => 90]);
+
+        $result = $this->registry->get('balance_transfer')->apply(collect([$visa]), $params, $this->context());
+
+        $this->assertSame(3000.0, (float) $visa->balance);
+        $this->assertSame(3090.0, (float) $result->last()->balance);
+        $this->assertSame(90.0, (float) $result->last()->minimum_payment);
+    }
+
+    public function test_a_transfer_without_a_promo_charges_its_rate_from_the_start(): void
+    {
+        $visa = $this->debt(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);
+        $params = [
+            'from_debt_id' => $visa->id, 'fee_pct' => 3, 'goto_apr_pct' => 9.99,
+            // A stray deferral with no promo has nothing to defer.
+            'deferred_interest' => true,
+        ];
+        $action = $this->registry->get('balance_transfer');
+
+        $summary = $action->summary(collect([$visa]), $params);
+        $new = $action->apply(collect([$visa]), $params, $this->context())->last();
+
+        $this->assertSame(9.99, (float) $new->apr_pct);
+        $this->assertNull($new->promo_apr_pct);
+        $this->assertNull($new->promo_ends_on);
+        $this->assertFalse($new->deferred_interest);
+        $this->assertSame('Move $6,000.00 from Visa at 9.99%. Fee $180.00.', $summary);
+    }
+
+    public function test_a_transfer_respects_a_balance_target(): void
+    {
+        $loan = $this->debt(['balance' => 5000, 'apr_pct' => 9, 'minimum_payment' => 100, 'balance_target' => 1000]);
+        $params = $this->transferParams(['from_debt_id' => $loan->id, 'minimum_payment' => 100]);
+
+        $this->registry->get('balance_transfer')->apply(collect([$loan]), $params, $this->context());
+
+        $this->assertSame(1000.0, (float) $loan->balance);
+    }
+
+    // --- the minimum rule --------------------------------------------------
+
+    public function test_a_percent_minimum_raises_a_planned_payment_that_is_too_low(): void
+    {
+        $card = $this->debt(['balance' => 10000, 'apr_pct' => 20, 'minimum_payment' => 200]);
+        $params = $this->transferParams([
+            'from_debt_id' => $card->id,
+            'fee_pct' => 0,
+            'minimum_payment' => 50,
+            'minimum_rule' => 'percent',
+            'minimum_pct' => 2,
+            'minimum_floor' => 25,
+        ]);
+
+        $result = $this->registry->get('balance_transfer')->apply(collect([$card]), $params, $this->context());
+
+        // 2% of $10,000 beats the $50 planned, so the card's demand wins.
+        $this->assertSame(200.0, (float) $result->last()->minimum_payment);
+        $this->assertNotEmpty($this->registry->get('balance_transfer')->notices(
+            collect([$this->debt(['balance' => 10000, 'apr_pct' => 20, 'minimum_payment' => 200])]),
+            $params + ['from_debt_id' => 1],
+            $this->context(),
+        ));
+    }
+
+    public function test_a_blank_payment_falls_back_to_what_the_sources_already_cost(): void
+    {
+        $a = $this->debt(['balance' => 3000, 'apr_pct' => 20, 'minimum_payment' => 75]);
+        $b = $this->debt(['balance' => 1000, 'apr_pct' => 25, 'minimum_payment' => 30]);
+        $params = $this->transferParams([
+            'sources' => [['debt_id' => $a->id, 'amount' => null], ['debt_id' => $b->id, 'amount' => null]],
+        ]);
+
+        $result = $this->registry->get('balance_transfer')->apply(collect([$a, $b]), $params, $this->context());
+
+        $this->assertSame(105.0, (float) $result->last()->minimum_payment);
+    }
+
+    // --- lump sum ----------------------------------------------------------
+
+    public function test_a_lump_sum_splits_across_several_debts(): void
+    {
+        $a = $this->debt(['balance' => 1000, 'apr_pct' => 20, 'minimum_payment' => 30]);
+        $b = $this->debt(['balance' => 4000, 'apr_pct' => 10, 'minimum_payment' => 90]);
+
+        $this->registry->get('lump_sum')->apply(collect([$a, $b]), [
+            'targets' => [
+                ['debt_id' => $a->id, 'amount' => 400],
+                ['debt_id' => $b->id, 'amount' => 600],
+            ],
+        ], $this->context());
+
+        $this->assertSame(600.0, (float) $a->balance);
+        $this->assertSame(3400.0, (float) $b->balance);
+    }
+
+    public function test_the_excess_spills_in_avalanche_order(): void
+    {
+        $small = $this->debt(['name' => 'Small', 'balance' => 500, 'apr_pct' => 5, 'minimum_payment' => 20]);
+        $pricey = $this->debt(['name' => 'Pricey', 'balance' => 3000, 'apr_pct' => 27, 'minimum_payment' => 80]);
+        $target = $this->debt(['name' => 'Target', 'balance' => 1000, 'apr_pct' => 12, 'minimum_payment' => 40]);
+
+        $this->registry->get('lump_sum')->apply(
+            collect([$small, $pricey, $target]),
+            ['debt_id' => $target->id, 'amount' => 2500],
+            $this->context(PayoffStrategy::Avalanche),
+        );
+
+        // $1,000 clears the target; the other $1,500 goes to the 27% debt, not
+        // to the 5% one and not into thin air.
+        $this->assertSame(0.0, (float) $target->balance);
+        $this->assertSame(1500.0, (float) $pricey->balance);
+        $this->assertSame(500.0, (float) $small->balance);
+    }
+
+    public function test_the_excess_spills_in_snowball_order(): void
+    {
+        $small = $this->debt(['name' => 'Small', 'balance' => 500, 'apr_pct' => 5, 'minimum_payment' => 20]);
+        $pricey = $this->debt(['name' => 'Pricey', 'balance' => 3000, 'apr_pct' => 27, 'minimum_payment' => 80]);
+        $target = $this->debt(['name' => 'Target', 'balance' => 1000, 'apr_pct' => 12, 'minimum_payment' => 40]);
+
+        $this->registry->get('lump_sum')->apply(
+            collect([$small, $pricey, $target]),
+            ['debt_id' => $target->id, 'amount' => 2500],
+            $this->context(PayoffStrategy::Snowball),
+        );
+
+        $this->assertSame(0.0, (float) $small->balance);
+        $this->assertSame(2000.0, (float) $pricey->balance);
+    }
+
+    public function test_a_lump_sum_at_a_debt_that_no_longer_exists_still_does_nothing(): void
+    {
+        $card = $this->debt(['balance' => 2000, 'apr_pct' => 18, 'minimum_payment' => 100]);
+
+        $this->registry->get('lump_sum')->apply(
+            collect([$card]),
+            ['debt_id' => 9999, 'amount' => 1500],
+            $this->context(),
+        );
+
+        // Degrading quietly beats spending the money somewhere the plan never
+        // named — that is a surprise rather than a degradation.
+        $this->assertSame(2000.0, (float) $card->balance);
+    }
+
+    public function test_notices_name_what_was_clamped_and_where_it_went(): void
+    {
+        $target = $this->debt(['name' => 'Target', 'balance' => 1000, 'apr_pct' => 12, 'minimum_payment' => 40]);
+        $other = $this->debt(['name' => 'Other', 'balance' => 3000, 'apr_pct' => 27, 'minimum_payment' => 80]);
+
+        $notices = $this->registry->get('lump_sum')->notices(
+            collect([$target, $other]),
+            ['debt_id' => $target->id, 'amount' => 2500],
+            $this->context(),
+        );
+
+        $this->assertStringContainsString('Only $1,000.00 of the $2,500.00 reaches Target', implode(' ', $notices));
+        $this->assertStringContainsString('$1,500.00 spills to Other', implode(' ', $notices));
+        // Asking must not move anything.
+        $this->assertSame(1000.0, (float) $target->balance);
+        $this->assertSame(3000.0, (float) $other->balance);
+    }
+
+    // --- narration ---------------------------------------------------------
+
+    public function test_stacked_actions_describe_themselves_against_the_running_balances(): void
+    {
+        $card = $this->debt(['name' => 'Visa', 'balance' => 2000, 'apr_pct' => 22, 'minimum_payment' => 60]);
+        $plan = (new DebtPlan)->forceFill([
+            'id' => 500,
+            'name' => 'Twice',
+            'strategy' => 'avalanche',
+            'monthly_pool' => null,
+            'extra_payment' => 0,
+            'rollover' => true,
+            'min_cascade_apr' => 0,
+        ]);
+        $plan->setRelation('actions', new Collection([
+            (new DebtPlanAction)->forceFill([
+                'id' => 1, 'type' => 'lump_sum', 'params' => ['debt_id' => $card->id, 'amount' => 2000],
+            ]),
+            (new DebtPlanAction)->forceFill([
+                'id' => 2, 'type' => 'lump_sum', 'params' => ['debt_id' => $card->id, 'amount' => 2000],
+            ]),
+        ]));
+
+        $told = $this->projector->narrate($plan, collect([$card]), $this->today);
+
+        // The defect this exists for: both used to read "Pay $2,000.00 against
+        // Visa up front" with nothing saying the second one does nothing.
+        $this->assertSame([], $told[1]['notices']);
+        $this->assertNotSame([], $told[2]['notices']);
+        $this->assertStringContainsString('already cleared', implode(' ', $told[2]['notices']));
+        // And nothing narrated touched the caller's models.
+        $this->assertSame(2000.0, (float) $card->balance);
+    }
+}

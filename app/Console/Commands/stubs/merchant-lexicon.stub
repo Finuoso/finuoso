@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Support\Data;
+
+/**
+ * Merchant phrase => merchant category label. **Generated — do not edit.**
+ *
+ * Rebuild with `php artisan finuoso:build-merchant-model <csv>`; that command is
+ * the only writer, and this file is committed, following the bundled-data
+ * pattern App\Support\MarketAssumptions sets out at length. Nothing fetches
+ * anything at runtime — there is no scheduler in this app and no outbound HTTP
+ * client for one to use.
+ *
+ * Derived from the **us-bank-transaction-categories-v2** dataset by
+ * DoDataThings, used under the **MIT license**:
+ * https://huggingface.co/datasets/DoDataThings/us-bank-transaction-categories-v2
+ *
+ * Note this is the opposite footing from MarketAssumptions, which states its own
+ * figures precisely so it redistributes nobody's. MIT *permits* redistribution,
+ * on the condition that the attribution above travels with the data — so it is
+ * part of the file rather than a courtesy.
+ *
+ * Read source() before trusting a number from it. The dataset is **synthetic**:
+ * real US merchant names wrapped in generated statement noise. What this table
+ * knows is therefore roughly five hundred merchants and nothing outside them,
+ * and that is the ceiling — which is why every answer it gives is a suggestion
+ * the user confirms rather than something written on their behalf.
+ *
+ * Held-out score when generated: answered {{COVERAGE}}% of rows, and was right on
+ * {{PRECISION}}% of those. Both are measured against the same synthetic generator
+ * the table was mined from, so they say it is self-consistent — not that it is
+ * accurate in the wild. The honest number for that is a real statement, checked
+ * by hand.
+ */
+final class MerchantLexicon
+{
+    /** @var array<string, string> */
+    private const PHRASES = [
+{{ENTRIES}}
+    ];
+
+    /**
+     * When the table was last generated. Bump with the table, never alone.
+     */
+    public static function asOf(): string
+    {
+        return '{{ASOF}}';
+    }
+
+    /**
+     * Where it comes from, in one sentence a settings page can print.
+     */
+    public static function source(): string
+    {
+        return 'Derived from the MIT-licensed us-bank-transaction-categories-v2 dataset by '
+            .'DoDataThings. The data is synthetic — real US merchant names wrapped in generated '
+            .'statement noise — so it recognizes common merchants and nothing beyond them.';
+    }
+
+    /**
+     * The label for an exact merchant phrase, or null when it is not one we
+     * know. Callers walk MerchantNormalizer::candidates() longest-first, so a
+     * specific phrase wins over the general one it starts with.
+     */
+    public static function lookup(string $phrase): ?string
+    {
+        return self::PHRASES[$phrase] ?? null;
+    }
+
+    public static function count(): int
+    {
+        return {{COUNT}};
+    }
+}

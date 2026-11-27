@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\SavingsGoal;
+use Carbon\CarbonInterface;
+
+/**
+ * What a dated goal costs from here: the amount still to save, spread evenly
+ * over the months left before its target date.
+ *
+ * Not a GoalTargetSource — those answer "what should the target be", and this
+ * answers "what does the target cost". There is deliberately no answer for an
+ * ongoing goal (nothing to divide by), a funded one (nothing left to save) or
+ * one whose date has passed: "save it all this month" is a figure, but not one
+ * the reader can act on, and the status badge already says Behind.
+ *
+ * Months are counted from today to the target date and rounded up, so a goal
+ * due in three weeks is one month away rather than zero.
+ */
+final class GoalPace
+{
+    public function __construct(
+        public readonly float $remaining,
+        public readonly int $monthsLeft,
+        public readonly float $monthly,
+    ) {}
+
+    public static function for(SavingsGoal $goal, ?CarbonInterface $today = null): ?self
+    {
+        if ($goal->isOngoing()) {
+            return null;
+        }
+
+        $remaining = max(0, round((float) $goal->target_amount - $goal->currentAmount(), 2));
+        $months = ($today ?? now())->copy()->startOfDay()->diffInMonths($goal->target_date, false);
+
+        if ($remaining <= 0 || $months <= 0) {
+            return null;
+        }
+
+        $monthsLeft = (int) ceil($months);
+
+        return new self($remaining, $monthsLeft, round($remaining / $monthsLeft, 2));
+    }
+}

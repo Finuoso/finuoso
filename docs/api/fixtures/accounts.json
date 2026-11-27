@@ -1,0 +1,48 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/accounts",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "117"
+    },
+    "body": {
+        "data": [
+            {
+                "id": 1,
+                "name": "Everyday Checking",
+                "type": "checking",
+                "type_label": "Checking",
+                "institution": "First Example Bank",
+                "active": true,
+                "balance": "5128.56",
+                "cleared_balance": "5354.81"
+            },
+            {
+                "id": 3,
+                "name": "Example Rewards Card",
+                "type": "credit_card",
+                "type_label": "Credit Card",
+                "institution": "Example Card Co",
+                "active": true,
+                "balance": "-2090.00",
+                "cleared_balance": "-2090.00"
+            },
+            {
+                "id": 2,
+                "name": "Rainy Day Savings",
+                "type": "savings",
+                "type_label": "Savings",
+                "institution": "First Example Bank",
+                "active": true,
+                "balance": "8200.00",
+                "cleared_balance": "8000.00"
+            }
+        ]
+    }
+}

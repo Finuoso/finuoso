@@ -1,0 +1,50 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/me",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "119"
+    },
+    "body": {
+        "data": {
+            "name": "Alex Example",
+            "email": "alex@example.test",
+            "accounts_enabled": true,
+            "cash_flow": {
+                "income": {
+                    "heading": "Cash In",
+                    "noun": "Cash In",
+                    "total": "Total Inflow"
+                },
+                "expense": {
+                    "heading": "Cash Out",
+                    "noun": "Cash Out",
+                    "total": "Total Outflow"
+                },
+                "transfer": {
+                    "heading": "Transfers",
+                    "noun": "Transfer",
+                    "total": "Total Transfers"
+                }
+            },
+            "scopes": [
+                "read:dashboard",
+                "read:ledger",
+                "write:transactions",
+                "read:guidance",
+                "write:guidance"
+            ],
+            "currency": "USD",
+            "api": {
+                "version": "1",
+                "min_app_version": null
+            }
+        }
+    }
+}

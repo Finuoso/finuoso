@@ -1,0 +1,1 @@
+{"account_id": "acc_checking01", "ledger": "28575.02", "available": "28500.00", "links": {"self": "https://api.teller.io/accounts/acc_checking01/balances", "account": "https://api.teller.io/accounts/acc_checking01"}}

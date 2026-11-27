@@ -1,0 +1,18 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/accounts/999999/transactions",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "status": 404,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "104"
+    },
+    "body": {
+        "message": "Not Found",
+        "code": "not_found"
+    }
+}

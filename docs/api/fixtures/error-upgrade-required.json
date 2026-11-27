@@ -1,0 +1,15 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/me",
+        "headers": {
+            "Authorization": "Bearer <access token>",
+            "X-Finuoso-App-Version": "1.4.0"
+        }
+    },
+    "status": 426,
+    "body": {
+        "message": "This version of the app is no longer supported. Update it to continue.",
+        "code": "upgrade_required"
+    }
+}

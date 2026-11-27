@@ -1,0 +1,32 @@
+{
+  "errlist": [
+    {"code": "con.auth", "msg": "Second Bank needs you to sign in again.", "conn_id": "CON-2"}
+  ],
+  "connections": [
+    {"conn_id": "CON-1", "name": "First Example Bank", "org_id": "ORG-1", "sfin_url": "https://sfin.example.test"}
+  ],
+  "accounts": [
+    {
+      "id": "ACT-1",
+      "name": "Everyday Checking",
+      "conn_id": "CON-1",
+      "currency": "USD",
+      "balance": "1234.56",
+      "balance-date": 1773921600,
+      "transactions": [
+        {"id": "TRN-1", "posted": 1773403200, "amount": "-42.10", "description": "CORNER GROCER #12"},
+        {"id": "TRN-2", "posted": 1773489600, "amount": "2500.00", "description": "ACH PAYROLL", "payee": "Payroll", "transacted_at": 1773446400},
+        {"id": "TRN-3", "posted": 0, "amount": "-9.99", "description": "STREAMING SVC", "pending": true, "transacted_at": 1773835200}
+      ]
+    },
+    {
+      "id": "ACT-2",
+      "name": "Points Card",
+      "conn_id": "CON-1",
+      "currency": "https://points.example.test/currency",
+      "balance": "-80.00",
+      "available-balance": "920.00",
+      "balance-date": 1773921600
+    }
+  ]
+}

@@ -1,0 +1,232 @@
+# Finuoso, self-hosted. This is what `docker compose up -d` starts in a fresh clone.
+#
+# It runs published images, not this checkout's source: nothing is built here, and
+# the checkout is needed only for this file, .env and (with the tls profile) the
+# Caddyfile. Install and upgrade steps are in README.md.
+#
+# It is also the BASE the hosted instance runs. Optional layers stack on with -f
+# (or a COMPOSE_FILE line in .env, colon-separated):
+#
+#   compose.mysql.yaml   MySQL instead of SQLite (the backup sidecar below follows it)
+#   (your own layer)     any further file, e.g. an edge proxy or resource ceilings
+#
+# Developing Finuoso is a different stack entirely — compose.dev.yaml, which
+# builds from and bind-mounts this checkout. It is not a layer on this file.
+name: finuoso
+
+# The four containers that run the application image share one shape: same image,
+# same .env, same volumes. Database settings are interpolated rather than left to
+# env_file alone so that an .env which never mentions them still lands the SQLite
+# file on the `database` volume — Laravel's own default path is inside the image,
+# where every recreate would silently start an empty database.
+x-app: &app
+  image: ghcr.io/${GHCR_OWNER:-finuoso}/finuoso-app:${IMAGE_TAG:?set IMAGE_TAG in .env to a release, e.g. v1.0.0}
+  env_file: .env
+  environment: &app-env
+    DB_CONNECTION: ${DB_CONNECTION:-sqlite}
+    DB_DATABASE: ${DB_DATABASE:-/var/www/html/database/data/database.sqlite}
+    # Ignored by MySQL. For SQLite these are what let app, queue and scheduler
+    # share one file: WAL lets reads proceed beside a write, and the busy timeout
+    # makes a second writer wait instead of failing with "database is locked".
+    DB_JOURNAL_MODE: ${DB_JOURNAL_MODE:-wal}
+    DB_BUSY_TIMEOUT: ${DB_BUSY_TIMEOUT:-5000}
+    DB_SYNCHRONOUS: ${DB_SYNCHRONOUS:-normal}
+    # The backup service below always runs, so this install declares that it backs
+    # up: the status page and the nightly digest read its heartbeat, and a backup
+    # that stops reporting becomes a banner. `-`, not `:-` — set it to an empty
+    # value in .env and the page says nothing about backups at all, which is the
+    # off switch docs/backup-rules.md promises ("Blank is the off switch").
+    BACKUP_STATE_FILE: ${BACKUP_STATE_FILE-/var/backup-state/backup-status.json}
+  volumes:
+    - database:/var/www/html/database/data
+    - storage-app:/var/www/html/storage/app
+    - logs:/var/www/html/storage/logs
+    # The backup sidecar's heartbeat, read-only: the status page reads it in `app`
+    # and the nightly digest reads it in `scheduler`, so all three carry it — a
+    # mount that reached only `app` would give a correct page and a digest that
+    # reported the backup missing every night. Nothing in the application may
+    # write it. See docs/backup-rules.md.
+    - backup-state:/var/backup-state:ro
+
+services:
+  # One-shot release phase: migrations only. Runs to completion before app, queue
+  # and scheduler start, so they never race each other over the migration lock.
+  #
+  # After migrating it prints the first-run setup address and code while the
+  # install has no administrator (`docker compose logs release`). That step may
+  # fail without failing the release — an older image does not know the command —
+  # but a failed migration still does.
+  #
+  # Cache warm-up deliberately does NOT happen here — this container exits, so
+  # anything it wrote to bootstrap/cache or storage/framework/views is discarded.
+  # docker/php/entrypoint.sh warms each long-running container's caches from its
+  # own environment instead.
+  release:
+    <<: *app
+    environment:
+      <<: *app-env
+      SKIP_CACHE_WARM: "1"
+    command: ["sh", "-c", "php artisan migrate --force && { php artisan finuoso:setup-code || true; }"]
+    restart: "no"
+
+  app:
+    <<: *app
+    restart: unless-stopped
+    depends_on:
+      release:
+        condition: service_completed_successfully
+
+  # Sends every queued mail — invitations, password resets, alerts. Without it
+  # they sit in the jobs table and nobody is told.
+  queue:
+    <<: *app
+    restart: unless-stopped
+    depends_on:
+      release:
+        condition: service_completed_successfully
+    command: php artisan queue:work --tries=3 --max-time=3600
+
+  # Runs Laravel's scheduler (routes/console.php): the daily status snapshot and
+  # the weekly failed-job prune. `schedule:work` is a foreground loop, which is
+  # what makes it a container rather than a host crontab — one process, restarted
+  # by Docker like everything else here. See docs/status-reporting.md.
+  scheduler:
+    <<: *app
+    restart: unless-stopped
+    depends_on:
+      release:
+        condition: service_completed_successfully
+    command: php artisan schedule:work
+
+  # Serves the compiled assets and proxies PHP to `app`. Its nginx config is baked
+  # into the image (docker/nginx/internal.conf); there is nothing to mount.
+  nginx:
+    image: ghcr.io/${GHCR_OWNER:-finuoso}/finuoso-web:${IMAGE_TAG:?set IMAGE_TAG in .env to a release, e.g. v1.0.0}
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    depends_on:
+      app:
+        condition: service_started
+    # Probes nginx -> php-fpm -> Laravel -> database in one request:
+    # App\Listeners\VerifyDatabaseHealth makes /up open a connection, so a stack
+    # with an unreachable database reports unhealthy instead of 200.
+    # docker/deploy.sh gates on this.
+    #
+    # 127.0.0.1, never "localhost": Docker writes both a 127.0.0.1 and a ::1
+    # localhost line into /etc/hosts, busybox wget tries the IPv6 one first, and
+    # internal.conf's `listen 80` is IPv4-only — so the probe got connection
+    # refused from a container that was serving the site fine. Fixed here rather
+    # than by adding `listen [::]:80`, which would stop nginx booting at all on a
+    # host with IPv6 disabled.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/up"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # The nightly backup: a consistent copy of the database, encrypted, optionally
+  # copied offsite, restored into a scratch file every night to prove it loads, and
+  # reported on the status page. On by default because a household's data is the
+  # thing this install exists to keep, and "back it up" is a README step nobody
+  # takes before the day they need it. Read docs/backup-rules.md before changing it.
+  #
+  # One image and one script for both databases: DB_CONNECTION picks SQLite (this
+  # file's default) or MySQL (compose.mysql.yaml). That layer only adds the server
+  # and points /backups at its own volume.
+  #
+  # With BACKUP_AGE_RECIPIENTS unset the copies are kept on this host unencrypted
+  # and are never sent anywhere, and the status page says so until a key is set.
+  # The matching *identity* must never live on this host — see the asymmetric-key
+  # rule — so generate it elsewhere (`age-keygen`, https://age-encryption.org) and
+  # put only the public key here.
+  backup:
+    image: ghcr.io/${GHCR_OWNER:-finuoso}/finuoso-backup:${IMAGE_TAG:?set IMAGE_TAG in .env to a release, e.g. v1.0.0}
+    restart: unless-stopped
+    environment:
+      - DB_CONNECTION=${DB_CONNECTION:-sqlite}
+      - DB_DATABASE=${DB_DATABASE:-/var/www/html/database/data/database.sqlite}
+      - DB_HOST=${DB_HOST:-mysql}
+      - DB_USERNAME=${DB_USERNAME:-}
+      - DB_PASSWORD=${DB_PASSWORD:-}
+      # MySQL's weekly restore drill only: it needs CREATE and DROP DATABASE.
+      - DB_ROOT_PASSWORD=${DB_ROOT_PASSWORD:-}
+      - BACKUP_AT=${BACKUP_AT:-08:30}
+      - BACKUP_RETENTION_DAYS=${BACKUP_RETENTION_DAYS:-14}
+      - BACKUP_VERIFY_DAY=${BACKUP_VERIFY_DAY:-7}
+      # The age public key(s). This container cannot decrypt what it writes —
+      # that is the property the offsite copy rests on.
+      - BACKUP_AGE_RECIPIENTS=${BACKUP_AGE_RECIPIENTS:-}
+      # rclone is configured entirely from the environment, so no further file
+      # has to be kept in step on the host.
+      - BACKUP_REMOTE=${BACKUP_REMOTE:-}
+      - RCLONE_CONFIG_OFFSITE_TYPE=${RCLONE_CONFIG_OFFSITE_TYPE:-b2}
+      - RCLONE_CONFIG_OFFSITE_ACCOUNT=${RCLONE_CONFIG_OFFSITE_ACCOUNT:-}
+      - RCLONE_CONFIG_OFFSITE_KEY=${RCLONE_CONFIG_OFFSITE_KEY:-}
+      # The dead-man's switch. Nothing inside this host can report that the host
+      # is gone; this is the layer that can.
+      - BACKUP_HEALTHCHECK_URL=${BACKUP_HEALTHCHECK_URL:-}
+    volumes:
+      - backups:/backups
+      # Read-write here, read-only everywhere else. Its own small volume rather
+      # than a corner of storage-app, which would put every user's staged CSV
+      # upload inside this container.
+      - backup-state:/var/backup-state
+      # SQLite mode reads the live database file through this. Read-WRITE, and
+      # that is not an oversight: a WAL reader has to be able to create the -shm
+      # file, so a read-only mount fails with "unable to open database file"
+      # whenever the application is not holding the database open — measured, not
+      # assumed. MySQL's layer does not need it and replaces nothing here; the
+      # mount is simply unused when DB_CONNECTION=mysql.
+      - database:/var/www/html/database/data
+    depends_on:
+      release:
+        condition: service_completed_successfully
+
+  # HTTPS with an automatic Let's Encrypt certificate, for a host reachable from
+  # the Internet under DOMAIN. Off unless asked for:
+  #
+  #   docker compose --profile tls up -d     (or COMPOSE_PROFILES=tls in .env)
+  #
+  # Passkeys and Google sign-in refuse to work over plain http anywhere but
+  # localhost, so an install used from other machines wants either this or a
+  # reverse proxy of your own pointed at HTTP_PORT. Either way, set
+  # TRUSTED_PROXIES=* in .env — see .env.example.
+  caddy:
+    image: caddy:2-alpine
+    profiles: [tls]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      # Not `:?` — Compose interpolates the whole file whether or not this
+      # profile is active, so a required DOMAIN would fail every install. Unset,
+      # Caddy serves https://localhost from its own local CA: it works, and the
+      # browser's certificate warning is the prompt to set DOMAIN.
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      nginx:
+        condition: service_started
+
+volumes:
+  # The SQLite database. Unused under compose.mysql.yaml. This one volume is your
+  # data; the backup service copies it every night (README.md, "Backups").
+  database:
+  # Parked CSV uploads awaiting their import preview.
+  storage-app:
+  logs:
+  # Where the backup service keeps its encrypted copies. Under compose.mysql.yaml
+  # /backups is the `mysql-backups` volume instead, so this one stays empty there.
+  backups:
+  # One small JSON file: what the backup service last did. App\Services\
+  # BackupInspector reads it and the status page reports it — and reports its
+  # absence, which is what catches a host whose compose files were never updated.
+  backup-state:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,270 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\OfferKind;
+use App\Models\DebtAccount;
+use App\Models\DebtPlan;
+use App\Models\DebtPlanAction;
+use App\Services\OfferAnalyzer;
+use App\Services\PaymentCapacityService;
+use App\Support\CurrentUser;
+use App\Support\GoalSeeds;
+use App\Support\NumericInput;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+/**
+ * "I have a 0% offer with a 5% fee — is it worth it?"
+ *
+ * The question the whole feature was built for, answered without making anybody
+ * create a plan first. App\Services\OfferAnalyzer holds the arithmetic; this is
+ * the request half — validation, the payment capacity the bands are drawn from,
+ * and keeping the answer as a plan.
+ *
+ * Deliberately **not** using BuildsDebtContext. That trait projects every stored
+ * plan through DebtPlanProjector::compare() to build a comparison this page has
+ * never rendered, which cost more than the entire payment sweep that replaced
+ * the old 2x2. All this page needs is the user's debts.
+ */
+class TransferAnalyzerController extends Controller
+{
+    public function show(PaymentCapacityService $capacities): View
+    {
+        $debts = $this->debts();
+
+        return view('debts.analyzer', [
+            'debts' => $debts,
+            'capacity' => $capacities->for($debts),
+            'goalSeeds' => GoalSeeds::forUser(),
+            'analysis' => null,
+            'input' => null,
+        ]);
+    }
+
+    public function analyze(
+        Request $request,
+        OfferAnalyzer $analyzer,
+        PaymentCapacityService $capacities,
+    ): View {
+        $debts = $this->debts();
+        $input = $this->validated($request);
+        $selected = $this->selected($debts, $input);
+
+        $this->checkAgainstTheDebts($input, $selected);
+
+        // Every debt informs the budget reconciliation; only the ticked ones
+        // set the floor. A narrowed scope must not narrow the netting, which is
+        // why `for()` takes both.
+        $capacity = $capacities->for($debts, $selected);
+
+        $analysis = $analyzer->analyze($selected, $input, $capacity, $input['payment'] ?? null);
+        $analysis['per_debt'] = $analyzer->againstEachDebt($debts, $selected, $input);
+
+        return view('debts.analyzer', [
+            'debts' => $debts,
+            'capacity' => $capacity,
+            'goalSeeds' => GoalSeeds::forUser(),
+            'analysis' => $analysis,
+            'input' => $input,
+        ]);
+    }
+
+    /**
+     * Keep the answer: the same offer, stored as a plan.
+     *
+     * The actions come from the analyzer itself rather than being built a
+     * second time here. A transfer is one action carrying every ticked source;
+     * a loan is two, because a consolidation loan *is* a new debt plus the lump
+     * sum that spends its proceeds across those same sources. The chosen
+     * payment rides on the plan's monthly pool, which is how the analysis
+     * expressed it too — a saved plan that was paid at a different level from
+     * the analysis that produced it would be worse than no plan at all.
+     */
+    public function save(Request $request, OfferAnalyzer $analyzer): RedirectResponse
+    {
+        $debts = $this->debts();
+        $input = $this->validated($request);
+        $selected = $this->selected($debts, $input);
+
+        $this->checkAgainstTheDebts($input, $selected);
+
+        $kind = OfferKind::from($input['offer_kind']);
+        $payment = $input['payment'] ?? $this->committed($selected);
+
+        $plan = DebtPlan::create([
+            'name' => $request->input('plan_name') ?: $kind->label(),
+            'strategy' => 'avalanche',
+            'monthly_pool' => round($payment, 2),
+            'extra_payment' => 0,
+            'rollover' => true,
+            'min_cascade_apr' => 0,
+        ]);
+
+        foreach ($analyzer->actionsFor($selected, $input) as $order => $params) {
+            DebtPlanAction::create([
+                'plan_id' => $plan->id,
+                'type' => $params['type'],
+                'sort_order' => $order + 1,
+                'params' => $params['params'],
+            ]);
+        }
+
+        return redirect()->route('debt-plans.index')->with('status', 'Saved as a plan.');
+    }
+
+    /** @return Collection<int, DebtAccount> */
+    private function debts(): Collection
+    {
+        return DebtAccount::forUser()->open()->with('category')->orderByDesc('apr_pct')->get();
+    }
+
+    /**
+     * The ticked balances as models. Ownership is already settled by the
+     * `exists` rule on each row, so this only has to find them.
+     *
+     * @param  Collection<int, DebtAccount>  $debts
+     * @param  array<string, mixed>  $input
+     * @return Collection<int, DebtAccount>
+     */
+    private function selected(Collection $debts, array $input): Collection
+    {
+        $ids = array_map(fn (array $row) => (int) $row['debt_id'], $input['sources']);
+
+        $selected = $debts->filter(fn (DebtAccount $d) => in_array($d->id, $ids, true))->values();
+
+        abort_if($selected->isEmpty(), 404);
+
+        return $selected;
+    }
+
+    /** @param  Collection<int, DebtAccount>  $selected */
+    private function committed(Collection $selected): float
+    {
+        return round((float) $selected->sum(fn (DebtAccount $d) => (float) $d->minimum_payment), 2);
+    }
+
+    /** @return array<string, mixed> */
+    private function validated(Request $request): array
+    {
+        // Normalized first, so the conditional rules below can read it.
+        $request->merge([
+            'offer_kind' => $request->input('offer_kind') ?: OfferKind::BalanceTransfer->value,
+        ]);
+        $request->merge(NumericInput::sanitizeFields($request->all(), [
+            'fee_pct', 'fee_min', 'fee_max', 'promo_apr_pct', 'goto_apr_pct',
+            'lump_sum', 'payment',
+        ]));
+        $request->merge(['sources' => $this->sanitizedSources($request)]);
+
+        $isLoan = $request->input('offer_kind') === OfferKind::ConsolidationLoan->value;
+
+        $validated = $request->validate([
+            // One offer, several balances — the shape BalanceTransfer's own
+            // `sources` takes, and the reason it takes it: one fee charged once
+            // on the aggregate, onto one new card.
+            'sources' => ['required', 'array', 'min:1', 'max:'.OfferAnalyzer::MAX_SOURCES],
+            'sources.*.debt_id' => [
+                'required', 'integer', 'distinct',
+                Rule::exists('debt_accounts', 'id')->where('user_id', CurrentUser::id()),
+            ],
+            'sources.*.amount' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'offer_kind' => ['required', Rule::enum(OfferKind::class)],
+            'name' => ['nullable', 'string', 'max:60'],
+            'lump_sum' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'fee_pct' => ['required', 'numeric', 'min:0', 'max:100'],
+            'fee_min' => ['nullable', 'numeric', 'min:0', 'max:999999'],
+            'fee_max' => ['nullable', 'numeric', 'min:0', 'max:999999'],
+            // A promo window belongs to a transfer; a term belongs to a loan.
+            // Each is required for its own kind and ignored for the other.
+            'promo_months' => [$isLoan ? 'nullable' : 'required', 'integer', 'min:1', 'max:60'],
+            'promo_apr_pct' => [$isLoan ? 'nullable' : 'required', 'numeric', 'min:0', 'max:100'],
+            'term_months' => [$isLoan ? 'required' : 'nullable', 'integer', 'min:1', 'max:480'],
+            // The go-to rate for a transfer, the loan's own rate for a loan.
+            // The field no offer advertises, and it swings the answer further
+            // than the fee does — required either way.
+            'goto_apr_pct' => ['required', 'numeric', 'min:0', 'max:100'],
+            'deferred_interest' => ['nullable', 'boolean'],
+            'payment' => ['nullable', 'numeric', 'min:0.01', 'max:999999'],
+        ], [
+            // The raw rules would name a field the reader cannot see — the
+            // checkbox rows carry the ids themselves. BalanceTransfer::messages()
+            // says the same thing for the same reason.
+            'sources.required' => 'Tick at least one balance to move.',
+            'sources.min' => 'Tick at least one balance to move.',
+            'sources.*.debt_id.distinct' => 'That balance is ticked more than once.',
+        ]);
+
+        $validated += [
+            'name' => null, 'lump_sum' => 0, 'fee_min' => null, 'fee_max' => null,
+            'promo_months' => 1, 'promo_apr_pct' => 0, 'term_months' => null,
+            'deferred_interest' => false, 'payment' => null,
+        ];
+
+        return $validated;
+    }
+
+    /**
+     * The per-row money field is a level down, so it needs its own pass.
+     *
+     * Rows arrive keyed by their markup index and are deliberately **not**
+     * re-indexed: an unticked row submits nothing at all, so a gap is the
+     * ordinary state, and renumbering would only invite the two sides to
+     * disagree. This is DebtPlanActionController's NUMERIC_LISTS pass, applied
+     * to the one list this form posts.
+     *
+     * @return array<mixed>
+     */
+    private function sanitizedSources(Request $request): array
+    {
+        $sources = (array) $request->input('sources', []);
+
+        foreach ($sources as $key => $row) {
+            if (is_array($row)) {
+                $sources[$key] = NumericInput::sanitizeFields($row, ['amount']);
+            }
+        }
+
+        return $sources;
+    }
+
+    /**
+     * Two bounds that depend on the balances themselves, so they cannot be
+     * expressed as rules on the fields alone. Both are asked of the whole
+     * selection: a lump sum is one pot spread across it, and the payment has to
+     * cover every ticked minimum rather than the largest of them.
+     *
+     * @param  array<string, mixed>  $validated
+     * @param  Collection<int, DebtAccount>  $selected
+     */
+    private function checkAgainstTheDebts(array $validated, Collection $selected): void
+    {
+        $errors = [];
+        $balance = round((float) $selected->sum(fn (DebtAccount $d) => (float) $d->balance), 2);
+
+        // A lump sum that clears the ticked balances outright leaves no offer to
+        // compare, which is a real answer but not one this page can draw.
+        if ((float) ($validated['lump_sum'] ?? 0) >= $balance) {
+            $errors['lump_sum'] = $selected->count() === 1
+                ? 'That would clear this debt outright — there would be no offer left to compare.'
+                : 'That would clear these balances outright — there would be no offer left to compare.';
+        }
+
+        // Below the minimums is not a payment level, it is a missed payment, and
+        // nothing here models the consequences of one.
+        if ($validated['payment'] !== null
+            && (float) $validated['payment'] < $this->committed($selected) - 0.005) {
+            $errors['payment'] = $selected->count() === 1
+                ? 'That is below this debt\'s minimum payment.'
+                : 'That is below what these balances already require each month.';
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+}

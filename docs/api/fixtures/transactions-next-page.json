@@ -1,0 +1,73 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/accounts/{card}/transactions?cursor=eyJkYXRlIjoiMjAyNi0wOS0wNyAwMDowMDowMCIsImlkIjoxMywiX3BvaW50c1RvTmV4dEl0ZW1zIjp0cnVlfQ",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "note": "data trimmed to the first 3 rows; a page holds up to 50",
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "112"
+    },
+    "body": {
+        "data": [
+            {
+                "id": 12,
+                "account_id": 3,
+                "date": "2026-09-06",
+                "payee": "Card purchase 5",
+                "memo": null,
+                "amount": "-15.00",
+                "status": "cleared",
+                "source": "manual",
+                "category_id": 2,
+                "split": false,
+                "transfer": false,
+                "editable_category": true
+            },
+            {
+                "id": 11,
+                "account_id": 3,
+                "date": "2026-09-05",
+                "payee": "Card purchase 4",
+                "memo": null,
+                "amount": "-14.00",
+                "status": "cleared",
+                "source": "manual",
+                "category_id": 2,
+                "split": false,
+                "transfer": false,
+                "editable_category": true
+            },
+            {
+                "id": 10,
+                "account_id": 3,
+                "date": "2026-09-04",
+                "payee": "Card purchase 3",
+                "memo": null,
+                "amount": "-13.00",
+                "status": "cleared",
+                "source": "manual",
+                "category_id": 2,
+                "split": false,
+                "transfer": false,
+                "editable_category": true
+            }
+        ],
+        "links": {
+            "first": null,
+            "last": null,
+            "prev": "http://localhost/api/v1/accounts/3/transactions?cursor=eyJkYXRlIjoiMjAyNi0wOS0wNiAwMDowMDowMCIsImlkIjoxMiwiX3BvaW50c1RvTmV4dEl0ZW1zIjpmYWxzZX0",
+            "next": null
+        },
+        "meta": {
+            "path": "http://localhost/api/v1/accounts/3/transactions",
+            "per_page": 50,
+            "next_cursor": null,
+            "prev_cursor": "eyJkYXRlIjoiMjAyNi0wOS0wNiAwMDowMDowMCIsImlkIjoxMiwiX3BvaW50c1RvTmV4dEl0ZW1zIjpmYWxzZX0"
+        }
+    }
+}

@@ -1,0 +1,33 @@
+{
+    "request": {
+        "method": "PUT",
+        "path": "/api/v1/transactions/{synced}/category",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        },
+        "body": {
+            "category_id": 2
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "110"
+    },
+    "body": {
+        "data": {
+            "id": 4,
+            "account_id": 1,
+            "date": "2026-11-17",
+            "payee": "MARKET ST GROCERY 0042",
+            "memo": null,
+            "amount": "-61.07",
+            "status": "cleared",
+            "source": "sync",
+            "category_id": 2,
+            "split": false,
+            "transfer": false,
+            "editable_category": true
+        }
+    }
+}

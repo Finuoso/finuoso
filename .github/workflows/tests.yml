@@ -1,0 +1,211 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - master
+      - '*.x'
+    # Docs-only commits are common on this solo, direct-to-master repo (no PR
+    # batching) and change nothing the suite or the images could catch —
+    # skipping them here is free coverage lost, not risk taken.
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  schedule:
+    # Weekly rather than nightly: CI already gates every push to master, so a
+    # daily re-run of an unchanged tree buys nothing over a weekly one except
+    # burning private-repo Actions minutes — its only unique value is catching
+    # pure time-based drift (a date-dependent test, a shifted "today"), which
+    # a week's cadence still catches well within a release cycle.
+    - cron: '0 0 * * 0'
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite:
+    runs-on: ubuntu-latest
+
+    strategy:
+      # One leg failing must not cancel the others: 8.3 failing at `composer
+      # install` was hiding a completely unrelated break in every other job for
+      # this workflow's entire history.
+      fail-fast: false
+      matrix:
+        # 8.3 is gone because composer.lock cannot install on it — the locked
+        # Symfony 8.1 packages require PHP >= 8.4.1. composer.json now says ^8.4
+        # to match. 8.4 is what docker/Dockerfile.prod ships; 8.5 is forward cover.
+        php: [8.4, 8.5]
+
+    name: PHP ${{ matrix.php }} / SQLite
+
+    env:
+      EXPECT_DB_DRIVER: sqlite
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite
+          coverage: none
+
+      # Every job previously did a from-scratch `composer install`, downloading
+      # the same packages over the network on every run. The cache holds
+      # composer's downloaded package files, not the extracted vendor/ tree, so
+      # it's safe to share across the 8.4/8.5 matrix; keyed by PHP version
+      # anyway since that's the axis that could plausibly want different builds.
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ matrix.php }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ matrix.php }}-
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Copy environment file
+        run: cp .env.example .env
+
+      - name: Generate app key
+        run: php artisan key:generate
+
+      - name: Execute tests
+        run: php artisan test
+
+  # The browser half. Every module under resources/js/ used to be covered by
+  # nothing at all — the PHP suite renders Blade but never runs a line of the
+  # JS it loads — and money-cell.js is the shared autosave loop behind both
+  # editable grids, so a regression there is a data-entry bug on the two pages
+  # people spend the most time in. It needs no PHP, no database and no browser:
+  # vitest runs the real module under jsdom.
+  js:
+    runs-on: ubuntu-latest
+
+    name: JS / vitest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Execute tests
+        run: npm test
+
+  # The backup sidecar is shell, runs in a container nothing else in this repo
+  # tests, and is the one component whose failure mode is losing the data. Its
+  # pure helpers — the next-run-time arithmetic, the JSON escaping, the guard
+  # that stops a restore drill pointing at the live database — carry a
+  # --self-test for exactly this. shellcheck is the other half: `set -e` is
+  # suspended inside an `if` or an `||`, which is how three real bugs got into
+  # the first draft. docker/deploy.sh rides along on the same terms: its tag
+  # lint and registry-error classifier are what turn a failed pull into a named
+  # cause, and nothing else exercises them before a host runs them.
+  shell:
+    runs-on: ubuntu-latest
+
+    name: Shell / backup sidecar + deploy
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Lint
+        run: shellcheck -s bash docker/backup/backup.sh docker/backup/restore.sh docker/deploy.sh
+
+      - name: Execute self-test
+        run: bash docker/backup/backup.sh --self-test
+
+      - name: Execute deploy.sh self-test
+        run: bash docker/deploy.sh --self-test
+
+  # Production and both deployed environments run MySQL 8.4, and the suite had
+  # never been run against it — decimal casts come back as strings and strict
+  # mode rejects writes SQLite accepts, so dialect drift shows up as a runtime
+  # bug on the live box rather than a red build. PHP 8.4 only: that is what
+  # docker/Dockerfile.prod actually ships.
+  #
+  # phpunit.xml pins DB_CONNECTION=sqlite; the real environment variables below
+  # take precedence over its <env> elements. DatabaseDriverTest asserts that
+  # precedence actually held, so this job cannot pass by quietly using SQLite.
+  mysql:
+    runs-on: ubuntu-latest
+
+    name: PHP 8.4 / MySQL 8.4
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: finuoso_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -ppassword"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: finuoso_test
+      DB_USERNAME: root
+      DB_PASSWORD: password
+      EXPECT_DB_DRIVER: mysql
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.4
+          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, mysql, pdo_mysql
+          coverage: none
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-8.4-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-8.4-
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Copy environment file
+        run: cp .env.example .env
+
+      - name: Generate app key
+        run: php artisan key:generate
+
+      - name: Execute tests
+        run: php artisan test

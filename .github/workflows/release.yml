@@ -1,0 +1,179 @@
+name: Release images
+
+# Builds the two production images once, in CI, and pushes them to GHCR so the
+# deploy host only ever pulls. Building on the production host (the old redeploy
+# path) competed with the running app for CPU and RAM, produced an image nobody
+# could name or roll back to, and guaranteed test and prod ran different bytes.
+#
+# One image is valid for both environments: docker/Dockerfile.prod bakes nothing
+# environment-specific — the only VITE_ variable is VITE_APP_NAME, which is
+# "Finuoso" everywhere. That is what makes promoting a tag from test to prod an
+# honest claim rather than a hopeful one. Do not add per-environment VITE_ vars
+# without revisiting this.
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - 'v*'
+    # A release commit always bumps config/finuoso.php (the version-change
+    # rule), so a real release is never docs-only and is never skipped here —
+    # this only spares a doc-only master push from rebuilding and re-pushing
+    # three unchanged production images.
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  # Manual re-run, so a build that never happened can be recovered without
+  # deleting and re-pushing a tag. Pick the ref in the UI or with
+  # `gh workflow run release.yml --ref <branch-or-tag>`. The images come out
+  # tagged `sha-<short>` and nothing else: metadata-action's `type=ref,event=tag`
+  # fires on a tag *push*, not on a dispatch, so this cannot mint a `vX.Y.Z`
+  # image. A release build still has to come from pushing the tag.
+  #
+  # A dispatch runs the workflow file *as it exists at the chosen ref*, so this
+  # cannot rescue a tag cut before this line existed — v0.1.0 among them. Those
+  # still need the tag deleted and re-pushed to rebuild.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    strategy:
+      # Both images must carry the same sha- tag for a single IMAGE_TAG in .env
+      # to select a matching pair; they come from one commit, so they do.
+      fail-fast: false
+      matrix:
+        include:
+          - target: app
+            image: finuoso-app
+          - target: web
+            image: finuoso-web
+          - target: backup
+            image: finuoso-backup
+
+    name: ${{ matrix.image }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # GHCR rejects uppercase paths, and github.repository_owner keeps the
+      # owner's own casing — the org's login is "Finuoso". Lowercase it here
+      # rather than trusting any action downstream to do it.
+      - name: Lowercase the owner
+        id: owner
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: echo "name=${OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Derive tags
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ steps.owner.outputs.name }}/${{ matrix.image }}
+          tags: |
+            type=sha,prefix=sha-,format=short
+            type=ref,event=tag
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/Dockerfile.prod
+          target: ${{ matrix.target }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # Both default to on, and both are what made every published tag
+          # unpullable. An attestation turns the pushed artifact into an image
+          # *index* whose children — the real linux/amd64 manifest included —
+          # are untagged package versions, which prune-untagged below then
+          # deletes. The tag survives pointing at nothing, and a pull fails on
+          # the child digest, not the tag. Off, each target pushes one plain
+          # manifest that carries the tag itself. Adding `platforms:` would
+          # reintroduce the index and break this again — prune has no way to
+          # tell a superseded manifest from a live child.
+          provenance: false
+          sbom: false
+          # Scoped per target so the app and web legs don't evict each other's
+          # layers; web is built FROM app, so its scope is mostly a cheap re-use.
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+
+  # Names the tag this run actually published, on the run's own page. Only the
+  # HEAD of each master push (and not a docs-only one) gets a sha- image, so
+  # "the commit I want" and "a tag that exists" are not the same question —
+  # this answers the second. Runs only once every leg succeeded, so a summary
+  # never offers a tag one of the three images is missing.
+  summary:
+    needs: build
+    runs-on: ubuntu-latest
+
+    name: Deploy command
+
+    steps:
+      - name: Write the deploy command
+        env:
+          SHA: ${{ github.sha }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          {
+            echo "### Published"
+            echo ""
+            echo "finuoso-app, finuoso-web and finuoso-backup:"
+            echo ""
+            echo '```'
+            if [ "$REF_TYPE" = tag ]; then
+              echo "./deploy.sh --check ${REF_NAME}"
+              echo "./deploy.sh ${REF_NAME}"
+            fi
+            echo "./deploy.sh sha-${SHA:0:7}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Untagged versions accumulate on every push (superseded layers and manifests)
+  # and are pure waste — but only while the build above pushes plain manifests.
+  # This job cannot distinguish a superseded manifest from a live child of an
+  # index, so it is safe only in company with `provenance: false`/`sbom: false`.
+  # Tagged versions are deliberately NOT pruned: each one is
+  # a rollback target, and deleting the tag an environment is running turns
+  # `deploy.sh <previous-tag>` into a dead end at the exact moment it is needed.
+  # GHCR storage is free today; revisit if that changes.
+  prune-untagged:
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      packages: write
+
+    strategy:
+      matrix:
+        image: [finuoso-app, finuoso-web, finuoso-backup]
+
+    name: Prune untagged ${{ matrix.image }}
+
+    steps:
+      - name: Delete untagged versions
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: ${{ matrix.image }}
+          package-type: container
+          delete-only-untagged-versions: true
+          min-versions-to-keep: 0

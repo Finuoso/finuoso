@@ -1,0 +1,435 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\CashFlow;
+use App\Enums\SpendingStyle;
+use App\Models\Category;
+use App\Models\DebtAccount;
+use App\Models\RetirementPlan;
+use App\Models\TrackingEntry;
+use App\Support\RetirementSpendDerivation;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * What retirement is likely to cost, seeded from what this person already
+ * spends.
+ *
+ * The premise the whole retirement page rests on is that a target amount is
+ * meaningless without a spend figure to draw against it, and that asking
+ * someone to invent that figure from nothing is asking them to guess. They
+ * already told the app what they spend — a year of tracked months, or failing
+ * that a budget — so the modal opens on their own numbers and asks the only
+ * question they can actually answer: *which of these carries on?*
+ *
+ * **Three sources, tried in order, and the order is the point.** Tracked actuals
+ * beat a budget because a budget is an intention and retirement has to be
+ * planned against what really happens. The most recent tracked year beats an
+ * older one. And no data at all is not a failure state: the modal opens with the
+ * groups the user has and zeroes in them, which is still a better start than an
+ * empty box, because the *shape* of a life's spending is most of the work.
+ *
+ * **A partial year is scaled, not summed.** Three months of tracking is a
+ * quarter of a year, and reading it as an annual figure would understate the
+ * need by a factor of four — the direction of error a retirement plan can least
+ * afford. It is scaled by the months that actually carry a figure rather than by
+ * the months elapsed, because a category tracked in January and skipped since is
+ * a category the user stopped recording, not one that stopped costing.
+ *
+ * **Every row is one number: what to plan for, in today's dollars.** There is
+ * no per-row treatment — inflation is not a per-category decision, it is the
+ * single `spend_growth_pct` rate the worksheet grows every row by on its way to
+ * the retirement year, so the only thing left for a row to say is its own
+ * today's-dollars figure. It opens pre-filled at what the group costs today,
+ * and the user edits it directly: type $0 to say a category goes away, type a
+ * bigger number to say it grows beyond inflation. Two pre-fills are chosen for
+ * the user rather than left at today's figure, and both rest on something
+ * already in the database rather than on a guess about how people live:
+ *
+ * - A group whose categories fund a **debt that will be paid off before the
+ *   retirement year** pre-fills at $0. That is the nicest seam in this build: the
+ *   budget-category link on debt_accounts already exists for the debt advisor's
+ *   reconciliation card, and it means the app can say "your mortgage is gone by
+ *   then" from the user's own figures rather than from an assumption.
+ * - A **Discretionary** group keeps its today's figure, but carries a reason —
+ *   `categories.show_as` is the user's own classification, and discretionary
+ *   spending is precisely the kind that moves at retirement, usually up, on the
+ *   things there is finally time for. Naming it is a nudge to reconsider the
+ *   number, not a pre-filled change.
+ */
+class RetirementSpendEstimator
+{
+    public function __construct(
+        private BudgetSummaryService $budgets,
+        private RetirementProjector $projector,
+        private DebtPayoffCalculator $payoffs,
+    ) {}
+
+    /**
+     * The rows the guided modal opens on.
+     *
+     * Reopens an existing derivation rather than rebuilding it, so a user who
+     * comes back to revise finds their own answers rather than the seeds they
+     * started from. A stored derivation whose rows no longer match the user's
+     * groups is *merged* rather than replaced: groups it knows keep their
+     * planned figure, groups it does not open on a fresh pre-fill, and groups
+     * that have since gone are dropped. Replacing outright would throw away
+     * every decision the moment a category was renamed.
+     *
+     * @return array{
+     *   source: string,
+     *   source_year: int|null,
+     *   rows: list<array{group: string, today: float, planned: float, reason: string|null}>,
+     *   total: float,
+     *   today_total: float,
+     *   other_groups: list<string>,
+     *   spend_growth_pct: float,
+     *   months_to_retirement: int,
+     * }
+     */
+    public function seed(?RetirementPlan $plan = null, ?Carbon $today = null): array
+    {
+        $today ??= Carbon::today();
+
+        ['source' => $source, 'year' => $year, 'groups' => $groups] = $this->groupSpend($today);
+
+        $stored = $plan?->spendDerivation() ?? RetirementSpendDerivation::empty();
+        $answers = [];
+
+        foreach ($stored->rows as $row) {
+            $answers[$row['group']] = $row;
+        }
+
+        $suggestions = $this->suggestions($plan, $today);
+        $rows = [];
+
+        foreach ($groups as $group => $monthly) {
+            $todayFigure = round($monthly, 2);
+            $suggestion = $suggestions[$group] ?? null;
+            $answer = $answers[$group] ?? null;
+
+            // The user's own stored answer wins; failing that, a suggested
+            // override (a cleared debt, pre-filled at $0); failing that,
+            // today's own figure. Today's figure always comes from the data,
+            // never from the stored blob — the money moved on, and reopening
+            // the modal on last year's costs beside this year's decisions is
+            // the one way this could quietly go stale without saying so.
+            $planned = $answer !== null
+                ? (float) $answer['planned']
+                : ($suggestion['override'] ?? $todayFigure);
+
+            $rows[] = [
+                'group' => $group,
+                'today' => $todayFigure,
+                'planned' => round($planned, 2),
+                'reason' => $suggestion['reason'] ?? null,
+            ];
+        }
+
+        $shown = array_column($rows, 'group');
+
+        // Groups the user has but which carried nothing in the winning source,
+        // and so were dropped by groupSpend() rather than shown at zero (the
+        // filter that fix guards against — see groupSpend()'s own comment).
+        // Offered back on request rather than by default, the same restraint.
+        $otherGroups = Category::forUser()
+            ->where('cash_flow', CashFlow::Expense)
+            ->distinct()
+            ->orderBy('group_name')
+            ->pluck('group_name')
+            ->reject(fn (string $g) => in_array($g, $shown, true))
+            ->values()
+            ->all();
+
+        return [
+            'source' => $groups === [] ? RetirementSpendDerivation::SOURCE_MANUAL : $source,
+            'source_year' => $groups === [] ? null : $year,
+            'rows' => $rows,
+            'total' => round(array_sum(array_column($rows, 'planned')), 2),
+            'today_total' => round(array_sum(array_column($rows, 'today')), 2),
+            'other_groups' => $otherGroups,
+            // Pre-fills the modal's own inflation box, and lets it preview
+            // each row's figure grown to the retirement year exactly as
+            // RetirementProjector will — the same rate, read from the same
+            // field, so the preview and the eventual projection cannot
+            // disagree unless the user changes the box and saves it.
+            'spend_growth_pct' => $plan !== null ? (float) $plan->spend_growth_pct : 2.5,
+            'months_to_retirement' => $plan !== null ? $this->projector->monthsToRetirement($plan, $today) : 0,
+        ];
+    }
+
+    /**
+     * Today's monthly spend per group, and where the figure came from.
+     *
+     * **Public because it has a second consumer.** GoalTargetEstimator asks the
+     * same question for an emergency-fund goal — how much does this person
+     * spend in a month — and there must be exactly one answer to it, or the
+     * retirement worksheet and a savings goal will quote different figures for
+     * the same user out of the same data. The three-source ladder, the
+     * carries-money test and the months-that-carry-a-figure denominator are all
+     * things the second caller would otherwise have had to reinvent slightly
+     * differently. GoalTargetEstimatorTest pins that the two agree.
+     *
+     * Per group rather than as one total for the same reason it always was, and
+     * it is what lets the goal narrow its basis to the groups a user calls
+     * essential without a second query.
+     *
+     * @return array{source: string, year: int|null, groups: array<string, float>}
+     */
+    public function groupSpend(Carbon $today): array
+    {
+        $year = $this->latestTrackedYear();
+
+        if ($year !== null) {
+            $groups = $this->trackedByGroup($year);
+
+            // Non-empty is not the test — it has to carry money. A category
+            // with a row of zeroes is a group the user has, not a figure to
+            // plan against, and BudgetSummaryService in particular answers with
+            // every group whether or not it has a budget (its join COALESCEs a
+            // missing amount to zero), so an untouched budget year would
+            // otherwise be reported as the source of an estimate of nothing.
+            if (array_sum($groups) > 0) {
+                return [
+                    'source' => RetirementSpendDerivation::SOURCE_TRACKED,
+                    'year' => $year,
+                    'groups' => $groups,
+                ];
+            }
+        }
+
+        $budgeted = $this->budgets->totalsForYear($today->year)['groups'][CashFlow::Expense->value] ?? [];
+
+        if (array_sum($budgeted) > 0) {
+            return [
+                'source' => RetirementSpendDerivation::SOURCE_BUDGET,
+                'year' => $today->year,
+                'groups' => array_map(fn (float $annual) => round($annual / 12, 2), $budgeted),
+            ];
+        }
+
+        // No figures anywhere. The groups still carry the shape of this
+        // person's spending, which is most of what the modal is asking about,
+        // so they are offered at zero rather than withheld.
+        return [
+            'source' => RetirementSpendDerivation::SOURCE_MANUAL,
+            'year' => null,
+            'groups' => Category::forUser()
+                ->where('cash_flow', CashFlow::Expense)
+                ->distinct()
+                ->orderBy('group_name')
+                ->pluck('group_name')
+                ->mapWithKeys(fn (string $g) => [$g => 0.0])
+                ->all(),
+        ];
+    }
+
+    /**
+     * The most recent year holding any tracked expense at all.
+     */
+    private function latestTrackedYear(): ?int
+    {
+        $year = TrackingEntry::forUser()
+            ->join('categories', 'categories.id', '=', 'tracking_entries.category_id')
+            ->where('categories.cash_flow', CashFlow::Expense)
+            ->max('tracking_entries.year');
+
+        return $year === null ? null : (int) $year;
+    }
+
+    /**
+     * Tracked expense for one year, per group, as a monthly figure.
+     *
+     * Scaled by the number of *distinct months that carry a figure* rather than
+     * divided by twelve, so a year still in progress reads as a rate rather
+     * than as a year that cost a quarter of what it did. Per group, not per
+     * year, because a group tracked for three months and one tracked for all
+     * twelve are two different rates and averaging them over one denominator
+     * would flatten both.
+     *
+     * @return array<string, float>
+     */
+    private function trackedByGroup(int $year): array
+    {
+        return TrackingEntry::forUser()
+            ->join('categories', 'categories.id', '=', 'tracking_entries.category_id')
+            ->where('categories.cash_flow', CashFlow::Expense)
+            ->where('tracking_entries.year', $year)
+            ->groupBy('categories.group_name')
+            ->selectRaw('categories.group_name as group_name, SUM(tracking_entries.amount) as total, COUNT(DISTINCT tracking_entries.month) as months')
+            ->get()
+            ->mapWithKeys(fn ($row) => [
+                $row->group_name => round((float) $row->total / max(1, (int) $row->months), 2),
+            ])
+            ->all();
+    }
+
+    /**
+     * The pre-fill override each group opens on (null means "today's own
+     * figure"), and the reason to show beside it.
+     *
+     * @return array<string, array{override: float|null, reason: string}>
+     */
+    private function suggestions(?RetirementPlan $plan, Carbon $today): array
+    {
+        $suggestions = [];
+
+        foreach ($this->discretionaryGroups() as $group) {
+            $suggestions[$group] = [
+                'override' => null,
+                'reason' => 'You marked this discretionary, so it is the kind of spending most likely to change.',
+            ];
+        }
+
+        // Debt wins over discretionary where both apply: "this is paid off by
+        // then" is a fact about a date, and a fact beats a classification.
+        foreach ($this->groupsFundingClearedDebt($plan, $today) as $group => $name) {
+            $suggestions[$group] = [
+                'override' => 0.0,
+                'reason' => $name.' is scheduled to be paid off before you retire.',
+            ];
+        }
+
+        return $suggestions;
+    }
+
+    /** @return list<string> */
+    private function discretionaryGroups(): array
+    {
+        return Category::forUser()
+            ->where('cash_flow', CashFlow::Expense)
+            ->where('show_as', SpendingStyle::Discretionary)
+            ->distinct()
+            ->pluck('group_name')
+            ->all();
+    }
+
+    /**
+     * Groups whose categories fund a debt that clears before the retirement
+     * year, mapped to the debt that says so.
+     *
+     * The payoff date comes from DebtPayoffCalculator::yearStartBalances(),
+     * which amortizes **one debt on its own minimum payment** and is already
+     * what a linked insurance line item reads. That standalone-ness is the
+     * whole reason it is the right seam here: running the portfolio simulation
+     * instead would tie this suggestion to the debt advisor's current monthly
+     * amount, so changing that setting would silently move a retirement
+     * suggestion two screens away. On its own minimum a debt clears at its
+     * latest plausible date, so a Drop suggested here is one the real plan can
+     * only beat.
+     *
+     * @return array<string, string>
+     */
+    private function groupsFundingClearedDebt(?RetirementPlan $plan, Carbon $today): array
+    {
+        if ($plan === null) {
+            return [];
+        }
+
+        $retirementYear = $this->projector->retirementYear($plan, $today);
+
+        $debts = DebtAccount::forUser()->open()
+            ->whereNotNull('category_id')
+            ->with('category')
+            ->get()
+            ->filter(fn (DebtAccount $debt) => $debt->category?->cash_flow === CashFlow::Expense);
+
+        $groups = [];
+
+        foreach ($debts as $debt) {
+            $cleared = $this->clearedYear($this->payoffs->yearStartBalances($debt, $today), $today);
+
+            // Only a real crossing counts, and it has to land on or before the
+            // retirement year. Reading a *missing* year as cleared would be the
+            // dangerous shortcut: the series stops at the calculator's month
+            // cap as well as at a zero balance, so a debt that never pays off
+            // would suggest dropping the very spending that outlives the
+            // retirement date.
+            if ($cleared === null || $cleared > $retirementYear) {
+                continue;
+            }
+
+            $groups[$debt->category->group_name] = $debt->name;
+        }
+
+        return $groups;
+    }
+
+    /**
+     * The year a standalone amortization pays the debt off, or null when it
+     * never does.
+     *
+     * Reading this series takes care, because it records a January balance for
+     * every year the debt is still alive and then simply *stops*. A payoff
+     * therefore shows up two different ways: as a recorded zero when it happens
+     * to land in December (the one month whose next January still gets
+     * written), and otherwise as the series just ending. Looking only for a
+     * zero misses almost every real payoff; treating "no entry for that year"
+     * as cleared wrongly clears every debt once the calculator's month cap runs
+     * out. So both are handled, and the cap is checked explicitly.
+     *
+     * @param  array<int, float>  $balances
+     */
+    private function clearedYear(array $balances, Carbon $today): ?int
+    {
+        foreach ($balances as $year => $balance) {
+            if ($balance <= 0.005) {
+                return (int) $year;
+            }
+        }
+
+        $last = array_key_last($balances);
+
+        // The series ran the whole way and never got there: the debt outlives
+        // anything this can say about it.
+        return $last === null || $last >= $today->year + intdiv(DebtPayoffCalculator::MAX_MONTHS, 12)
+            ? null
+            : (int) $last;
+    }
+
+    /**
+     * Commit a worksheet: the figure, the inflation rate it grows by, and the
+     * working that produced it, all together.
+     *
+     * One write, because they are one fact. A figure stored without its rows
+     * cannot be revised or aged, and rows stored without the figure would let
+     * the two disagree — which is also why the total is recomputed here from
+     * the rows rather than taken from the request. spend_growth_pct is the
+     * same plan-level rate RetirementProjector grows this figure by between
+     * now and retirement, so saving it here from the worksheet's own inflation
+     * box is a second door onto one field, not a second field.
+     *
+     * @param  list<array{group: string, planned: float}>  $rows
+     */
+    public function commit(
+        RetirementPlan $plan,
+        string $source,
+        ?int $sourceYear,
+        array $rows,
+        float $spendGrowthPct,
+        ?Carbon $today = null,
+    ): void {
+        $today ??= Carbon::today();
+
+        $normalized = array_map(fn (array $row) => [
+            'group' => (string) $row['group'],
+            'planned' => round((float) $row['planned'], 2),
+        ], $rows);
+
+        $derivation = RetirementSpendDerivation::make(
+            source: $source,
+            sourceYear: $sourceYear,
+            rows: $normalized,
+            builtAt: $today->toDateString(),
+        );
+
+        DB::transaction(function () use ($plan, $derivation, $spendGrowthPct) {
+            $plan->forceFill([
+                'retirement_spend_monthly' => $derivation->total(),
+                'spend_derivation' => $derivation->toArray(),
+                'spend_growth_pct' => round($spendGrowthPct, 4),
+            ])->save();
+        });
+    }
+}

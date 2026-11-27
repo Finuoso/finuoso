@@ -1,0 +1,29 @@
+{
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/accounts/{account}/transactions",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        },
+        "body": {
+            "date": "2026-11-19",
+            "payee": "Nothing",
+            "amount": "0",
+            "direction": "outflow"
+        }
+    },
+    "status": 422,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "103"
+    },
+    "body": {
+        "message": "The amount field must be greater than 0.",
+        "errors": {
+            "amount": [
+                "The amount field must be greater than 0."
+            ]
+        },
+        "code": "validation_failed"
+    }
+}

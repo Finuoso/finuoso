@@ -1,0 +1,542 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\CashFlow;
+use App\Enums\TrackingSource;
+use App\Models\Account;
+use App\Models\Category;
+use App\Models\TrackingEntry;
+use App\Models\Transaction;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class BackfillTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $user;
+
+    private int $year;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->user = $this->signIn();
+        $this->year = (int) now()->year - 1;
+    }
+
+    // --- The hub ---
+
+    public function test_the_hub_lists_the_configured_horizon_of_years(): void
+    {
+        config(['finuoso.backfill.horizon' => 3]);
+        $this->category('Groceries');
+
+        $response = $this->get(route('backfill.index'));
+
+        $response->assertOk();
+        foreach (range(1, 3) as $back) {
+            $response->assertSee((string) (now()->year - $back));
+        }
+        $response->assertDontSee((string) (now()->year - 4));
+    }
+
+    public function test_an_untracked_year_says_nothing_recorded_not_no_categories(): void
+    {
+        // byYear() omits a year holding nothing, and the fallback has to carry the
+        // real denominator — "No categories yet" against four categories is both
+        // wrong and much more alarming than the truth.
+        $this->category('Groceries');
+
+        $response = $this->get(route('backfill.index'));
+
+        $response->assertSee('Nothing recorded for '.$this->year);
+        $response->assertDontSee('No categories yet');
+    }
+
+    public function test_the_hub_sends_a_user_with_no_categories_to_the_planner(): void
+    {
+        $response = $this->get(route('backfill.index'));
+
+        $response->assertOk();
+        $response->assertSee('Set up your categories first');
+        $response->assertDontSee('Estimate</a>', false);
+    }
+
+    public function test_the_hub_offers_the_ledger_door_only_where_there_are_transactions(): void
+    {
+        $category = $this->category('Groceries');
+        $account = Account::factory()->for($this->user)->create();
+        Transaction::factory()->for($this->user)->for($account)->for($category)
+            ->create(['date' => $this->year.'-04-11', 'amount' => -120]);
+
+        $response = $this->get(route('backfill.index'));
+
+        $response->assertSee('data-year="'.$this->year.'"', false);
+        $response->assertDontSee('data-year="'.($this->year - 1).'"', false);
+    }
+
+    public function test_the_ledger_door_is_absent_with_accounts_turned_off(): void
+    {
+        $category = $this->category('Groceries');
+        $account = Account::factory()->for($this->user)->create();
+        Transaction::factory()->for($this->user)->for($account)->for($category)
+            ->create(['date' => $this->year.'-04-11', 'amount' => -120]);
+        $this->user->settings()->create(['accounts_enabled' => false]);
+
+        // The button's markup, not its class — the class also appears in the
+        // page's own script, which renders either way.
+        $this->get(route('backfill.index'))->assertDontSee('data-year="'.$this->year.'"', false);
+    }
+
+    public function test_the_hub_omits_a_year_thats_already_sufficiently_tracked(): void
+    {
+        $food = $this->category('Groceries');
+        $this->category('Rent');
+        // One of two categories (50%) is fully entered for $this->year — right
+        // at the sufficient_ratio threshold, which is inclusive.
+        foreach (range(1, 12) as $month) {
+            $this->entry($food, $this->year, $month, 100);
+        }
+
+        $response = $this->get(route('backfill.index'));
+
+        $response->assertDontSee(route('backfill.estimate', $this->year), false);
+        // The rest of the horizon, still untracked, stays offered.
+        $response->assertSee(route('backfill.estimate', $this->year - 1), false);
+    }
+
+    public function test_the_hub_keeps_a_year_below_the_sufficient_ratio(): void
+    {
+        $food = $this->category('Groceries');
+        $this->category('Rent');
+        $this->category('Utilities');
+        // 1 of 3 categories (33%) fully entered — below the 50% threshold.
+        foreach (range(1, 12) as $month) {
+            $this->entry($food, $this->year, $month, 100);
+        }
+
+        $this->get(route('backfill.index'))
+            ->assertSee(route('backfill.estimate', $this->year), false);
+    }
+
+    // --- The estimate grid ---
+
+    public function test_the_grid_seeds_a_row_from_a_tracked_year(): void
+    {
+        $category = $this->category('Groceries');
+        $this->entry($category, $this->year + 1, 1, 500);
+
+        $response = $this->get(route('backfill.estimate', $this->year));
+
+        $response->assertOk();
+        $response->assertSee('value="500"', false);
+        $response->assertSee('came to');
+    }
+
+    public function test_a_fully_entered_row_defaults_to_skip_and_is_tagged(): void
+    {
+        $category = $this->category('Groceries');
+        foreach (range(1, 12) as $month) {
+            $this->entry($category, $this->year, $month, 100);
+        }
+
+        $response = $this->get(route('backfill.estimate', $this->year));
+
+        $response->assertOk();
+        $response->assertSee('Already recorded');
+        $response->assertSee('Fully entered');
+        $response->assertDontSee('Partially entered');
+        // The mode select defaults to skip rather than re-estimating real data.
+        $response->assertSee('<option value="skip" selected>Skip</option>', false);
+        // The amount is now in the text above, not pre-filled into the box.
+        $this->assertMatchesRegularExpression(
+            '/name="rows\['.$category->id.'\]\[amount\]"\s+aria-label="Groceries amount"\s+value="">/',
+            $response->getContent(),
+        );
+    }
+
+    public function test_a_partially_entered_row_is_tagged_and_still_defaults_to_annual(): void
+    {
+        $category = $this->category('Groceries');
+        $this->entry($category, $this->year, 3, 300);
+
+        $response = $this->get(route('backfill.estimate', $this->year));
+
+        $response->assertOk();
+        $response->assertSee('Partially entered');
+        $response->assertDontSee('Fully entered');
+    }
+
+    public function test_the_grid_404s_with_no_categories(): void
+    {
+        $this->get(route('backfill.estimate', $this->year))->assertNotFound();
+    }
+
+    public function test_going_back_from_the_review_returns_what_was_typed(): void
+    {
+        $category = $this->category('Groceries');
+
+        $response = $this->post(route('backfill.edit', $this->year), [
+            'rows' => [$category->id => ['mode' => 'monthly', 'amount' => '77']],
+        ]);
+
+        // The posted figure wins over the seed — Back must not re-derive the grid
+        // and quietly discard the edits.
+        $response->assertOk();
+        $response->assertSee('value="77"', false);
+    }
+
+    // --- The review ---
+
+    public function test_the_review_writes_nothing(): void
+    {
+        $category = $this->category('Groceries');
+
+        $this->post(route('backfill.review', $this->year), [
+            'rows' => [$category->id => ['mode' => 'annual', 'amount' => '1200']],
+        ])->assertOk();
+
+        $this->assertDatabaseCount('tracking_entries', 0);
+    }
+
+    public function test_the_review_flags_a_figure_far_from_the_other_years(): void
+    {
+        $category = $this->category('Dining Out');
+        // Every other year runs $1,200; the user types $200.
+        $this->entry($category, $this->year + 1, 1, 1200);
+
+        $response = $this->post(route('backfill.review', $this->year), [
+            'rows' => [$category->id => ['mode' => 'annual', 'amount' => '200']],
+        ]);
+
+        $response->assertOk();
+        $response->assertSee('Lower than usual');
+        // Advisory only: the save is still there to press.
+        $response->assertSee('Save '.$this->year);
+    }
+
+    public function test_the_review_names_the_coverage_shortfall(): void
+    {
+        $this->category('Groceries');
+        $rent = $this->category('Rent');
+
+        $response = $this->post(route('backfill.review', $this->year), [
+            'rows' => [$rent->id => ['mode' => 'annual', 'amount' => '1200']],
+        ]);
+
+        $response->assertSee('1 of 2');
+        $response->assertSee('lower than the year really was');
+    }
+
+    public function test_the_review_prompts_before_overwriting_existing_figures(): void
+    {
+        $category = $this->category('Groceries');
+        $this->entry($category, $this->year, 3, 999);
+
+        $response = $this->post(route('backfill.review', $this->year), [
+            'rows' => [$category->id => ['mode' => 'monthly', 'amount' => '100']],
+        ]);
+
+        $response->assertOk();
+        $response->assertSee('name="overwrite_existing"', false);
+        $response->assertSee('1 category');
+    }
+
+    public function test_the_review_has_no_overwrite_prompt_with_nothing_to_conflict(): void
+    {
+        $category = $this->category('Groceries');
+
+        $response = $this->post(route('backfill.review', $this->year), [
+            'rows' => [$category->id => ['mode' => 'annual', 'amount' => '1200']],
+        ]);
+
+        $response->assertOk();
+        $response->assertDontSee('name="overwrite_existing"', false);
+    }
+
+    public function test_the_review_accepts_a_credit_year(): void
+    {
+        $category = $this->category('Groceries');
+
+        // A seed is read off stored tracking, so a year holding a credit has to
+        // be able to round-trip through the wizard rather than jamming on a floor.
+        $this->post(route('backfill.review', $this->year), [
+            'rows' => [$category->id => ['mode' => 'annual', 'amount' => '-600']],
+        ])->assertOk()->assertSessionHasNoErrors();
+    }
+
+    public function test_the_review_rejects_an_amount_below_the_floor(): void
+    {
+        $category = $this->category('Groceries');
+
+        $this->post(route('backfill.review', $this->year), [
+            'rows' => [$category->id => ['mode' => 'annual', 'amount' => '-1000000000']],
+        ])->assertSessionHasErrors('rows.'.$category->id.'.amount');
+    }
+
+    // --- The commit ---
+
+    public function test_committing_writes_twelve_months_marked_as_estimated(): void
+    {
+        $category = $this->category('Groceries');
+
+        $this->post(route('backfill.commit', $this->year), [
+            'rows' => [$category->id => ['mode' => 'annual', 'amount' => '1200']],
+        ])->assertRedirect(route('tracking.index', ['year' => $this->year]));
+
+        $entries = TrackingEntry::where('category_id', $category->id)->where('year', $this->year)->get();
+
+        $this->assertCount(12, $entries);
+        $this->assertSame(1200.0, round($entries->sum(fn ($e) => (float) $e->amount), 2));
+        $this->assertTrue($entries->every(fn ($e) => $e->source === TrackingSource::Estimate));
+    }
+
+    public function test_a_skipped_row_leaves_a_stored_figure_alone(): void
+    {
+        $category = $this->category('Groceries');
+        $this->entry($category, $this->year, 3, 999);
+
+        $this->post(route('backfill.commit', $this->year), [
+            'rows' => [$category->id => ['mode' => 'skip', 'amount' => '1200']],
+        ]);
+
+        // The merge, matching the tracking CSV rule: running the wizard can never
+        // wipe a year.
+        $this->assertDatabaseCount('tracking_entries', 1);
+        $this->assertSame('999.00', TrackingEntry::first()->amount);
+    }
+
+    public function test_committing_without_confirming_leaves_an_existing_figure_alone(): void
+    {
+        $category = $this->category('Groceries');
+        $this->entry($category, $this->year, 3, 999);
+
+        $this->post(route('backfill.commit', $this->year), [
+            'rows' => [$category->id => ['mode' => 'monthly', 'amount' => '100']],
+        ]);
+
+        // March already had a figure and stays untouched by default.
+        $march = TrackingEntry::where('category_id', $category->id)
+            ->where('year', $this->year)->where('month', 3)->first();
+        $this->assertSame('999.00', $march->amount);
+        $this->assertSame(TrackingSource::Manual, $march->source);
+
+        // The other, previously blank months are still filled in from the
+        // estimate — only cells that already held something are protected.
+        $april = TrackingEntry::where('category_id', $category->id)
+            ->where('year', $this->year)->where('month', 4)->first();
+        $this->assertSame('100.00', $april->amount);
+        $this->assertSame(TrackingSource::Estimate, $april->source);
+    }
+
+    public function test_confirming_overwrite_replaces_an_existing_figure(): void
+    {
+        $category = $this->category('Groceries');
+        $this->entry($category, $this->year, 3, 999);
+
+        $this->post(route('backfill.commit', $this->year), [
+            'rows' => [$category->id => ['mode' => 'monthly', 'amount' => '100']],
+            'overwrite_existing' => '1',
+        ]);
+
+        $march = TrackingEntry::where('category_id', $category->id)
+            ->where('year', $this->year)->where('month', 3)->first();
+
+        $this->assertSame('100.00', $march->amount);
+        $this->assertSame(TrackingSource::Estimate, $march->source);
+    }
+
+    public function test_a_category_belonging_to_someone_else_is_ignored(): void
+    {
+        $theirs = Category::factory()->for(User::factory())->create();
+
+        $this->post(route('backfill.commit', $this->year), [
+            'rows' => [$theirs->id => ['mode' => 'annual', 'amount' => '1200']],
+        ]);
+
+        $this->assertDatabaseCount('tracking_entries', 0);
+    }
+
+    public function test_a_backfilled_year_joins_the_year_picker(): void
+    {
+        $category = $this->category('Groceries');
+
+        $this->post(route('backfill.commit', $this->year), [
+            'rows' => [$category->id => ['mode' => 'annual', 'amount' => '1200']],
+        ]);
+
+        // The year holds tracking and no budget. Left budget-derived, the picker
+        // would never offer it and the backfill would be unreachable.
+        $this->get(route('tracking.index'))->assertSee('>'.$this->year.'</a>', false);
+    }
+
+    public function test_a_backfilled_year_is_not_told_to_go_and_make_a_budget(): void
+    {
+        $category = $this->category('Groceries');
+        $this->post(route('backfill.commit', $this->year), [
+            'rows' => [$category->id => ['mode' => 'annual', 'amount' => '1200']],
+        ]);
+
+        $response = $this->get(route('tracking.index', $this->year));
+
+        // A tracked year with no budget is an ordinary state now, so the "create a
+        // budget first" warning must not greet someone who has just filled one in.
+        $response->assertDontSee('Please create a budget for this year');
+        $response->assertSee('nothing here to compare against');
+    }
+
+    public function test_an_empty_year_with_no_budget_still_says_so_plainly(): void
+    {
+        $this->category('Groceries');
+
+        $this->get(route('tracking.index', $this->year))
+            ->assertSee('Please create a budget for this year');
+    }
+
+    public function test_typing_over_an_estimated_cell_promotes_it_to_manual(): void
+    {
+        $category = $this->category('Groceries');
+        $this->post(route('backfill.commit', $this->year), [
+            'rows' => [$category->id => ['mode' => 'annual', 'amount' => '1200']],
+        ]);
+
+        $this->putJson(route('tracking.cell', [$this->year, $category->id, 3]), ['amount' => 250])
+            ->assertOk();
+
+        $march = TrackingEntry::where('category_id', $category->id)
+            ->where('year', $this->year)->where('month', 3)->first();
+
+        $this->assertSame(TrackingSource::Manual, $march->source);
+    }
+
+    // --- Adopting the ledger ---
+
+    public function test_adopting_fills_only_empty_cells(): void
+    {
+        $category = $this->category('Groceries');
+        $account = Account::factory()->for($this->user)->create();
+        Transaction::factory()->for($this->user)->for($account)->for($category)
+            ->create(['date' => $this->year.'-04-11', 'amount' => -120]);
+        Transaction::factory()->for($this->user)->for($account)->for($category)
+            ->create(['date' => $this->year.'-05-11', 'amount' => -80]);
+        $this->entry($category, $this->year, 4, 999);
+
+        $this->post(route('backfill.adopt', $this->year))
+            ->assertRedirect(route('tracking.index', ['year' => $this->year]));
+
+        $byMonth = TrackingEntry::where('year', $this->year)->get()->keyBy('month');
+
+        // April was already answered and stays; May is filled from the ledger.
+        $this->assertSame('999.00', $byMonth[4]->amount);
+        $this->assertSame(TrackingSource::Manual, $byMonth[4]->source);
+        $this->assertSame('80.00', $byMonth[5]->amount);
+        $this->assertSame(TrackingSource::Ledger, $byMonth[5]->source);
+    }
+
+    public function test_the_impact_endpoint_separates_fillable_from_occupied(): void
+    {
+        $category = $this->category('Groceries');
+        $account = Account::factory()->for($this->user)->create();
+        Transaction::factory()->for($this->user)->for($account)->for($category)
+            ->create(['date' => $this->year.'-04-11', 'amount' => -120]);
+        Transaction::factory()->for($this->user)->for($account)->for($category)
+            ->create(['date' => $this->year.'-05-11', 'amount' => -80]);
+        $this->entry($category, $this->year, 4, 999);
+
+        $this->getJson(route('backfill.ledger.impact', $this->year))
+            ->assertOk()
+            ->assertJson(['year' => $this->year, 'cells' => 1, 'categories' => 1, 'occupied' => 1]);
+    }
+
+    /**
+     * The month-scoped half, which is how the tracking worksheet's month actions
+     * reach this endpoint. The scoping is applied before the only-empty-cells
+     * filter and on the same line in both methods, so the preview and the write
+     * cannot disagree about what a selection covers.
+     */
+    public function test_adopting_can_be_scoped_to_a_selection_of_months(): void
+    {
+        $category = $this->category('Groceries');
+        $account = Account::factory()->for($this->user)->create();
+        foreach ([3, 4, 5] as $month) {
+            Transaction::factory()->for($this->user)->for($account)->for($category)
+                ->create(['date' => $this->year.'-0'.$month.'-11', 'amount' => -100 * $month]);
+        }
+
+        $this->post(route('backfill.adopt', $this->year), ['months' => [4, 5]])
+            ->assertRedirect(route('tracking.index', ['year' => $this->year]));
+
+        $months = TrackingEntry::where('year', $this->year)->pluck('amount', 'month');
+
+        $this->assertSame([4, 5], $months->keys()->sort()->values()->all());
+        $this->assertSame('400.00', $months[4]);
+        $this->assertSame('500.00', $months[5]);
+    }
+
+    public function test_the_impact_endpoint_can_be_scoped_to_a_selection_of_months(): void
+    {
+        $category = $this->category('Groceries');
+        $account = Account::factory()->for($this->user)->create();
+        foreach ([3, 4, 5] as $month) {
+            Transaction::factory()->for($this->user)->for($account)->for($category)
+                ->create(['date' => $this->year.'-0'.$month.'-11', 'amount' => -100 * $month]);
+        }
+        $this->entry($category, $this->year, 4, 999);
+
+        // March is outside the selection and so is neither fillable nor
+        // "occupied" — a scoped count that leaked it would let the confirm quote
+        // eleven months nobody asked about.
+        $this->getJson(route('backfill.ledger.impact', $this->year).'?months[]=4&months[]=5')
+            ->assertOk()
+            ->assertJson(['year' => $this->year, 'months' => [4, 5], 'cells' => 1, 'occupied' => 1]);
+    }
+
+    public function test_the_scoped_flash_names_the_months_rather_than_the_year(): void
+    {
+        $category = $this->category('Groceries');
+        $account = Account::factory()->for($this->user)->create();
+        Transaction::factory()->for($this->user)->for($account)->for($category)
+            ->create(['date' => $this->year.'-04-11', 'amount' => -120]);
+
+        $this->post(route('backfill.adopt', $this->year), ['months' => [4]])
+            ->assertSessionHas('status', "Filled in 1 cell for April {$this->year} from your ledger.");
+    }
+
+    public function test_a_month_outside_the_calendar_is_rejected(): void
+    {
+        $this->post(route('backfill.adopt', $this->year), ['months' => [13]])
+            ->assertSessionHasErrors('months.0');
+    }
+
+    public function test_adopting_404s_with_accounts_turned_off(): void
+    {
+        $this->user->settings()->create(['accounts_enabled' => false]);
+
+        $this->post(route('backfill.adopt', $this->year))->assertNotFound();
+        $this->getJson(route('backfill.ledger.impact', $this->year))->assertNotFound();
+    }
+
+    // --- Helpers ---
+
+    private function category(string $name): Category
+    {
+        return Category::factory()->for($this->user)->create([
+            'name' => $name,
+            'cash_flow' => CashFlow::Expense,
+            'group_name' => 'Everyday',
+        ]);
+    }
+
+    private function entry(Category $category, int $year, int $month, float $amount): TrackingEntry
+    {
+        return TrackingEntry::factory()->for($this->user)->for($category)->create([
+            'year' => $year,
+            'month' => $month,
+            'amount' => $amount,
+            'source' => TrackingSource::Manual,
+        ]);
+    }
+}

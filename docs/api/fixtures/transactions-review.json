@@ -1,0 +1,59 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/accounts/{account}/transactions?review=1",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "note": "data trimmed to the first 3 rows; a page holds up to 50",
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "114"
+    },
+    "body": {
+        "data": [
+            {
+                "id": 5,
+                "account_id": 1,
+                "date": "2026-11-18",
+                "payee": "CITY TRANSIT",
+                "memo": null,
+                "amount": "-2.75",
+                "status": "pending",
+                "source": "sync",
+                "category_id": null,
+                "split": false,
+                "transfer": false,
+                "editable_category": true
+            },
+            {
+                "id": 4,
+                "account_id": 1,
+                "date": "2026-11-17",
+                "payee": "MARKET ST GROCERY 0042",
+                "memo": null,
+                "amount": "-61.07",
+                "status": "cleared",
+                "source": "sync",
+                "category_id": null,
+                "split": false,
+                "transfer": false,
+                "editable_category": true
+            }
+        ],
+        "links": {
+            "first": null,
+            "last": null,
+            "prev": null,
+            "next": null
+        },
+        "meta": {
+            "path": "http://localhost/api/v1/accounts/1/transactions",
+            "per_page": 50,
+            "next_cursor": null,
+            "prev_cursor": null
+        }
+    }
+}

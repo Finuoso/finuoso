@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\BankSync\ConnectionsPanel;
+use App\Enums\AccountType;
+use App\Models\Account;
+use App\Support\CspAllowances;
+use App\Support\CurrentUser;
+use App\Support\NumericInput;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class AccountController extends Controller
+{
+    public function index(ConnectionsPanel $bankSync, CspAllowances $csp): View
+    {
+        $accounts = Account::forUser()
+            ->withSum('transactions', 'amount')
+            ->withCount('transactions')
+            ->orderByDesc('active')->orderBy('type')->orderBy('name')
+            ->get();
+
+        $panel = $bankSync->for(CurrentUser::get());
+        // A provider widget drawn on the card brings its own script and frame;
+        // this page's policy alone admits them (the CSP rule's one extension).
+        $csp->allow($panel['csp']);
+
+        return view('accounts.index', ['accounts' => $accounts, 'bankSync' => $panel]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        Account::query()->create($this->validated($request));
+
+        return redirect()->route('accounts.index')->with('status', 'Account created.');
+    }
+
+    public function update(Request $request, Account $account): RedirectResponse
+    {
+        $this->authorizeAccount($account);
+        $account->update($this->validated($request, $account));
+
+        return redirect()->route('accounts.index')->with('status', 'Account updated.');
+    }
+
+    public function close(Account $account): RedirectResponse
+    {
+        $this->authorizeAccount($account);
+        $account->update(['active' => false]);
+
+        return redirect()->route('accounts.index')->with('status', 'Account marked closed.');
+    }
+
+    public function destroy(Account $account): RedirectResponse
+    {
+        $this->authorizeAccount($account);
+        DB::transaction(fn () => $account->delete());
+
+        return redirect()->route('accounts.index')->with('status', 'Account deleted.');
+    }
+
+    private function validated(Request $request, ?Account $account = null): array
+    {
+        $request->merge(NumericInput::sanitizeFields($request->all(), ['starting_balance']));
+
+        return $request->validate([
+            'name' => [
+                'required', 'string', 'max:60',
+                Rule::unique('accounts')
+                    ->where('user_id', CurrentUser::id())
+                    ->ignore($account?->id),
+            ],
+            'type' => ['required', Rule::enum(AccountType::class)],
+            'institution' => ['nullable', 'string', 'max:60'],
+            'starting_balance' => ['required', 'numeric', 'min:-999999999', 'max:999999999'],
+            'started_on' => ['required', 'date'],
+            'active' => ['boolean'],
+            'show_in_menu' => ['boolean'],
+        ]) + [
+            // An unchecked box posts nothing, so validate() never sees the key —
+            // the union supplies the false these two would otherwise keep.
+            'active' => $request->boolean('active'),
+            'show_in_menu' => $request->boolean('show_in_menu'),
+        ];
+    }
+
+    private function authorizeAccount(Account $account): void
+    {
+        abort_unless($account->user_id === CurrentUser::id(), 404);
+    }
+}

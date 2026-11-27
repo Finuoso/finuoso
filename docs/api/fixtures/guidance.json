@@ -1,0 +1,66 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/guidance",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "111"
+    },
+    "body": {
+        "data": {
+            "enabled": true,
+            "nudges": [
+                {
+                    "key": "plan-next-year",
+                    "title": "Plan your 2027 budget",
+                    "body": "The year is nearly out and 2027 has no budget yet. Copying this year's across is a minute's work, and it means January starts with something to track against.",
+                    "severity": "info",
+                    "cta_label": "Start the 2027 budget",
+                    "cta_url": "http://localhost/budget/2027",
+                    "dismissible": true
+                },
+                {
+                    "key": "retirement-no-plan",
+                    "title": "Your retirement accounts have nothing to aim at",
+                    "body": "You have recorded retirement savings, but not when you mean to stop working or how long the money has to last. Those two dates are what turn a balance into a projection — without them the planner cannot say whether you are on course.",
+                    "severity": "info",
+                    "cta_label": "Set up your situation",
+                    "cta_url": "http://localhost/retirement",
+                    "dismissible": true
+                },
+                {
+                    "key": "backfill-history",
+                    "title": "Add a past year and the report starts comparing",
+                    "body": "Biggest Movers, the savings-rate trend and the year-by-year totals all need a year to measure against, so they are empty until 2025 has something in it. A rough estimate counts — you can refine it later, and typing over an estimated figure replaces it.",
+                    "severity": "info",
+                    "cta_label": "Add past years",
+                    "cta_url": "http://localhost/backfill",
+                    "dismissible": true
+                },
+                {
+                    "key": "over-budget",
+                    "title": "Dining Out is running over budget",
+                    "body": "At least one month of 2026 came in well past what you budgeted for Dining Out. The budget report shows which, and by how much.",
+                    "severity": "warning",
+                    "cta_label": "Open the budget report",
+                    "cta_url": "http://localhost/reports/budget/2026/focus",
+                    "dismissible": true
+                },
+                {
+                    "key": "high-apr-vs-savings",
+                    "title": "Visa costs $425.32 a year at 22.99%",
+                    "body": "You have $8,000.00 across your savings goals and $1,850.00 on Visa at 22.99%. Almost no savings account pays more than that costs, so clearing some of it is usually the better return — but every dollar you have saved is still funding a goal, so there is no spare part to take it from, and clearing the balance would set one of them back.",
+                    "severity": "info",
+                    "cta_label": "Model paying it down",
+                    "cta_url": "http://localhost/debt-advisor/plans",
+                    "dismissible": true
+                }
+            ]
+        }
+    }
+}

@@ -1,0 +1,697 @@
+openapi: 3.1.0
+info:
+  title: Finuoso client API
+  version: "1"
+  summary: The /api/v1 contract for apps that sign in to a Finuoso instance.
+  description: |
+    Read README.md beside this file first: it covers signing in (OAuth 2 authorization code +
+    PKCE), the client's half of the compatibility rule, money, pagination, idempotency and the
+    app-version gate. `fixtures/` holds real responses for every operation below.
+
+    v1 changes are additive only: fields, enum values, error codes and operations may be added,
+    never removed, renamed or retyped. Clients must ignore unknown fields and map unknown enum
+    values to a fallback.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+servers:
+  - url: "{origin}/api/v1"
+    variables:
+      origin:
+        default: https://finuoso.example
+        description: The instance's own origin.
+
+security:
+  - oauth: []
+
+tags:
+  - name: Account
+    description: Who is signed in, and the dashboard glance.
+  - name: Ledger
+    description: Accounts, categories and transactions — quick capture and the review queue.
+  - name: Guidance
+    description: Suggested next steps and the user's answers to them.
+
+paths:
+  /me:
+    get:
+      tags: [Account]
+      operationId: getMe
+      summary: Who the token belongs to, their wording, the token's scopes and the contract version.
+      description: Needs no scope.
+      security:
+        - oauth: []
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+      responses:
+        "200":
+          description: The signed-in user. Fixture `me.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Me" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /glance:
+    get:
+      tags: [Account]
+      operationId: getGlance
+      summary: Net worth, the budget year so far and the open savings goals.
+      security:
+        - oauth: [read:dashboard]
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+      responses:
+        "200":
+          description: Fixture `glance.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Glance" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /accounts:
+    get:
+      tags: [Ledger]
+      operationId: listAccounts
+      summary: The user's active ledger accounts, by name. Not paginated.
+      description: 404 while the user has the ledger turned off (`Me.accounts_enabled` false).
+      security:
+        - oauth: [read:ledger]
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+      responses:
+        "200":
+          description: Fixture `accounts.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Account" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /categories:
+    get:
+      tags: [Ledger]
+      operationId: listCategories
+      summary: The user's categories, in the user's own order.
+      security:
+        - oauth: [read:ledger]
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+      responses:
+        "200":
+          description: Fixture `categories.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Category" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /accounts/{account}/transactions:
+    parameters:
+      - $ref: "#/components/parameters/AccountId"
+      - $ref: "#/components/parameters/AppVersion"
+    get:
+      tags: [Ledger]
+      operationId: listTransactions
+      summary: One account's transactions, newest first, 50 a page.
+      description: |
+        `review=1` is the review queue: bank-synced rows nobody has categorized yet (no category,
+        not split, not a transfer leg). Every filter is carried by the cursor links.
+      security:
+        - oauth: [read:ledger]
+      parameters:
+        - { name: cursor, in: query, schema: { type: string }, description: "`meta.next_cursor` or `meta.prev_cursor` from a previous page." }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: category, in: query, schema: { type: integer }, description: "A category id." }
+        - { name: search, in: query, schema: { type: string, maxLength: 120 }, description: "Matches payee and memo." }
+        - { name: status, in: query, schema: { type: string, enum: [all, cleared, uncleared] } }
+        - { name: review, in: query, schema: { type: boolean }, description: "Send `1` for the review queue." }
+      responses:
+        "200":
+          description: Fixtures `transactions.json`, `transactions-review.json`, `transactions-page.json`, `transactions-next-page.json`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransactionPage" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+    post:
+      tags: [Ledger]
+      operationId: createTransaction
+      summary: Add a plain transaction (no split, no transfer).
+      description: |
+        Send an `Idempotency-Key` to make a retry safe: the same key and body answer 200 with
+        `Idempotent-Replayed: true` and the row already made, for a day.
+      security:
+        - oauth: [write:transactions]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 255, pattern: "^[\\x21-\\x7E]+$" }
+          description: One value per user action, reused on retry. A UUID is ideal.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewTransaction" }
+      responses:
+        "201":
+          description: Created. Fixture `transaction-create.json`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransactionEnvelope" }
+        "200":
+          description: A replay of an earlier request with the same `Idempotency-Key`. Fixture `transaction-create-replayed.json`.
+          headers:
+            Idempotent-Replayed:
+              schema: { type: string, const: "true" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransactionEnvelope" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /transactions/{transaction}/category:
+    parameters:
+      - $ref: "#/components/parameters/TransactionId"
+      - $ref: "#/components/parameters/AppVersion"
+    put:
+      tags: [Ledger]
+      operationId: setTransactionCategory
+      summary: Set or clear a row's category.
+      description: |
+        Refused with 422 `category_not_editable` for a split row or a transfer's incoming side —
+        `Transaction.editable_category` says so in advance.
+      security:
+        - oauth: [write:transactions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category_id]
+              properties:
+                category_id: { type: [integer, "null"], description: "One of the user's categories, or null to clear." }
+      responses:
+        "200":
+          description: The whole row afterwards. Fixture `transaction-category.json`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransactionEnvelope" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /transactions/{transaction}/memo:
+    parameters:
+      - $ref: "#/components/parameters/TransactionId"
+      - $ref: "#/components/parameters/AppVersion"
+    put:
+      tags: [Ledger]
+      operationId: setTransactionMemo
+      summary: Set or clear a row's memo.
+      security:
+        - oauth: [write:transactions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [memo]
+              properties:
+                memo: { type: [string, "null"], maxLength: 255 }
+      responses:
+        "200":
+          description: The whole row afterwards. Fixture `transaction-memo.json`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransactionEnvelope" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /transactions/{transaction}/status:
+    parameters:
+      - $ref: "#/components/parameters/TransactionId"
+      - $ref: "#/components/parameters/AppVersion"
+    put:
+      tags: [Ledger]
+      operationId: setTransactionCleared
+      summary: Mark a row cleared or uncleared.
+      description: A `pending` row marked either way leaves pending.
+      security:
+        - oauth: [write:transactions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cleared]
+              properties:
+                cleared: { type: boolean }
+      responses:
+        "200":
+          description: The whole row afterwards. Fixture `transaction-status.json`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransactionEnvelope" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /guidance:
+    get:
+      tags: [Guidance]
+      operationId: listGuidance
+      summary: The user's current suggested next steps.
+      security:
+        - oauth: [read:guidance]
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+      responses:
+        "200":
+          description: Fixture `guidance.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Guidance" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /guidance/{key}:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[a-z0-9-]+$" }
+        description: A `Nudge.key`.
+      - $ref: "#/components/parameters/AppVersion"
+    put:
+      tags: [Guidance]
+      operationId: answerGuidance
+      summary: Answer a suggestion.
+      description: |
+        `snooze` hides it for a while, `dismiss` until it next has reason to speak (403
+        `not_dismissible` where `Nudge.dismissible` is false), `done` records it as acted on, and
+        `restore` takes back an earlier answer.
+      security:
+        - oauth: [write:guidance]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [dismiss, snooze, done, restore] }
+      responses:
+        "200":
+          description: Fixture `guidance-answer.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/GuidanceAnswer" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+components:
+  securitySchemes:
+    oauth:
+      type: oauth2
+      description: Authorization code with PKCE (S256), no client secret. See README.md.
+      flows:
+        authorizationCode:
+          authorizationUrl: /oauth/authorize
+          tokenUrl: /oauth/token
+          refreshUrl: /oauth/token
+          scopes:
+            read:dashboard: See the figures on your dashboard
+            read:ledger: See your accounts, their transactions and your categories
+            write:transactions: Add transactions, and change their category, memo or cleared status
+            read:guidance: See your suggested next steps
+            write:guidance: Dismiss or snooze a suggestion
+
+  parameters:
+    AppVersion:
+      name: X-Finuoso-App-Version
+      in: header
+      required: false
+      schema: { type: string, pattern: "^\\d+(\\.\\d+){0,3}$" }
+      description: The calling app build. Below the server's minimum, every call answers 426.
+    AccountId:
+      name: account
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/Id" }
+    TransactionId:
+      name: transaction
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/Id" }
+
+  responses:
+    Unauthenticated:
+      description: "`unauthenticated` — refresh once, then sign in. Fixture `error-unauthenticated.json`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: "`missing_scope` (fixture `error-missing-scope.json`), `forbidden` or `not_dismissible` (fixture `error-not-dismissible.json`)."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: "`not_found` — no such record for this user. Fixture `error-not-found.json`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: "`request_in_progress` — the same idempotent request is still running."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unprocessable:
+      description: |
+        `validation_failed` with `errors` (fixture `error-validation.json`), or `category_not_editable`
+        (`error-category-not-editable.json`), `idempotency_mismatch` (`error-idempotency-mismatch.json`),
+        `invalid_idempotency_key`, `unprocessable`.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    UpgradeRequired:
+      description: "`upgrade_required` — this app build is below the server's minimum. Fixture `error-upgrade-required.json`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    RateLimited:
+      description: "`rate_limited` — 120 requests a minute per access token by default. Fixture `error-rate-limited.json`."
+      headers:
+        Retry-After: { schema: { type: integer }, description: "Seconds to wait." }
+        X-RateLimit-Limit: { schema: { type: integer } }
+        X-RateLimit-Remaining: { schema: { type: integer } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Id:
+      type: integer
+      description: Opaque. Store and compare; never order by or compute with it.
+    Money:
+      type: string
+      pattern: "^-?\\d+\\.\\d{2}$"
+      description: Two decimals, signed (inflow positive, outflow negative), in `Me.currency`. Never a binary float.
+      examples: ["-25.00", "75.00"]
+    Date:
+      type: string
+      format: date
+
+    Error:
+      type: object
+      required: [message, code]
+      properties:
+        message: { type: string, description: "For a person. Not stable — never branch on it." }
+        code:
+          type: string
+          description: Stable. New codes may be added; treat an unknown one by its HTTP status.
+          examples: [unauthenticated, missing_scope, forbidden, not_dismissible, not_found, method_not_allowed, request_in_progress, validation_failed, category_not_editable, idempotency_mismatch, invalid_idempotency_key, unprocessable, upgrade_required, rate_limited, server_error]
+        errors:
+          type: object
+          description: On `validation_failed` only. Field name to messages.
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+    CashFlowWords:
+      type: object
+      required: [heading, noun, total]
+      properties:
+        heading: { type: string, examples: ["Cash Out"] }
+        noun: { type: string, examples: ["Cash Out"] }
+        total: { type: string, examples: ["Total Outflow"] }
+
+    Me:
+      type: object
+      required: [name, email, accounts_enabled, cash_flow, scopes, currency, api]
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+        accounts_enabled:
+          type: boolean
+          description: False when the user has the ledger turned off; every /accounts route then answers 404.
+        cash_flow:
+          type: object
+          description: The user's chosen wording for each cash-flow section. Show these, never hardcoded words.
+          required: [income, expense, transfer]
+          properties:
+            income: { $ref: "#/components/schemas/CashFlowWords" }
+            expense: { $ref: "#/components/schemas/CashFlowWords" }
+            transfer: { $ref: "#/components/schemas/CashFlowWords" }
+        scopes:
+          type: array
+          items: { type: string }
+        currency: { type: string, description: "ISO 4217 code every Money value is in.", examples: [USD] }
+        api:
+          type: object
+          required: [version, min_app_version]
+          properties:
+            version: { type: string, const: "1" }
+            min_app_version: { type: [string, "null"], description: "The oldest app build served, or null for any." }
+
+    Glance:
+      type: object
+      required: [net_worth, budget, savings_goals]
+      properties:
+        net_worth:
+          description: Null when there is nothing to total yet.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [total, accounts, retirement, debts]
+              properties:
+                total: { $ref: "#/components/schemas/Money" }
+                accounts:
+                  description: Null while the ledger is turned off.
+                  oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Money" }]
+                retirement: { $ref: "#/components/schemas/Money" }
+                debts: { $ref: "#/components/schemas/Money" }
+        budget:
+          description: The current year so far; null when the current year has nothing to compare yet.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [year, months_elapsed, expense_actual, expense_expected, income_actual, income_expected, top_over_budget]
+              properties:
+                year: { type: integer }
+                months_elapsed: { type: integer }
+                expense_actual: { $ref: "#/components/schemas/Money" }
+                expense_expected: { $ref: "#/components/schemas/Money" }
+                income_actual: { $ref: "#/components/schemas/Money" }
+                income_expected: { $ref: "#/components/schemas/Money" }
+                top_over_budget:
+                  type: array
+                  items:
+                    type: object
+                    required: [category_id, name, actual, expected]
+                    properties:
+                      category_id: { $ref: "#/components/schemas/Id" }
+                      name: { type: string }
+                      actual: { $ref: "#/components/schemas/Money" }
+                      expected: { $ref: "#/components/schemas/Money" }
+        savings_goals:
+          type: array
+          description: Open goals, in the user's order.
+          items:
+            type: object
+            required: [id, name, target, saved, target_date, status, status_label]
+            properties:
+              id: { $ref: "#/components/schemas/Id" }
+              name: { type: string }
+              target: { $ref: "#/components/schemas/Money" }
+              saved: { $ref: "#/components/schemas/Money" }
+              target_date:
+                description: Null for an ongoing goal.
+                oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Date" }]
+              status: { type: string, enum: [fully_funded, on_track, behind], description: "Unknown values fall back to `status_label`." }
+              status_label: { type: string }
+
+    Account:
+      type: object
+      required: [id, name, type, type_label, institution, active, balance, cleared_balance]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        type: { type: string, enum: [checking, savings, credit_card, cash, investment, other], description: "Unknown values fall back to `type_label`." }
+        type_label: { type: string }
+        institution: { type: [string, "null"] }
+        active: { type: boolean }
+        balance: { $ref: "#/components/schemas/Money" }
+        cleared_balance: { $ref: "#/components/schemas/Money" }
+
+    Category:
+      type: object
+      required: [id, name, group, cash_flow, section]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        group: { type: string }
+        cash_flow: { type: string, enum: [income, expense, transfer], description: "Unknown values fall back to `section`." }
+        section: { type: string, description: "The section heading in the user's own wording." }
+
+    Transaction:
+      type: object
+      required: [id, account_id, date, payee, memo, amount, status, source, category_id, split, transfer, editable_category]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        account_id: { $ref: "#/components/schemas/Id" }
+        date: { $ref: "#/components/schemas/Date" }
+        payee: { type: string }
+        memo: { type: [string, "null"] }
+        amount: { $ref: "#/components/schemas/Money" }
+        status: { type: string, enum: [pending, uncleared, cleared] }
+        source: { type: string, enum: [manual, import, sync], description: "`sync` rows came from a bank connection." }
+        category_id:
+          description: Null when uncategorized, and always null on a split row.
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Id" }]
+        split: { type: boolean, description: "The amount is divided across categories; read-only here." }
+        transfer: { type: boolean, description: "One leg of a transfer between two accounts; read-only here." }
+        editable_category: { type: boolean, description: "Whether PUT …/category will be accepted." }
+
+    TransactionEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: "#/components/schemas/Transaction" }
+
+    TransactionPage:
+      type: object
+      required: [data, links, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Transaction" }
+        links:
+          type: object
+          required: [first, last, prev, next]
+          properties:
+            first: { type: "null" }
+            last: { type: "null" }
+            prev: { type: [string, "null"], format: uri }
+            next: { type: [string, "null"], format: uri }
+        meta:
+          type: object
+          required: [path, per_page, next_cursor, prev_cursor]
+          properties:
+            path: { type: string, format: uri }
+            per_page: { type: integer }
+            next_cursor: { type: [string, "null"], description: "Null on the last page." }
+            prev_cursor: { type: [string, "null"] }
+
+    NewTransaction:
+      type: object
+      required: [date, payee, amount, direction]
+      properties:
+        date: { $ref: "#/components/schemas/Date" }
+        payee: { type: string, maxLength: 120 }
+        memo: { type: [string, "null"], maxLength: 255 }
+        amount:
+          type: string
+          pattern: "^\\d+(\\.\\d{1,2})?$"
+          description: Positive; the server signs it from `direction`. Greater than 0, at most 999999999.
+          examples: ["4.50"]
+        direction: { type: string, enum: [inflow, outflow] }
+        category_id: { type: [integer, "null"], description: "One of the user's categories." }
+
+    Nudge:
+      type: object
+      required: [key, title, body, severity, cta_label, cta_url, dismissible]
+      properties:
+        key: { type: string, description: "Stable identifier of the rule; pass to PUT /guidance/{key}." }
+        title: { type: string }
+        body: { type: string }
+        severity: { type: string, enum: [info, warning] }
+        cta_label: { type: string }
+        cta_url: { type: string, format: uri, description: "An absolute URL in the web app. Open it in the system browser." }
+        dismissible: { type: boolean }
+
+    Guidance:
+      type: object
+      required: [enabled, nudges]
+      properties:
+        enabled: { type: boolean, description: "False when the user has turned suggestions off; nudges is then empty." }
+        nudges:
+          type: array
+          items: { $ref: "#/components/schemas/Nudge" }
+
+    GuidanceAnswer:
+      type: object
+      required: [key, state, snoozed_until]
+      properties:
+        key: { type: string }
+        state: { type: string, enum: [open, dismissed, done], description: "A snoozed nudge is still `open`." }
+        snoozed_until:
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Date" }]

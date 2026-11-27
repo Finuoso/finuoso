@@ -1,0 +1,446 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Enums\BudgetAmountDisplay;
+use App\Enums\CashFlow;
+use App\Models\Budget;
+use App\Models\Category;
+use App\Models\TrackingEntry;
+use App\Models\User;
+use App\Services\BudgetReportService;
+use App\Services\BudgetSummaryService;
+use App\Services\YearNavigationService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Tests\TestCase;
+
+class BudgetReportServiceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $user;
+
+    private BudgetReportService $service;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->user = $this->signIn();
+        $this->service = new BudgetReportService(new BudgetSummaryService, new YearNavigationService);
+    }
+
+    private function track(Category $category, int $year, int $month, float $amount): void
+    {
+        TrackingEntry::factory()->for($this->user)->create([
+            'category_id' => $category->id, 'year' => $year, 'month' => $month, 'amount' => $amount,
+        ]);
+    }
+
+    public function test_past_years_exclude_the_current_and_future_tracked_years(): void
+    {
+        $category = Category::factory()->for($this->user)->create();
+        foreach ([2024, 2025, 2026, 2027] as $year) {
+            $this->track($category, $year, 1, 100);
+        }
+
+        $page = $this->service->multiYear(2026, BudgetAmountDisplay::Annual, Carbon::create(2026, 8, 9));
+
+        $this->assertSame([2024, 2025], $page['pastYears']);
+        $this->assertSame(2026, $page['calendarYear']);
+        $this->assertSame([2024, 2025, 2026], $page['stacked']['years'], 'future tracked years are clamped out');
+    }
+
+    public function test_rows_carry_past_actuals_current_columns_and_next_budget(): void
+    {
+        $category = Category::factory()->for($this->user)->create(['name' => 'Groceries']);
+        $this->track($category, 2025, 3, 900);
+        $this->track($category, 2025, 7, 300);
+        $this->track($category, 2026, 1, 250);
+        Budget::factory()->for($this->user)->create(['category_id' => $category->id, 'year' => 2026, 'amount' => 2400]);
+        Budget::factory()->for($this->user)->create(['category_id' => $category->id, 'year' => 2027, 'amount' => 3000]);
+
+        $page = $this->service->multiYear(2026, BudgetAmountDisplay::Annual, Carbon::create(2026, 8, 9));
+        $row = $page['sections'][CashFlow::Expense->value]->flatten(1)->firstWhere('name', 'Groceries');
+
+        $this->assertSame(2027, $page['nextBudgetYear']);
+        $this->assertSame([2025 => 1200.0], $row->actuals);
+        $this->assertSame(2400.0, $row->current_budget);
+        $this->assertSame(250.0, $row->current_actual);
+        $this->assertSame(3000.0, $row->next_budget);
+    }
+
+    /**
+     * Reading 2024 from 2026: the columns, the budget/actual pair and the
+     * next-budget column all move back with the selector. A past year is
+     * complete, so its "YTD" figure is the whole year — monthsElapsed answers 12
+     * and no extra proration is needed anywhere.
+     */
+    public function test_a_past_vantage_year_moves_every_comparison_back(): void
+    {
+        $category = Category::factory()->for($this->user)->create(['name' => 'Groceries']);
+        $this->track($category, 2023, 4, 700);
+        $this->track($category, 2024, 2, 600);
+        $this->track($category, 2024, 11, 900);
+        $this->track($category, 2025, 1, 5000);
+        Budget::factory()->for($this->user)->create(['category_id' => $category->id, 'year' => 2024, 'amount' => 1800]);
+        Budget::factory()->for($this->user)->create(['category_id' => $category->id, 'year' => 2025, 'amount' => 2000]);
+
+        $page = $this->service->multiYear(2024, BudgetAmountDisplay::Annual, Carbon::create(2026, 8, 9));
+        $row = $page['sections'][CashFlow::Expense->value]->flatten(1)->firstWhere('name', 'Groceries');
+
+        $this->assertSame([2023], $page['pastYears'], 'columns stop below the year being read');
+        $this->assertSame(12, $page['monthsElapsed'], 'a finished year is twelve months of window');
+        $this->assertSame(2025, $page['nextBudgetYear'], 'the next budget after the vantage year');
+        $this->assertSame([2023 => 700.0], $row->actuals);
+        $this->assertSame(1800.0, $row->current_budget);
+        $this->assertSame(1500.0, $row->current_actual, "2024's whole year, not a to-date slice");
+        $this->assertSame(2000.0, $row->next_budget);
+    }
+
+    /** The two sections that list years rather than compare them stay on the calendar. */
+    public function test_a_past_vantage_year_leaves_the_all_years_sections_alone(): void
+    {
+        $income = Category::factory()->for($this->user)->income()->create();
+        $expense = Category::factory()->for($this->user)->create();
+        foreach ([2024, 2025, 2026] as $year) {
+            $this->track($income, $year, 1, 4000);
+            $this->track($expense, $year, 1, 3000);
+        }
+
+        $from2024 = $this->service->multiYear(2024, BudgetAmountDisplay::Annual, Carbon::create(2026, 8, 9));
+        $from2026 = $this->service->multiYear(2026, BudgetAmountDisplay::Annual, Carbon::create(2026, 8, 9));
+
+        $this->assertSame([2024, 2025, 2026], $from2024['stacked']['years']);
+        $this->assertSame($from2026['stacked'], $from2024['stacked'], 'Totals by Year is the exception');
+        $this->assertSame($from2026['savingsRate'], $from2024['savingsRate'], 'and so is the savings-rate trend');
+    }
+
+    public function test_top_movers_compare_the_vantage_year_with_the_one_before_it(): void
+    {
+        $groceries = Category::factory()->for($this->user)->create(['name' => 'Groceries']);
+        $this->track($groceries, 2023, 3, 400);
+        $this->track($groceries, 2024, 3, 500);
+        $this->track($groceries, 2024, 11, 100);
+        // The calendar year's own move must not be the one reported.
+        $this->track($groceries, 2025, 3, 9000);
+        $this->track($groceries, 2026, 3, 50);
+
+        $movers = $this->service->multiYear(2024, BudgetAmountDisplay::Annual, Carbon::create(2026, 8, 9))['topMovers'];
+
+        $this->assertCount(1, $movers);
+        $this->assertSame(400.0, $movers[0]->prior);
+        $this->assertSame(600.0, $movers[0]->current, 'a finished year counts all twelve months');
+        $this->assertSame(200.0, $movers[0]->change);
+    }
+
+    /** A year that has not happened has no actuals to claim and nothing to compare. */
+    public function test_a_future_vantage_year_has_no_window_and_no_movers(): void
+    {
+        $category = Category::factory()->for($this->user)->create();
+        $this->track($category, 2025, 1, 500);
+        $this->track($category, 2026, 1, 500);
+        Budget::factory()->for($this->user)->create(['category_id' => $category->id, 'year' => 2028, 'amount' => 1200]);
+
+        $page = $this->service->multiYear(2028, BudgetAmountDisplay::Annual, Carbon::create(2026, 8, 9));
+        $row = $page['sections'][CashFlow::Expense->value]->flatten(1)->first();
+
+        $this->assertSame(0, $page['monthsElapsed']);
+        $this->assertSame([2025, 2026], $page['pastYears'], 'the calendar year is a past column from here');
+        $this->assertTrue($page['topMovers']->isEmpty());
+        $this->assertSame(1200.0, $row->current_budget);
+        $this->assertSame(0.0, $row->current_actual, 'the view renders this as an em dash');
+    }
+
+    /** The in-progress calendar year keeps its elapsed-months window even as a past column. */
+    public function test_a_past_column_that_is_the_calendar_year_scales_by_elapsed_months(): void
+    {
+        $category = Category::factory()->for($this->user)->create(['name' => 'Groceries']);
+        $this->track($category, 2025, 1, 2400);
+        $this->track($category, 2026, 1, 400);
+        $this->track($category, 2026, 2, 400);
+
+        $page = $this->service->multiYear(2027, BudgetAmountDisplay::Monthly, Carbon::create(2026, 4, 15));
+        $row = $page['sections'][CashFlow::Expense->value]->flatten(1)->firstWhere('name', 'Groceries');
+
+        $this->assertSame(200.0, $row->actuals[2025], 'a finished year ÷ 12');
+        $this->assertSame(200.0, $row->actuals[2026], '800 ÷ 4 elapsed months, not ÷ 12');
+    }
+
+    public function test_next_budget_year_is_null_without_a_future_budget(): void
+    {
+        $category = Category::factory()->for($this->user)->create();
+        Budget::factory()->for($this->user)->create(['category_id' => $category->id, 'year' => 2026, 'amount' => 1200]);
+
+        $page = $this->service->multiYear(2026, BudgetAmountDisplay::Annual, Carbon::create(2026, 8, 9));
+        $row = $page['sections'][CashFlow::Expense->value]->flatten(1)->first();
+
+        $this->assertNull($page['nextBudgetYear']);
+        $this->assertNull($row->next_budget);
+        $this->assertNull($page['net']['nextBudget']);
+    }
+
+    public function test_monthly_display_divides_full_years_by_twelve_and_ytd_by_months_elapsed(): void
+    {
+        $category = Category::factory()->for($this->user)->create(['name' => 'Groceries']);
+        $this->track($category, 2025, 1, 2400);
+        $this->track($category, 2026, 1, 100);
+        $this->track($category, 2026, 2, 500);
+        Budget::factory()->for($this->user)->create(['category_id' => $category->id, 'year' => 2026, 'amount' => 1200]);
+
+        $page = $this->service->multiYear(2026, BudgetAmountDisplay::Monthly, Carbon::create(2026, 4, 15));
+        $row = $page['sections'][CashFlow::Expense->value]->flatten(1)->firstWhere('name', 'Groceries');
+
+        $this->assertSame([2025 => 200.0], $row->actuals, 'past year ÷ 12');
+        $this->assertSame(100.0, $row->current_budget, 'budget ÷ 12');
+        $this->assertSame(150.0, $row->current_actual, '600 YTD ÷ 4 elapsed months');
+    }
+
+    public function test_stacked_slots_follow_descending_totals_and_fold_a_ninth_group_into_other(): void
+    {
+        foreach (range(1, 9) as $i) {
+            $category = Category::factory()->for($this->user)->create(['group_name' => 'Group'.$i]);
+            // Group1 largest, Group9 smallest
+            $this->track($category, 2025, 1, 1000 - $i * 100);
+        }
+
+        $page = $this->service->multiYear(2026, BudgetAmountDisplay::Annual, Carbon::create(2026, 8, 9));
+        $groups = $page['stacked']['sections'][CashFlow::Expense->value]['groups'];
+
+        $this->assertCount(8, $groups);
+        $this->assertSame('Group1', $groups[0]['name']);
+        $this->assertSame(1, $groups[0]['slot']);
+        $this->assertSame('Other', $groups[7]['name']);
+        $this->assertSame(8, $groups[7]['slot']);
+        // Groups 8 and 9 folded: 200 + 100
+        $this->assertSame(300.0, $groups[7]['values'][2025]);
+    }
+
+    public function test_stacked_group_categories_sum_to_the_group_total_and_fold_the_smallest_into_other(): void
+    {
+        foreach (range(1, 8) as $i) {
+            $category = Category::factory()->for($this->user)->create(['group_name' => 'Housing', 'name' => 'Cat'.$i]);
+            $this->track($category, 2025, 1, 800 - $i * 50);
+        }
+
+        $page = $this->service->multiYear(2026, BudgetAmountDisplay::Annual, Carbon::create(2026, 8, 9));
+        $group = collect($page['stacked']['sections'][CashFlow::Expense->value]['groups'])
+            ->firstWhere('name', 'Housing');
+
+        // Top 6 kept, the smallest folds into the group's own "Other".
+        $this->assertCount(7, $group['categories']);
+        $this->assertSame('Cat1', $group['categories'][0]['name']);
+        $this->assertSame('Other', $group['categories'][6]['name']);
+
+        $sum = 0.0;
+        foreach ($group['categories'] as $category) {
+            $sum += $category['values'][2025] ?? 0;
+        }
+        $this->assertSame($group['values'][2025], round($sum, 2), 'the group total is exactly its categories summed');
+    }
+
+    public function test_a_ninth_group_folded_into_the_top_level_other_carries_no_categories(): void
+    {
+        foreach (range(1, 9) as $i) {
+            $category = Category::factory()->for($this->user)->create(['group_name' => 'Group'.$i]);
+            $this->track($category, 2025, 1, 1000 - $i * 100);
+        }
+
+        $page = $this->service->multiYear(2026, BudgetAmountDisplay::Annual, Carbon::create(2026, 8, 9));
+        $groups = $page['stacked']['sections'][CashFlow::Expense->value]['groups'];
+
+        $this->assertSame('Other', $groups[7]['name']);
+        $this->assertSame([], $groups[7]['categories']);
+    }
+
+    public function test_net_excludes_transfers(): void
+    {
+        $income = Category::factory()->for($this->user)->income()->create();
+        $expense = Category::factory()->for($this->user)->create();
+        $transfer = Category::factory()->for($this->user)->create(['cash_flow' => CashFlow::Transfer]);
+        $this->track($income, 2025, 1, 5000);
+        $this->track($expense, 2025, 1, 3000);
+        $this->track($transfer, 2025, 1, 800);
+
+        $page = $this->service->multiYear(2026, BudgetAmountDisplay::Annual, Carbon::create(2026, 8, 9));
+
+        $this->assertSame(2000.0, $page['net']['byYear'][2025]);
+    }
+
+    public function test_top_movers_compare_the_same_window_and_rank_by_absolute_change(): void
+    {
+        $groceries = Category::factory()->for($this->user)->create(['name' => 'Groceries']);
+        $fuel = Category::factory()->for($this->user)->create(['name' => 'Fuel']);
+        // Groceries: 300 → 500 in Jan–Mar window (+200); a later month must not count
+        $this->track($groceries, 2025, 1, 300);
+        $this->track($groceries, 2025, 11, 9999);
+        $this->track($groceries, 2026, 1, 500);
+        // Fuel: 400 → 100 (−300) — bigger absolute change, ranks first
+        $this->track($fuel, 2025, 2, 400);
+        $this->track($fuel, 2026, 2, 100);
+
+        $movers = $this->service->topMovers(2026, 3, BudgetAmountDisplay::Annual);
+
+        $this->assertSame(['Fuel', 'Groceries'], $movers->pluck('name')->all());
+        $this->assertSame(-300.0, $movers[0]->change);
+        $this->assertSame(200.0, $movers[1]->change);
+    }
+
+    public function test_top_movers_are_empty_when_the_prior_year_has_no_tracking(): void
+    {
+        $category = Category::factory()->for($this->user)->create();
+        $this->track($category, 2026, 1, 500);
+
+        $this->assertTrue($this->service->topMovers(2026, 3, BudgetAmountDisplay::Annual)->isEmpty());
+    }
+
+    public function test_savings_rate_is_null_for_a_year_without_income(): void
+    {
+        $income = Category::factory()->for($this->user)->income()->create();
+        $expense = Category::factory()->for($this->user)->create();
+        $this->track($income, 2024, 1, 4000);
+        $this->track($expense, 2024, 1, 3000);
+        $this->track($expense, 2025, 1, 500);
+
+        $page = $this->service->multiYear(2026, BudgetAmountDisplay::Annual, Carbon::create(2026, 8, 9));
+
+        $this->assertSame([2024, 2025], $page['savingsRate']['years']);
+        $this->assertSame(0.25, $page['savingsRate']['rates'][0]);
+        $this->assertNull($page['savingsRate']['rates'][1]);
+    }
+
+    public function test_summary_gauges_are_null_for_a_future_or_untracked_year(): void
+    {
+        $category = Category::factory()->for($this->user)->create();
+        Budget::factory()->for($this->user)->create(['category_id' => $category->id, 'year' => 2027, 'amount' => 1200]);
+
+        $future = $this->service->summary(2027, Carbon::create(2026, 8, 9));
+        $untracked = $this->service->summary(2026, Carbon::create(2026, 8, 9));
+
+        $this->assertNull($future['spendGauge']);
+        $this->assertNull($future['cashGauge']);
+        $this->assertNull($future['monthly']);
+        $this->assertNull($untracked['spendGauge'], 'a tracked-nothing year must not claim $0 spending');
+        $this->assertNull($untracked['cashGauge']);
+        $this->assertNull($untracked['monthly'], 'a budget with no tracked months draws no over/under chart');
+    }
+
+    public function test_summary_builds_gauges_and_monthly_deltas(): void
+    {
+        $income = Category::factory()->for($this->user)->income()->create();
+        $expense = Category::factory()->for($this->user)->create();
+        Budget::factory()->for($this->user)->create(['category_id' => $income->id, 'year' => 2026, 'amount' => 60000]);
+        Budget::factory()->for($this->user)->create(['category_id' => $expense->id, 'year' => 2026, 'amount' => 24000]);
+        $this->track($income, 2026, 1, 5000);
+        $this->track($income, 2026, 2, 5000);
+        $this->track($expense, 2026, 1, 1500);
+        $this->track($expense, 2026, 2, 2500);
+
+        $summary = $this->service->summary(2026, Carbon::create(2026, 2, 20));
+
+        $this->assertSame(4000.0, $summary['spendGauge']['views']['annual_total']['value']);
+        $this->assertSame(24000.0, $summary['spendGauge']['views']['annual_total']['reference'], 'the whole year, not prorated');
+        $this->assertSame(2000.0, $summary['spendGauge']['views']['monthly_average']['value'], '4000 ÷ 2 tracked months');
+        $this->assertSame(2000.0, $summary['spendGauge']['views']['monthly_average']['reference'], '24000 ÷ 12');
+        $this->assertSame(2, $summary['spendGauge']['monthsWithData']);
+        // 10,000 income − 4,000 spent over two elapsed months. The plan it is
+        // measured against prorates to the same window: (60,000 − 24,000) × 2/12.
+        $this->assertSame(6000.0, $summary['cashGauge']['views']['year_to_date']['value']);
+        $this->assertSame(6000.0, $summary['cashGauge']['views']['year_to_date']['reference']);
+        $this->assertSame(3000.0, $summary['cashGauge']['views']['monthly_average']['value'], '6000 ÷ 2 elapsed months');
+        $this->assertSame(3000.0, $summary['cashGauge']['views']['monthly_average']['reference']);
+        $this->assertSame(2000.0, $summary['monthly']['budgetPerMonth']);
+        $this->assertSame(1500.0, $summary['monthly']['actuals'][1]);
+        $this->assertSame(2500.0, $summary['monthly']['actuals'][2]);
+        $this->assertNull($summary['monthly']['actuals'][3], 'months past the window are null');
+    }
+
+    /**
+     * Nothing in the summary block takes the page's amount unit — every card that
+     * has one carries its own select and every view it could pick. The signature
+     * is the enforcement (there is no unit to pass); this pins the payload shape
+     * that makes it possible.
+     */
+    public function test_the_summary_block_carries_every_view_rather_than_one_unit(): void
+    {
+        $income = Category::factory()->for($this->user)->income()->create();
+        $expense = Category::factory()->for($this->user)->create();
+        Budget::factory()->for($this->user)->create(['category_id' => $income->id, 'year' => 2026, 'amount' => 60000]);
+        Budget::factory()->for($this->user)->create(['category_id' => $expense->id, 'year' => 2026, 'amount' => 24000]);
+        $this->track($expense, 2026, 1, 1500);
+
+        $summary = $this->service->summary(2026, Carbon::create(2026, 2, 20));
+
+        $this->assertSame(
+            ['annual_total', 'monthly_average'],
+            array_keys($summary['spendGauge']['views']),
+        );
+        $this->assertSame(
+            ['year_to_date', 'monthly_average'],
+            array_keys($summary['cashGauge']['views']),
+        );
+        $this->assertArrayNotHasKey('value', $summary['cashGauge'], 'the card picks a view; the payload names none');
+    }
+
+    public function test_the_spend_gauge_averages_over_tracked_months_not_elapsed_ones(): void
+    {
+        $expense = Category::factory()->for($this->user)->create();
+        Budget::factory()->for($this->user)->create(['category_id' => $expense->id, 'year' => 2026, 'amount' => 24000]);
+        foreach ([1, 2, 3] as $month) {
+            $this->track($expense, 2026, $month, 2500);
+        }
+
+        // June: six months elapsed, three of them tracked. Dividing by six would
+        // report $1,250 a month against a $2,000 budget and call it a surplus.
+        $summary = $this->service->summary(2026, Carbon::create(2026, 6, 15));
+
+        $this->assertSame(3, $summary['spendGauge']['monthsWithData']);
+        $this->assertSame(2500.0, $summary['spendGauge']['views']['monthly_average']['value'], '7500 ÷ 3 tracked months');
+        $this->assertSame(2000.0, $summary['spendGauge']['views']['monthly_average']['reference']);
+        $this->assertSame(7500.0, $summary['spendGauge']['views']['annual_total']['value']);
+        $this->assertSame(24000.0, $summary['spendGauge']['views']['annual_total']['reference']);
+    }
+
+    public function test_the_spend_gauge_is_null_when_only_income_is_tracked(): void
+    {
+        $income = Category::factory()->for($this->user)->income()->create();
+        $expense = Category::factory()->for($this->user)->create();
+        Budget::factory()->for($this->user)->create(['category_id' => $expense->id, 'year' => 2026, 'amount' => 24000]);
+        $this->track($income, 2026, 1, 5000);
+
+        $summary = $this->service->summary(2026, Carbon::create(2026, 2, 20));
+
+        $this->assertNull($summary['spendGauge'], 'no expense month tracked is not a month of zero spending');
+        $this->assertNotNull($summary['cashGauge'], 'the cash gauge still has something to say');
+    }
+
+    public function test_a_completed_past_year_gauges_all_twelve_months(): void
+    {
+        $expense = Category::factory()->for($this->user)->create();
+        Budget::factory()->for($this->user)->create(['category_id' => $expense->id, 'year' => 2025, 'amount' => 24000]);
+        foreach (range(1, 12) as $month) {
+            $this->track($expense, 2025, $month, 1900);
+        }
+
+        $summary = $this->service->summary(2025, Carbon::create(2026, 6, 15));
+
+        $this->assertSame(12, $summary['spendGauge']['monthsWithData']);
+        $this->assertSame(22800.0, $summary['spendGauge']['views']['annual_total']['value']);
+        $this->assertSame(1900.0, $summary['spendGauge']['views']['monthly_average']['value']);
+    }
+
+    public function test_everything_is_empty_for_a_user_with_no_data(): void
+    {
+        $page = $this->service->multiYear(2026, BudgetAmountDisplay::Annual, Carbon::create(2026, 8, 9));
+        $summary = $this->service->summary(2026, Carbon::create(2026, 8, 9));
+
+        $this->assertSame([], $page['pastYears']);
+        $this->assertNull($page['nextBudgetYear']);
+        $this->assertTrue($page['sections']->isEmpty());
+        $this->assertTrue($page['topMovers']->isEmpty());
+        $this->assertSame([], $page['savingsRate']['years']);
+        $this->assertNull($summary['spendGauge']);
+        $this->assertNull($summary['cashGauge']);
+        $this->assertNull($summary['monthly']);
+    }
+}

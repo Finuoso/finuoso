@@ -1,0 +1,24 @@
+{
+    "request": {
+        "method": "PUT",
+        "path": "/api/v1/guidance/set-up-categories",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        },
+        "body": {
+            "action": "snooze"
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "107"
+    },
+    "body": {
+        "data": {
+            "key": "set-up-categories",
+            "state": "open",
+            "snoozed_until": "2026-12-19"
+        }
+    }
+}

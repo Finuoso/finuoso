@@ -1,0 +1,60 @@
+# Development stack: builds from and bind-mounts this checkout, serves on :8000
+# with Vite HMR on :5173. Not how Finuoso is installed — that is compose.yaml,
+# which runs published images — and not a layer on it either; this file stands
+# alone.
+#
+# compose.yaml is the default file Compose picks up in this directory, so a
+# developer's .env selects this one instead:
+#
+#   COMPOSE_FILE=compose.dev.yaml
+#
+# Without that line `docker compose up` here starts the self-hosted stack.
+#
+# Its own project name, so it can never share containers, networks or volumes
+# with an install of compose.yaml (project "finuoso") on the same host.
+name: finuoso-dev
+
+services:
+  app:
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    volumes:
+      - .:/var/www/html
+      - vendor:/var/www/html/vendor
+      # Optional: extra git worktrees kept outside this checkout; set
+      # FINUOSO_WORKTREES in .env to where you keep them.
+      - ${FINUOSO_WORKTREES:-./.worktrees}:/var/www/worktrees
+    environment:
+      - DB_CONNECTION=sqlite
+
+  nginx:
+    restart: unless-stopped
+    image: nginx:alpine
+    ports:
+      - "8000:80"
+    volumes:
+      - .:/var/www/html:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+
+  node:
+    restart: unless-stopped
+    image: node:20-alpine
+    user: node
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html
+      - node_modules:/var/www/html/node_modules
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_HMR_HOST=${VITE_HMR_HOST:-localhost}
+      - HOME=/home/node
+    command: sh -c "npm ci && npm run dev"
+
+volumes:
+  vendor:
+  node_modules:

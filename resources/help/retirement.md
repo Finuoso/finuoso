@@ -1,0 +1,63 @@
+---
+title: The retirement projection
+summary: Whether the money lasts, and what moving either lever would do.
+category: planning-tools
+order: 5
+related: [savings-goals, budget-planner, life-insurance]
+cta: Open retirement
+cta_route: retirement.index
+pages: [retirement.index, retirement.accounts, retirement.strategies.index]
+---
+
+Finuoso projects your retirement accounts forward to the day you retire, and then keeps going
+— walking the balance down through retirement to see whether it lasts.
+
+## The two levers
+
+Almost everything on the Overview responds to two numbers: **what you contribute each month**
+and **what you plan to spend each month in retirement**. Both are sliders, and both recompute
+the chart live.
+
+Moving a slider changes nothing until you press **Save these settings**. The page tells you
+when something is unsaved, and offers a Reset.
+
+## What it will cost
+
+You do not have to guess your retirement spending. A guided worksheet estimates it from what
+you already track, then from your budget, then from your bare category groups — whichever it
+has. It stages its answer onto the spend slider rather than saving over your other settings.
+
+## Accounts
+
+Each account carries a balance, a monthly contribution, and how it is invested — a
+stocks/bonds/cash split. The expected return follows from that split rather than being typed,
+though you can override it.
+
+A **Funded by** budget category can be named, which is what lights the budgeted band under the
+contribution slider.
+
+## Strategies
+
+Ready-made alternatives, each with its own projection: contribute more, retire later, invest
+differently. **Apply to my accounts** lists every change before making it.
+
+## Milestones
+
+Dated changes to the trajectory — Social Security at 67, selling the house in 2038, shifting
+into bonds at 60, spending less from 75. A milestone on your situation is a fact every
+projection counts; one on a strategy is that strategy's proposal.
+
+## Run simulation
+
+The chart's main lines assume a steady return. **Run simulation** instead draws a thousand
+possible futures with returns that vary the way markets do, and shows the range they land in
+plus how often the money lasts.
+
+It clears the moment you move a slider, because it is a result about one specific set of
+assumptions rather than something the browser can recompose.
+
+## Show my math
+
+Most computed figures here carry a **"How is this worked out?"** link that opens the actual
+arithmetic. That is a different thing from this help — it narrates your own numbers rather
+than explaining the feature.

@@ -1,0 +1,39 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/categories",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "116"
+    },
+    "body": {
+        "data": [
+            {
+                "id": 1,
+                "name": "Salary",
+                "group": "Income",
+                "cash_flow": "income",
+                "section": "Cash In"
+            },
+            {
+                "id": 3,
+                "name": "Dining Out",
+                "group": "Food",
+                "cash_flow": "expense",
+                "section": "Cash Out"
+            },
+            {
+                "id": 2,
+                "name": "Groceries",
+                "group": "Food",
+                "cash_flow": "expense",
+                "section": "Cash Out"
+            }
+        ]
+    }
+}

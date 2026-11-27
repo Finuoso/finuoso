@@ -1,0 +1,19 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/me",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "status": 429,
+    "headers": {
+        "Retry-After": "60",
+        "X-RateLimit-Limit": "1",
+        "X-RateLimit-Remaining": "0"
+    },
+    "body": {
+        "message": "Too Many Attempts.",
+        "code": "rate_limited"
+    }
+}

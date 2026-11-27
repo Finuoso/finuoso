@@ -1,0 +1,14 @@
+# HTTPS for a self-hosted install: compose.yaml's `caddy` service, started with
+# the tls profile. Caddy obtains and renews a Let's Encrypt certificate for DOMAIN
+# on its own; there is no other step.
+#
+# For DOMAIN to get a certificate, its DNS has to point at this host and ports 80
+# and 443 have to be reachable from the Internet. Then, in .env: APP_URL and
+# WEBAUTHN_ORIGINS become https://<DOMAIN>, WEBAUTHN_ID becomes <DOMAIN>,
+# SESSION_SECURE_COOKIE=true and TRUSTED_PROXIES=*.
+#
+# The hosted instance does not use this file; its edge is the hosting operator's edge config.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy nginx:80
+}

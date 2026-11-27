@@ -1,0 +1,21 @@
+{
+    "request": {
+        "method": "PUT",
+        "path": "/api/v1/guidance/set-up-categories",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        },
+        "body": {
+            "action": "dismiss"
+        }
+    },
+    "status": 403,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "100"
+    },
+    "body": {
+        "message": "This suggestion cannot be dismissed.",
+        "code": "not_dismissible"
+    }
+}

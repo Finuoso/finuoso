@@ -1,0 +1,122 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Controllers\Concerns\ValidatesAllocations;
+use App\Models\Category;
+use App\Models\RetirementAccount;
+use App\Support\CurrentUser;
+use App\Support\NumericInput;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+
+class RetirementAccountController extends Controller
+{
+    use ValidatesAllocations;
+
+    public function store(Request $request): RedirectResponse
+    {
+        RetirementAccount::query()->create($this->validated($request));
+
+        return redirect()->route('retirement.accounts')->with('status', 'Account added.');
+    }
+
+    public function update(Request $request, RetirementAccount $account): RedirectResponse
+    {
+        $this->authorizeAccount($account);
+        $account->update($this->validated($request, $account));
+
+        return redirect()->route('retirement.accounts')->with('status', 'Account updated.');
+    }
+
+    public function destroy(RetirementAccount $account): RedirectResponse
+    {
+        $this->authorizeAccount($account);
+        $account->delete();
+
+        return redirect()->route('retirement.accounts')->with('status', 'Account removed.');
+    }
+
+    private function validated(Request $request, ?RetirementAccount $account = null): array
+    {
+        $request->merge(NumericInput::sanitizeFields($request->all(), [
+            'balance', 'monthly_contribution', 'employer_match_monthly', 'expected_return_pct',
+        ]));
+
+        $validator = Validator::make($request->all(), [
+            'name' => [
+                'required', 'string', 'max:60',
+                Rule::unique('retirement_accounts', 'name')
+                    ->where('user_id', CurrentUser::id())
+                    ->ignore($account?->id),
+            ],
+            'balance' => ['required', 'numeric', 'min:0', 'max:99999999999'],
+            'monthly_contribution' => ['required', 'numeric', 'min:0', 'max:999999'],
+            'employer_match_monthly' => ['required', 'numeric', 'min:0', 'max:999999'],
+            // Nullable now, and null is the ordinary state: it means "work the
+            // rate out from the mix". `required_without:allocation` is what
+            // stops an account stating neither, which would project flat and
+            // silently understate everything — the defect
+            // RetirementReturnUnsetRule exists to argue with.
+            //
+            // max:30 deliberately stays where it was. Tightening it to the
+            // all-stock ceiling would reject figures already saved and refuse a
+            // deliberate override, and an override is a legitimate thing to
+            // want. The ceiling argument is made by the inline check and by
+            // RetirementReturnOptimisticRule, which persuade rather than block;
+            // validation stays a bound rather than an opinion.
+            'expected_return_pct' => ['nullable', 'required_without:allocation', 'numeric', 'min:0', 'max:30'],
+            // A mix is three numbers that must add to 100. The rule, the sum
+            // check below and the blank-means-null pass are all in
+            // ValidatesAllocations, which carries the reasoning for each.
+            // The debt link's rule plus one narrowing: only a category the
+            // budget subtracts may fund a contribution, so the picker offers
+            // no Cash In line and the server refuses one posted anyway. The
+            // scope is the same one the picker renders from, so the two cannot
+            // disagree about what is on offer and what is accepted.
+            'category_id' => [
+                'nullable', 'integer',
+                Rule::exists('categories', 'id')->where('user_id', CurrentUser::id()),
+                Rule::in(Category::forUser()->moneyOut()->pluck('id')),
+            ],
+        ] + $this->allocationRules('allocation'));
+
+        $validator->after(fn ($validator) => $this->checkAllocationSum(
+            $validator,
+            $request->input('allocation'),
+            'allocation',
+            'The stocks, bonds and cash shares must add up to 100%.',
+        ));
+
+        return $this->normalized($validator->validate());
+    }
+
+    /**
+     * Blank means null, for both halves of the investment question.
+     *
+     * The return field is left empty by anyone who wants the mix to answer, and
+     * an empty allocation is what a form posts when nobody touched it. Storing
+     * either as a real value would defeat the whole nullable arrangement: a zero
+     * rate reads as "projected at nothing" and a zeroed mix would normalize to
+     * all-cash, both of which are claims the user did not make. The mix half is
+     * ValidatesAllocations'; the rate half is this method's own.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function normalized(array $data): array
+    {
+        if (($data['expected_return_pct'] ?? null) === '') {
+            $data['expected_return_pct'] = null;
+        }
+
+        return $this->normalizedAllocation($data, 'allocation');
+    }
+
+    private function authorizeAccount(RetirementAccount $account): void
+    {
+        abort_unless($account->user_id === CurrentUser::id(), 404);
+    }
+}

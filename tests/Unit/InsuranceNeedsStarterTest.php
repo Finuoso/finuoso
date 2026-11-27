@@ -1,0 +1,242 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Enums\AccountType;
+use App\Enums\InsuranceLineItemKind;
+use App\Enums\InsuranceLineItemLink;
+use App\Models\Account;
+use App\Models\Budget;
+use App\Models\Category;
+use App\Models\DebtAccount;
+use App\Models\RetirementAccount;
+use App\Models\RetirementPlan;
+use App\Models\User;
+use App\Services\InsuranceNeedsStarter;
+use App\Support\StarterLineItem;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Tests\TestCase;
+
+/**
+ * What the guided setup opens each step with.
+ *
+ * The invariant that matters most is the last test here: **no row carries a
+ * figure that was not derived from the user's own records.** A needs analysis
+ * pre-filled with a plausible national-average funeral cost reads as a fact about
+ * this household, and the whole point of seeding from the user's data is that
+ * every figure offered can be checked against something else on screen.
+ */
+class InsuranceNeedsStarterTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $user;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->user = User::factory()->create();
+        Auth::setUser($this->user);
+    }
+
+    private function starter(): InsuranceNeedsStarter
+    {
+        return $this->app->make(InsuranceNeedsStarter::class);
+    }
+
+    /** @return list<StarterLineItem> */
+    private function rows(InsuranceLineItemKind $kind): array
+    {
+        return $this->starter()->forKind($kind);
+    }
+
+    private function named(InsuranceLineItemKind $kind, string $name): ?StarterLineItem
+    {
+        foreach ($this->rows($kind) as $row) {
+            if ($row->name === $name) {
+                return $row;
+            }
+        }
+
+        return null;
+    }
+
+    public function test_costs_at_death_are_offered_without_a_figure(): void
+    {
+        $rows = $this->rows(InsuranceLineItemKind::CostAtDeath);
+
+        $this->assertNotEmpty($rows);
+
+        foreach ($rows as $row) {
+            $this->assertNull($row->amount, "[{$row->name}] arrived with an invented figure.");
+            $this->assertNotNull($row->prompt, "[{$row->name}] has no figure and no prompt either.");
+            $this->assertFalse($row->checked);
+        }
+    }
+
+    public function test_a_debt_advisor_debt_becomes_a_linked_liability(): void
+    {
+        $debt = DebtAccount::factory()->create([
+            'user_id' => $this->user->id, 'name' => 'Home Mortgage', 'balance' => 285000,
+        ]);
+
+        $row = $this->named(InsuranceLineItemKind::Liability, 'Home Mortgage');
+
+        $this->assertNotNull($row);
+        $this->assertSame(285000.0, $row->amount);
+        $this->assertSame(InsuranceLineItemLink::DebtAccount, $row->link);
+        $this->assertSame($debt->id, $row->linkId);
+        $this->assertTrue($row->checked);
+    }
+
+    public function test_a_credit_card_becomes_a_liability_and_a_checking_account_does_not(): void
+    {
+        Account::factory()->create([
+            'user_id' => $this->user->id, 'name' => 'Visa',
+            'type' => AccountType::CreditCard, 'starting_balance' => -4120,
+        ]);
+        Account::factory()->create([
+            'user_id' => $this->user->id, 'name' => 'Everyday Checking',
+            'type' => AccountType::Checking, 'starting_balance' => 4200,
+        ]);
+
+        $visa = $this->named(InsuranceLineItemKind::Liability, 'Visa');
+
+        $this->assertNotNull($visa);
+        $this->assertSame(4120.0, $visa->amount, 'A liability reads what is *owed*, so the sign flips.');
+        $this->assertSame(InsuranceLineItemLink::Account, $visa->link);
+
+        $this->assertNull($this->named(InsuranceLineItemKind::Liability, 'Everyday Checking'));
+    }
+
+    public function test_a_card_owing_nothing_today_is_offered_unticked(): void
+    {
+        Account::factory()->create([
+            'user_id' => $this->user->id, 'name' => 'Unused Card',
+            'type' => AccountType::CreditCard, 'starting_balance' => 0,
+        ]);
+
+        $row = $this->named(InsuranceLineItemKind::Liability, 'Unused Card');
+
+        $this->assertNotNull($row, 'Offered rather than dropped — the reader may know they will carry a balance.');
+        $this->assertFalse($row->checked);
+        $this->assertSame(0.0, $row->amount);
+    }
+
+    public function test_checking_and_savings_become_assets_but_a_credit_card_does_not(): void
+    {
+        Account::factory()->create([
+            'user_id' => $this->user->id, 'name' => 'Everyday Checking',
+            'type' => AccountType::Checking, 'starting_balance' => 4200,
+        ]);
+        Account::factory()->create([
+            'user_id' => $this->user->id, 'name' => 'Visa',
+            'type' => AccountType::CreditCard, 'starting_balance' => -4120,
+        ]);
+
+        $this->assertNotNull($this->named(InsuranceLineItemKind::Asset, 'Everyday Checking'));
+        $this->assertNull($this->named(InsuranceLineItemKind::Asset, 'Visa'));
+    }
+
+    public function test_retirement_accounts_become_one_linked_asset(): void
+    {
+        RetirementAccount::factory()->create(['user_id' => $this->user->id, 'balance' => 90000]);
+        RetirementAccount::factory()->create(['user_id' => $this->user->id, 'balance' => 45000]);
+
+        $row = $this->named(InsuranceLineItemKind::Asset, 'Retirement savings');
+
+        $this->assertNotNull($row);
+        $this->assertSame(135000.0, $row->amount, 'One row for the pot, not one per account.');
+        $this->assertSame(InsuranceLineItemLink::RetirementTotal, $row->link);
+    }
+
+    public function test_no_retirement_accounts_means_no_retirement_asset(): void
+    {
+        $this->assertNull($this->named(InsuranceLineItemKind::Asset, 'Retirement savings'));
+    }
+
+    /**
+     * The drawdown link reads as broken without a plan, so it must not be
+     * offered without one — the projector has no retirement year to start from.
+     */
+    public function test_the_drawdown_row_needs_both_a_plan_and_accounts(): void
+    {
+        $this->assertNull($this->named(InsuranceLineItemKind::AlternateIncome, 'Retirement drawdown'));
+
+        RetirementAccount::factory()->create(['user_id' => $this->user->id, 'balance' => 90000]);
+        $this->assertNull($this->named(InsuranceLineItemKind::AlternateIncome, 'Retirement drawdown'));
+
+        RetirementPlan::factory()->create(['user_id' => $this->user->id]);
+        $row = $this->named(InsuranceLineItemKind::AlternateIncome, 'Retirement drawdown');
+
+        $this->assertNotNull($row);
+        $this->assertSame(InsuranceLineItemLink::RetirementIncome, $row->link);
+    }
+
+    public function test_household_expenses_are_seeded_from_the_budget_as_an_annual_figure(): void
+    {
+        $category = Category::factory()->create([
+            'user_id' => $this->user->id,
+            'cash_flow' => \App\Enums\CashFlow::Expense,
+            'group_name' => 'Housing',
+        ]);
+        Budget::factory()->create([
+            'user_id' => $this->user->id,
+            'category_id' => $category->id,
+            'year' => now()->year,
+            'amount' => 24000,
+        ]);
+
+        $row = $this->named(InsuranceLineItemKind::OngoingCost, 'Household living expenses');
+
+        $this->assertNotNull($row);
+        // The shared waterfall answers monthly; this question is annual, and a
+        // factor-of-twelve error here would be invisible on screen.
+        $this->assertSame(24000.0, $row->amount);
+        $this->assertNotNull($row->source);
+        $this->assertTrue($row->checked);
+    }
+
+    public function test_household_expenses_arrive_blank_when_there_is_nothing_to_derive_from(): void
+    {
+        $row = $this->named(InsuranceLineItemKind::OngoingCost, 'Household living expenses');
+
+        $this->assertNotNull($row);
+        $this->assertNull($row->amount);
+        $this->assertNull($row->source);
+        $this->assertFalse($row->checked);
+    }
+
+    public function test_every_kind_is_served(): void
+    {
+        foreach (InsuranceLineItemKind::cases() as $kind) {
+            $this->assertIsArray($this->rows($kind));
+        }
+    }
+
+    /**
+     * The rule the whole service runs on: a figure is either derived from the
+     * user's own records — and says where from — or it is absent.
+     */
+    public function test_no_row_carries_a_figure_without_saying_where_it_came_from(): void
+    {
+        DebtAccount::factory()->create(['user_id' => $this->user->id]);
+        RetirementAccount::factory()->create(['user_id' => $this->user->id, 'balance' => 90000]);
+        Account::factory()->create(['user_id' => $this->user->id, 'type' => AccountType::Savings]);
+
+        foreach (InsuranceLineItemKind::cases() as $kind) {
+            foreach ($this->rows($kind) as $row) {
+                if ($row->amount === null) {
+                    continue;
+                }
+
+                $this->assertNotNull(
+                    $row->source,
+                    "[{$row->name}] carries a figure with no stated source — an invented default.",
+                );
+            }
+        }
+    }
+}

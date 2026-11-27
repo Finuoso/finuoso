@@ -1,0 +1,4820 @@
+@import 'bootstrap/scss/bootstrap';
+
+// Ports the small page-level overrides from the legacy app
+// The column, plus `main`'s flex below, is the whole of the sticky footer: on a
+// page too short to scroll the footer sits at the foot of the *viewport* instead
+// of immediately under the last card with a third of the screen blank beneath it
+// (an empty dashboard is the case that shows it), and on a page long enough to
+// scroll nothing changes, since main is already taller than the space it is given.
+//
+// Here rather than as utility classes on the two layouts, because <main>'s class
+// attribute is where a page's *width* is decided — one place, per the wide-grid
+// rule — and a `flex-grow-1` sitting in front of every @yield('main-class') would
+// read as part of that decision. dvh where it is understood: 100vh on a phone
+// counts the space behind the browser chrome, which is a scrollbar on a page that
+// otherwise fits exactly.
+body {
+    padding-top: 4.5rem; // room for fixed-top navbar
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+body > main {
+    flex: 1 0 auto;
+}
+
+// The whole of the modal scroll lock — resources/js/modal-scroll-lock.js adds
+// the class and writes the one value it cannot know here, `top: -<scrollY>px`,
+// which is what keeps the page looking untouched while it is out of flow.
+// left/right rather than `width: 100%`, so Bootstrap's own scrollbar-width
+// padding on <body> stays inside the box it computed for.
+body.modal-scroll-lock {
+    position: fixed;
+    left: 0;
+    right: 0;
+}
+
+// A scroll that runs out of modal continues into the page behind it — which,
+// with the lock on, means it does nothing at all and the gesture reads as
+// broken. The modal is its own scroll container (Bootstrap gives it
+// `overflow-y: auto`), so containing the chain there is all it takes; it also
+// covers the fraction of a second before `show.bs.modal` has locked anything.
+.modal {
+    overscroll-behavior: contain;
+}
+
+// The add-milestone modal at modal-lg's 800px carries far less content per row
+// than its width budgets for — the two dropdowns never approach that, and every
+// fieldset is one or two short controls. 20% narrower (640px) fits the same
+// content; the step-down tier (500px, sm–lg) is untouched, so 640 still reads as
+// the "large" size rather than colliding with it.
+@include media-breakpoint-up(lg) {
+    #milestoneModal .modal-dialog {
+        --bs-modal-width: 640px;
+    }
+}
+
+// The spend worksheet's table is five columns of short figures and one
+// hidden-arrow spacer, none of which need modal-lg's 800px — narrowing the
+// Planned expense column (see _spend-modal.blade.php) freed the width to
+// give back rather than leave as empty margin either side of the table.
+@include media-breakpoint-up(lg) {
+    #spendModal .modal-dialog {
+        --bs-modal-width: 640px;
+    }
+}
+
+// A row of labelled fields where one label may wrap ("Spousal surcharge" in a
+// narrow column): the label grows to fill its column, so the label text stays on
+// top and every control in the row lines up along the bottom instead of the
+// wrapped one sitting a line lower. Columns without a .form-label (a checkbox
+// cell, a trailing .form-text) are left alone, so a row may mix them freely.
+.field-row > :has(> .form-label) {
+    display: flex;
+    flex-direction: column;
+
+    > .form-label {
+        flex-grow: 1;
+    }
+}
+
+// A #hash link scrolls its target to y=0, which the fixed navbar then covers.
+// Clears the navbar plus a little air.
+.scroll-anchor {
+    scroll-margin-top: 5.5rem;
+}
+
+// The Next Steps widget's per-nudge dismiss. Bootstrap's .btn-close comes in one
+// size, drawn for a modal header, and there is no .btn-close-sm to reach for;
+// against a widget row's small type it lands as the highest-contrast mark in the
+// card, which is exactly the wrong emphasis for the control that throws the
+// guidance away. The banner's copy of it is left alone — there the box is big
+// enough that the standard size is the right one.
+.guidance-dismiss {
+    --bs-btn-close-opacity: 0.4;
+
+    font-size: 0.65rem;
+}
+
+// The Next Steps widget's carousel: one nudge per page rather than every open
+// nudge stacked, so the card's height stops tracking widget_limit. Bootstrap's
+// indicators are built for an image carousel — small white bars overlaid on the
+// bottom edge of a photo — which is invisible against a card body and would sit
+// on top of the text besides. position-static (a utility class on the element
+// itself) already pulls them out of that overlay into normal flow; this is just
+// giving the dots a color that reads on a plain background in both themes.
+.next-steps-carousel {
+    &:focus-visible {
+        outline: 2px solid var(--bs-primary);
+        outline-offset: 2px;
+    }
+
+    // Every slide stacked in one grid cell, so the card is as tall as its
+    // tallest suggestion whichever one is showing. Bootstrap's own slides are
+    // display:none until active, which made the card — and through h-100 its
+    // whole dashboard row — change height each time it paged. The hidden ones
+    // are visibility:hidden, which also keeps their buttons out of the tab
+    // order; the transform transition still slides, inside overflow:hidden.
+    .carousel-inner {
+        display: grid;
+    }
+
+    .carousel-item {
+        display: block;
+        grid-area: 1 / 1;
+        float: none;
+        margin-right: 0;
+        visibility: hidden;
+    }
+
+    .carousel-item.active,
+    .carousel-item-next,
+    .carousel-item-prev {
+        visibility: visible;
+    }
+
+    // prev [dots] next in one row, replacing Bootstrap's stock overlay arrows
+    // (sized for a full-bleed image carousel, wrong for a card this narrow).
+    .next-steps-carousel-nav {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
+    }
+
+    .next-steps-carousel-control {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.5rem;
+        height: 1.5rem;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--bs-secondary-color);
+        font-size: 1.25rem;
+        line-height: 1;
+
+        &:hover,
+        &:focus-visible {
+            color: var(--bs-primary);
+        }
+    }
+
+    .carousel-indicators {
+        margin: 0;
+
+        [data-bs-target] {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--bs-secondary-bg-subtle);
+            opacity: 1;
+            border: 0;
+        }
+
+        .active {
+            background-color: var(--bs-primary);
+        }
+    }
+}
+
+// Every page opens with <x-page-header>, so both of its gaps are set once here.
+// The top gap was mt-5 (3rem) on nine hand-written copies of the same markup,
+// which is a third of a phone's viewport spent before the first word; the
+// title-to-lead gap was Bootstrap's default 0.5rem heading margin. Note body's
+// 4.5rem padding-top above already clears the navbar — this margin is air on
+// top of that, not clearance.
+.page-header {
+    margin-top: 1rem;
+
+    h1 {
+        margin-bottom: 0.25rem;
+    }
+}
+
+// The lead is orientation, not instruction — useful the first time a page is opened,
+// dead weight on every return visit. On a phone that weight is a line of the one
+// screen a return visit gets, so it drops below md (every phone, portrait and
+// landscape); the markup itself is untouched, so nothing here depends on JS or a
+// second template.
+@include media-breakpoint-down(md) {
+    .page-header .lead {
+        display: none;
+    }
+}
+
+// Buttons hung off a page header (the dashboard's Add widget / Edit). Pinned to
+// the header's top-right corner from md up, where a centered title leaves room
+// beside it; below md they take their own centered row under the title — the
+// lead's place, since the lead drops there too. Absolute at every width put both
+// edit-mode buttons (~145px) over a centered h1 on a ~406px content box. The
+// header itself carries position-relative.
+.page-header-actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+
+    @include media-breakpoint-up(md) {
+        position: absolute;
+        top: 0;
+        right: 0;
+        margin-top: 0;
+    }
+}
+
+// The footer *is* the bottom margin. Every page used to end flush against the
+// viewport edge, which reads as a page cut off rather than a page finished, and
+// the fix is not a margin hung off <main> — that would be a second place page
+// spacing is decided, and the wide-grid rule already puts that decision in one
+// place. A line of muted type at the foot of the document costs the same pixels
+// and says something while it is spending them.
+//
+// Padding rather than margin, so the page surface stays continuous underneath
+// it, and asymmetric — the gap being closed is the one above the sentence, not
+// the one below it.
+.app-footer {
+    padding: 3rem 0 1.5rem;
+}
+
+// Bootstrap spaces .list-inline-item by 0.5rem alone, which at this size reads
+// as one wrapped phrase rather than three separate links.
+.app-footer-links .list-inline-item:not(:last-child)::after {
+    content: '·';
+    margin-left: 0.5rem;
+    opacity: 0.6;
+}
+
+// <x-year-nav>'s arrows. Square and equal, so the row never wraps into a stack
+// with the title trapped between the two buttons — which is what "« Previous
+// (2024)" against "Next »" did as soon as the viewport got narrow.
+.year-nav-arrow {
+    min-width: 2.75rem;
+    line-height: 1.2;
+}
+
+// Only the year is the dropdown. The caret costs horizontal space exactly where
+// there is none, so below md the bold weight is the only affordance; from md up
+// there is room to be explicit.
+.year-picker .dropdown-toggle::after {
+    display: none;
+}
+
+@include media-breakpoint-up(md) {
+    .year-picker .dropdown-toggle::after {
+        display: inline-block;
+    }
+}
+
+// The wordmark is white ink on transparency, so it reads only against a dark
+// surface. The navbar is pinned to data-bs-theme="dark" whatever the page theme
+// is, so it needs no correction.
+//
+// The bar measures logo height + 26px (8px navbar padding + 5px brand padding,
+// doubled), so 30px reproduces the 56px the 1.25rem text brand used to occupy.
+// Keeping that number exact is what lets body's 4.5rem padding-top above — the
+// room reserved for the fixed navbar, and what .scroll-anchor is tuned against —
+// stay correct without being revisited.
+//
+// Roughly 39% of the file's height is transparent margin baked into the SVG's
+// viewBox, so the ink lands only ~18px tall inside that 30px box. Crop the file
+// tight and this number can come down further for the same visible wordmark —
+// but then the two values above have to come down with it.
+.navbar-logo {
+    display: block;
+    height: 30px;
+    width: auto;
+}
+
+.auth-logo {
+    width: 100%;
+    height: auto;
+    // The guest layout's column is a sign-in card at every breakpoint except on
+    // the legal documents, which hand the whole row over so a policy is not read
+    // at 230px. `width: 100%` alone then drew the wordmark a thousand pixels
+    // across. The cap is the widest that column ever gets on a form page
+    // (col-xl-4 of a 1140px container, less gutters), so nothing that existed
+    // before this moves.
+    max-width: 360px;
+}
+
+// Guest pages follow the user's color mode, so in light mode the same white
+// wordmark would be near-invisible on .bg-body-tertiary. The art is pure
+// greyscale — every ink pixel has r == g == b — which is what makes a flat
+// invert a faithful recolour to black rather than a hue shift. Scoped to
+// .auth-logo so it cannot reach the navbar's copy, which sits inside its own
+// dark-themed subtree while <html> still says light.
+[data-bs-theme='light'] .auth-logo {
+    filter: invert(1);
+}
+
+.currency-input {
+    width: 95px !important;
+    min-width: 95px;
+    text-align: right;
+    font-family: var(--bs-font-monospace);
+    font-size: 0.85rem;
+}
+
+// Bootstrap leaves $dropdown-box-shadow null, so an open menu is separated from
+// the page by a 1px translucent border and nothing else — and in dark mode
+// --bs-dropdown-bg *is* --bs-body-bg, which leaves the account/scenario pickers
+// barely distinguishable from the page behind them.
+.dropdown-menu {
+    box-shadow: var(--bs-box-shadow);
+}
+
+// A shadow alone cannot separate a dark surface from a dark page, so dark mode
+// also lifts the menu one step off the body — the elevation convention, not a
+// glow, which reads as loud on this palette.
+[data-bs-theme='dark'] .dropdown-menu {
+    --bs-dropdown-bg: var(--bs-tertiary-bg);
+
+    box-shadow: var(--bs-box-shadow-lg);
+}
+
+// Bootstrap gives every .dropdown-toggle white-space: nowrap, which is right for the
+// button the class was designed for — a caret stranded on its own line reads as broken.
+// The two click-the-name switchers are page *headings* wearing it: the ledger's account
+// name at .h1 and the insurance scenario at .h2. At that size one unbreakable line is
+// wider than a phone, and because the heading sits in a flex row it takes its
+// min-content width with it and pushes the whole page sideways. Let them wrap; the
+// caret just follows the last word.
+.dropdown-toggle.h1,
+.dropdown-toggle.h2 {
+    white-space: normal;
+}
+
+// Every tab strip in the app (life-insurance's nav-tabs, Settings' sidebar below
+// `lg`) stays a single row and scrolls horizontally rather than wrapping to a
+// second line — cheaper than tuning per-screen-width padding, and it never
+// changes the strip's height/shape.
+.tab-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.25rem;
+
+    // Firefox/Windows/Linux draw a persistent, space-reserving scrollbar on an
+    // overflow-x element where macOS/Chrome draw a thin auto-hiding overlay one —
+    // hide the OS-drawn bar cross-browser; the strip stays scrollable by
+    // wheel/trackpad/drag/keyboard either way.
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+
+    .nav-link {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+}
+
+// Settings' sidebar list stacks as four full-width rows below `lg`, where the
+// col-lg-3/col-lg-9 grid collapses columns — .tab-strip above makes it a compact
+// horizontal row there instead. At `lg` and up it reverts to a normal vertical
+// sidebar list.
+@include media-breakpoint-up(lg) {
+    .settings-nav {
+        flex-direction: column;
+        overflow-x: visible;
+
+        .nav-link {
+            white-space: normal;
+        }
+    }
+}
+
+// Flattened navigation below the navbar's expand breakpoint. Bootstrap already
+// renders a collapsed navbar's dropdowns inline rather than floating (the base rule
+// gives them position: static), but they keep their menu chrome and their second
+// tap — opening the hamburger reveals four rows, three of which are still shut
+// pulldowns. Below md they become always-open indented sections instead, so one tap
+// shows the whole map of the app.
+//
+// This has to sit after the two .dropdown-menu blocks above: they are the same
+// specificity, so source order is what decides the flattened menu's background.
+//
+// The toggles stop being controls here. pointer-events covers the pointer; the
+// keyboard is covered by the tabindex="-1" that resources/js/nav.js sets, which CSS
+// cannot express. Both are needed — the toggles are href="#" anchors, so a tap that
+// Bootstrap no longer preventDefault()s would jump the page to the top.
+@include media-breakpoint-down(md) {
+    // The flattened list runs to ~16 rows and the navbar is fixed-top, so the panel
+    // has to scroll within itself rather than off the bottom of the screen. dvh
+    // rather than vh: vh on a phone measures the viewport as if the browser's own
+    // chrome were hidden, which overshoots by exactly that chrome's height.
+    .navbar-collapse {
+        max-height: calc(100dvh - 3.5rem);
+        overflow-y: auto;
+    }
+
+    .navbar-nav {
+        .dropdown-menu {
+            display: block;
+            border: 0;
+            margin: 0;
+            padding: 0 0 0.25rem;
+            background: transparent;
+            box-shadow: none;
+        }
+
+        .dropdown-item {
+            padding-left: 1.75rem;
+        }
+
+        // Aligns the Accounts menu's rule with the items it divides rather than
+        // with the section label above them.
+        .dropdown-divider {
+            margin-left: 1.75rem;
+        }
+
+        // A section label, not a control: no caret, inert to the pointer, and no
+        // active tint — that moved onto the items, where it can name a page.
+        .dropdown-toggle {
+            pointer-events: none;
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            opacity: 0.65;
+
+            &::after {
+                display: none;
+            }
+
+            &.active {
+                color: var(--bs-navbar-color);
+            }
+        }
+    }
+}
+
+// Two grids draw a figure as a placeholder over an empty box, and they mean
+// opposite things, which is why this is two classes rather than one shared rule.
+// They were one for a while, and the needs grid's authoritative figures wore the
+// worksheet's "not counted yet" costume the whole time.
+//
+// Italic is the tell, and it says the same thing on the third surface that draws
+// one: the tracking import preview's kept cells are fst-italic precisely because
+// that import does not write them. So — italic means a figure that is present
+// but is *not counted*.
+//
+// The worksheet's ledger drafts. Faint and italic because the ledger's total is
+// an offer standing outside the sheet: no total on the page sums it until the ✓
+// accepts it into a real cell (see the ledger → worksheet rule).
+.currency-input.has-ghost::placeholder {
+    opacity: 0.55;
+    font-style: italic;
+}
+
+// The needs grid's un-overridden years — both the linked and the grown ones, so
+// this is deliberately not named for either. Upright and near-solid, because the
+// projector's figure *is* the value in force: there is nothing here to accept,
+// only something to type over, and .override beside it marks the ones that were.
+// Body color rather than Bootstrap's --bs-secondary-color placeholder default,
+// which reads as an empty field waiting to be filled.
+.currency-input.projected::placeholder {
+    color: var(--bs-body-color);
+    opacity: 0.85;
+}
+
+.currency-input.variance {
+    border-style: dashed;
+    border-color: var(--bs-warning);
+}
+
+// Tracking worksheet budget variance: an unfavorable month against the year's
+// budget ÷ 12. Background only — the border is already spoken for by the ledger
+// hint above and by .override below, so the two states stay independently
+// readable on one input. The *-bg-subtle tokens flip with the theme; a literal
+// color would not.
+.currency-input.budget-warn {
+    background-color: var(--bs-warning-bg-subtle);
+}
+
+.currency-input.budget-alert {
+    background-color: var(--bs-danger-bg-subtle);
+}
+
+// A negative worksheet cell is a *credit* — a refund, a chargeback, a corrected
+// double charge — not an amount running the wrong way. BudgetVarianceService
+// declines to judge one at all (see the budget-variance rule), so a credit cell
+// carries neither of the two states above and this background is uncontested;
+// it is a background rather than a fourth border treatment for exactly that
+// reason, .variance's dashed outline being already spoken for. Last of the three
+// so a future change that lets them co-occur has a defined winner.
+//
+// Info is the one Bootstrap subtle pair not already carrying a meaning on this
+// grid: amber is budget-warn and .variance, red is budget-alert and the danger
+// deltas, green is under-budget and the ghost-accept tick. Teal already reads as
+// "this cell carries something extra" here — .has-note is teal on the very same
+// cell. Compact density needs no exemption: it strips *borders*
+// (.currency-input:not(.variance):not(:focus)), and this is a background, so it
+// survives exactly as budget-warn does.
+.currency-input.credit {
+    background-color: var(--bs-info-bg-subtle);
+    color: var(--bs-info-text-emphasis);
+}
+
+// The tick sits *over* the input, so left to itself it lands on top of the
+// right-aligned monospace digits it is offering to accept — which is how a green
+// glyph on a number manages to be invisible. Two halves to the fix and the
+// gutter is the load-bearing one: an explicit font-size only makes a bigger
+// thing overlap, and the size is explicit here at all because the button
+// inherits from the td rather than from .currency-input, so it was rendering
+// smaller than the figure underneath it.
+.ghost-accept {
+    position: absolute;
+    top: 50%;
+    right: 0.5rem;
+    transform: translateY(-50%);
+    border: 0;
+    padding: 0 0.2rem;
+    background: transparent;
+    color: var(--bs-success);
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+// The other half: only a ghost cell buys the tick its gutter, and the same class
+// drives both, so a cell whose button is hidden pays nothing and an accepted
+// cell gives the space back the moment updateDraftState() drops the class.
+//
+// Scoped to .tracking-table on purpose. Bare, this is (0,2,0) — a *tie* with the
+// .tracking-table .currency-input rules in the down(md)/down(sm) blocks below,
+// which come later in the file and would take the padding back on every phone.
+// The extra class is what makes it win rather than trailing in source order.
+//
+// Affordable but not free, and the margin was measured rather than reasoned
+// about: those min-widths are budgeted for the totals row's $99,999.99 at 1rem
+// type, not for what an input holds, which is what leaves room for a gutter at
+// all. At the 98px phone floor an eight-character ghost ("12345.67", an ordinary
+// mortgage row) clears it by ~6px. Nine characters would clip — $999,999.99 in
+// one category in one month, so the trade is deliberate rather than overlooked.
+// Widen this and re-measure; do not assume the slack is still there.
+.tracking-table .currency-input.has-ghost {
+    padding-right: 1.5rem;
+}
+
+.ghost-accept:hover {
+    color: var(--bs-success-text-emphasis);
+}
+
+// The two ceilings a page can opt into from layouts/app.blade.php, both composed on
+// top of .container-fluid so the gutters and auto margins stay Bootstrap's own and the
+// class here has only one job. The grids below are the only content in this app wider
+// than a column of prose, and .container capped them at 1320px: a worksheet whose
+// natural width is 1260px was made to scroll by the *layout* on a 2560px monitor, and
+// on a tablet in landscape (1133px, a 720px container) more than a third of the screen
+// was margin.
+//
+// Not fully fluid, because past ~1800px the report's nineteen columns stop being a
+// table and become a horizon, and the gutters are what keep the frozen column off the
+// bezel.
+.container-grid {
+    max-width: 1800px;
+}
+
+// The lower tier, for a surface where the grid shares its width with cards that do not
+// want it. A page cannot pick its own width when it is one tab of three: the
+// life-insurance strip is left-aligned, so widening the Needs tab alone would slide the
+// tab strip, the title and the scenario switcher sideways on every tab change. So the
+// tier is set by the widest thing the *surface* holds, not the widest thing one tab
+// holds. Below 1400px the two tiers are identical — on every phone and tablet both are
+// simply the whole viewport, which is where the reclaimed space actually matters.
+.container-cards {
+    max-width: 1400px;
+}
+
+// The third tier, for a table whose constraint is column *count* rather than width.
+// Below lg, .container is very nearly pure margin — 720px of content inside a 991px
+// viewport, 540 inside 767 — and a table that drops columns pays for that twice: once
+// in the whitespace, and again in the column it cut to fit a box the screen was not
+// asking for. So: the whole viewport up to lg, and from lg up exactly .container's own
+// stock maximums, because past that a wider box only stretches the auto-sized text
+// columns it has spare. (Restated rather than inherited — .container-fluid is what
+// carries the gutters here, and it has no maximums to override.)
+.container-columns {
+    @include media-breakpoint-up(lg) {
+        max-width: 960px;
+    }
+
+    @include media-breakpoint-up(xl) {
+        max-width: 1140px;
+    }
+
+    @include media-breakpoint-up(xxl) {
+        max-width: 1320px;
+    }
+}
+
+// The zoom sits on the *scroller*, never on the table. Everything that makes these
+// grids work — the frozen column's left: 0, the scroll offset it is measured against,
+// and the scrollWidth/clientWidth the fit calculation reads — then shares one
+// coordinate space. On the table instead, the column would stick in one scale to a
+// scrollbar counting in another.
+//
+// zoom rather than transform: scale(), because zoom is a *layout* scale: a block-level
+// child with width: auto resolves against its parent's width divided by the zoom and
+// still visually fills it, so at 70% in an 828px box the table gets 1183 local px to
+// lay twelve months out in, and the fixed px input widths, cell padding and borders all
+// come along for free. A transform leaves the box it scales at full size, so the
+// scroller would keep reserving the un-shrunk width and scroll past a table that
+// visually ended halfway.
+//
+// The level is a custom property on <html> so the boot script in <x-grid-zoom> can set
+// it before this element is parsed — the partials/theme-boot trick, for the same
+// reason: the bundle arrives after first paint, and a grid that repaints at a second
+// size is the visible flash.
+.zoomable-grid {
+    zoom: var(--grid-zoom, 1);
+}
+
+// These tables size to their content, never to their scroller. Bootstrap's `width: 100%`
+// stretches a table that already fits, and because the month inputs are a fixed width
+// every extra pixel of container lands in the cell padding instead — so the wider the
+// window, the further December sits from November, for no gain at all. It is the same
+// defect at both ends of the zoom range: at 100% a 1358px worksheet spreads across a
+// 1776px monitor, and below 100% it sprang straight back to the scroller and undid what
+// zooming out was for.
+//
+// Deliberately left-aligned *within its scroller*. The frozen column reads from the
+// scroller's left edge, and a margin to the left of it would sit exactly where its edge
+// shadow is trying to mark a boundary. Centering happens one level up instead, on
+// .grid-stack — see below.
+//
+// Nothing is lost when the table *does* overflow: `width: 100%` resolves to the
+// container and then max-content forces it wider anyway, so the two agree there.
+.zoomable-grid > table {
+    width: auto;
+}
+
+// Wraps a toolbar and the grid it acts on so the toolbar tracks the *table* rather than
+// the container. Once the tables above stop at their content width, a right-aligned
+// toolbar pinned to an 1800px container leaves the CSV buttons floating 400px clear of
+// the grid they belong to. fit-content resolves to the table's own max-content while it
+// fits and to the available width once it does not — which is exactly the two cases,
+// with no measurement and nothing for the JS to keep in step.
+//
+// This box is where centering belongs, and `margin-inline: auto` is the whole of it. It
+// shrink-wraps the table, so on a screen the grid does not fill — single-month tracking
+// is the extreme case, two months' worth of columns inside an 1800px container — the
+// leftover space is split either side instead of all trailing off to the right. The
+// table still starts at *its scroller's* left edge, so the frozen column and its shadow
+// are untouched, and once the grid outgrows the container fit-content resolves to the
+// available width and the auto margins collapse to zero: nothing moves on the screens
+// that were already full.
+.grid-stack {
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+}
+
+// The one toolbar above the grids. Was `d-flex justify-content-end gap-2 mt-4 mb-2`
+// hand-written on the worksheet and absent on the report. Naming it is what lets the
+// short-landscape rule below take its margins back — a utility class can only be beaten
+// with !important — and flex-wrap is what stops the zoom control and the CSV buttons
+// compressing into each other on a narrow screen.
+.grid-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin: 1.5rem 0 0.5rem;
+}
+
+// The transaction ledger. Not a frozen-column grid — its problem is column *count*,
+// not container width, so it stays at the reading-width container and drops columns
+// instead (the `d-none d-md-table-cell` pairs in the view). What is left here is the
+// one thing utilities cannot express.
+.ledger-table {
+    // Payee is the column a reader actually scans, and it is the one the browser
+    // shrinks first: with Memo, Category and Payee all auto-sized text, the widest
+    // wins and Payee loses. Left alone it collapses to a word and a half — "Trader
+    // Joe's" becomes "Trader" over "Joe's" over "Marke…". 9rem is three short words,
+    // the point at which a payee is recognisable rather than merely present.
+    .payee-col {
+        min-width: 9rem;
+    }
+
+    // Category's own fact below md, where its column is gone: one quiet line under
+    // the payee. Line-clamped rather than nowrap for .category-name's reason — a
+    // nowrap line's min-content is the whole string and would widen the table past
+    // the screen to honor it; a clamped one sizes by its widest word.
+    .ledger-subline {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        line-height: 1.2;
+        margin-top: 0.125rem;
+    }
+
+    // Below sm the Memo column is gone, and a note that exists is this icon at
+    // the end of the category line. Always visible, in the info tint every other
+    // has-a-note icon carries — there is no hover on a phone to reveal it.
+    .ledger-subline-memo {
+        visibility: visible;
+        flex: 0 0 auto;
+        padding: 0.125rem 0.2rem;
+        color: var(--bs-info);
+    }
+
+    .ledger-subline-link {
+        display: -webkit-box;
+        -webkit-line-clamp: 1;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        max-width: 100%;
+        padding: 0.125rem 0;
+        border: 0;
+        background: none;
+        font-size: 0.75rem;
+        text-align: start;
+        text-decoration: none;
+        color: var(--bs-secondary-color);
+
+        &.text-warning-emphasis {
+            color: var(--bs-warning-text-emphasis);
+        }
+
+        &:hover,
+        &:focus-visible {
+            text-decoration: underline;
+        }
+    }
+}
+
+// The subline is a doorway out of the mode's way: in bulk edit the row is a
+// checkbox, and a one-row edit opening from under it would mix two selections.
+.ledger-card.bulk-mode .ledger-subline-link {
+    pointer-events: none;
+    text-decoration: none;
+}
+
+// Bulk edit is a *mode*, not a preference — you enter it, act, and leave — which is
+// why it is a class here rather than a key in ViewPreference: that registry persists
+// per user across browsers, and coming back next week to a ledger wearing a checkbox
+// column nobody asked for is the failure it would cause.
+//
+// Both the selection column and the row actions are always in the markup, and this
+// class decides which of the two a row shows. Same trick <x-toolbar-actions> uses,
+// and for the same reason: CSS cannot move a DOM node, so rendering both is what a
+// swap means here. It buys two things. Entering the mode is a class flip, so it
+// cannot lose the filter, the page or the scroll position the way a round trip
+// would. And the two columns trade one for one, so no tier of the column ladder
+// above has to give anything up to make room — which is the only reason a tenth
+// column is affordable on the app's most width-starved table at all.
+//
+// Neither .bulk-col nor .row-actions carries a `d-*-table-cell` tier class, and
+// must not: they are not rungs of that ladder, and LedgerTest counts those exactly.
+.ledger-card {
+    .ledger-bulk-bar {
+        display: none;
+    }
+
+    .ledger-table .bulk-col {
+        display: none;
+    }
+
+    &.bulk-mode {
+        // The bar is `card-body ... flex-wrap` in markup; display comes from here so
+        // the hidden state above is one rule rather than a d-none the module toggles.
+        //
+        // Sticky, and that is not a nicety. A bulk edit is something you scroll *down*
+        // to do — you go and find the rows you mean — and a bar parked at the top of the
+        // card is 800px above you by the time you have ticked them. Scrolling back up to
+        // reach Categorize then puts the page at the top, so the reload lands there too
+        // and the rows you just changed are off screen below: a write that worked, read
+        // as a write that did nothing. Keeping the controls beside the selection is what
+        // makes the whole mode usable past the first screenful.
+        //
+        // Same offset and z-index as .sticky-year-nav, from the same measured
+        // --navbar-height (published unconditionally by sticky-head.js, so this needs
+        // none of that module's other machinery). It needs its own opaque background:
+        // .card-body is transparent, and rows would otherwise scroll through it.
+        .ledger-bulk-bar {
+            display: flex;
+            position: sticky;
+            top: var(--navbar-height, 3.5rem);
+            z-index: 1020;
+            background-color: var(--bs-card-bg, var(--bs-body-bg));
+            box-shadow: 0 4px 5px -4px rgba(0, 0, 0, 0.3);
+        }
+
+        .ledger-table .bulk-col {
+            display: table-cell;
+        }
+
+        .ledger-table .row-actions {
+            display: none;
+        }
+    }
+}
+
+// A transfer's Payee link lands on the peer account scrolled to its row; this is
+// the flash that says "here". Themed off Bootstrap's own subtle-warning token so
+// it reads correctly in both color modes with no separate dark override.
+@keyframes row-highlight-fade {
+    from {
+        background-color: var(--bs-warning-bg-subtle);
+    }
+    to {
+        background-color: transparent;
+    }
+}
+
+.row-highlight > td {
+    animation: row-highlight-fade 2.5s ease-out;
+}
+
+// The same flash on one cell, after Ctrl+Z / Ctrl+Shift+Z rewrites it
+// (resources/js/cell-history.js). No `to` keyframe, so it fades back to the
+// input's own background rather than to transparent and then snapping.
+@keyframes cell-flash-fade {
+    from {
+        background-color: var(--bs-warning-bg-subtle);
+    }
+}
+
+.cell-flash {
+    animation: cell-flash-fade 1.5s ease-out;
+}
+
+// The inline filter bar, which renders at ≥xl and is replaced by a button and
+// #ledgerFilterModal below that. These two caps are what make the ≥xl tier true rather
+// than aspirational: a <select> sizes itself to its widest option, and this one's are
+// the grouped "Cash Out · Homeowners Insurance & HOA" labels, so one long category
+// name was deciding the width of the whole bar and pushing Import and Export onto a
+// second row. They used to sit inside media-breakpoint-down(md), which is why the wrap
+// happened at exactly the widths where the bar is now expected to fit.
+//
+// Capped rather than cut: the category filter is the one that turns the ledger into an
+// answer, and a select truncates its own label gracefully where an input would not.
+// The modal's copy of these fields is deliberately untouched — it has a dialog's whole
+// width and nothing to compete with.
+.ledger-filter {
+    // The bar keeps its size and the summary beside it gives way, never the other way
+    // round: a squeezed date input or a wrapped filter row is the header growing taller,
+    // which is the thing the ladder exists to stop. It is a plain flex row rather than a
+    // Bootstrap `.row` for the same reason — `.row` wraps by default, and a wrapping
+    // filter bar was the original complaint.
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+
+    select,
+    input[type='search'] {
+        max-width: 10rem;
+    }
+
+    // Below xl the bar shares its row with the summary naming what the ladder has
+    // taken off screen, and the row is finite: at 10rem apiece these two left the
+    // first rung's summary about 65px, which renders "Uncleared only" as "Unclear…"
+    // — a readout too clipped to read is worse than the control it replaced. 8rem
+    // still holds "Payee or memo" and a truncated category label, and buys the
+    // summary the ~130px it needs.
+    @include media-breakpoint-down(xl) {
+        select,
+        input[type='search'] {
+            max-width: 8rem;
+        }
+    }
+}
+
+// The child of a collapsing toolbar that yields its width to the others — the ledger's
+// filter bar plus its collapsed-button stand-in is the only one so far. Both halves are
+// load-bearing and Bootstrap ships neither as a utility.
+//
+// `flex-basis: 0` is the one that is easy to get wrong. A wrapping flex container
+// breaks lines by each item's *content* width and only shrinks what is left over
+// afterwards, so a long bar put the ⋯ menu on a second row — the header growing
+// taller, which is the whole thing the collapse exists to prevent. At basis 0 this
+// child never votes on where the line breaks; it takes whatever is left. `min-width: 0`
+// is what lets it shrink below its content at all.
+.toolbar-shrink {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+// One active filter, clickable to clear just that one — App\Support\LedgerFilter::chips().
+// Plain badge styling plus a hover/focus tint, so the row reads as "these are removable"
+// without needing a second component for what is, structurally, a link.
+.ledger-filter-chip {
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+        background-color: var(--bs-secondary-bg) !important;
+    }
+}
+
+// Phone portrait, where the last ~20px decides whether the Delete button is on screen
+// or half off it — which reads as broken rather than as a table you scroll. Both of
+// these buy width back from chrome instead of from another column, which is the point:
+// every column left by this width is one worth keeping. Unlike the worksheet, shrinking
+// the type here is free of the iOS focus-zoom trap — the only field in this table is a
+// checkbox, and Safari's heuristic is about text.
+@include media-breakpoint-down(sm) {
+    .ledger-table {
+        font-size: 0.875rem;
+
+        // Measured, with Cleared and Memo already out of this tier: at 9rem the
+        // table still ran 6px past a 375px screen and ~20px past a 360px one.
+        // 8rem is still two short words, and the category line under it wraps by
+        // its own clamp rather than holding the column open.
+        .payee-col {
+            min-width: 8rem;
+        }
+
+        // The labels are already `d-none` by this width, so the padding sized to sit
+        // either side of "Delete" is paying for text that is not there. 0.3rem is the
+        // last 6px a 360px Android screen needed once Cleared and Memo were out.
+        .btn-sm {
+            --bs-btn-padding-x: 0.3rem;
+        }
+    }
+}
+
+// The figure cells on /balances, which hold a field plus the sentence offering a
+// figure. Classes rather than inline styles so a stacked row (below) can let go of
+// them — a 12rem floor is what left the debt's name ~100px on a phone.
+.balance-review-figure {
+    min-width: 12rem;
+}
+
+.balance-review-minimum {
+    min-width: 10rem;
+}
+
+// The table-stack rule (docs/frontend-rules.md): a table whose action cell cannot
+// wrap sets its own minimum width at the sum of its columns' narrowest, and on a
+// phone that sum outruns the screen, so every prose column is cut to its longest
+// word — one word per line. Below md each row becomes a block instead: its cells
+// stack, the heading row is hidden (a `data-label` restores the one heading a
+// cell's meaning depends on), and `.stack-actions` wraps its buttons across the
+// full width. Below md rather than sm because 576–767px is every phone in
+// landscape (the wide-grid rule), and /bank-review squeezed there exactly as in
+// portrait. Same markup at every width; the ledger is a scanning grid and does
+// not take it.
+@mixin table-stack-rows {
+    thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+
+    &,
+    tbody,
+    tfoot {
+        display: block;
+        width: 100%;
+    }
+
+    // A wrapping flex row rather than a block, so a `.stack-lead` cell (a
+    // row's checkbox) can keep its place beside the cell after it while every
+    // other cell takes a line of its own.
+    tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        padding: 0.75rem 0;
+        border-bottom: var(--bs-border-width) solid var(--bs-border-color);
+    }
+
+    // `th` too: a row's own heading cell (scope="row") is its first line.
+    td,
+    tbody th {
+        display: block;
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    // A labelled figure among several takes half a line, so a row of six
+    // figures reads as three pairs rather than six lines.
+    td.stack-half {
+        flex: 0 0 50%;
+    }
+
+    td.stack-lead {
+        flex: 0 0 auto;
+        width: auto !important;
+
+        + td {
+            flex: 1 1 0;
+        }
+    }
+
+    > :not(caption) > * > * {
+        padding: 0.125rem var(--bs-card-spacer-x, 1rem);
+        border-bottom-width: 0;
+        text-align: start;
+    }
+
+    // Right-aligned figures line up in a column; stacked, there is no column,
+    // and a lone amount at the far edge reads as belonging to nothing.
+    // `.text-end` is an !important utility, so only !important answers it.
+    td.text-end {
+        text-align: start !important;
+    }
+
+    td.stack-lead,
+    td.stack-lead + td {
+        padding-top: 0;
+    }
+
+    td.stack-lead {
+        padding-right: 0;
+    }
+
+    // A cell's field was pushed to the right edge beside the figures above it;
+    // stacked, it belongs under its own label.
+    td > .input-group.ms-auto {
+        margin-left: 0 !important;
+    }
+
+    td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 0.75rem;
+        color: var(--bs-secondary-color);
+    }
+
+    td:empty {
+        display: none;
+    }
+
+    .stack-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        padding-top: 0.5rem;
+        white-space: normal;
+
+        // The buttons are each a one-button form; `contents` makes the button
+        // itself the flex item, so the gap and the wrap apply to it.
+        form {
+            display: contents;
+        }
+    }
+}
+
+// `.table-stack-lg` is the same below lg, for a table with more columns than a
+// tablet's 720px container holds (the retirement account list's nine).
+@include media-breakpoint-down(lg) {
+    .table-stack-lg {
+        @include table-stack-rows;
+    }
+}
+
+@include media-breakpoint-down(md) {
+    .table-stack {
+        @include table-stack-rows;
+    }
+
+    // The ledger import preview is a scanning grid, so it keeps its columns — but
+    // a <select> sizes itself to its widest option, and one long grouped label
+    // (`Cash Out · Homeowners Insurance & HOA`) was deciding the table's width and
+    // starving Payee and Memo to a word each. The ledger filter's 10rem cap, for the
+    // same reason; the rule button drops under the picker rather than beside it.
+    .import-preview-table .import-row-category {
+        flex-wrap: wrap;
+
+        .form-select {
+            width: auto;
+            max-width: 10rem;
+        }
+    }
+}
+
+// The parked copy of a grid's column headings, built and positioned by
+// resources/js/sticky-head.js — see the sticky-header rule for why it is a copy and not
+// `position: sticky` on the real `thead`. Everything positional is written by the module;
+// what lives here is only what does not depend on measurement.
+//
+// z-index sits below the navbar's 1030 so the bar can never cover it, and above ordinary
+// page content so nothing shows through. It carries the grid's zoom, or its type would
+// render full size in columns sized for 60%.
+// The budget planner's year header follows the reader down the page, so a long edit
+// session cannot lose track of which year is being filled in. It needs none of the
+// machinery above: `<main>` is not a scroll container, so a plain sticky works, and the
+// header is not inside a table. Opt-in, because it only earns its keep on a page long
+// enough to scroll — an eight-category planner would just have a header that never moves.
+//
+// `top: 0` would be wrong and invisibly so: the navbar is fixed over the first ~56px of
+// the viewport at a z-index this cannot reach, so a header parked at 0 slides *behind*
+// the bar and simply disappears. --navbar-height is measured and published by
+// sticky-head.js; the 3.5rem fallback is right for a default navbar and covers the frame
+// before the module runs. `.page-header`'s own margin-top would leave a transparent strip
+// above the sticky band for content to show through, so it is folded into the padding and
+// the background covers the whole thing.
+.sticky-year-nav {
+    position: sticky;
+    top: var(--navbar-height, 3.5rem);
+    z-index: 1020;
+    margin-top: 0;
+    padding-top: 1rem;
+    padding-bottom: 0.5rem;
+    background-color: var(--bs-body-bg);
+    box-shadow: 0 4px 5px -4px rgba(0, 0, 0, 0.3);
+}
+
+.grid-head-clone {
+    position: fixed;
+    z-index: 1020;
+    overflow: hidden;
+    zoom: var(--grid-zoom, 1);
+    background-color: var(--bs-body-bg);
+    // It is a picture of the header, not the header: every event belongs to the real one
+    // underneath it.
+    pointer-events: none;
+    // The real header inherits nowrap from .text-nowrap on its scroller; the copy sits
+    // beside that scroller, not inside it, so it has to say so itself. Without it a label
+    // wider than its fixed-width column breaks mid-word ("Fe b" on the import preview's
+    // narrow month columns on a phone). A .sticky-col heading still wraps, by its own rule.
+    white-space: nowrap;
+    // With `border-collapse: collapse` the cell borders belong to the table, so a copy
+    // lifted out of one has none. An inset line stands in for the bottom border and a
+    // soft drop marks the boundary — dark in both color modes for the same reason
+    // `.sticky-col::after` is, since a theme-flipped light edge reads as a glow.
+    box-shadow:
+        inset 0 -1px 0 var(--bs-border-color),
+        0 4px 5px -4px rgba(0, 0, 0, 0.3);
+
+    > table {
+        margin-bottom: 0;
+    }
+}
+
+// Frozen first column, shared by the grids wide enough to need one: the tracking
+// worksheet (a column per month), the life-insurance needs analysis (a column per
+// horizon year), the budget report (twelve months plus six summary columns) and the
+// tracking import preview, which mirrors the worksheet's layout. All become unreadable
+// the moment the row label scrolls off, and all carry section headings that have to
+// stay in view with it.
+.tracking-table,
+.insurance-grid,
+.health-care-grid,
+.report-table,
+.import-grid,
+.debt-schedule {
+    .sticky-col {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        // $table-bg is transparent, so without this the scrolled month cells
+        // would show through the pinned column. .table-hover paints its tint
+        // with an inset box-shadow, which still lands on top of this.
+        background-color: var(--bs-body-bg);
+    }
+
+    // A month column is only ever half-scrolled past the pinned one, so its
+    // input butts right up against the category name. The shadow marks where
+    // the frozen column ends. It hangs outside the cell rather than using
+    // box-shadow, which .table-hover has already claimed for its row tint.
+    .sticky-col::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 5px;
+        transform: translateX(100%);
+        // Deliberately a dark shadow in both color modes: a theme-flipped
+        // light edge reads as a glow against the dark surface, which is louder
+        // than the separation this needs to convey.
+        background: linear-gradient(to right, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0));
+        pointer-events: none;
+    }
+
+    // The needs grid's row label doubles as its edit control, replacing a small
+    // "edit" link on every row. The button carries the data and the keyboard
+    // affordance; the *hit area* is the whole row, delegated in JS — stretching
+    // a button to a table cell's height needs a percentage against a cell that
+    // declares one, and browsers disagree about whether that resolves to the
+    // used height or the declared one. A click handler has no such argument.
+    .item-name-btn {
+        display: block;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        text-align: left;
+    }
+
+    // Every cell in the row responds to a click — the line-item column opens the
+    // item, a year column opens that cell's note — so the pointer cursor still
+    // covers the whole row rather than being scoped per column.
+    .line-item-row {
+        cursor: pointer;
+    }
+
+    // A colspan heading already fills the table's width, so making the cell
+    // itself sticky would have nothing to slide within — the inline-block
+    // inside it is what stays in view.
+    .section-heading {
+        position: sticky;
+        left: 0;
+        display: inline-block;
+        margin-bottom: 0;
+    }
+
+    // The worksheet's optional group headings, one rung quieter than the
+    // cash-flow <h3> above them. Same inline-block trick, same reason.
+    .group-heading-label {
+        position: sticky;
+        left: 0;
+        display: inline-block;
+        padding-left: 0.5rem;
+        font-weight: 700;
+        color: var(--bs-secondary-color);
+    }
+}
+
+// The row itself gets a slightly different shade too, or the heading only
+// reads as bold text sitting on the same background as the rows below it —
+// same tint the Summary/Total rows use elsewhere on this table.
+.tracking-table tr.group-heading td {
+    background-color: var(--bs-tertiary-bg);
+}
+
+// The debt payoff schedule is the one grid in the .sticky-col list above that
+// caps its own height (see _schedule.blade.php) rather than scrolling with
+// the page, so it is also the one grid where a real `position: sticky` thead
+// is correct rather than broken — its `.table-responsive` box is the nearest
+// scrolling ancestor either way, and here that box's bounds *are* the header's
+// home, not the navbar's. z-index 3 so the corner cell (both this and
+// .sticky-col) sits above the plain frozen column at scroll-past.
+.debt-schedule thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background-color: var(--bs-body-bg);
+
+    // The container used to carry .text-nowrap wholesale, which forced a
+    // debt's name onto one line too — with .table-sm's tight padding, two
+    // long names side by side read as one run of words with no visible
+    // seam. Headings wrap and get a little extra breathing room instead;
+    // .debt-schedule tbody td below keeps the money and date cells compact.
+    white-space: normal;
+    padding-inline: 0.75rem;
+}
+
+.debt-schedule tbody td {
+    white-space: nowrap;
+}
+
+// The debt-name headers: wrapping (above) fixed one problem and opened two
+// more, both worth guarding against separately. A name of several short
+// words wraps eagerly and would otherwise leave its column no wider than
+// its widest *word* — "IRS Debt Plan" sized to "IRS" — squeezed to three
+// narrow lines beside a neighbor with one long word and no line break at
+// all. min-width evens that out: measured against "Transferred" (a mid-length
+// real word, not a name any actual debt is likely to beat), so every column
+// starts from the same floor no matter how short its own words are. And
+// because this header pins to the *table's own* scrollport rather than the
+// page (see the sticky-thead note above), it has no natural ceiling — an
+// unusually long name would otherwise keep wrapping until the header ate
+// the capped-height box out from under the rows it labels. -webkit-line-
+// clamp is the same fix `.note-preview` uses for the same reason: it still
+// wraps at word boundaries for sizing (so min-width above keeps working),
+// it just stops painting past the third line and prints an ellipsis
+// instead of a fourth.
+.debt-name {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-width: 5.5rem;
+    // Current Chromium clamps a -webkit-box to 3 lines with no ellipsis at
+    // all unless this is spelled out — measured here, not assumed, after a
+    // clamped name cut off mid-word with nothing marking it as cut off.
+    // .category-name and .note-preview have the same silent gap; left alone,
+    // since neither is capped tightly enough by its own column for a reader
+    // to have hit it yet.
+    text-overflow: ellipsis;
+}
+
+// The ellipsis text-overflow just turned on is silently swallowed again on
+// a *right*-aligned clamped box — measured, not documented anywhere: the
+// three lines still cut off in the same place, the "…" just never paints.
+// Left and centered are both unaffected. Every other header on this table
+// is text-end to match the money column under it; the debt-name header is
+// the one exception, and has to be, so its own <th> carries `text-center`
+// in the view rather than here.
+
+// Unlike the app's other zoomable grids, this table has no fixed-width money
+// *inputs* to protect from a stretched container — it is read-only — and its
+// column count is now driven by however many debts still have a payment to
+// show, not by a fixed set of months. The point of zooming here is height,
+// not width: fitting more months inside the schedule's own capped-height box.
+// Left at `width: auto` (the default the rule above sets for every other
+// zoomable grid) the table simply gets smaller as the level drops, and
+// .grid-stack's centering spends that shrinkage as equal padding on both
+// sides of a card rather than as anything the reader asked for. Stretching
+// it to the card's width is what a lower zoom level is actually for here.
+.zoomable-grid > table.debt-schedule {
+    width: 100%;
+}
+
+// The worksheet's Summary section: the three section totals restated together and
+// what is left over. The remaining row is the page's headline figure, so it is the
+// only row that gets weight *and* color — the tint is applied per cell, since a
+// month can be positive while its neighbor is not.
+.tracking-table tr.summary-row td {
+    background-color: var(--bs-tertiary-bg);
+}
+
+.tracking-table tr.cash-remaining td {
+    background-color: var(--bs-tertiary-bg);
+    border-top: 2px solid var(--bs-border-color);
+    font-size: 1.05em;
+}
+
+// Same reason as the .table-secondary rule below: .sticky-col's own background
+// would otherwise outrank the row's and leave a body-colored first cell.
+.tracking-table tr.summary-row .sticky-col,
+.tracking-table tr.cash-remaining .sticky-col {
+    background-color: var(--bs-tertiary-bg);
+}
+
+// The planner's Summary section, the same idea one page over. Its remaining row
+// needs no rule of its own: it takes .table-primary, so it reads as the fourth
+// and final total in a table whose three section totals already do.
+#categoryTable tr.summary-row td {
+    background-color: var(--bs-tertiary-bg);
+}
+
+// The chip under the year in the sticky band. Its own line, centered with the
+// title above it, and small — <x-year-nav> already stacks to three lines on a
+// phone in portrait and this is a fourth.
+#budgetRemainingChip {
+    color: var(--bs-secondary-color);
+    margin-top: 0.25rem;
+}
+
+// Single-month mode's progress meter. Capped rather than full-width: it sits
+// under a centered month name and reads as part of that header, not as a rule
+// across the page.
+.month-progress {
+    max-width: 22rem;
+}
+
+.month-progress .progress {
+    height: 0.5rem;
+}
+
+// The two grids with tinted *rows* — the report's .table-secondary subtotals and the
+// import preview's .table-danger problem rows. Bootstrap 5.3 applies a row variant
+// through --bs-table-bg, i.e. plain background-color, which .sticky-col's own
+// background-color above beats on specificity — leaving a body-colored first cell in
+// an otherwise tinted row. (Their .table-hover and .table-striped tints survive
+// untouched, because those come through an inset box-shadow that paints over any
+// background.)
+.report-table tr.table-secondary .sticky-col,
+.tracking-table tr.table-secondary .sticky-col,
+.import-grid tr.table-secondary .sticky-col,
+.import-grid tr.table-danger .sticky-col {
+    background-color: var(--bs-table-bg);
+}
+
+// Several file rows summed into one category draw their parts above the row
+// that writes. The parts are inputs, so they are indented past where the
+// write row's checkbox sits — which is the alignment that makes the group read
+// as one thing rather than as four unrelated rows.
+.import-grid tr.import-source-row .sticky-col {
+    padding-left: 2rem;
+}
+
+// The ledger preview's create-a-rule button shares its cell with the category
+// picker. Its slot is reserved on **every** row, whether or not that row is
+// offered a button, so the pickers line up as a column: a row loses its button
+// the moment a rule claims it, and a column that reflowed as rows filled in
+// would be the change the reader notices instead of the categories arriving.
+// The width lives here rather than as padding utilities on the button so the
+// two cannot drift — the button fills the slot exactly.
+.rule-slot {
+    flex: 0 0 1.875rem;
+}
+
+.rule-slot .btn {
+    width: 100%;
+    padding-inline: 0;
+}
+
+// Both glyphs ship in every button and the mode class picks, so flipping a row
+// between "write a rule" and "edit the rule that decided this" is a class
+// rather than new markup — and the edit glyph stays the one `x-icon-pencil`
+// renders everywhere else rather than a copy in JS free to drift from it.
+.rule-btn .rule-icon-edit,
+.rule-btn.is-editing .rule-icon-add {
+    display: none;
+}
+
+.rule-btn.is-editing .rule-icon-edit {
+    display: inline;
+}
+
+// A vacated cell — blank in the file, filled in on another row, still holding a
+// figure here — is the one cell of the preview the user can answer, and the answer
+// is a checkbox rather than a button because it is a decision the commit carries,
+// not an action. The input is visually hidden and the label fills the cell, so the
+// control costs twelve already-narrow month columns no width and the page stays
+// free of script for its form logic.
+//
+// The tint goes on the **cell**, through :has(), rather than on the label: a label
+// is in normal flow, `height: 100%` does not resolve against a table cell's own
+// height, and an absolutely positioned one stops sizing the column. The result was
+// a tinted chip floating in an untinted cell. Tinting the td instead lands exactly
+// where .table-warning lands, which is the point — a cell that will now be written
+// *is* a changed cell and has no business looking like a second thing.
+// (--bs-table-accent-bg is transparent by default, so .table's own inset box-shadow
+// paints nothing over this; .table-hover's still paints on top, as it does for
+// every other variant.)
+.import-grid {
+    .zero-toggle + label {
+        display: block;
+        cursor: pointer;
+    }
+
+    .zero-set {
+        display: none;
+    }
+
+    td:has(.zero-toggle:checked) {
+        background-color: var(--bs-warning-bg-subtle);
+        color: var(--bs-warning-text-emphasis);
+
+        .zero-keep {
+            display: none;
+        }
+
+        .zero-set {
+            display: inline;
+        }
+    }
+
+    // The input is off-screen, so without this the keyboard has no visible focus
+    // at all — the one thing a hidden control must not cost.
+    td:has(.zero-toggle:focus-visible) {
+        outline: 2px solid var(--bs-focus-ring-color);
+        outline-offset: -2px;
+    }
+}
+
+// A needs-analysis figure can be a whole portfolio — seven digits and change —
+// where a worksheet amount is one month's spending. The column is already sized
+// by its formatted footer totals, so the input fills the cell rather than
+// guessing a width; the floor stops a narrow column from truncating anyway.
+// The floor is wider than the worksheet's for the same reason the type is the
+// same size: "$9,999,999.99" is 13 characters against the worksheet's 10.
+// The health care estimate's visit counts: whole numbers, three digits at most,
+// so a fixed narrow box rather than the money grids' fill-the-cell rule. 1rem is
+// deliberate on every width — iOS zooms the page into any field under 16px.
+.health-care-grid .count-input {
+    width: 4.5rem;
+    text-align: right;
+    font-size: 1rem;
+}
+
+.insurance-grid .currency-input {
+    width: 100% !important;
+    min-width: 150px;
+    padding-left: 0.35rem;
+    font-size: 1rem;
+}
+
+// The Total, Over/Under and Summary rows share this column and are formatted
+// sums ("$99,999.99"), so a single category's entry is not this column's
+// ceiling — five figures is. The insurance grid's shared-width pattern
+// applies here for the same reason: the input fills the cell rather than
+// reserving a width sized only for one entry, with the floor set to what a
+// 5-figure total needs.
+// The month actions strip: a selection of month columns, and the two things that
+// can be done to them. Its own strip between the toolbar and the grid rather than
+// controls in .grid-toolbar — the ledger bulk-edit rule's reasoning, and that row
+// is already carrying the zoom control, the View menu and the CSV pair. Deliberately
+// *not* sticky, unlike the ledger's bulk bar: that one is sticky because a bulk edit
+// is something you scroll down to do, while a month is selected from its column
+// heading, which is at the top of the grid where this already is.
+.tracking-months-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    margin-bottom: 0.5rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    background-color: var(--bs-tertiary-bg);
+}
+
+.tracking-months-selection,
+.tracking-months-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+// Scoped to the opt-in attribute, which is what makes single-month mode's
+// "the heading is not a control" free: with one month the attribute is absent,
+// so no cursor is drawn and the module binds nothing.
+[data-month-select] th[data-month] {
+    cursor: pointer;
+    user-select: none;
+
+    // :not(.month-selected) is load-bearing rather than tidy: the hover rule is
+    // one selector heavier than the selected one below, so without it hovering
+    // a column you have already picked repaints it as though you had not.
+    &:not(.month-selected):hover {
+        background-color: var(--bs-secondary-bg);
+    }
+}
+
+// The heading carries the signal; the cells only echo it. A month cell is filled
+// edge to edge by its .currency-input, so a background here shows in the padding
+// gutters either side and reads as a band down the column rather than a block —
+// which is why the heading's tint is the strong one and this is not. It must stay
+// a *background*: the input's own .credit / .variance / budget-warn states are
+// backgrounds on the input and are untouched by it.
+.tracking-table th.month-selected {
+    background-color: var(--bs-primary-bg-subtle);
+    box-shadow: inset 0 -2px 0 var(--bs-primary);
+}
+
+.tracking-table td.month-selected {
+    background-color: var(--bs-primary-bg-subtle);
+}
+
+.tracking-table .currency-input {
+    width: 100% !important;
+    min-width: 110px;
+    padding-left: 0.35rem;
+    // The floors below (and the compact/md ones that inherit this) are budgeted for 1rem
+    // type — see the md-down comment — but .currency-input's base font-size is 0.85rem,
+    // leaving the box wider than the text it holds at every grid-zoom level.
+    font-size: 1rem;
+}
+
+// Compact density drops the worksheet's input chrome: 144 boxed fields is a lot
+// of border for a grid whose cells are already ruled by .table-bordered, and the
+// width the box gives back buys roughly another month on screen. Only the
+// borders go — the tint states are backgrounds, so they survive untouched.
+[data-density='compact'] .tracking-table {
+    .currency-input {
+        width: 100% !important;
+        min-width: 98px;
+        padding-left: 0.2rem;
+        padding-right: 0.3rem;
+    }
+
+    // Two exemptions, both cases where the border is the message: the ledger
+    // variance hint draws a dashed warning outline, and a focused cell has to
+    // keep Bootstrap's focus ring or the grid becomes unkeyboardable.
+    .currency-input:not(.variance):not(:focus) {
+        border-color: transparent;
+    }
+}
+
+// Phone portrait and phone *landscape*. These grids already scroll horizontally, so
+// nothing here is broken — it is a question of how much of the scroll viewport is left
+// once the frozen column has taken its share. Un-capped, a category like "Homeowners
+// Insurance & HOA" is ~230px of un-wrappable label: 57% of a 406px portrait content
+// box, and still 28% of an 828px landscape one, in a grid whose whole point is the
+// twelve columns beside it.
+//
+// This used to stop at sm, which left 576–767px — every phone in landscape, the
+// orientation these grids are actually usable in — taking the un-capped desktop
+// treatment inside a 540px container. The app's worst case sat exactly where it was
+// used most. Must come after the rules it narrows: a media query adds no specificity,
+// so source order is what decides these.
+@include media-breakpoint-down(md) {
+    .tracking-table,
+    .insurance-grid,
+    .health-care-grid,
+    .report-table,
+    .import-grid,
+    .debt-schedule {
+        .sticky-col {
+            max-width: 9rem;
+            // The wrappers carry .text-nowrap for the sake of the month columns. The
+            // row label is the one cell in these grids that can afford to wrap, and on
+            // a phone it has to. Set on the element, so it beats the inherited value.
+            white-space: normal;
+        }
+    }
+
+    // Width has to come off the padding before it comes off the field, or the column
+    // gets narrower by clipping its own numbers — which costs a month of screen and
+    // gives back a cell you cannot read. 98px is the *floor* at 1rem type, not a
+    // preference: "$99,999.99" (the Total/Over-Under row's own formatting) is ten
+    // characters at ~8.3px = 83px, plus 8px of trimmed padding and 2px of border.
+    // Compact density and the default therefore converge here; compact's extra
+    // saving only reappears below sm, where the type shrinks with it.
+    .tracking-table .currency-input {
+        width: 100% !important;
+        min-width: 98px;
+        padding-left: 0.2rem;
+        padding-right: 0.3rem;
+    }
+
+    // The planner's amount cell holds three icon buttons and a 120px input, and
+    // on a touch screen the buttons are permanently visible at 2.25rem each —
+    // 228px of controls in a column the phone cannot spare. The pencil is the one
+    // that gives way, because Edit Categories mode reaches the same modal and is
+    // the path at this width anyway; the other two are the only way to a note or
+    // an itemization at all.
+    .cell-icon-btn.edit-btn {
+        display: none;
+    }
+}
+
+// Portrait only, and everything in here comes off the *type* — which is precisely what
+// the landscape band above must not do. iOS Safari page-zooms the whole document when a
+// focused field's text renders under 16px, and it does not zoom back out on blur.
+// Landscape is where this worksheet gets edited, so it keeps the full 1rem and buys its
+// width from padding alone; below sm the grid is being read more than typed into and
+// the trade flips.
+@include media-breakpoint-down(sm) {
+    // Inherits the 98px width from the block above, which matches strictly wider.
+    .tracking-table .currency-input {
+        padding-left: 0.15rem;
+        padding-right: 0.15rem;
+        font-size: 0.8rem;
+    }
+
+    // Compact density is a user setting rather than a viewport rule, so the two
+    // compose — and its selector outranks the one above whatever the source order,
+    // which is why it needs restating here rather than inheriting the width.
+    [data-density='compact'] .tracking-table .currency-input {
+        width: 100% !important;
+        min-width: 90px;
+    }
+
+    // The needs grid holds whole-portfolio figures — seven digits and change — so it
+    // buys its width back from padding and type size only. The floor is where they
+    // start truncating, not the width they want.
+    .insurance-grid .currency-input {
+        min-width: 96px;
+        padding-left: 0.2rem;
+        padding-right: 0.2rem;
+        font-size: 0.8rem;
+    }
+}
+
+// A phone in landscape has ~300px of usable height once the browser's own chrome is out
+// of it, and the fixed navbar, the year nav and the toolbar were spending ~190px of
+// that — two thirds of the screen — before the first row of the grid the phone was
+// rotated to read. Keyed on max-height rather than a width breakpoint because height is
+// what is scarce here, and a short desktop window wants the same treatment for the same
+// reason. (@media (hover: none) further down is the existing precedent for a
+// non-breakpoint query in this file.)
+//
+// The navbar goes static rather than shrinking. Its 56px, the logo's 30px box, body's
+// 4.5rem padding-top and .scroll-anchor's 5.5rem are four constants tuned against each
+// other, and re-deriving all four inside one media query is how they come apart. Static
+// reclaims all 72px instead of 22, and the bar is one scroll-up away.
+@media (orientation: landscape) and (max-height: 500px) {
+    .navbar.fixed-top {
+        position: static;
+    }
+
+    body {
+        padding-top: 0;
+    }
+
+    .scroll-anchor {
+        scroll-margin-top: 0.5rem;
+    }
+
+    // 3rem of air is a tenth of the viewport here, and this is the orientation
+    // where the screen is already the scarce thing.
+    .app-footer {
+        padding: 1.5rem 0 0.75rem;
+    }
+
+    // The year nav's title is inside .page-header, so this reaches both it and every
+    // ordinary page heading.
+    .page-header {
+        margin-top: 0.25rem;
+
+        h1 {
+            font-size: 1.25rem;
+        }
+    }
+
+    // The two headings that are *not* .page-header — the ledger's account switcher and
+    // the insurance scenario switcher — because they open their pages at the same
+    // height by hand and have to come down by hand too.
+    .dropdown-toggle.h1,
+    .dropdown-toggle.h2 {
+        font-size: 1.25rem;
+    }
+
+    .year-nav-arrow {
+        --bs-btn-padding-y: 0.15rem;
+    }
+
+    .grid-toolbar {
+        margin-top: 0.5rem;
+        margin-bottom: 0.25rem;
+    }
+}
+
+.currency-input.override {
+    font-weight: 600;
+    border-left: 3px solid var(--bs-primary);
+}
+
+.cell-note-btn {
+    display: none;
+    position: absolute;
+    bottom: 2px;
+    right: 2px;
+    border: 0;
+    padding: 0 0.15rem;
+    background: transparent;
+    color: var(--bs-secondary-color);
+    font-size: 0.7rem;
+    line-height: 1;
+}
+
+td:hover > .cell-note-btn,
+td:focus-within > .cell-note-btn {
+    display: block;
+}
+
+// A trigger holding a popover open has to stay on screen: focus has moved into
+// the popover (which is appended to <body>), so the cell is no longer hovered or
+// focus-within, and a hidden trigger measures 0×0 — Popper would anchor the
+// popover to the top-left corner of the page.
+.cell-note-btn[aria-expanded='true'] {
+    display: block;
+}
+
+// A cell that holds a note keeps its icon on screen rather than only on
+// hover, colored teal — the same treatment .cell-icon-btn.has-note gives
+// the budget planner's always-visible note icon, and what replaced a
+// separate dot indicator in the corner of the cell: one signal for "this
+// cell has a note" instead of two.
+.cell-note-btn.has-note {
+    display: block;
+    color: var(--bs-info);
+}
+
+.cell-icon-btn[aria-expanded='true'] {
+    visibility: visible;
+}
+
+// <x-note-badge> — the note icon beside a name on a card or a table row. It reads
+// as the plain info-tinted glyph the bare <span title> it replaced looked like,
+// but it is a real button now: focusable, and it opens a popover rather than
+// depending on a hover tooltip that a touch device never shows at all.
+.note-badge {
+    display: inline-flex;
+    align-items: center;
+    border: 0;
+    padding: 0 0.15rem;
+    background: transparent;
+    color: var(--bs-info);
+    line-height: 1;
+}
+
+.note-badge:hover {
+    color: var(--bs-body-color);
+}
+
+// The retirement spend worksheet's per-row "why" badge — a fixed-size circle
+// rather than the flexible <x-note-badge>, since it holds one glyph and never
+// user text. Same info tint, so it reads as the same "there's more here"
+// language rather than a second unrelated affordance.
+.spend-reason-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1rem;
+    height: 1rem;
+    margin-left: 0.35rem;
+    border: 0;
+    border-radius: 50%;
+    padding: 0;
+    background: var(--bs-info-bg-subtle);
+    color: var(--bs-info-text-emphasis);
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.spend-reason-badge:hover,
+.spend-reason-badge:focus-visible {
+    background: var(--bs-info);
+    color: var(--bs-white);
+}
+
+// The needs grid's name cell: the button is `display: block; width: 100%`, so its
+// badge would otherwise land on a line of its own under the name. Flexed on a span
+// inside the cell rather than on the cell, which has to stay a table-cell for the
+// frozen column to line up with its heading.
+.item-name-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+// The badge sits right after the name, where it was when it lived inside the
+// button — not flushed to the cell's right edge, where it reads as belonging to
+// the first year column instead of to the row. So the button shrink-wraps here,
+// overriding its own `width: 100%`; the dead space that leaves still opens the
+// item, because the row is the affordance and the button is only what carries
+// its data and keeps it keyboard-reachable.
+.item-name-cell .item-name-btn {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+}
+
+// The default .popover background is the same variable as the page background,
+// so the note was nearly invisible against whatever it sat over. Reassigning
+// Bootstrap's own custom properties re-tints the whole popover, arrow included,
+// with no separate dark-mode block: the *-bg-subtle tokens are already
+// data-bs-theme aware (the .currency-input.budget-warn convention above).
+.popover.note-popover {
+    --bs-popover-bg: var(--bs-warning-bg-subtle);
+    --bs-popover-border-color: var(--bs-warning-border-subtle);
+}
+
+// A note runs to 2000 characters on the insurance screens, so it wraps on its own
+// line breaks and then scrolls, rather than growing a popover taller than the
+// screen.
+.note-popover .note-popover-body {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 12rem;
+    overflow-y: auto;
+}
+
+.note-popover .note-popover-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 0.5rem;
+}
+
+// The import preview's "N rows" popovers (resources/views/import/
+// _affected-rows-popover.blade.php) — a list of payees that can run long for
+// a common merchant. Same treatment as .note-popover above: grow then
+// scroll rather than a "+N more" tail. Applied via data-bs-custom-class
+// since these are plain data-bs-toggle="popover" triggers with no custom JS
+// of their own, unlike the note popover's hand-built content() function.
+.popover.rows-popover .popover-body {
+    white-space: pre-wrap;
+    max-height: 12rem;
+    overflow-y: auto;
+}
+
+// The amount cell (money input + icon buttons) is taller than the name cell's
+// text, and Bootstrap's .table sets td vertical-align: top by default, which
+// pins the name to the top of the row instead of centering it.
+.category-row > td {
+    vertical-align: middle;
+}
+
+// Flexed on the inner span, never the <td> — see the detail-col comment further
+// down on why overriding a cell's own display un-cells it. The name needs a
+// shrinkable flex child to get text-overflow at all, since a table cell has no
+// box of its own to apply it to.
+.name-flex {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+// Clamped to one line with -webkit-box, the same technique .note-preview uses
+// below, rather than white-space: nowrap + text-overflow: ellipsis. The two
+// look identical once truncated, but they disagree on *min-content* — nowrap
+// forbids every line break, so its min-content is the whole unbroken string,
+// and a table with no table-layout: fixed will grow the table itself past its
+// container to honor that rather than ever shrinking the cell (measured: a
+// 74-character name pushed a 320px-viewport table out to 807px, silently
+// scrolling the whole page sideways instead of truncating anything). A
+// line-clamped box still wraps at word boundaries for sizing purposes even
+// though it only ever paints one of them, so its min-content is just the
+// widest word — small enough that min-width: 0 can still shrink it the rest
+// of the way down to the ellipsis without taking the table down with it.
+.category-name {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+// The spending-style tag next to a planner category's name: quieter than the
+// name it annotates, so the column still reads as a list of categories.
+// flex-shrink: 0 keeps it at full size while .category-name gives way first;
+// below sm it drops entirely rather than eat further into an already-tight
+// name column — the tag is redundant with Edit Category's own radio group,
+// so nothing here is lost, only reached one tap later.
+.category-type-badge {
+    flex-shrink: 0;
+    font-size: 0.65rem;
+    font-weight: 600;
+    vertical-align: middle;
+}
+
+@include media-breakpoint-down(sm) {
+    .category-type-badge {
+        display: none;
+    }
+}
+
+// Bootstrap's .btn-group sizes each button to its own text (flex: 1 1 auto), so
+// a three-way group like Fixed/Variable/Discretionary comes out lopsided. Zero
+// basis makes the widths equal instead.
+.btn-group-equal > .btn {
+    flex: 1 1 0;
+}
+
+// Budget planner: inline amount cell. The two icon buttons stay out of the way
+// until the row is hovered/focused, except when they carry state worth seeing at
+// a glance (a note exists, or the amount is locked because it is itemized).
+.budget-amount-cell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.25rem;
+}
+
+.cell-icon-btn {
+    visibility: hidden;
+    display: flex;
+    align-items: center;
+    border: 0;
+    padding: 0 0.2rem;
+    background: transparent;
+    color: var(--bs-secondary-color);
+    line-height: 1;
+}
+
+// Both itemize icons are in the DOM; the .locked class picks which one shows,
+// so repainting a row after an item change is a class toggle, not a re-render.
+.itemize-btn .icon-locked,
+.itemize-btn.locked .icon-unlocked {
+    display: none;
+}
+
+.itemize-btn.locked .icon-locked {
+    display: block;
+}
+
+tr:hover > td > .cell-icon-btn,
+td:focus-within > .cell-icon-btn,
+.cell-icon-btn.has-note,
+.cell-icon-btn.locked {
+    visibility: visible;
+}
+
+// A hover-revealed control is unreachable on a touch screen. :focus-within is the only
+// path there today, which means discovering "add a note to a category that has none"
+// requires first tapping the amount input — and the buttons then appear *under the
+// finger that just tapped*. The state-carrying variants (.has-note, .locked) are already
+// unconditionally visible, so this is specifically about the discovery path.
+//
+// Sizes are a compromise and worth being honest about: 44px is the guidance, but
+// .cell-note-btn is absolutely positioned inside a cell whose input is 64px wide at this
+// size, so a 44px target would bury the field it annotates. The always-visible change is
+// the real win here; the enlargement is secondary.
+@media (hover: none) {
+    .cell-icon-btn {
+        visibility: visible;
+        min-width: 2.25rem;
+        min-height: 2.25rem;
+        justify-content: center;
+        padding: 0 0.35rem;
+    }
+
+    .cell-note-btn {
+        display: block;
+        padding: 0.25rem;
+        font-size: 0.8rem;
+    }
+
+    // A touch target and its gutter are one constant split in half — keep them
+    // adjacent, because widening either alone puts the tick back on the digits
+    // or starts clipping them.
+    //
+    // The padding is deliberately **taller than it is wide**, and the button
+    // slides closer to the cell edge, which is the opposite of how the target
+    // was first grown. Every horizontal pixel here is taken straight off the
+    // figure: this cell is at its 98px floor on a phone, and at 0.8rem the
+    // app's monospace runs ~7.7px per character, so "12345.67" — an ordinary
+    // mortgage row — needs 61px of the ~67px this leaves. Vertical room is
+    // free, since the tick is centered in a cell taller than it.
+    .ghost-accept {
+        right: 0.25rem;
+        padding: 0.35rem 0.25rem;
+    }
+
+    .tracking-table .currency-input.has-ghost {
+        padding-right: 1.65rem;
+    }
+}
+
+.cell-icon-btn.has-note {
+    color: var(--bs-info);
+}
+
+.cell-icon-btn:hover {
+    color: var(--bs-body-color);
+}
+
+// Ledger memo cell: icon below xl, an inline truncated preview at xl+ — the two
+// are swapped by Bootstrap's own d-xl-none / d-none d-xl-inline-block, this just
+// styles whichever one is showing. .memo-preview is deliberately its own class
+// rather than a reuse of the planner's .note-preview, which is line-clamped and
+// scoped to #categoryTable's Notes view-preference — a single-line ellipsis
+// suits a table cell better than a wrapped paragraph.
+.memo-cell {
+    white-space: nowrap;
+}
+
+.memo-preview {
+    max-width: 10rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+    font-size: 0.8rem;
+    color: var(--bs-secondary-color);
+    cursor: pointer;
+}
+
+.memo-preview:hover {
+    color: var(--bs-body-color);
+}
+
+// The "Add memo" placeholder (an empty memo, no text of its own to show) follows
+// the icon's own hover-only discovery pattern below xl rather than sitting on
+// screen permanently — same tr:hover / td:focus-within pair .cell-icon-btn uses.
+// A real memo's text stays unconditionally visible; only the placeholder hides.
+.memo-preview.memo-empty {
+    visibility: hidden;
+}
+
+tr:hover > td > .memo-preview.memo-empty,
+td:focus-within > .memo-preview.memo-empty {
+    visibility: visible;
+}
+
+@media (hover: none) {
+    .memo-preview.memo-empty {
+        visibility: visible;
+    }
+}
+
+// Ledger split summary (replaces the old "Split (n)" button): describes the
+// split's contents instead of just its count, capped at 2 lines so the row
+// stays the same height table-sm already gives every other row. Two shapes —
+// .split-summary-lines stacks exactly 2 splits one per line (each itself
+// clamped to 1 line, the .category-name technique, so one long name can't
+// wrap and blow the 2-line budget on its own); .split-summary-sentence joins
+// 3+ into one comma sentence and clamps the whole thing to 2 lines, the
+// .note-preview shape. font-size/line-height match .note-preview for the
+// same "must not grow the row" reason. The line-clamp on both shapes only
+// engages once something bounds the inline size — without a max-width here,
+// same as .memo-preview needs one, the browser widens the whole Category
+// column to fit a 3+ split's comma sentence on one unwrapped line instead of
+// wrapping it into the 2-line block the clamp already declares.
+.split-summary {
+    display: block;
+    max-width: 12rem;
+    text-decoration: none;
+    font-size: 0.75rem;
+    line-height: 1.15;
+    min-width: 0;
+}
+
+.split-summary-lines {
+    display: flex;
+    flex-direction: column;
+}
+
+.split-summary-line {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-width: 0;
+}
+
+.split-summary-sentence {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-width: 0;
+}
+
+// Annual figures are wider than the worksheet's monthly ones.
+.currency-input.budget-amount {
+    width: 120px !important;
+    min-width: 120px;
+    font-size: 0.9rem;
+}
+
+// Visually locked: a figure you can read but not type into, because something
+// else computes it — the planner's itemized amounts, the insurance modal's
+// linked amount. Bootstrap 5.3 styles :disabled but leaves [readonly] looking
+// editable, and these fields must still post their value, so the look is opt-in.
+.form-control.derived {
+    background-color: var(--bs-secondary-bg);
+    color: var(--bs-secondary-color);
+}
+
+// The planner's derived cell routes a click to the itemize popup; the modal's
+// linked amount has nowhere to send one.
+.currency-input.derived {
+    cursor: pointer;
+}
+
+// Budget planner: the optional third column. It is always in the DOM and CSS
+// decides whether it shows and which of its two occupants wins, so flipping a
+// view preference is a class on the table rather than a re-render — and the
+// class is present exactly when the preference is true, which is why the
+// groups rule below reads `:not(.show-groups)` instead of an inverted name.
+.detail-col {
+    display: none;
+}
+
+@include media-breakpoint-up(lg) {
+    #categoryTable.show-prev-year .detail-col,
+    #categoryTable.show-notes .detail-col {
+        display: table-cell;
+    }
+
+    // With a third column in play the amount column has to shrink to its contents
+    // (three icons and a 120px input), or it and the name column split the slack
+    // between them and strand the new column in the middle of the gap. The name
+    // column absorbs it instead, which is where a long category name wants it.
+    //
+    // Three exclusions, each load-bearing. The two colspan rows are excluded
+    // because their single cell is also :last-child and would shrink the row to
+    // its text. And .budget-amount-cell is excluded because it is `display: flex`,
+    // not a table cell — a width on it shrink-wraps the flex box itself to 16px
+    // instead of sizing the column, which leaves the input overflowing a cell that
+    // no longer reaches the table's edge. The column still shrinks, because a
+    // table column takes the widest preference in it and the two remaining rows
+    // now ask for their content width.
+    //
+    // Scoped to the breakpoint that renders the column, so the phone is untouched.
+    #categoryTable.show-prev-year tr:not(.cash-flow-heading):not(.group-placeholder) > :last-child:not(.budget-amount-cell),
+    #categoryTable.show-notes tr:not(.cash-flow-heading):not(.group-placeholder) > :last-child:not(.budget-amount-cell) {
+        width: 1%;
+        white-space: nowrap;
+    }
+}
+
+// Both occupants now share the column when both are on, instead of Previous Year
+// winning it outright — see the flex block below. Each still disappears on its
+// own when its own toggle is off.
+#categoryTable:not(.show-notes) .note-preview,
+#categoryTable:not(.show-prev-year) .prev-year-value {
+    display: none;
+}
+
+.prev-year-value {
+    flex: 0 0 auto;
+    color: var(--bs-secondary-color);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+// The arrow between last year's budget and what was actually tracked — muted
+// like the budget figure either side of it, never the variance color, which
+// belongs to the actual figure alone.
+.prev-year-sep {
+    margin: 0 0.25rem;
+    opacity: 0.6;
+}
+
+// Previous-Year-only: the column shrinks to its content and sits flush right
+// against the amount field it's compared with.
+#categoryTable.show-prev-year:not(.show-notes) .detail-col {
+    width: 1%;
+    white-space: nowrap;
+    text-align: right;
+    padding-right: 1.5rem;
+}
+
+#categoryTable:not(.show-prev-year) .detail-col {
+    text-align: left;
+}
+
+// Notes-only, or both: the name column is the one that shrinks to its content
+// instead, so the detail column becomes the `auto` one and absorbs whatever
+// space the row has spare — the note is the occupant that can use it. Both-on
+// still wants this, since Previous Year's reserved width there is small and
+// fixed (see below) and the note is what needs the room.
+@include media-breakpoint-up(lg) {
+    #categoryTable.show-notes tr:not(.cash-flow-heading):not(.group-placeholder) > :first-child {
+        width: 1%;
+        white-space: nowrap;
+    }
+}
+
+// Both on: they share the column as a flex row rather than Previous Year simply
+// winning it — Previous Year keeps its fixed slot flush right, the note fills
+// whatever is left on the left, next to the name it belongs to. Truncated to one
+// line here (not the notes-only two) since it is now racing a figure for room as
+// well as width. updateNoteFit() in budget/index.blade.php measures the actual
+// pixels left over after Previous Year's own width and toggles .note-no-room
+// when even a handful of words wouldn't fit — a class rather than a media query,
+// since "is there room" depends on this row's Previous Year figure and this
+// table's column widths, not the viewport. At that point the note falls back to
+// its hover icon exactly as it does below the lg breakpoint, where the whole
+// column is unavailable.
+//
+// The flex layout goes on .detail-flex, the inner span, never on .detail-col
+// itself: a <td> has to stay `display: table-cell` (its default) to hold its
+// place in the row. Overriding a cell's own display to `flex` un-cells it —
+// adjacent to .budget-amount-cell, already flex for the same
+// "icons that shrink to their content" reason, the two stop being separate
+// table cells and the browser wraps them into one shared anonymous cell,
+// stacking their content vertically instead of side by side (measured, not
+// assumed — this is what a bare `display: flex` on .detail-col actually did).
+// Scoped to the breakpoint the column itself renders at, matching .detail-col's
+// own `display: table-cell` above — moot for the un-celling bug specifically,
+// since the collapsed .detail-col already hides everything inside it below lg,
+// but keeping every "both on" rule inside the same boundary is one less thing
+// to keep in sync by hand.
+@include media-breakpoint-up(lg) {
+    #categoryTable.show-prev-year.show-notes .detail-flex {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+}
+
+#categoryTable.show-prev-year.show-notes .detail-col {
+    padding-right: 1.5rem;
+}
+
+#categoryTable.show-prev-year.show-notes .note-preview {
+    order: -1;
+    flex: 1 1 auto;
+    min-width: 0;
+    -webkit-line-clamp: 1;
+}
+
+#categoryTable.show-prev-year.show-notes.note-no-room .note-preview {
+    display: none;
+}
+
+// Two lines and an ellipsis, sized to sit inside the row height the 38px amount
+// input already sets — the column must not make rows taller.
+.note-preview {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.75rem;
+    line-height: 1.15;
+    color: var(--bs-secondary-color);
+    white-space: normal;
+    cursor: pointer;
+}
+
+.note-preview:hover {
+    color: var(--bs-body-color);
+}
+
+// The note replaces its icon only where there is a note to show *and* the note
+// itself is actually on screen — a row without one keeps the hover affordance
+// (the only way to add the first note), and so does every row once .note-no-room
+// takes the note text away, falling back to exactly what a row below the lg
+// breakpoint already shows, where the whole column is unavailable. Scoped to the
+// breakpoint that renders the column at all: below it this must not fire, or the
+// icon — now the only way to reach a note — would be suppressed for nothing.
+@include media-breakpoint-up(lg) {
+    #categoryTable.show-notes:not(.show-prev-year) .category-row.has-note .note-btn,
+    #categoryTable.show-notes.show-prev-year:not(.note-no-room) .category-row.has-note .note-btn {
+        display: none;
+    }
+}
+
+// In Edit Categories mode the whole row opens the category modal, so a second
+// click target inside it would be a coin toss. The note goes; Previous Year is
+// inert text and can stay.
+#categoryTable.editing .note-preview {
+    display: none;
+}
+
+// Groups off: a flat list of every category. `:not(.show-groups) .category-row`
+// is specificity 1,2,0 against Bootstrap's `.collapse:not(.show)` at 0,2,0, so it
+// wins without !important *and* leaves each group's collapse state untouched —
+// turning groups back on restores exactly what was open.
+#categoryTable:not(.show-groups) .group-header {
+    display: none;
+}
+
+#categoryTable:not(.show-groups) .category-row {
+    display: table-row;
+}
+
+// The section heading doubles as expand/collapse-all for its own groups. Not
+// offered with groups hidden (there is nothing to collapse) or while editing,
+// where every row is shown by the mode itself.
+.section-toggle {
+    cursor: pointer;
+}
+
+#categoryTable:not(.show-groups) .section-toggle,
+#categoryTable.editing .section-toggle {
+    cursor: default;
+}
+
+// Only Edit Categories mode still opens something by clicking the row itself.
+#categoryTable.editing .category-row {
+    cursor: pointer;
+}
+
+#categoryTable.editing .cell-icon-btn {
+    display: none;
+}
+
+.row-selected {
+    background-color: var(--bs-info-bg-subtle) !important;
+}
+
+.onclick-edit {
+    cursor: pointer;
+}
+
+// Coverage-vs-need chart (insurance-chart.js). Series hues are fixed slots —
+// slot 1 is always the need, and each policy plan keeps the slot the projector
+// assigned it, so a plan is the same color in the chart, its legend entry and
+// the planner's comparison table. Assign in this order and never cycle: an
+// eighth plan is the last one that can have a series.
+//
+// Both columns are *selected* for their surface, not auto-flipped, and were
+// validated as a set against this app's card backgrounds (#fff / #212529):
+// every slot passes the lightness band, chroma floor, adjacent-pair CVD
+// separation (worst ΔE 9.1 light / 8.4 dark) and normal-vision floor (19.6 /
+// 19.3). Three light-mode slots sit under 3:1 contrast on white, which the
+// chart's direct end-labels, its legend and the coverage table relieve.
+// Re-run the validator before changing any value here.
+//
+// Root-scoped because the legend renders outside the chart.
+:root {
+    --viz-s1: #2a78d6; // blue    — insurance needed
+    --viz-s2: #eb6834; // orange  — policy plan 1
+    --viz-s3: #1baf7a; // aqua
+    --viz-s4: #eda100; // yellow
+    --viz-s5: #e87ba4; // magenta
+    --viz-s6: #008300; // green
+    --viz-s7: #4a3aa7; // violet
+    --viz-s8: #e34948; // red
+}
+
+[data-bs-theme='dark'] {
+    --viz-s1: #3987e5;
+    --viz-s2: #d95926;
+    --viz-s3: #199e70;
+    --viz-s4: #c98500;
+    --viz-s5: #d55181;
+    --viz-s6: #008300;
+    --viz-s7: #9085e9;
+    --viz-s8: #e66767;
+}
+
+// Budget-report chart tokens, per theme like the slots above.
+//
+// --viz-past-*: the per-category chart's ordered gray ramp — older year =
+// fainter, an ordinal encoding on ordered years, never used for identity.
+// An even RGB gradient between -1 (lightest) and -6 (darkest); the JS picks
+// a step by absolute years-ago, not by position among however many past
+// years are on screen, so -1 (the faintest step) renders only 6+ years back.
+// --viz-good/warn/bad: status colors for the gauges and the over/under
+// columns, where the color *means* good/bad rather than naming a series;
+// deliberately separate tokens from the categorical slots.
+// --viz-spare: savings past a goal's target, on the payment axis's funding
+// bands. A fourth status color rather than a reuse of good/warn because it
+// means neither: this money is real and spendable, and spending it is still
+// spending a balance. Teal, and specifically the hue .bg-info paints the
+// past-target segment of a savings-goal progress bar with, so "past the target"
+// carries one color across both features — the reservation SavingsGoalStatus's
+// docblock makes. Not literally --bs-info: #0dcaf0 is tuned for a solid 8px bar
+// and goes weightless behind a plotted line at 0.16 alpha, so this is the same
+// hue a couple of steps down, and it flips with the theme as its neighbors do.
+:root {
+    --viz-past-1: #e3e7ea;
+    --viz-past-2: #cbd0d4;
+    --viz-past-3: #b3b9be;
+    --viz-past-4: #9ca3a9;
+    --viz-past-5: #848c93;
+    --viz-past-6: #6c757d;
+    --viz-good: #198754;
+    --viz-warn: #b07a00;
+    --viz-bad: #d63a3a;
+    --viz-spare: #0a97b0;
+}
+
+[data-bs-theme='dark'] {
+    --viz-past-1: #3a4046;
+    --viz-past-2: #51575e;
+    --viz-past-3: #686f76;
+    --viz-past-4: #7f868d;
+    --viz-past-5: #969ea5;
+    --viz-past-6: #adb5bd;
+    --viz-good: #2ba36e;
+    --viz-warn: #cf9420;
+    --viz-bad: #e0605f;
+    --viz-spare: #3ac0d8;
+}
+
+// The color chip that ties a row in the coverage table to its chart series.
+.viz-key {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 0.35rem;
+    border-radius: 2px;
+    vertical-align: baseline;
+}
+
+// .table-primary/.table-secondary/etc bake their row colors in at build time from
+// Bootstrap's light-mode $body-bg (see table-variant() in bootstrap/scss/mixins/
+// _table-variants.scss), so they stay light-mode-bright even under
+// [data-bs-theme='dark']. Repoint them at the same *-bg-subtle/*-text-emphasis/
+// *-border-subtle tokens Bootstrap already flips for dark mode, so heading/total
+// rows built with .table-* classes (budget planner, reports, insurance, etc.) adapt.
+[data-bs-theme='dark'] {
+    @each $color, $value in $theme-colors {
+        .table-#{$color} {
+            --bs-table-color: var(--bs-#{$color}-text-emphasis);
+            --bs-table-bg: var(--bs-#{$color}-bg-subtle);
+            --bs-table-border-color: var(--bs-#{$color}-border-subtle);
+            --bs-table-striped-bg: var(--bs-#{$color}-bg-subtle);
+            --bs-table-striped-color: var(--bs-#{$color}-text-emphasis);
+            --bs-table-active-bg: var(--bs-#{$color}-border-subtle);
+            --bs-table-active-color: var(--bs-#{$color}-text-emphasis);
+            --bs-table-hover-bg: var(--bs-#{$color}-border-subtle);
+            --bs-table-hover-color: var(--bs-#{$color}-text-emphasis);
+        }
+    }
+}
+
+.insurance-chart {
+    // The Overview goes wide only to keep the shared tab strip from moving (see the
+    // insurance tabs rule), and a coverage chart drawn 1400px across a ~280px box is a
+    // horizon, not a chart. geometry() reads the element, and the ResizeObserver
+    // redraws from it, so capping the element is the whole fix — no JS knows about it.
+    max-width: 1200px;
+    margin-inline: auto;
+    // The SVG is injected on load, so without a reserved height the page grows
+    // under the reader. On the overview, where cards sit below the chart, that
+    // shoves them down. On the drill-downs, where the chart is the last thing on
+    // the page, it is instead what keeps the document tall enough for the
+    // #needs / #plans / #outlook anchors above it to reach their mark on a short
+    // scenario. Matches the height geometry() returns in insurance-chart.js —
+    // both are width-dependent, and they have to switch at the same width or the
+    // reservation is wrong on one side of it.
+    min-height: 280px;
+
+    // geometry()'s threshold is the *element's* width, which a media query cannot ask
+    // about, so this keys off the viewport and errs deliberately in the safe direction:
+    // sm is narrow enough that the chart is certainly under geometry()'s 560, while a
+    // viewport just above it may draw short against a 280px reservation. Over-reserving
+    // costs some blank space; under-reserving is the bug this whole property exists for.
+    @include media-breakpoint-down(sm) {
+        min-height: 220px;
+    }
+}
+
+// The shared chart scope: every hand-rolled SVG chart container carries this
+// class (the insurance chart's #coverageChart and each budget-report chart),
+// and every structural mark color comes from Bootstrap CSS vars, so a theme
+// flip restyles a live SVG without a re-render.
+.viz-chart {
+    position: relative;
+
+    // Charts are drawn at a literal pixel width, so a container narrower than the
+    // script's measurement floor would otherwise overflow the card. The matching
+    // viewBox report-charts.js writes is what makes this cap *scale* rather than
+    // clip — without it CSS resizes the element box while the drawing keeps its
+    // original coordinates, and the right-hand columns simply vanish. Print is
+    // where that mattered enough to fix: paper is always narrower than the screen
+    // the chart was measured against.
+    svg {
+        max-width: 100%;
+    }
+
+    .viz-grid {
+        stroke: var(--bs-border-color);
+        stroke-width: 1;
+    }
+
+    .viz-axis {
+        stroke: var(--bs-secondary-color);
+        stroke-width: 1;
+    }
+
+    .viz-tick,
+    .viz-end-label {
+        fill: var(--bs-secondary-color);
+        font-size: 0.72rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .viz-axis-title {
+        fill: var(--bs-secondary-color);
+        font-size: 0.72rem;
+        font-weight: 600;
+    }
+
+    // A phone-width break-even or outlay chart keeps its plot and gives up
+    // type: the rotated y title and the tick labels share a 52px margin.
+    svg.viz-narrow .viz-tick {
+        font-size: 0.66rem;
+    }
+
+    svg.viz-narrow .viz-y-title {
+        font-size: 0.62rem;
+    }
+
+    .viz-line {
+        fill: none;
+        stroke-width: 2;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+    }
+
+    .viz-area {
+        opacity: 0.1;
+    }
+
+    .viz-dot {
+        stroke: var(--bs-card-bg, var(--bs-body-bg));
+        stroke-width: 2;
+    }
+
+    .viz-crosshair {
+        stroke: var(--bs-secondary-color);
+        stroke-width: 1;
+    }
+
+    // The health break-even chart: where the cheapest plan changes, and the
+    // household's own three estimates as hollow dots on each plan's color.
+    .viz-crossing {
+        stroke: var(--bs-secondary-color);
+        stroke-width: 1;
+        stroke-dasharray: 4 3;
+    }
+
+    // The health simulation's ranges: a whisker, a translucent box over the
+    // middle half, the median in the text color and the household's own
+    // three estimates as faint ticks under the row.
+    .viz-range-whisker {
+        stroke-width: 2;
+    }
+
+    .viz-range-box {
+        fill-opacity: 0.35;
+        stroke-width: 1;
+    }
+
+    .viz-range-median {
+        stroke: var(--bs-body-color);
+        stroke-width: 2;
+    }
+
+    .viz-range-level {
+        stroke: var(--bs-secondary-color);
+        stroke-width: 1;
+    }
+
+    .viz-marker {
+        fill: var(--bs-card-bg, var(--bs-body-bg));
+        stroke-width: 2;
+    }
+
+    .viz-hit {
+        fill: transparent;
+    }
+}
+
+.viz-legend {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    font-size: 0.85rem;
+    color: var(--bs-secondary-color);
+}
+
+.viz-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.viz-legend-key {
+    display: inline-block;
+    width: 14px;
+    height: 2px;
+    border-radius: 1px;
+}
+
+.viz-tooltip {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+    padding: 0.4rem 0.6rem;
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    box-shadow: var(--bs-box-shadow-sm);
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+.viz-tooltip-year {
+    font-weight: 600;
+    margin-bottom: 0.15rem;
+}
+
+.viz-tooltip-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.viz-tooltip-row strong {
+    font-variant-numeric: tabular-nums;
+}
+
+// Budget-report charts. Each min-height matches the height its renderer in
+// report-charts.js draws at (the .insurance-chart reservation pattern): the
+// SVGs are injected after load, and without the reservation every card below
+// a chart is shoved down as it lands.
+.report-chart {
+    &.report-gauge {
+        min-height: 196px; // GAUGE_HEIGHT + the value/caption block below it
+    }
+
+    &.report-columns {
+        min-height: 180px; // COLUMNS_HEIGHT
+    }
+
+    &.report-year-bars {
+        min-height: 260px; // YEAR_BARS_HEIGHT
+    }
+
+    // The stacked chart's height grows with the year count; this floor covers
+    // the axis band plus a couple of years so an empty-ish chart doesn't jump.
+    &.report-stacked {
+        min-height: 120px;
+    }
+}
+
+// The offer analyzer's payment curve. Same reservation pattern: the heights
+// match geometry() in payment-curve.js, and without them the 2x2 table below
+// is shoved down as the SVG lands.
+.payment-curve {
+    min-height: 300px;
+
+    @include media-breakpoint-down(sm) {
+        min-height: 210px;
+    }
+
+    .viz-marker {
+        stroke: var(--bs-secondary-color);
+        stroke-width: 1;
+        stroke-dasharray: 3 3;
+    }
+
+    .viz-marker-label {
+        fill: var(--bs-secondary-color);
+        font-size: 0.7rem;
+    }
+
+    // Where a milestone changes the trajectory. A notch sitting on the x axis
+    // rather than a full-height rule: a plan can carry a dozen of these and
+    // twelve vertical lines would be a grid, not an annotation. The retirement
+    // date keeps the full rule, because there is one of it and it is the only
+    // date the whole chart bends around.
+    .viz-milestone {
+        fill: var(--bs-secondary-color);
+        opacity: 0.75;
+    }
+
+    // The region where no course can be plotted at all.
+    .viz-nopay {
+        fill: url('#paymentCurveHatch');
+        opacity: 0.5;
+    }
+
+    .viz-nopay-line {
+        stroke: var(--bs-border-color);
+        stroke-width: 2;
+    }
+}
+
+// The funding bands, in one place so the chart's rects and the text strip under
+// it cannot drift apart. No new hue enters the palette: the two funded tiers are
+// one green at two strengths, which reads as "both of these are fine, and one of
+// them you had already planned for". Color is never the only carrier — every
+// band is labeled in the strip, and the readout says the same thing in a
+// sentence.
+//
+// Each tier carries its hue and *two* alphas. The first is the chart alpha,
+// tuned to sit behind a plotted line without competing with it. The second is
+// the track alpha, for the retirement contribution slider, where the same band
+// is painted onto the control itself: over --bs-secondary-bg at 0.07 the
+// unallocated band is simply not there, so the two contexts need different
+// strengths of the same color rather than a second palette.
+$payment-bands: (
+    'debt_budget': (var(--viz-good), 0.16, 0.55),
+    'unallocated': (var(--viz-good), 0.07, 0.28),
+    'savings_past_target': (var(--viz-spare), 0.16, 0.55),
+    'savings_in_goals': (var(--viz-warn), 0.16, 0.55),
+    'unfunded': (var(--viz-bad), 0.14, 0.45),
+);
+
+@each $tier, $spec in $payment-bands {
+    .viz-band[data-tier='#{$tier}'] {
+        fill: nth($spec, 1);
+        opacity: nth($spec, 2);
+    }
+
+    .payment-band-key[data-tier='#{$tier}'] {
+        background: nth($spec, 1);
+        opacity: nth($spec, 2);
+    }
+
+    // The track strength as a real color rather than a hue plus an opacity,
+    // because a gradient stop cannot carry an opacity of its own — the whole
+    // background would fade together. color-mix is what opens a var() that
+    // SCSS cannot: the hue is --viz-good/warn/bad, which swaps with the theme
+    // above, so mixing at run time is what keeps one palette feeding both
+    // themes. Applied with opacity: 1 wherever it is used.
+    :root {
+        --band-track-#{$tier}: color-mix(in srgb, #{nth($spec, 1)} #{nth($spec, 3) * 100%}, transparent);
+    }
+
+    .retirement-axis-bands .payment-band-key[data-tier='#{$tier}'],
+    .payment-band-chip[data-tier='#{$tier}'] {
+        background: var(--band-track-#{$tier});
+        opacity: 1;
+    }
+}
+
+// Bootstrap's own thumb width, republished as a custom property because the
+// contribution slider's bands and marker scale are positioned in Blade and in
+// CSS both, and every one of those positions is inset by half of it (see
+// .retirement-contribution-track). One figure, one place, whichever language
+// reads it.
+:root {
+    --range-thumb: #{$form-range-thumb-width};
+}
+
+// The tier the contribution handle is standing in, named beside the live
+// figure. retirement-chart.js writes its text and data-tier; it exists because
+// color must never be the only carrier, and because the band under a handle is
+// hardest to read at exactly the moment the handle is covering it.
+.payment-band-chip {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    border-radius: 1rem;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--bs-body-color);
+    vertical-align: middle;
+}
+
+// The retirement balance axis. Same reservation pattern as .payment-curve: the
+// heights match geometry() in retirement-chart.js, so the cards below do not
+// get shoved down as the SVG lands. They are named here because the vertical
+// spend slider has to be exactly as tall as the plot it stands beside, so the
+// figure is used twice and a literal in each place would drift.
+$retirement-chart-height: 344px;
+$retirement-chart-height-sm: 234px;
+
+.retirement-chart {
+    min-height: $retirement-chart-height;
+
+    @include media-breakpoint-down(sm) {
+        min-height: $retirement-chart-height-sm;
+    }
+
+    // The "Age: xx" line under each year tick — smaller than the year itself
+    // so it reads as an annotation rather than a second axis.
+    .viz-tick-age {
+        font-size: 0.62rem;
+    }
+
+    .viz-marker {
+        stroke: var(--bs-secondary-color);
+        stroke-width: 1;
+        stroke-dasharray: 3 3;
+    }
+
+    .viz-marker-label {
+        fill: var(--bs-secondary-color);
+        font-size: 0.7rem;
+    }
+
+    // The target is a standing figure to clear, not a series, so it is drawn
+    // as a rule across the plot rather than in the series palette.
+    .viz-target {
+        stroke: var(--bs-secondary-color);
+        stroke-width: 1;
+        stroke-dasharray: 6 4;
+    }
+
+    // The required pot, drawn only when an override has moved .viz-target
+    // away from it — a muted echo rather than a second standing figure, so
+    // the reader's own target still reads as the primary line.
+    .viz-target-secondary {
+        stroke: var(--bs-secondary-color);
+        stroke-width: 1;
+        stroke-dasharray: 3 3;
+        opacity: 0.5;
+    }
+
+    // Where a course runs out. Hollow, so it reads as an ending rather than as
+    // one more sampled point on the line.
+    .viz-dot-empty {
+        stroke: var(--bs-danger);
+        stroke-width: 2;
+    }
+
+    // The Monte Carlo fan's median. Dashed rather than solid so it never
+    // competes with the course's own line, which is the one the sliders move
+    // and the one the reader is steering; the median is a fact about the fan
+    // around it. It sits below the median in most plans, which is not a bug and
+    // is worth knowing: an average *return* compounds to better than the median
+    // *outcome*, because a bad year costs more than the matching good year
+    // gains.
+    .viz-median {
+        fill: none;
+        stroke-width: 1.5;
+        stroke-dasharray: 4 3;
+        opacity: 0.75;
+    }
+}
+
+// The plot and the vertical spend slider, side by side with a real gutter
+// between them. The gutter is load-bearing rather than decorative: the slider
+// measures dollars a month and the y axis measures a total balance, and a
+// control sitting flush against an axis reads as part of it.
+.retirement-axis {
+    display: flex;
+    // flex-start, never stretch. A range input stood up with writing-mode has
+    // a very large intrinsic block size in Chromium, so a stretched row lets
+    // the *slider* decide the row's height — measured at 1000px beside a 330px
+    // plot, with the difference left as white space. The track below states a
+    // definite height instead, which is also what gives the slider's own
+    // height: 100% something to resolve against.
+    align-items: flex-start;
+    gap: 1.5rem;
+}
+
+.retirement-axis-plot {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.retirement-axis-spend {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    // Wide enough for the label's own live value ("Spend: $1,850/mo") and the
+    // marker labels beside the track, both checked in a real browser — a plain
+    // "Spend" label needed far less room. The extra rem over that is the
+    // worksheet link below the track: it wraps to three lines either way, and
+    // the rem is what keeps "spending" off a fourth on its own.
+    width: 11rem;
+}
+
+// The worksheet link and its unsaved tag, under the spend handle they fill.
+// Centered on the column rather than left-aligned, because the track above it
+// is centered and a flush-left block under a centered control reads as belonging
+// to whatever is to its left — which here is the chart.
+.retirement-spend-actions {
+    margin-top: 0.5rem;
+    text-align: center;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+
+    // Inherit the block's own smaller type: .btn resets font-size, so a plain
+    // btn-link here comes back out at 1rem and outsizes the label above it.
+    .btn {
+        font-size: inherit;
+        line-height: inherit;
+        text-align: center;
+        white-space: normal;
+    }
+
+    .badge {
+        display: block;
+        // Shrink-wrapped rather than full width: a warning stretched across the
+        // column reads as an alert about the chart, not a tag on the link.
+        width: fit-content;
+        margin-inline: auto;
+    }
+}
+
+// The unit and the retirement-year equivalent, under the live spend figure.
+// Smaller and quieter than the figure itself: they qualify it rather than
+// competing with it, and the column is 11rem wide.
+.retirement-spend-unit,
+.retirement-spend-future {
+    font-size: 0.75rem;
+    line-height: 1.25;
+    color: var(--bs-secondary-color);
+}
+
+// The stood-up slider's own width, as one figure: .retirement-spend-danger is
+// painted over the control and nothing else, so the two cannot be allowed to
+// drift apart.
+$retirement-spend-slider-width: 2rem;
+
+.retirement-spend-track {
+    position: relative;
+    display: flex;
+    justify-content: flex-start;
+    // Definite, and the same figure the chart draws itself at, so the handle's
+    // travel maps onto the plot's own height rather than onto some taller box
+    // beside it.
+    height: $retirement-chart-height;
+}
+
+// writing-mode is the modern way to stand a range input up; direction: rtl is
+// what puts the minimum at the *bottom*, so dragging up means spending more.
+// appearance: none (not the deprecated -webkit-appearance: slider-vertical) is
+// deliberate: the two mechanisms can fight each other in modern Chromium and
+// the symptom is exactly a narrow, wrongly-oriented track, and appearance:
+// none is what lets the ::-webkit-slider-runnable-track / ::-webkit-slider-thumb
+// rules below actually draw instead of the (very thin) native groove.
+.retirement-spend-slider {
+    writing-mode: vertical-rl;
+    direction: rtl;
+    appearance: none;
+    width: $retirement-spend-slider-width;
+    height: 100%;
+    padding: 0;
+    background: transparent;
+
+    // A visible track, drawn explicitly rather than left to native chrome —
+    // the horizontal contributionSlider gets this for free from Bootstrap's
+    // own .form-range; this control needs its own copy because rotating a
+    // range input with writing-mode does not carry that styling with it.
+    &::-webkit-slider-runnable-track {
+        width: 0.5rem;
+        height: 100%;
+        background: var(--bs-secondary-bg);
+        border-radius: 1rem;
+    }
+
+    &::-moz-range-track {
+        width: 0.5rem;
+        height: 100%;
+        background: var(--bs-secondary-bg);
+        border-radius: 1rem;
+    }
+
+    &::-webkit-slider-thumb {
+        appearance: none;
+        width: 1.25rem;
+        height: 1.25rem;
+        margin-left: -0.375rem; // centers the 1.25rem thumb over the 0.5rem track
+        border-radius: 50%;
+        background: var(--bs-primary);
+    }
+
+    &::-moz-range-thumb {
+        width: 1.25rem;
+        height: 1.25rem;
+        border: 0;
+        border-radius: 50%;
+        background: var(--bs-primary);
+    }
+}
+
+.retirement-spend-scale {
+    position: absolute;
+    // Reaches all the way to the track's left edge (rather than starting clear
+    // of it) so each dashed line visibly terminates at the control it marks,
+    // instead of floating in the label column beside it.
+    inset: 0;
+    pointer-events: none;
+}
+
+// Zero-height on purpose: the mark's own `bottom: X%` (set inline, per marker)
+// is the exact tick position, and the dashed line is drawn on its border, not
+// grown up from it by the label's own text height sitting inside the box —
+// that offset is what made a line not actually sit at the figure it named.
+.retirement-spend-mark {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 0;
+    border-top: 1px dashed var(--bs-border-color);
+}
+
+// The danger zone the "makes the money last" line bounds: spend more than that
+// and the pot runs dry before the plan ends. A filled region rather than one
+// more tick, because the figure is a *threshold* — a line names the boundary
+// and says nothing about which side of it the handle is standing on, which is
+// the only thing a reader wants from it.
+//
+// Anchored at the top; its bottom edge is written by retirement-chart.js from
+// the same percentage that positions the line, in the same call. Two elements
+// rather than one merged box only so the fill outlives the line: a sustainable
+// spend of $0 puts the boundary off the bottom of the axis, where there is no
+// line to draw and the whole track is danger regardless.
+//
+// Sized to the *control*, not to the scale. The scale is inset: 0 across the
+// whole 11rem column, and a wash over all of it reads as a broken panel rather
+// than as a region of a slider; the marks' own dashed lines run the full width
+// because a line has to terminate at the label it belongs to, but a fill has
+// no such errand. The line above therefore reaches the label column while the
+// shading stops at the track — which is also what keeps it clear of the
+// "Today's budget" label sitting inside the region.
+//
+// It still passes over the thumb, which is why the alpha stays low: a wash at
+// 14% over --bs-primary rather than anything that obscures the handle.
+.retirement-spend-danger {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: $retirement-spend-slider-width;
+    background: color-mix(in srgb, var(--viz-bad) 14%, transparent);
+    pointer-events: none;
+}
+
+// The threshold itself: solid and colored to match the region it bounds,
+// where every other mark on this scale is a neutral dashed tick.
+.retirement-spend-mark[data-mark='sustainable'] {
+    border-top-style: solid;
+    border-top-color: var(--viz-bad);
+
+    > .retirement-spend-mark-label {
+        color: var(--viz-bad);
+    }
+}
+
+// Floats just above the now-zero-height line via its own absolute position,
+// rather than being the content that gave the line its height.
+.retirement-spend-mark-label {
+    position: absolute;
+    left: 2.25rem;
+    right: 0;
+    bottom: 2px;
+    font-size: 0.68rem;
+    line-height: 1.1;
+    color: var(--bs-secondary-color);
+}
+
+// The contribution slider's funding bands and marker scale — the horizontal
+// twin of the spend scale above, and the place this axis draws what the debt
+// chart draws across its plot. The debt chart's x axis *is* the payment, so its
+// zones are rects over the plot area; here the x axis is time and the
+// contribution is a slider, so the slider's own track is the only axis those
+// zones have. See the funding-bands rule in docs/retirement-rules.md.
+//
+// Everything here is inset by half a thumb at each end. A range input's handle
+// center travels from half a thumb in to half a thumb short of the far edge,
+// never 0% to 100%, so a boundary drawn at a naive p% sits beside the handle
+// position it describes rather than under it — which would leave the chip and
+// the band it names visibly disagreeing at every boundary.
+
+// One row of marker labels, and the air under the last of them. The track
+// reserves --mark-rows of these: Blade seeds it at the number of marks (capped
+// at two) and retirement-chart.js revises it once it has measured which labels
+// actually collide. The scale's own bottom inset has to be the same figure, or
+// the ticks run down through the labels instead of stopping at them.
+$contribution-label-row: 1.15rem;
+$contribution-label-gap: 0.6rem;
+$contribution-label-height: calc(#{$contribution-label-gap} + var(--mark-rows, 2) * #{$contribution-label-row});
+
+.retirement-contribution-track {
+    position: relative;
+    padding-bottom: $contribution-label-height;
+}
+
+.retirement-contribution-slider {
+    // Bootstrap paints the track's background-*color*; the bands go on top as
+    // an image, so a blind capacity — which sets no --contribution-track at all
+    // — falls back to the plain gray groove with no second rule to keep in
+    // step. Both vendor pseudo-elements, the same duplication
+    // .retirement-spend-slider carries and for the same reason: neither
+    // engine's track is reachable from the other's selector.
+    &::-webkit-slider-runnable-track {
+        background-image: var(--contribution-track, none);
+    }
+
+    &::-moz-range-track {
+        background-image: var(--contribution-track, none);
+    }
+}
+
+.retirement-contribution-scale {
+    position: absolute;
+    top: 0;
+    bottom: $contribution-label-height;
+    left: calc(var(--range-thumb) / 2);
+    right: calc(var(--range-thumb) / 2);
+    pointer-events: none;
+}
+
+// Zero-width for the same reason .retirement-spend-mark is zero-height: the
+// tick is drawn on the border at the mark's own inline `left: X%`, rather than
+// being grown sideways by the label sitting inside it — that offset is what
+// makes a line not sit at the figure it names.
+.retirement-contribution-mark {
+    position: absolute;
+    top: 0.2rem;
+    bottom: 0;
+    width: 0;
+    border-left: 1px dashed var(--bs-border-color);
+}
+
+.retirement-contribution-mark-label {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 0.68rem;
+    line-height: 1.1;
+    color: var(--bs-secondary-color);
+
+    // Stacked rows, the stagger retirement-chart.js already uses for the
+    // chart's own retirement markers. Four marks ("What you contribute now",
+    // "What your budget covers", "Makes the money last", plus each strategy's
+    // suggestion) do not fit on one line at any plausible width, and the first
+    // two are usually within a few dollars of each other.
+    .is-row1 > & {
+        top: calc(100% + #{$contribution-label-row});
+    }
+
+    .is-row2 > & {
+        top: calc(100% + #{$contribution-label-row} * 2);
+    }
+
+    // What is left when even the last row is taken: the tick stays, saying
+    // where the figure falls, and only the words go. yearTicks() thins the
+    // chart's own year labels on the same principle — a label that overlaps its
+    // neighbor is worse than no label, because it costs the neighbor too.
+    .is-label-hidden > & {
+        display: none;
+    }
+
+    // The end marks label inward rather than centered, so neither runs out
+    // through the side of the card.
+    .is-start > & {
+        transform: none;
+    }
+
+    .is-end > & {
+        transform: translateX(-100%);
+    }
+}
+
+// The contribution axis's own danger zone. Its mirror image: here it is every
+// contribution *below* the line that leaves the pot short, so the region grows
+// from the left and is given its right edge by retirement-chart.js.
+//
+// Stripes rather than a tint, because this track is not bare the way the spend
+// track is. The four funding bands already live on it and one of them —
+// unfunded — is --viz-bad at 0.45, so a flat red wash would make red mean two
+// different things on one control, and would turn the green "your budget
+// covers this" band olive underneath it. Diagonal stripes let the band read
+// through the gaps. They get the room to read as stripes by spanning the
+// scale's full height rather than the 0.5rem groove; the scale is already
+// inset by half a thumb, which is the same coordinate system the marks and the
+// band gradient share, so the zone's edge lands on the tick.
+.retirement-contribution-danger {
+    position: absolute;
+    top: 0.2rem;
+    bottom: 0;
+    left: 0;
+    background: repeating-linear-gradient(
+        45deg,
+        transparent 0 4px,
+        color-mix(in srgb, var(--viz-bad) 20%, transparent) 4px 8px
+    );
+    pointer-events: none;
+}
+
+.retirement-contribution-mark[data-mark='required'] {
+    border-left-style: solid;
+    border-left-color: var(--viz-bad);
+
+    > .retirement-contribution-mark-label {
+        color: var(--viz-bad);
+    }
+}
+
+// Below the module's own NARROW breakpoint the arrangement stops paying for
+// itself: there is no width for a gutter and no room for the marker labels, so
+// the slider lies back down under the chart and behaves like every other one.
+@include media-breakpoint-down(sm) {
+    .retirement-axis {
+        flex-direction: column;
+        // Back to stretch: the desktop row uses flex-start to stop the stood-up
+        // slider dictating the row's height, but once the axis is a *column*
+        // that same value shrink-wraps every child horizontally and leaves the
+        // slider at its intrinsic 129px in a 420px page.
+        align-items: stretch;
+        gap: 0.75rem;
+    }
+
+    .retirement-axis-spend {
+        width: auto;
+    }
+
+    .retirement-spend-track {
+        height: auto;
+    }
+
+    .retirement-spend-slider {
+        writing-mode: horizontal-tb;
+        direction: ltr;
+        // flex-grow, not width: 100% — the track is a flex row, so a percentage
+        // width leaves the input at its intrinsic 129px with the rest of the
+        // row empty beside it. Measured at 420px, where it read as a broken
+        // control rather than a full-width one.
+        flex: 1 1 auto;
+        width: auto;
+        height: auto;
+
+        // The custom track/thumb above is drawn for the vertical orientation;
+        // flip its axis rather than falling back to native chrome, so the
+        // control looks the same whichever way it is lying.
+        &::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 0.5rem;
+        }
+
+        &::-moz-range-track {
+            width: 100%;
+            height: 0.5rem;
+        }
+
+        &::-webkit-slider-thumb {
+            margin-left: 0;
+            margin-top: -0.375rem;
+        }
+    }
+
+    .retirement-spend-scale {
+        display: none;
+    }
+
+    // The ticks stay — they cost no width and still say where the figures fall
+    // — but the labels go, the same call geometry() makes with
+    // markerLabels: false. With them gone the track needs none of the room it
+    // was reserving for two rows of them.
+    .retirement-contribution-track {
+        padding-bottom: $contribution-label-gap;
+    }
+
+    .retirement-contribution-scale {
+        bottom: $contribution-label-gap;
+    }
+
+    .retirement-contribution-mark-label {
+        display: none;
+    }
+}
+
+.payment-curve-bands {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    color: var(--bs-secondary-color);
+}
+
+.payment-band-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.payment-band-key {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+}
+
+// Show/Hide label for a Bootstrap collapse trigger. Bootstrap already toggles
+// `.collapsed` on the trigger itself, so the two labels are a CSS switch reading
+// that one class rather than a pair of show/hide listeners keeping their own copy
+// of the state — a copy that desyncs the moment the region is toggled from
+// anywhere else, or opened via a deep link. The markup must ship `.collapsed`
+// alongside `aria-expanded="false"`: Bootstrap only adds the class on a toggle,
+// so without it the first paint shows both labels at once.
+.collapse-toggle {
+    .when-expanded {
+        display: none;
+    }
+
+    &:not(.collapsed) {
+        .when-collapsed {
+            display: none;
+        }
+
+        .when-expanded {
+            display: inline;
+        }
+    }
+}
+
+// Card headers carry no explicit font-size or weight by default, so they render
+// at the body's 1rem/400 and blend into the header background — worst in
+// compact density, where the padding around them is already tight.
+.card-header {
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+// The "manage" screens (Manage Budgets, Manage Scenarios) nest one card per
+// row inside the page's outer card, and that header carries a link plus a
+// stat line plus action buttons rather than a bare title — at the same size
+// and weight as the page-level header above it, that much content crowds and
+// wraps badly, and it competes with the outer "Budgets"/"Scenarios" header
+// for attention it shouldn't have. Subordinate cards opt out back to the
+// body's own weight/size; the row's own emphasis (e.g. the year/name link)
+// is still whatever the markup gives it.
+.card-subordinate > .card-header {
+    font-size: 1rem;
+    font-weight: 400;
+}
+
+// The ledger's filter-bar header carries no title at all, only form controls
+// — a date range, category, search and the "Uncleared only" checkbox. At the
+// default card-header size/weight that checkbox label read as a bolded
+// heading rather than what it is, a control's own text. Same opt-out as
+// .card-subordinate above, given its own rule since this header isn't a
+// subordinate card, just one with nothing to emphasize.
+.ledger-filter-header {
+    font-size: 1rem;
+    font-weight: 400;
+}
+
+// The Suggestions page's section description sits under a bold, 1.1rem title
+// inside the same .card-header — `.small`'s 0.875em compounds on that 1.1rem
+// context rather than the body's own 1rem, and font-weight isn't part of
+// `.small` at all, so the line inherited the title's bold. Both together read
+// close to full size and bold instead of as a secondary line, so it gets an
+// explicit rem size and weight rather than relying on inheritance.
+.guidance-section-description {
+    font-size: 0.8125rem;
+    font-weight: 400;
+}
+
+// The three summary cards open at the same height. Two of them carry a unit
+// select in the header and the over/under chart between them has no unit to
+// pick, so its header came out a form-control shorter and started its chart on
+// a different line from its neighbors'. The floor is a small select's rendered
+// height — 2rem, what `.form-select-sm`'s own line box, padding and border land
+// on — plus the header's padding, so it tracks Bootstrap's metrics rather than a
+// measured pixel count.
+// The flex pair is for the one header that is not already `d-flex` in markup:
+// without it its title would sit at the top of the taller box instead of on the
+// line its neighbors' titles are on, which is the misalignment moved rather
+// than fixed.
+.summary-cards .card-header {
+    min-height: calc(2rem + var(--bs-card-cap-padding-y) * 2);
+    display: flex;
+    align-items: center;
+}
+
+// The gauge's readout is HTML below the arc — text wears text tokens, never
+// the band colors; the needle and bands carry the status.
+.viz-gauge-value {
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.1;
+    text-align: center;
+}
+
+// The words after the figure on that line — the unit it is in, the year it is
+// for. One step down and back to normal weight so the figure keeps the emphasis,
+// but deliberately well above the caption's 0.85rem: this is still the headline.
+.viz-gauge-value-tail {
+    font-size: 1.05rem;
+    font-weight: 400;
+}
+
+.viz-gauge-caption {
+    color: var(--bs-secondary-color);
+    font-size: 0.85rem;
+    text-align: center;
+}
+
+// The stacked chart's legend entries are real buttons: clicking one hides its
+// group and re-lays the chart; survivors keep their slot color.
+button.viz-legend-item {
+    border: 0;
+    background: none;
+    padding: 0.1rem 0.25rem;
+    color: inherit;
+    cursor: pointer;
+
+    &.viz-off {
+        opacity: 0.45;
+    }
+
+    &.viz-off .viz-legend-swatch {
+        background: var(--bs-secondary-color);
+    }
+}
+
+// An expanded group's own entry: no swatch (it draws no bar of its own) and
+// bold, so it reads as the heading over the category entries that follow it.
+.viz-legend-heading {
+    font-weight: 600;
+}
+
+// One group's swatch button plus its expand arrow, kept together so the pair
+// reads as one legend entry rather than two.
+.viz-legend-row {
+    display: inline-flex;
+    align-items: center;
+}
+
+// The expand/collapse arrow reuses the Show/Hide toggle's `.collapse-toggle`
+// class for its ◂/▸ swap (see that rule above) and only needs its own sizing.
+.viz-legend-expand {
+    border: 0;
+    background: none;
+    padding: 0 0.15rem;
+    margin-left: 0.1rem;
+    color: var(--bs-secondary-color);
+    cursor: pointer;
+    font-size: 1.1rem;
+    line-height: 1;
+}
+
+// An expanded group's categories are appended straight into the legend's own
+// `flex-wrap` flow (no wrapper, no forced line break) so they take their
+// place inline among the other groups rather than opening a row underneath
+// the group they belong to. Individual buttons inherit
+// `button.viz-legend-item`'s clickable styling (including `.viz-off` for a
+// hidden category) and only need the smaller, muted type that sets them
+// apart from a group row.
+.viz-legend-subitem {
+    font-size: 0.8rem;
+    color: var(--bs-secondary-color);
+}
+
+// Bar-chart swatch: legends mirror the mark, so bars key with a square rather
+// than the line charts' 14×2 stroke.
+.viz-legend-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+}
+
+// The 2px surface gap between stacked segments and adjacent bars.
+.viz-bar {
+    stroke: var(--bs-card-bg, var(--bs-body-bg));
+    stroke-width: 2;
+}
+
+.viz-tooltip-label {
+    color: var(--bs-secondary-color);
+}
+
+// Dashboard edit mode: remove buttons and drag handles only appear while editing
+#dashboardGrid .widget-remove {
+    display: none;
+    font-size: 0.65rem;
+}
+
+#dashboardGrid.editing .widget-remove {
+    display: block;
+}
+
+// The header's Change button, beside the ×. A broken spotlight's "Choose
+// another" button is not edit-only: it is the fix the card is offering.
+#dashboardGrid .widget-edit-only {
+    display: none;
+}
+
+#dashboardGrid.editing .widget-edit-only {
+    display: inline-block;
+}
+
+#dashboardGrid.editing .card-header {
+    cursor: grab;
+}
+
+#dashboardGrid .sortable-ghost {
+    opacity: 0.4;
+}
+
+// The tip tile (#dashboardHint): dashed, so it reads as a placeholder rather
+// than a widget with data, and its close button shows only in edit mode, the
+// way a widget's remove button does.
+.dashboard-hint .card {
+    border-style: dashed;
+}
+
+.dashboard-hint .hint-dismiss {
+    display: none;
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    font-size: 0.65rem;
+}
+
+#dashboardGrid.editing .dashboard-hint .hint-dismiss {
+    display: block;
+}
+
+// An emptied dashboard. The grid above it is an empty row, so this is all the
+// page has: centered in a block tall enough to read as the page's content
+// rather than a line stranded under the header.
+.dashboard-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 50vh;
+    text-align: center;
+}
+
+// Dashboard widget fit (see the widget fit rule in docs/frontend-rules.md).
+// Each card is a size container, and every threshold below asks how wide the
+// *widget* is rather than the viewport: one widget is ~296px across at a
+// 1100px window (three columns), ~336px at 800px (two) and ~416px at 1400px,
+// so no viewport breakpoint describes it. Measured against the default
+// widgets in the verify pass; change them there, not by eye. Compact takes
+// lg's three columns (296px), md's two (336px) and phones under ~375px; xl's
+// 356px still fits every full sentence, so it keeps them. Tight is only
+// padding, for the 296px cards.
+$widget-compact: 22rem;
+$widget-tight: 19rem;
+
+#dashboardGrid .dashboard-widget > .card {
+    container: widget / inline-size;
+}
+
+#dashboardGrid .card-body {
+    // Takes a lone last word back up onto the line above. Chromium and Safari;
+    // Firefox ignores it and wraps as before.
+    text-wrap: pretty;
+}
+
+// The fit component's two lengths.
+.fit-compact {
+    display: none;
+}
+
+@container widget (width < #{$widget-compact}) {
+    .fit-full {
+        display: none;
+    }
+
+    .fit-compact {
+        display: inline;
+    }
+}
+
+@container widget (width < #{$widget-tight}) {
+    // Eight more pixels of line, spent where the line is shortest.
+    .card-header,
+    .card-body,
+    .card-footer {
+        padding-inline: 0.75rem;
+    }
+}
+
+// A widget that leads with one figure. The lead block takes the height the
+// row stretched the card to and centers in it, so a short card beside a tall
+// one reads as a tile rather than as a card cut off half way down — the
+// reasoning _empty.blade.php records for the empty state.
+.widget-body {
+    display: flex;
+    flex-direction: column;
+}
+
+.widget-lead {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    justify-content: center;
+    margin-bottom: 1rem;
+}
+
+// The figure itself shrinks with the widget (cqi: a percent of the container's
+// width) rather than wrapping: a seven-figure balance at fs-1 broke across two
+// lines at 296px. Never below 1.75rem, never above fs-1's 2.5rem.
+.widget-hero {
+    font-size: clamp(1.75rem, 11cqi, 2.5rem);
+    font-variant-numeric: tabular-nums;
+    font-weight: $font-weight-bold;
+    line-height: 1.1;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.widget-caption {
+    margin-top: 0.25rem;
+    margin-bottom: 0;
+    color: var(--bs-secondary-color);
+    font-size: 0.875rem;
+    text-align: center;
+    text-wrap: balance;
+}
+
+// Life insurance's scenario rows: the text takes what the badge leaves and the
+// row wraps, so a badge that cannot sit beside the text drops beneath it.
+.widget-row-text {
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+
+// Budget planner "Edit Categories" mode: drag handles only show while editing.
+// Built from box-shadow dots rather than a Unicode glyph (Braille/dingbat grip
+// icons render inconsistently — some fonts have no glyph for them at all) so it
+// looks the same everywhere and inherits the row's (theme-aware) text color.
+#categoryTable .drag-handle {
+    display: none;
+    position: relative;
+    width: 10px;
+    height: 16px;
+    margin-right: 0.5rem;
+    vertical-align: middle;
+}
+
+#categoryTable.editing .drag-handle {
+    display: inline-block;
+    cursor: grab;
+}
+
+#categoryTable .drag-handle::before {
+    content: '';
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.6;
+    box-shadow:
+        0 5px 0 currentColor,
+        0 10px 0 currentColor,
+        5px 0 0 currentColor,
+        5px 5px 0 currentColor,
+        5px 10px 0 currentColor;
+}
+
+#categoryTable .sortable-ghost {
+    opacity: 0.4;
+}
+
+// Categorization rules table and the life-insurance needs grid: same
+// box-shadow-dot grip as #categoryTable's, but always visible — neither has a
+// separate edit mode to gate it behind. In the needs grid it sits in
+// .item-name-cell's flex row, whose gap spaces it from the name.
+#categoryRuleTable .drag-handle,
+.insurance-grid .drag-handle {
+    position: relative;
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 10px;
+    height: 16px;
+    cursor: grab;
+}
+
+#categoryRuleTable .drag-handle::before,
+.insurance-grid .drag-handle::before {
+    content: '';
+    position: absolute;
+    top: 1px;
+    left: 1px;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.6;
+    box-shadow:
+        0 5px 0 currentColor,
+        0 10px 0 currentColor,
+        5px 0 0 currentColor,
+        5px 5px 0 currentColor,
+        5px 10px 0 currentColor;
+}
+
+#categoryRuleTable .sortable-ghost,
+.insurance-grid .sortable-ghost {
+    opacity: 0.4;
+}
+
+// Empty-group drop zone. It intentionally matches Sortable's `draggable`
+// selector (.category-row): Sortable can only insert relative to elements
+// matching that selector, so without a row inside it an empty group is
+// impossible to drop onto. Excluded from every group-membership calculation
+// by its second class (see walkSection).
+#categoryTable .group-placeholder td {
+    border: 1px dashed var(--bs-border-color);
+    background-color: var(--bs-tertiary-bg);
+}
+
+// Per-section / per-group edit controls: same show-only-while-editing pattern
+// as the drag handle above.
+#categoryTable .new-group-btn,
+#categoryTable .sort-group-btn,
+#categoryTable .add-category-btn {
+    display: none;
+}
+
+#categoryTable.editing .new-group-btn,
+#categoryTable.editing .sort-group-btn,
+#categoryTable.editing .add-category-btn {
+    display: inline-block;
+}
+
+// The savings goal bar's overage segment. Once a goal is past its target the bar
+// fills completely and splits at the target line, and two similar-weight fills
+// meeting edge to edge read as one bar with a gradient — the seam is what makes
+// the split legible at all. On the overage rather than as a right border on the
+// funded segment, which is present on every bar and would draw a hairline down
+// the middle of the ones that are not over. var(--bs-body-bg) resolves per
+// data-bs-theme, so both color modes are covered with one rule.
+.goal-progress-overage {
+    border-left: 2px solid var(--bs-body-bg);
+}
+
+// The dashboard widget's slim variant. Height has to be set on the track *and*
+// on each segment: Bootstrap declares --bs-progress-height on `.progress` as
+// well as on `.progress-stacked`, so an inner .progress re-declares 1rem locally
+// and an inherited or inline height never reaches it.
+.goal-progress-sm,
+.goal-progress-sm > .progress {
+    height: 8px;
+}
+
+// Linked accounts in the savings goal modal
+.goal-account-row {
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+    border-radius: var(--bs-border-radius-sm);
+}
+
+.goal-account-row:hover {
+    background-color: var(--bs-tertiary-bg);
+}
+
+// The edit-debt modal's month strip: six complete months of a card's new
+// charges, drawn as bars against the window's own peak.
+//
+// A sparkline rather than a chart, and deliberately not one of the app's real
+// visualisations: it carries no axis, no labels and no legend, because it is
+// not being read for values — the figures it argues about are printed in full
+// on the two claim buttons directly beneath it. What it says is only whether
+// the months are *even*, which is the whole of the choice between a median and
+// a mean, and a shape says that faster than any sentence. Heights are inline
+// percentages written by charge-forecast.js; everything else is here.
+//
+// aria-hidden in the markup for the same reason: a screen reader gets the two
+// figures and the range sentence, which is the strip's entire content in words.
+.charge-strip {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 2.5rem;
+    padding: 0.25rem;
+    background-color: var(--bs-tertiary-bg);
+    border-radius: var(--bs-border-radius-sm);
+}
+
+.charge-bar {
+    flex: 1 1 0;
+    min-height: 2px;
+    background-color: var(--bs-warning-border-subtle);
+    border-radius: 1px;
+}
+
+// Narrow enough to sit inline in the "Reduced to __ %" row without the number
+// input's spinners forcing the label onto its own line.
+.charge-pct-input {
+    width: 4.5rem;
+    flex: 0 0 auto;
+}
+
+// Alpine.js: hide x-cloak elements until Alpine initializes
+[x-cloak] {
+    display: none !important;
+}
+
+// Settings → Appearance → Density. Server-rendered onto <body>, so it is in place
+// before first paint. Only padding is touched — no font sizes, so the money grids
+// keep their column widths and nothing reflows differently.
+[data-density='compact'] {
+    .card-body {
+        padding: 0.75rem;
+    }
+
+    .card-header {
+        padding: 0.4rem 0.75rem;
+    }
+
+    .table > :not(caption) > * > * {
+        padding: 0.25rem 0.4rem;
+    }
+
+    .list-group-item {
+        padding: 0.4rem 0.75rem;
+    }
+
+    .card {
+        margin-bottom: 0.75rem !important; // beats the .mb-4 utility on card wrappers
+    }
+}
+
+// ============================================================================
+// "Show my math"
+// ============================================================================
+//
+// The explain dialog (components/explain-modal.blade.php, resources/js/explain.js).
+//
+// **Type size is stated once, here, and nothing inside this body uses `.small`.**
+// That class is `0.875em` — a *relative* unit, so it compounds when nested, and
+// a note inside a row inside a small block lands at about 0.77rem. This is a
+// dialog someone opened because they wanted to read carefully, which is the
+// worst possible place to save four pixels. Every size below is absolute.
+.explain-link {
+    padding: 0;
+    font-size: 0.9375rem;
+    font-weight: 400;
+    text-decoration: none;
+    vertical-align: baseline;
+    color: var(--bs-secondary-color);
+
+    &:hover,
+    &:focus-visible {
+        color: var(--bs-link-hover-color);
+        text-decoration: underline;
+    }
+}
+
+.explain-link-icon {
+    margin-right: 0.3rem;
+    // The glyph's optical center sits above the text baseline it inherits.
+    vertical-align: -0.1em;
+}
+
+.explain-body {
+    font-size: 1rem;
+    line-height: 1.5;
+
+    > * + * {
+        margin-top: 1.25rem;
+    }
+}
+
+.explain-answer-label {
+    margin-bottom: 0.15rem;
+    font-size: 0.9375rem;
+    color: var(--bs-secondary-color);
+}
+
+.explain-answer {
+    margin-bottom: 0;
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.explain-summary {
+    margin-bottom: 0;
+}
+
+.explain-heading {
+    margin-bottom: 0.6rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--bs-secondary-color);
+}
+
+.explain-rows {
+    margin-bottom: 0;
+}
+
+// A row is a label and an amount on one line, with an optional note beneath.
+// Grid rather than flex so every amount lines up on one right edge whatever the
+// labels do — a receipt whose figures do not form a column cannot be added up
+// by eye, which is the one thing this list exists to let a reader do.
+.explain-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 1rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid var(--bs-border-color-translucent);
+
+    &:last-child {
+        border-bottom: 0;
+    }
+
+    dt {
+        font-weight: 500;
+    }
+
+    dd {
+        margin-bottom: 0;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .explain-note {
+        // Spans both columns: a note explains the pair, not the label alone.
+        grid-column: 1 / -1;
+        margin: 0.2rem 0 0;
+        font-size: 0.9375rem;
+        color: var(--bs-secondary-color);
+    }
+}
+
+.explain-row-subtract dd {
+    color: var(--bs-danger-text-emphasis);
+}
+
+.explain-rule,
+.explain-moves {
+    margin-bottom: 0;
+    padding: 0.75rem 1rem;
+    border-radius: var(--bs-border-radius);
+    background-color: var(--bs-tertiary-bg);
+}
+
+.explain-caveats ul {
+    margin-bottom: 0;
+    padding-left: 1.2rem;
+
+    li + li {
+        margin-top: 0.4rem;
+    }
+}
+
+.explain-sources {
+    margin-bottom: 0;
+    font-size: 0.9375rem;
+    color: var(--bs-secondary-color);
+}
+
+.explain-related {
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--bs-border-color-translucent);
+}
+
+.explain-related-link {
+    padding: 0;
+    font-size: 0.9375rem;
+    text-decoration: none;
+
+    & + & {
+        margin-left: 1rem;
+    }
+
+    &:hover,
+    &:focus-visible {
+        text-decoration: underline;
+    }
+}
+
+.explain-formula {
+    padding: 0.85rem 1rem;
+    border-radius: var(--bs-border-radius);
+    background-color: var(--bs-tertiary-bg);
+
+    p {
+        margin-bottom: 0;
+        // Deliberately not a monospace face. These are sentences made of words
+        // the reader has just seen on the receipt above, and setting them as
+        // code would say "this part is for developers" — which is the single
+        // impression this whole feature exists to avoid.
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+.explain-formula-symbolic {
+    font-size: 0.9375rem;
+    color: var(--bs-secondary-color);
+}
+
+.explain-formula-substituted {
+    margin-top: 0.35rem !important;
+    font-weight: 500;
+}
+
+// ============================================================================
+// Print
+// ============================================================================
+//
+// This block is the app's PDF export. That is not a shortcut, it is the only
+// implementation that can contain the budget report: the report's five charts
+// are drawn in the browser by report-charts.js, so a PDF rendered on the server
+// would carry five blank boxes — every pure-PHP renderer runs no JavaScript, and
+// the headless-browser answer wants ~400MB of image plus 200-400MB of RSS on a
+// 1-vCPU/2GB host whose compose file sets no mem_limit (the hosting operator's runbook).
+// The browser already holds the finished page in vector SVG with live text, so
+// printing it is both the cheapest and the highest-fidelity export available.
+// resources/js/report-print.js is the other half; see the report export rule in
+// docs/budget-planner-rules.md.
+//
+// Written for every page rather than the report alone. Nothing in this first
+// block is report-specific, the report-only rules are in their own block
+// underneath, and a user who hits Ctrl-P anywhere else gets the same courtesies.
+@media print {
+    // Load-bearing, not a nicety. Browsers drop background colors from printed
+    // output by default, which here means every chart fill, every table-secondary
+    // subtotal row and both gauge arcs — the page prints as a line drawing and
+    // reads as broken. Color is data on this app's grids, so it is opted in.
+    body {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+        // The 4.5rem is clearance for a fixed navbar that is not on the paper.
+        padding-top: 0;
+    }
+
+    // Chrome, controls and the two fixed-position helpers. .grid-head-clone is
+    // sticky-head.js's parked copy of a thead: fixed positioning has no meaning
+    // in paged media, and printing it would stamp a duplicate header over the
+    // first page. The real thead is still in the document and prints normally.
+    .navbar,
+    .app-footer,
+    .modal,
+    .modal-backdrop,
+    .grid-head-clone,
+    .viz-tooltip,
+    [data-grid-zoom] {
+        display: none !important;
+    }
+
+    // Zoom is a measurement of the screen in front of you and follows into print
+    // output, so a grid read at 60% would print at 60% — small, on paper that has
+    // its own scaling. Paper is not that screen.
+    .zoomable-grid,
+    .grid-head-clone {
+        zoom: 1;
+    }
+
+    // A scrollport clips in print rather than scrolling, so a wide grid would
+    // lose every column past the fold with no indication it had.
+    .table-responsive {
+        overflow: visible !important;
+    }
+
+    // Sticky is meaningless in paged media and, worse, the shadow prints.
+    .sticky-year-nav {
+        position: static;
+        box-shadow: none;
+        padding-top: 0;
+    }
+
+    // A card split across a page break loses the caption that says what its
+    // figure means, and a heading orphaned at the foot of a page is worse than
+    // a slightly short page.
+    .card {
+        break-inside: avoid;
+    }
+
+    h1, h2, h3, h4 {
+        break-after: avoid;
+    }
+
+    a {
+        text-decoration: none;
+    }
+
+    // The year picker is a heading on paper, not a menu. Matched selector for
+    // matched selector with the media-breakpoint-up(md) rule that turns the caret
+    // on: that one is .year-picker .dropdown-toggle::after, and a bare
+    // .dropdown-toggle::after here loses to it on specificity rather than order —
+    // which looks like the rule simply not working.
+    .year-picker .dropdown-toggle::after {
+        display: none;
+    }
+}
+
+// The follow-ups page. Almost everything it needs is in the shared block above;
+// this is only about the tick box.
+@media print {
+    // A follow-up is ticked off with a pen once it is on paper, so the checkbox
+    // stays a real <input> rather than becoming a rendered glyph — and browsers
+    // print an unchecked one as a hairline or as nothing at all. print-color-adjust
+    // is already `exact` on body, so a stated border is enough; the size is stated
+    // too because Bootstrap's is set in em against a font-size print may resolve
+    // differently.
+    .enactment-toggle {
+        width: 12pt;
+        height: 12pt;
+        border: 1pt solid #000;
+        border-radius: 2pt;
+    }
+
+    // A batch runs to a handful of rows, so keeping one whole on a page costs
+    // little and reading half a promise costs more.
+    .enactment-batch {
+        break-inside: avoid;
+    }
+}
+
+// The budget report's own print rules — the page the Export modal was built for.
+@media print {
+    // Landscape because the year-by-year table is the widest thing here: one
+    // column per tracked year plus the budget/actual pair, which portrait letter
+    // runs out of well before a decade of history does.
+    //
+    // It has to be a *named* page. `@page` takes no selector and applies to the
+    // whole document, so writing it bare — which is what this block did until
+    // 2026-08-30 — put every page in the app into landscape, not just the report
+    // this block is named for. Nothing caught it because the report was the only
+    // page anyone printed. `page: report` on the report's own `<main>` is what
+    // scopes it, and the wide-grid rule already made `main-class` the seam a page
+    // uses to say something about its own width, which is what this is.
+    //
+    // Named pages: Chrome/Edge 85+, Firefox 110+, Safari 18.4+. An older browser
+    // ignores both halves and prints portrait — the stock behavior, and the same
+    // thing every other page in the app got before this rule existed.
+    @page report {
+        size: landscape;
+        margin: 12mm;
+    }
+
+    main.print-landscape {
+        page: report;
+    }
+
+    // The detail table lives behind a Show/Hide toggle and is display:none until
+    // opened. A document that silently omits a section reads as missing data, not
+    // as a respected preference, so print always carries it.
+    #yearDetail {
+        display: block !important;
+    }
+
+    // Controls that only mean something to a pointer. #yearNavTitle deliberately
+    // stays: on paper it is the document's year heading. The Export button and the
+    // stacked chart's "click a group" hint carry .d-print-none on the markup
+    // instead — Bootstrap's own utility, and a one-off element is not worth a name
+    // in here.
+    #reportViewOptions,
+    #reportSelect,
+    #exportReportModal,
+    .year-nav-arrow,
+    .collapse-toggle,
+    .category-chart-control {
+        display: none !important;
+    }
+
+    // The card selects are *not* hidden, and that is the point: each one is
+    // the only thing on its card that says what the card is showing — which unit
+    // the gauge is in, which cash-flow section is stacked, which categories the
+    // year bars are for (one select per category, on every Category by Year card). Hiding them would print an unlabelled chart and lose the one
+    // caption it had. Stripping the control chrome leaves the selected value
+    // reading as the plain text it should have been on paper all along.
+    #spendGaugeView,
+    #cashGaugeView,
+    #stackedSection,
+    .category-chart-select {
+        appearance: none;
+        border: 0;
+        padding: 0;
+        background: none;
+        font-weight: 600;
+        color: inherit;
+    }
+
+    // **Bootstrap's grid tiers cannot be trusted in paged media, and the summary
+    // row is where that bites.** A tier keys off the viewport, which when printing
+    // is the *page box* — about 965px across a landscape letter inside 12mm
+    // margins, and 725px in portrait. Both are below `xl`, so the summary's
+    // `col-xl-4` never fires: landscape reflows it to the `col-md-6` pair plus a
+    // full-width third card, and portrait falls under `md` too and stacks all
+    // three down the page. These are three rollup figures and they belong in one
+    // compact band on any paper, so print states the thirds outright rather than
+    // asking a breakpoint that is answering about the wrong box. Written on the
+    // row's children by attribute so it holds whatever column classes they carry.
+    .summary-cards > [class*='col-'] {
+        flex: 0 0 33.333%;
+        max-width: 33.333%;
+    }
+
+    // At a third of a page the two gauge headers wrap their select onto a second
+    // line while the over/under card, having no select, keeps a one-line header —
+    // so the three charts started at three different heights in a row that reads
+    // as one band. The floor is two lines' worth for all of them, which is what
+    // the wrapping ones already take. Tracks the card-header font-size above —
+    // 1.25rem bold text runs taller per line than the old 1rem/400 it was
+    // measured against, so this floor has to grow with it or the one-line card
+    // undershoots the two-line ones again.
+    .summary-cards .card-header {
+        min-height: 3.75rem;
+    }
+
+    // **`max-width`, never `width`.** The charts are drawn at a literal pixel size
+    // and their viewBox (report-charts.js) makes a *cap* scale them down to fit a
+    // narrower box — but `width: 100%` scales them *up* into a box that is wider,
+    // which is exactly what happened when the summary cards went full width: a
+    // 414px gauge stretched across the whole page. A cap shrinks and never grows,
+    // which is the only half of that behavior wanted here. `height: auto` is what
+    // keeps the aspect ratio while it shrinks, since the markup carries a literal
+    // `height` attribute the cap would otherwise leave untouched. The legend, being
+    // HTML, reflows on its own.
+    .viz-chart svg {
+        max-width: 100%;
+        height: auto;
+    }
+}
+
+// Help — the sibling of the explain dialog above.
+//
+// It reuses .explain-link, .explain-heading and .explain-related-link outright,
+// since a help link and a "show my math" link are the same affordance pointed at
+// different questions and should not read as two different controls. What it
+// needs of its own is prose styling: an explanation is rows and a formula, while
+// a topic is headings, paragraphs and lists produced by Markdown.
+.help-summary {
+    margin-bottom: 1rem;
+    font-size: 1.0625rem;
+    color: var(--bs-secondary-color);
+}
+
+.help-article {
+    // No measure of its own: the text fills the card and scales with it, as
+    // every other card body in the app does. A 68ch cap once sat here and left
+    // a topic wrapping at half the card's width on a desktop screen.
+    > :first-child {
+        margin-top: 0;
+    }
+
+    > :last-child {
+        margin-bottom: 0;
+    }
+
+    h2 {
+        margin-top: 2rem;
+        font-size: 1.25rem;
+    }
+
+    h3 {
+        margin-top: 1.5rem;
+        font-size: 1.0625rem;
+    }
+
+    p,
+    ul,
+    ol {
+        margin-bottom: 1rem;
+        line-height: 1.65;
+    }
+
+    li + li {
+        margin-top: 0.25rem;
+    }
+
+    blockquote {
+        margin: 1.25rem 0;
+        padding: 0.5rem 0 0.5rem 1rem;
+        border-left: 3px solid var(--bs-primary-border-subtle);
+        color: var(--bs-secondary-color);
+
+        > :last-child {
+            margin-bottom: 0;
+        }
+    }
+
+    code {
+        padding: 0.125rem 0.3125rem;
+        border-radius: var(--bs-border-radius-sm);
+        background-color: var(--bs-secondary-bg);
+        color: var(--bs-body-color);
+    }
+
+    // A table in a topic is a reference table — the five kinds, the four
+    // columns — so it gets the app's own table treatment rather than bare
+    // Markdown output, and its own scroller: a phone is narrower than some of
+    // these tables want, and the page body must never scroll sideways.
+    table {
+        display: block;
+        width: 100%;
+        margin-bottom: 1rem;
+        overflow-x: auto;
+        border-collapse: collapse;
+
+        th,
+        td {
+            padding: 0.375rem 0.75rem;
+            border: 1px solid var(--bs-border-color);
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background-color: var(--bs-secondary-bg);
+            white-space: nowrap;
+        }
+    }
+}
+
+.help-cta {
+    margin-top: 0.5rem;
+}
+
+.help-related {
+    margin-top: 1.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--bs-border-color-translucent);
+}
+
+// The way back up from a help page, under its header and over the content,
+// on the content's left edge. Small and muted so it does not compete with the
+// title; Bootstrap's breadcrumb supplies the separators.
+.help-trail .breadcrumb {
+    --bs-breadcrumb-divider: '›';
+    --bs-breadcrumb-margin-bottom: 0.5rem;
+    font-size: 0.875rem;
+
+    a {
+        color: var(--bs-secondary-color);
+        text-decoration: none;
+
+        &:hover,
+        &:focus-visible {
+            color: var(--bs-link-hover-color);
+            text-decoration: underline;
+        }
+    }
+}
+
+// Below md the page-header rule drops the lead, which leaves the trail hard
+// against the title. Not in the pop-out, which keeps its lead (below).
+@include media-breakpoint-down(md) {
+    body:not(.help-popout) .help-trail {
+        margin-top: 0.5rem;
+    }
+}
+
+// The pop-out button, pinned to the top right of a help page's header. The
+// header is centered and the button is out of its flow, so the title stays
+// centered on the page rather than shifting left by a button's width.
+.help-popout-button {
+    position: absolute;
+    top: 0;
+    right: 0;
+}
+
+// The contents toggle, the pop-out button's mirror at the header's top left.
+// The visible button is the label; btn-check keeps its checkbox out of sight.
+.help-contents-button {
+    position: absolute;
+    top: 0;
+    left: 0;
+}
+
+// The table of contents beside a help page (components/help-shell). It takes
+// its own column and the article narrows, rather than sliding over the page:
+// the point is reading the two side by side. Below lg there is no room for
+// both, so the panel is never shown there, whatever the preference says.
+.help-contents {
+    display: none;
+}
+
+@include media-breakpoint-up(lg) {
+    .help-layout.show-contents {
+        display: grid;
+        grid-template-columns: 16rem minmax(0, 1fr);
+        gap: 1.5rem;
+
+        // Stretched to the article's height (the grid default), not start-
+        // aligned: a sticky card can only travel as far as its cell is tall.
+        .help-contents {
+            display: block;
+        }
+    }
+
+    // Sticks under the fixed navbar (body's 4.5rem plus air) while a long
+    // article scrolls past. The list scrolls on its own once it is taller than
+    // the window, under a heading that stays put; help-contents.js keeps the
+    // current topic in view. The nav is positioned so it is its entries'
+    // offsetParent, which is what that script measures against.
+    .help-contents-card {
+        position: sticky;
+        top: 5.5rem;
+        max-height: calc(100vh - 6.5rem);
+        margin-bottom: 1.5rem;
+
+        nav {
+            position: relative;
+            min-height: 0; // a flex item will not shrink below its content without it
+            overflow-y: auto;
+        }
+    }
+
+    body.help-popout .help-contents-card {
+        top: 1rem;
+        max-height: calc(100vh - 2rem);
+    }
+}
+
+.help-contents-card {
+    font-size: 0.875rem;
+
+    a {
+        display: block;
+        color: var(--bs-secondary-color);
+        text-decoration: none;
+        padding: 0.125rem 0 0.125rem 0.625rem;
+        border-left: 2px solid transparent;
+
+        &:hover,
+        &:focus-visible {
+            color: var(--bs-body-color);
+        }
+
+        &.active {
+            color: var(--bs-primary-text-emphasis);
+            border-left-color: var(--bs-primary);
+            font-weight: 600;
+        }
+    }
+
+    .help-contents-chapter {
+        color: var(--bs-body-color);
+        font-weight: 600;
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    ul {
+        margin: 0.25rem 0 0.75rem;
+    }
+
+    ul:last-child {
+        margin-bottom: 0;
+    }
+}
+
+// The pop-out window itself: layouts/popout draws no navbar, so the padding
+// body carries to clear it is air the small window cannot spare.
+body.help-popout {
+    padding-top: 0;
+
+    // The window opens at 760px, which is below md, where the page-header rule
+    // drops the lead as a phone's dead weight. This is a narrow desktop window
+    // rather than a phone, and the lead here is the topic's summary — the line
+    // the help modal deliberately keeps, since it says whether this is the
+    // article the reader wanted.
+    .page-header .lead {
+        display: block;
+    }
+}
+
+// The health what-if table's inline bars: each event's extra under a plan,
+// against the largest extra in the table, in the plan's own chart color.
+.health-scenario-table .scenario-bar {
+    height: 4px;
+    max-width: 8rem;
+    border-radius: 2px;
+    margin-top: 2px;
+}
+
+// A phone gives the bank card's Linked account column about 200px, less than
+// the ledger picker needs (it sizes to its longest option). Below sm the table
+// stacks instead: the bank account's name over its controls and its status,
+// which then have the card's whole width.
+@include media-breakpoint-down(sm) {
+    .bank-feeds {
+        thead {
+            display: none;
+        }
+
+        // The table too: while it is still a table, the picker's own width
+        // sets the column's and max-width below has nothing to resolve against.
+        &,
+        tbody,
+        tr,
+        td {
+            display: block;
+        }
+
+        td {
+            padding-inline: 0;
+            border-bottom-width: 0;
+        }
+
+        tr {
+            border-bottom: var(--bs-border-width) solid var(--bs-border-color);
+            padding-bottom: 0.5rem;
+        }
+
+        tr:last-child {
+            border-bottom-width: 0;
+        }
+
+        select {
+            max-width: 100%;
+        }
+    }
+}
+
+// A linked bank feed shows its ledger and a Change link; the picker, Save and
+// the whole Import from line (a link-time choice, which only Save can apply)
+// wait until editing.
+// bank-link.js toggles .is-editing; an unlinked feed is rendered editing.
+.bank-link-form:not(.is-editing) [data-link-edit],
+.bank-link-form:not(.is-editing) [data-bank-start],
+.bank-link-form.is-editing [data-link-summary] {
+    display: none !important;
+}
+
+// Click-to-sort headings (resources/js/sortable-table.js). The button takes the
+// heading's type so a sortable column reads like its neighbours.
+.sort-btn {
+    all: unset;
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:focus-visible {
+        outline: 2px solid var(--bs-primary);
+        outline-offset: 2px;
+    }
+
+    &::after {
+        content: '\2195';
+        margin-left: 0.3em;
+        opacity: 0.3;
+        font-size: 0.85em;
+    }
+}
+
+// Nine sortable headings, several of them two words long, each held to one
+// line by .sort-btn's nowrap: the headings alone kept the retirement account
+// list wider than a 1140px container. Here a heading may break between words.
+.retirement-accounts-table .sort-btn {
+    white-space: normal;
+}
+
+th[aria-sort='ascending'] .sort-btn::after {
+    content: '\25B2';
+    opacity: 1;
+}
+
+th[aria-sort='descending'] .sort-btn::after {
+    content: '\25BC';
+    opacity: 1;
+}
+
+// Health Overview, "How each total is reached": one table, each plan's columns
+// tinted with the plan's chart color slot (--viz-sN, the slot health-charts.js
+// slotFor() gives it). Tint is faint and the plan name sits in the header, so
+// color is a second cue, never the only one.
+.health-compare {
+    @for $i from 1 through 8 {
+        .plan-s#{$i} { --plan-color: var(--viz-s#{$i}); }
+    }
+
+    .plan-cell { background-color: color-mix(in srgb, var(--plan-color) 9%, transparent); }
+    // Hovering a cell lights that estimate level across every plan (health-compare.js).
+    .plan-cell.level-hover { background-color: color-mix(in srgb, var(--plan-color) 24%, transparent); }
+    .plan-head { border-top: 4px solid var(--plan-color); }
+    .plan-group-start { border-left: 2px solid var(--bs-border-color); }
+
+    // Narrow screens. Above a phone's width the line-item labels never wrap:
+    // the table keeps its natural width and the .table-responsive scroller
+    // takes over earlier, since a label broken over two lines beside four
+    // figures per plan reads worse than sideways travel. On a phone the
+    // scroll would be the whole experience, so there the titles (line items
+    // and plan headers) may wrap and shrink instead; the figures stay put.
+    tbody th[scope='row'], tfoot th[scope='row'] { white-space: nowrap; }
+
+    // One tier at a time (health-compare.js sets data-tier when the full table
+    // would scroll): every other level's columns go, and each remaining cell
+    // takes the group divider the hidden first column was carrying.
+    @each $tier in (low, medium, high, worst) {
+        &[data-tier='#{$tier}'] [data-level]:not([data-level='#{$tier}']) { display: none; }
+    }
+    &[data-tier] [data-level] { border-left: 2px solid var(--bs-border-color); }
+
+    @include media-breakpoint-down(sm) {
+        tbody th[scope='row'], tfoot th[scope='row'] { white-space: normal; min-width: 5.5rem; }
+        th { font-size: 0.8rem; }
+        .plan-head .small { font-size: 0.7rem; }
+    }
+}
+
+// The results table's "Lowest" mark, on narrow screens. The badge wraps a cell
+// that is already tight, so below md it is kept for screen readers only and the
+// cheapest figure carries a check instead, keyed off the same class the
+// repaint in health-care.js already toggles on the figure.
+.health-results {
+    @include media-breakpoint-down(md) {
+        [data-cheapest] { @include visually-hidden; }
+        [data-net].text-success-emphasis::before { content: '\2713\00a0'; }
+    }
+}
+
+// Where to Focus: the share-of-overage bar sits in an auto-sized table column,
+// where a flex-grow bar with no floor collapses to nothing beside its label.
+.focus-table .progress {
+    min-width: 6rem;
+    --bs-progress-height: 0.5rem;
+}
+
+// Category Detail's month strip: twelve cells, two rows of six below md where
+// twelve whole-dollar figures no longer fit across. The shading is an inline
+// background (each cell's share of the line's heaviest month); the underline
+// is the worksheet's warn/alert judgment, a separate channel so the two never
+// compete for one color. Printed with its backgrounds, since the shading is
+// the content — the Seasonality grid's known gap, not repeated here.
+.category-months {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.25rem;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+
+    @include media-breakpoint-up(md) {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+}
+
+.category-month {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.5rem 0.25rem;
+    border: 1px solid var(--bs-border-color);
+    border-bottom-width: 3px;
+    border-radius: var(--bs-border-radius-sm);
+    cursor: default;
+
+    &:focus-visible {
+        outline: 2px solid var(--bs-primary);
+        outline-offset: 1px;
+    }
+
+    &.is-untracked {
+        color: var(--bs-secondary-color);
+        border-style: dashed;
+        border-bottom-width: 1px;
+    }
+
+    &.is-warn {
+        border-bottom-color: var(--bs-warning);
+    }
+
+    &.is-alert {
+        border-bottom-color: var(--bs-danger);
+    }
+}
+
+.category-month-name {
+    font-size: 0.75rem;
+    color: var(--bs-secondary-color);
+}
+
+.category-month-amount {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+// Shown on hover or focus, so a tap opens it on a phone. Centered under its
+// cell, except at the strip's edges, where it is anchored to the near side so
+// it stays inside the card: the first and last column of each six-wide row on
+// a phone, the outer two of twelve above md.
+.category-month-tip {
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    left: 50%;
+    z-index: 10;
+    display: none;
+    flex-direction: column;
+    gap: 0.125rem;
+    width: max-content;
+    max-width: 14rem;
+    padding: 0.5rem 0.625rem;
+    transform: translateX(-50%);
+    font-size: 0.8125rem;
+    text-align: left;
+    color: var(--bs-body-color);
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    box-shadow: var(--bs-box-shadow-sm);
+
+    .category-month:hover &,
+    .category-month:focus & {
+        display: flex;
+    }
+
+    .category-month:nth-child(6n + 1) & {
+        left: 0;
+        transform: none;
+    }
+
+    .category-month:nth-child(6n) & {
+        left: auto;
+        right: 0;
+        transform: none;
+    }
+
+    @include media-breakpoint-up(md) {
+        .category-month:nth-child(6n + 1) &,
+        .category-month:nth-child(6n) & {
+            left: 50%;
+            right: auto;
+            transform: translateX(-50%);
+        }
+
+        .category-month:nth-child(-n + 2) & {
+            left: 0;
+            right: auto;
+            transform: none;
+        }
+
+        .category-month:nth-last-child(-n + 2) & {
+            left: auto;
+            right: 0;
+            transform: none;
+        }
+    }
+}
+
+// Next-Year Planner: the Why column is the one cell of prose in a nowrap grid,
+// so it wraps inside a floor wide enough that a sentence is not a word a line.
+.planner-table .planner-why {
+    min-width: 16rem;
+    white-space: normal;
+}
+
+.planner-note {
+    max-width: 48rem;
+}
+
+// Seasonality: twelve month columns want every pixel, so the grid runs a size
+// smaller than the other report tables, and the month bars line their labels
+// and amounts up in fixed columns either side of the bar.
+.season-table {
+    font-size: 0.8125rem;
+}
+
+.season-bars {
+    .season-month {
+        width: 2.25rem;
+    }
+
+    .season-amount {
+        width: 6.5rem;
+    }
+
+    .progress {
+        --bs-progress-height: 0.5rem;
+    }
+}
+
+// Demo mode (`data-demo` on <body>, resources/js/demo.js). Entry points into an
+// edit *mode* are hidden rather than locked: each one starts changing the page
+// before any save is attempted — a column of checkboxes, a drag handle, a strip
+// of month actions — so a locked field inside it would arrive too late. In CSS,
+// with !important, because the pages toggle these themselves.
+body[data-demo] {
+    // A nudge's Later / Dismiss / Done goes too: it removes the nudge before
+    // its save is answered, so a refusal would arrive after the change.
+    :is(#editDashboardBtn, #dashboardHint, #editCategoriesBtn,
+        [data-toolbar-action="Select"], [data-tracking-months], [data-guidance-action]) {
+        display: none !important;
+    }
+
+    // A locked cell still takes focus (readonly, not disabled — see demo.js);
+    // the text cursor is the one thing still promising an edit.
+    :is(input, textarea)[readonly] {
+        cursor: default;
+    }
+}

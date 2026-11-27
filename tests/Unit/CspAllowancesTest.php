@@ -1,0 +1,66 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Support\ContentSecurityPolicy;
+use App\Support\CspAllowances;
+use InvalidArgumentException;
+use Tests\TestCase;
+
+/**
+ * The one way a page widens the policy — for a provider widget — and the
+ * guard that keeps it from undoing the policy: https origins only, on a fixed
+ * set of directives.
+ */
+class CspAllowancesTest extends TestCase
+{
+    public function test_allowed_origins_join_their_directive_and_an_unstated_one_keeps_self(): void
+    {
+        $allow = new CspAllowances;
+        $allow->allow(['script-src' => ['https://cdn.teller.io'], 'frame-src' => ['https://*.teller.io']]);
+        $allow->allow(['script-src' => ['https://cdn.teller.io']]);
+
+        $policy = ContentSecurityPolicy::for('abc', $allow->pull());
+
+        // Membership, not adjacency: in dev the Vite server's origin sits in script-src too.
+        $directives = collect(explode(';', $policy))->mapWithKeys(fn ($d) => [strtok(trim($d), ' ') => explode(' ', trim($d))]);
+        $this->assertContains('https://cdn.teller.io', $directives['script-src']);
+        $this->assertContains("'nonce-abc'", $directives['script-src']);
+        $this->assertSame(['frame-src', "'self'", 'https://*.teller.io'], $directives['frame-src']);
+        $this->assertSame(1, substr_count($policy, 'https://cdn.teller.io'), 'a repeated allowance is admitted once');
+    }
+
+    public function test_reading_the_allowances_spends_them(): void
+    {
+        $allow = new CspAllowances;
+        $allow->allow(['script-src' => ['https://cdn.teller.io']]);
+
+        $this->assertNotSame([], $allow->pull());
+        $this->assertSame([], $allow->pull(), 'the next response in the same process is not widened');
+    }
+
+    public function test_nothing_but_an_https_origin_on_a_listed_directive_is_accepted(): void
+    {
+        $refused = [
+            ['script-src' => ["'unsafe-inline'"]],
+            ['script-src' => ["'unsafe-eval'"]],
+            ['script-src' => ['*']],
+            ['script-src' => ['https://*']],
+            ['script-src' => ['http://cdn.example.com']],
+            ['img-src' => ['data:']],
+            ['script-src' => ['https://cdn.example.com; object-src *']],
+            ['script-src' => ['https://cdn.example.com https://evil.example']],
+            ['form-action' => ['https://cdn.example.com']],
+            ['frame-ancestors' => ['https://cdn.example.com']],
+        ];
+
+        foreach ($refused as $sources) {
+            try {
+                (new CspAllowances)->allow($sources);
+                $this->fail('Accepted '.json_encode($sources));
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+}

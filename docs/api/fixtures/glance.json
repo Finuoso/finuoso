@@ -1,0 +1,51 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/glance",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "118"
+    },
+    "body": {
+        "data": {
+            "net_worth": {
+                "total": "73388.56",
+                "accounts": "11238.56",
+                "retirement": "64000.00",
+                "debts": "1850.00"
+            },
+            "budget": {
+                "year": 2026,
+                "months_elapsed": 11,
+                "expense_actual": "11600.00",
+                "expense_expected": "11000.00",
+                "income_actual": "60000.00",
+                "income_expected": "66000.00",
+                "top_over_budget": [
+                    {
+                        "category_id": 3,
+                        "name": "Dining Out",
+                        "actual": "3100.00",
+                        "expected": "2200.00"
+                    }
+                ]
+            },
+            "savings_goals": [
+                {
+                    "id": 1,
+                    "name": "Emergency Fund",
+                    "target": "15000.00",
+                    "saved": "8000.00",
+                    "target_date": "2027-12-31",
+                    "status": "on_track",
+                    "status_label": "On track"
+                }
+            ]
+        }
+    }
+}

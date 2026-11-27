@@ -1,0 +1,94 @@
+# Dependency updates.
+#
+# Tuned for how this repo is actually worked: solo, committing straight to
+# master, no PR review flow. Dependabot's only output is pull requests, so at
+# its defaults it opens a steady stream nobody triages — which is worse than
+# nothing, because it teaches you to ignore the one tab that also carries the
+# security alerts. Hence monthly version updates, a low PR cap, and grouping so
+# a month's patches arrive as one PR per ecosystem rather than a dozen.
+#
+# Note what this file does NOT control: GitHub's *security* updates are enabled
+# in repo settings and ignore `schedule` entirely. Those are the ones that
+# matter; everything below is hygiene.
+#
+# If even this proves noisy, the honest fallback is to delete the version-update
+# entries and keep only security updates plus a weekly workflow running
+# `composer audit` and `npm audit --omit=dev`. That trade was considered, not
+# overlooked — grouped monthly PRs were judged the cheaper of the two to ignore.
+
+version: 2
+
+updates:
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      php-dependencies:
+        patterns: ["*"]
+        # laravel/passkeys is pinned ^0.2 on purpose: it is pre-1.0, where a
+        # minor is breaking by convention, and it owns the passkey schema and
+        # the ceremony routes. Kept out of the group so it arrives as its own
+        # PR and the changelog actually gets read. See the hosting operator's hardening checklist.
+        exclude-patterns: ["laravel/passkeys"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      js-dependencies:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Base images are pinned (php:8.4.27-fpm, mysql:8.4, nginx:alpine, node:20-alpine,
+  # caddy:2-alpine) and otherwise go stale silently — nothing else in this repo
+  # notices when a base image stops receiving patches.
+  #
+  # These are the only ecosystems where a *major* is still proposed, and that is
+  # deliberate: for a base image the major bump is the end-of-life signal, and it
+  # is the one thing here worth interrupting for. Composer and npm stay capped at
+  # minor/patch because a framework major should arrive on its own terms.
+  #
+  # But majors are grouped rather than loose, so a month yields at most two PRs
+  # per directory instead of one per image. That matters because the two groups
+  # get read completely differently: the minor/patch PR is a green-CI merge, the
+  # major one is a support-lifecycle decision — `mysql 8.4 -> 26.7` sat open for
+  # eleven days precisely because it looked like the other four.
+  - package-ecosystem: docker
+    directory: /docker
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      docker-images:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      docker-images-major:
+        patterns: ["*"]
+        update-types: [major]
+
+  - package-ecosystem: docker
+    directory: /docker/php
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      docker-php-image:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      docker-php-image-major:
+        patterns: ["*"]
+        update-types: [major]

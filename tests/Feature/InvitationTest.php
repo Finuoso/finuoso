@@ -1,0 +1,142 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\InvitationMail;
+use App\Models\Category;
+use App\Models\Invitation;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Tests\TestCase;
+
+class InvitationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function signInAdmin(): User
+    {
+        return $this->signInAsAdmin();
+    }
+
+    public function test_admin_can_view_invitations_page(): void
+    {
+        $this->signInAdmin();
+
+        $this->get('/settings/invitations')
+            ->assertOk()
+            ->assertSee('Invite someone');
+    }
+
+    public function test_non_admin_cannot_access_invitations(): void
+    {
+        $this->signIn();
+
+        $this->get('/settings/invitations')->assertForbidden();
+        $this->post('/settings/invitations', ['email' => 'x@example.com'])->assertForbidden();
+    }
+
+    public function test_admin_can_send_invitation(): void
+    {
+        Mail::fake();
+        $this->signInAdmin();
+
+        $this->post('/settings/invitations', ['email' => 'Friend@Example.com'])
+            ->assertRedirect('/settings/invitations')
+            ->assertSessionHas('inviteUrl');
+
+        $this->assertDatabaseHas('invitations', ['email' => 'friend@example.com']);
+        Mail::assertQueued(InvitationMail::class, fn ($mail) => $mail->hasTo('friend@example.com'));
+    }
+
+    public function test_duplicate_pending_invitation_is_rejected(): void
+    {
+        Mail::fake();
+        $this->signInAdmin();
+        Invitation::issue('friend@example.com');
+
+        $this->post('/settings/invitations', ['email' => 'friend@example.com'])
+            ->assertSessionHasErrors('email');
+        Mail::assertNothingOutgoing();
+    }
+
+    public function test_inviting_an_existing_user_is_rejected(): void
+    {
+        Mail::fake();
+        $admin = $this->signInAdmin();
+
+        $this->post('/settings/invitations', ['email' => $admin->email])
+            ->assertSessionHasErrors('email');
+        Mail::assertNothingOutgoing();
+    }
+
+    public function test_guest_can_view_a_valid_invite(): void
+    {
+        [, $token] = Invitation::issue('new@example.com');
+
+        $this->get("/invite/{$token}")
+            ->assertOk()
+            ->assertSee('new@example.com');
+    }
+
+    public function test_expired_used_or_bogus_invites_404(): void
+    {
+        [$expired, $expiredToken] = Invitation::issue('old@example.com');
+        $expired->update(['expires_at' => now()->subDay()]);
+
+        [$used, $usedToken] = Invitation::issue('used@example.com');
+        $used->update(['accepted_at' => now()]);
+
+        $this->get("/invite/{$expiredToken}")->assertNotFound();
+        $this->get("/invite/{$usedToken}")->assertNotFound();
+        $this->get('/invite/not-a-real-token')->assertNotFound();
+    }
+
+    public function test_accepting_creates_a_ready_to_use_account(): void
+    {
+        [$invitation, $token] = Invitation::issue('new@example.com');
+
+        $this->post("/invite/{$token}", [
+            'name' => 'New User',
+            'password' => 'super-secret-1',
+            'password_confirmation' => 'super-secret-1',
+        ])->assertRedirect('/');
+
+        $user = User::query()->where('email', 'new@example.com')->first();
+        $this->assertNotNull($user);
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertAuthenticatedAs($user);
+        $this->assertNotNull($invitation->refresh()->accepted_at);
+
+        // Nothing is seeded: the account starts empty so the budget planner's
+        // "Set up categories" flow is the first thing the user meets.
+        $this->assertSame(0, Category::query()->where('user_id', $user->id)->count());
+    }
+
+    public function test_invite_for_an_existing_email_redirects_to_login(): void
+    {
+        $existing = User::factory()->create();
+        [, $token] = Invitation::issue($existing->email);
+
+        $this->get("/invite/{$token}")->assertRedirect('/login');
+    }
+
+    public function test_admin_can_revoke_a_pending_invitation(): void
+    {
+        $this->signInAdmin();
+        [$invitation] = Invitation::issue('friend@example.com');
+
+        $this->delete("/settings/invitations/{$invitation->id}")
+            ->assertRedirect('/settings/invitations');
+        $this->assertDatabaseMissing('invitations', ['id' => $invitation->id]);
+    }
+
+    public function test_console_command_creates_invitation_and_prints_url(): void
+    {
+        $this->artisan('finuoso:invite new@example.com')
+            ->expectsOutputToContain('Accept URL: ')
+            ->assertSuccessful();
+
+        $this->assertDatabaseHas('invitations', ['email' => 'new@example.com']);
+    }
+}

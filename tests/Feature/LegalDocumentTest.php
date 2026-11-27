@@ -1,0 +1,123 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * The privacy policy and the terms. the hosting operator's hardening checklist listed publishing these
+ * as a Tier 1 item — the cheapest one on the list, and content rather than code —
+ * which is exactly why it had sat there: nothing failed while it was undone.
+ */
+class LegalDocumentTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public static function documents(): array
+    {
+        return [
+            'privacy policy' => ['/privacy', 'Privacy policy'],
+            'terms of service' => ['/terms', 'Terms of service'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('documents')]
+    public function test_a_guest_can_read_it(string $path, string $heading): void
+    {
+        // The whole point of these living outside the help corpus: the moment
+        // somebody most wants to read a privacy policy is while deciding whether
+        // to accept an invitation, and every route under /help is behind `auth`.
+        $this->get($path)->assertOk()->assertSee($heading);
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('documents')]
+    public function test_a_signed_in_reader_gets_it_with_their_navigation(string $path, string $heading): void
+    {
+        $this->signIn();
+
+        $this->get($path)
+            ->assertOk()
+            ->assertSee($heading)
+            ->assertSee('Back to About');
+    }
+
+    public function test_an_unknown_document_is_not_served(): void
+    {
+        // The route is a single {document} segment near the top of the file, so
+        // its constraint is what stops it shadowing anything else.
+        $this->get('/licence')->assertNotFound();
+        $this->get('/privacy/../terms')->assertNotFound();
+    }
+
+    public function test_the_about_links_point_at_them_with_no_configuration(): void
+    {
+        // The failure this guards against is the one that actually happened for
+        // months: the About page has always rendered these links and always
+        // skipped an empty URL, so an unconfigured deployment showed no privacy
+        // policy and nothing said so.
+        $this->signIn();
+
+        $this->get('/settings/about')
+            ->assertOk()
+            ->assertSee('/privacy', false)
+            ->assertSee('/terms', false);
+    }
+
+    public function test_the_footer_carries_them_on_the_sign_in_page_too(): void
+    {
+        // Where a prospective user is standing when they want to read them.
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('/privacy', false)
+            ->assertSee('/terms', false);
+    }
+
+    public function test_the_terms_say_this_is_not_financial_advice(): void
+    {
+        // The one thing these documents exist to state, on an app that draws a
+        // forty-year retirement projection and a debt payoff order. Pinned so an
+        // edit cannot quietly drop it.
+        $this->get('/terms')
+            ->assertOk()
+            ->assertSee('not financial advice');
+    }
+
+    public function test_the_privacy_policy_states_what_deletion_does_not_remove(): void
+    {
+        // It has to agree with App\Services\UserAccountDeleter, which keeps the
+        // sign-in log and leaves an accepted invitation with its sender nulled.
+        $this->get('/privacy')
+            ->assertOk()
+            ->assertSee('sign-in security log')
+            ->assertSee('Settings → Your data');
+    }
+
+    public function test_the_privacy_policy_gives_a_locked_out_reader_a_route(): void
+    {
+        // The gap this closes: every data right the policy names is routed to
+        // Settings → Your data, which is behind authentication — so the reader
+        // it failed was precisely the one most likely to need it, somebody
+        // locked out or suspended.
+        config()->set('finuoso.about.support_contact', 'help@example.test');
+
+        $this->get('/privacy')
+            ->assertOk()
+            ->assertSee('Getting in touch')
+            ->assertSee('help@example.test')
+            ->assertSee('cannot sign in');
+    }
+
+    public function test_an_unconfigured_instance_says_so_rather_than_leaving_a_gap(): void
+    {
+        // Blank is the default, the convention every operator-shaped setting
+        // follows. A policy that reads "no support address has been configured"
+        // is a policy whose operator will notice; a silent gap is not.
+        config()->set('finuoso.about.support_contact', '');
+
+        $this->get('/privacy')
+            ->assertOk()
+            ->assertSee('No support address has been configured')
+            ->assertDontSee('{{support}}', false);
+    }
+}

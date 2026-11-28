@@ -51,6 +51,7 @@ use App\Models\TransactionSplit;
 use App\Models\User;
 use App\Models\UserModule;
 use App\Models\UserNudge;
+use App\Models\UserPrompt;
 use App\Models\UserSetting;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -338,6 +339,8 @@ final class UserDataManifest
             new UserDataSection('suggestion-history', 'suggestion', $own(UserNudge::class),
                 keep: ['key', 'state', 'snoozed_until', 'last_shown_at', 'shown_count'],
                 omit: ['context' => 'derived: which records set the rule off, worked out again on the next evaluation']),
+            new UserDataSection('prompt-history', 'prompt', $own(UserPrompt::class),
+                keep: ['key', 'occurrence', 'shown_at', 'shown_count', 'remind_at', 'answer', 'answered_at']),
 
             new UserDataSection('budget-items', 'budget-item', BudgetItem::query()->whereIn(
                 'budget_id',

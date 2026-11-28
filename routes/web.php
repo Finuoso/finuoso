@@ -58,6 +58,7 @@ use App\Http\Controllers\LedgerSuggestionController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LifeInsuranceController;
 use App\Http\Controllers\ModuleController;
+use App\Http\Controllers\PromptController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RetirementAccountController;
 use App\Http\Controllers\RetirementController;
@@ -186,6 +187,13 @@ Route::middleware('auth')->group(function () {
     // path before a wildcard is one less thing to reason about if a verb moves.
     Route::put('/guidance/{key}', [GuidanceController::class, 'update'])
         ->where('key', '[a-z0-9-]+')->name('guidance.update');
+
+    // What the user says back to a sign-in prompt — acted / dismiss / later. A
+    // PromptRegistry key, not a model; 404s while FINUOSO_PROMPTS_ENABLED is off.
+    // Its own path rather than a guidance action, because a prompt is not
+    // guidance (docs/prompt-rules.md).
+    Route::put('/prompts/{key}', [PromptController::class, 'update'])
+        ->where('key', '[a-z0-9-]+')->name('prompts.update');
 
     // "Show my math": how one figure on a page was worked out. The key is an
     // ExplainRegistry key rather than a model, so the controller resolves it —

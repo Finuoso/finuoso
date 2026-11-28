@@ -127,7 +127,9 @@ the hosting operator's hardening checklist holds the full pre-public checklist; 
   What is *still* missing from this entry is the tour proper: nothing greets a brand-new account
   with "here is the shape of the app", and `getting-started.md` is a page they have to go and
   find. The cheapest honest version is probably a `helpKey()` on the one non-dismissible rule
-  plus a link from the setup modal, not a step-through overlay.
+  plus a link from the setup modal, not a step-through overlay. The greeting half now exists as
+  the `welcome` sign-in prompt (2026-11-28, behind `FINUOSO_PROMPTS_ENABLED`; see "Prompts and
+  wizards" below).
   Guidance past that first step shipped 2026-08-12 as the **guidance framework**
   (`app/Guidance/`, `user_nudges`, a Next Steps dashboard widget and a landing-page
   banner) — see `docs/guidance-framework.md` before proposing anything here; adding
@@ -232,7 +234,9 @@ rather than in a handoff doc of their own:
   is the one the guidance cache rule already describes: a container-scoped memo dies with
   the container in production but **not** in tests, where `RefreshDatabase` hands the next
   test a fresh user with the same id.
-- **Email / push nudge channels** (agreed 2026-08-08, not built) — `GuidanceRule::channels()`
+- **Email / push nudge channels** — now planned as a channel layer shared with sign-in prompts;
+  see "Prompts and wizards" below, which supersedes this entry and the next. Kept for the detail.
+  (Agreed 2026-08-08, not built.) `GuidanceRule::channels()`
   and `App\Guidance\Channel::Email` already exist and the evaluator already filters on
   `Channel::InApp`, so this is additive rather than a reshape. What it actually costs is deploy
   surface, and less of it than when this was written: the `scheduler` service and
@@ -245,6 +249,36 @@ rather than in a handoff doc of their own:
   input — prior-year budget vs actual per category — is already computed by
   `BudgetSummaryService`, and `YearNavigationService::copyBudgetFromYear` is the write half.
   Nothing in the guidance framework has to change: a rule's CTA is one `route()` call.
+
+## Prompts and wizards (0.4, planned 2026-11-28)
+
+The owner's direction: guide users toward success with **(a)** reminders at sign-in, **(b)**
+situational guidance, **(c)** proactive email (push once the app exists), and **wizards** for
+first-run setup, next-year budgeting and a step-by-step budget review. (b) is the guidance
+framework above and stays there. The rest is three primitives sharing one delivery layer, all on
+master, since every piece touches files the 0.3.x line shares and prompts must honour modules.
+
+- ~~**Sign-in prompts**~~ — **built 2026-11-28** behind `FINUOSO_PROMPTS_ENABLED`: `app/Prompts/`,
+  `user_prompts`, the first-page card and the `welcome` prompt. See `docs/prompt-rules.md`, in
+  particular the occasion-vs-condition test. The dashboard's tip tile was considered for
+  migration and left alone: it is a sample tile in the widget grid, not a sign-in message.
+- **The wizard engine.** Extract the posted-hidden-field machinery the backfill estimate and the
+  needs-analysis setup each hand-roll (`docs/help-rules.md`: Back/Next as one action, the hidden
+  `step` field, `_carry`, clamping) into `app/Wizards/`. Neither existing wizard may change
+  behaviour, and their tests pass untouched.
+- **The next-year budget wizard** (the entry above), as the engine's first new user: per line, this
+  year's budget, the projection and the Next-Year Planner's suggested figure with its sentence;
+  choose one or type your own; one transactional write that respects locked itemized lines. It is
+  also the Planner's "Use this figure" follow-up. `PlanNextYearRule`/`CreateBudgetRule` point at it,
+  and a seasonal prompt (occurrence = the year) offers it once each autumn.
+- **Email, then push.** One channel layer for prompts and guidance: a scheduled command, one queued
+  digest per user per run, `user_settings.prompt_emails` as an opt-out separate from
+  `guidance.enabled`, an env gate that writes nothing while off (the `ANNOUNCE_RELEASES` rule),
+  and a privacy-policy line. `Prompt` gains `channels()` only then. Push is a third channel with
+  Mobile Phase C.
+- **Later wizards:** first-run setup (categories → accounts → first budget, which is where the
+  "categories from an imported file" handoff lands) and a budget review walk-through (Month in
+  Review → Where to Focus → Planner).
 - ~~**An accounts-gated rule**~~ — **done 2026-08-26.** `debt-charges-unmodelled` and
   `debt-charges-drifted` are the first shipped rules with `requiresAccounts() === true`, so the
   registry's filtering is proven by real rules rather than only by `GuidanceEvaluatorTest`'s

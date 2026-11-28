@@ -25,6 +25,7 @@ import { initNotePopovers } from './note-popover';
 import { initAccountNumberHints } from './account-number-hint';
 import { initViewPrefs } from './view-prefs';
 import { initGuidance } from './guidance';
+import { initPrompts } from './prompts';
 import { initExplain } from './explain';
 import { initHelp } from './help';
 import { initHelpPopout } from './help-popout';
@@ -98,6 +99,7 @@ initRetirementSimulation((params) => apiFetch(
 // Delegated from document for the same reason again — the banner is in the
 // layout and the Next Steps widget can arrive over fetch.
 initGuidance();
+initPrompts();
 // Guarded on the layout's own dialog, and handed its fetcher for the reason
 // initRetirementSimulation is: the module is then drivable from a test without
 // stubbing fetch itself.

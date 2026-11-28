@@ -35,6 +35,12 @@
          nothing on any page but the user's landing one. Inside main so it takes
          the page's own width, and above the content so it sits over the page
          header rather than being buried under a screen of grid. --}}
+    {{-- Above the guidance banner: it speaks once per sign-in at most, so on the
+         one page it appears it is the newer thing to read. Gated by its view
+         composer, which renders nothing except on the first page after a
+         sign-in. --}}
+    <x-sign-in-prompt />
+
     <x-guidance-banner />
 
     @yield('content')

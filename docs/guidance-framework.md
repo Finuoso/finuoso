@@ -5,6 +5,10 @@ The load-bearing reasoning behind in-app nudges (`app/Guidance/`, `GuidanceEvalu
 `docs/architecture.md` verbatim. Read this before adding a rule or touching the evaluator or its cache.
 The catalog of candidate rules is `docs/guidance-catalog.md`.
 
+**Not every message is guidance.** A one-shot message tied to an *occasion* rather than a
+condition (a welcome, a season, a release) is a sign-in prompt, `docs/prompt-rules.md`, and it
+never appears on `/guidance`. That doc carries the test for telling the two apart.
+
 - **Guidance rule**: in-app nudges — "set up categories", "you have no 2026 budget yet" — are a
   *registry of rules*, `app/Guidance/`, the third occupant of the idiom `app/Dashboard/WidgetRegistry`
   set and `App\Support\ViewPreference` followed: **adding a scenario is one class in `Rules/` plus one

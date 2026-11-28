@@ -192,6 +192,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Sign-in prompts
+    |--------------------------------------------------------------------------
+    |
+    | One-shot messages shown on the first page after a sign-in (app/Prompts/,
+    | docs/prompt-rules.md) — not guidance, which is persistent. Off until
+    | FINUOSO_PROMPTS_ENABLED, the bank-sync precedent, while 0.4 builds on it.
+    | `remind_days` is how long "Remind me later" holds a prompt back;
+    | `welcome_days` is how new an account must be to be welcomed, so an
+    | account that predates the feature is not greeted as a stranger.
+    |
+    */
+
+    'prompts' => [
+        'enabled' => (bool) env('FINUOSO_PROMPTS_ENABLED', false),
+        'remind_days' => 3,
+        'welcome_days' => 14,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Retirement Monte Carlo
     |--------------------------------------------------------------------------
     |

@@ -127,6 +127,7 @@ undo.
 | `docs/savings-goal-rules.md` | goal status, ongoing vs dated, the progress bar, ordering, derived targets and the cross-feature sources |
 | `docs/retirement-rules.md` | the affine basis, strategies, milestones and their timeline, the spend estimate, life stage, the retirement axis, shared capacity |
 | `docs/guidance-framework.md` | the rule registry, nudges, the snapshot cache, `/guidance` |
+| `docs/prompt-rules.md` | sign-in prompts (0.4): occasion vs condition, adding one, one per sign-in on the first page, the three answers and why ignoring is not one |
 | `docs/enactment-rules.md` | follow-ups: the doctrine and emission test, what emits nothing, frozen sentences, `/follow-ups`, why `done` stays unreachable |
 | `docs/explain-rules.md` | "show my math": the narration rule, the three kinds, folding, what gets no link |
 | `docs/help-rules.md` | the help corpus and its chapters, the needs-analysis wizard: why help is Markdown and unfiltered, the no-invented-layouts rule, seed-never-invent |
@@ -406,6 +407,12 @@ Everything below this line is cross-cutting: it applies wherever you are working
   bump obligation) and the `/guidance` page live in `docs/guidance-framework.md`. **Read it before
   adding a rule or touching `GuidanceEvaluator`**; the catalog of candidate rules is
   `docs/guidance-catalog.md`.
+- **Sign-in prompts** — `app/Prompts/`, the fourth thing that speaks to a reader, and the
+  line against guidance is the design: a guidance rule is a *condition* re-read from the data,
+  a prompt is an *occasion* (a new account, a season, a release) said once per occurrence, so its
+  delivery row in `user_prompts` is its whole state. One per sign-in, on the first page only, off
+  until `FINUOSO_PROMPTS_ENABLED`. **Read `docs/prompt-rules.md` before adding one**, and use its
+  test to decide which of the two a new scenario is.
 - **Module rule**: life insurance, health insurance and giving are **optional tools** (`App\Modules`,
   Settings → Tools): offered by the operator (`FINUOSO_MODULES`), turned on per user
   (`user_modules`), and off for a new account. It is the accounts-off rule below made

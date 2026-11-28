@@ -17,6 +17,7 @@ use App\Models\EnactmentItem;
 use App\Models\User;
 use App\Modules\ModuleRegistry;
 use App\Services\GuidanceEvaluator;
+use App\Services\PromptInbox;
 use App\Support\CspAllowances;
 use App\Support\CspNonce;
 use App\Support\RowQuota;
@@ -228,6 +229,24 @@ class AppServiceProvider extends ServiceProvider
             $view->with('staleNudge', $carry
                 ? app(GuidanceEvaluator::class)->carried($user, 'debt-balances-stale')
                 : null);
+        });
+
+        // The sign-in prompt (docs/prompt-rules.md). Gated by the flag the Login
+        // listener sets and *pulled* here, so it is the first full page render
+        // after a sign-in that may show one, and no other — a redirect or a JSON
+        // answer never renders the layout and so never spends it. Nothing is
+        // asked of the registry on any other page load.
+        View::composer('components.sign-in-prompt', function ($view) {
+            $delivery = null;
+
+            if (PromptInbox::enabled() && auth()->check() && session()->pull(PromptInbox::SESSION_KEY)) {
+                $delivery = app(PromptInbox::class)->deliver(auth()->user());
+            }
+
+            $view->with([
+                'promptKey' => $delivery ? $delivery['prompt']->key() : null,
+                'promptMessage' => $delivery['message'] ?? null,
+            ]);
         });
 
         View::composer('components.guidance-banner', function ($view) {

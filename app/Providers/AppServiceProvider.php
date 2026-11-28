@@ -43,6 +43,7 @@ use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
 use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
 use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
+use Laravel\Mcp\Server\Middleware\AddWwwAuthenticateHeader;
 use Laravel\Passkeys\Actions\DeletePasskey;
 use Laravel\Passkeys\Events\PasskeyDeleted;
 use Laravel\Passkeys\Events\PasskeyRegistered;
@@ -68,8 +69,10 @@ class AppServiceProvider extends ServiceProvider
         // building them loads the signing key — an install that never asked for
         // the API would 500 on /oauth/token for want of a key it was never told
         // to make. Read here, in register(), because the package registers its
-        // routes in boot(). See docs/api-rules.md.
-        if (! config('finuoso.api.enabled')) {
+        // routes in boot(). See docs/api-rules.md. The MCP server signs in through
+        // the same /oauth, so either switch registers it: a self-hoster may want an
+        // assistant without the phone app (EnsureMcpEnabled).
+        if (! config('finuoso.api.enabled') && ! config('finuoso.mcp.enabled')) {
             Passport::ignoreRoutes();
         }
 
@@ -409,6 +412,21 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(
             (int) config('finuoso.api.requests_per_minute')
         )->by('token:'.($request->user()?->token()?->oauth_access_token_id ?: $request->ip())));
+
+        // MCP's dynamic client registration is anonymous — an assistant
+        // registers before anyone signs in — so it is the one OAuth write keyed
+        // by IP. Generous for a person connecting a few assistants, tight for a
+        // script filling oauth_clients.
+        RateLimiter::for('mcp-register', fn (Request $request) => Limit::perHour(
+            (int) config('finuoso.mcp.registrations_per_hour')
+        )->by($request->ip()));
+
+        // Point an MCP client's 401 at this app's own protected-resource
+        // document, not laravel/mcp's, which would advertise only its `mcp:use`
+        // scope (App\Http\Controllers\Mcp\OAuthMetadataController says why).
+        AddWwwAuthenticateHeader::resolveResourceMetadataUrlUsing(
+            fn () => url('/.well-known/oauth-protected-resource/mcp')
+        );
 
         $this->configurePassport();
     }

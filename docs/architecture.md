@@ -117,6 +117,7 @@ undo.
 | `docs/tracking-worksheet-rules.md` | backfill, single-month mode, summary, live totals, credits, ledger→worksheet ghosts, budget variance |
 | `docs/csv-import-rules.md` | the shared CSV seams, category resolution, aliases, importer asymmetry |
 | `docs/api-rules.md` | the client API (mobile app, later MCP): why Passport, signing keys, the two-part gate, consent on every sign-in, the consent page's form-action, scopes on every route, the api group, the per-token limiter, the three revocation halves, endpoint shape, the review queue, the edge jails |
+| `docs/mcp-rules.md` | the MCP server (0.4 spike): laravel/mcp for the transport but not OAuth, the audience rule, narrowed self-registration, loopback redirects, the gate, the mcp group, tools under their scope, shared value objects |
 | `docs/bank-sync-rules.md` | 0.3.0 bank sync (SimpleFIN, Teller): the provider contract and its conformance tests, per-user vs app credentials, connect flow, reconnect and link, staging, external-id identity, promotion, pending, secrets and SSRF |
 | `docs/debt-rules.md` | debt plans and actions, the three tabs, transfer analyzer, budget link, debt–savings contact, payoff strategy, promo charge dates |
 | `docs/insurance-rules.md` | the three tabs, manage scenarios, insured, active plan, no-coverage baseline |

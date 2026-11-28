@@ -63,4 +63,24 @@ class CspAllowancesTest extends TestCase
             }
         }
     }
+
+    public function test_a_form_redirect_admits_loopback_http_and_no_other(): void
+    {
+        $allow = new CspAllowances;
+        $allow->allowFormRedirects(['http://localhost:53117/callback', 'http://127.0.0.1:8080/cb', 'finuoso://auth']);
+
+        $this->assertSame(
+            ['http://localhost:53117', 'http://127.0.0.1:8080', 'finuoso:'],
+            $allow->pull()['form-action'],
+        );
+
+        foreach (['http://example.com/cb', 'http://localhost.evil.example/cb', 'http://user@localhost:1/cb', 'javascript:alert(1)'] as $uri) {
+            try {
+                (new CspAllowances)->allowFormRedirects([$uri]);
+                $this->fail("Accepted {$uri}");
+            } catch (InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
 }

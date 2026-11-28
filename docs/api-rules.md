@@ -104,8 +104,10 @@ before changing any of it.
   account it is holding cannot show anything at all.
 
 - **The `api` group restates the web group's protections**, because a new group inherits none of
-  them: `EnsureApiEnabled`, `auth:api`, `EnsureNotSuspended`, `RecordThrottleStrikes`,
-  `throttle:api`, `SubstituteBindings`. Order matters in two places. Suspension comes **after**
+  them: `EnsureApiEnabled`, `auth:api`, `EnsureTokenAudience:api`, `EnsureNotSuspended`,
+  `RecordThrottleStrikes`, `throttle:api`, `SubstituteBindings`. The audience check refuses a
+  token whose client registered itself for the MCP server (the audience rule in
+  `docs/mcp-rules.md`). Order matters in two places. Suspension comes **after**
   authentication — in the web group the session guard resolves a user lazily, here nothing does,
   so before `auth:api` it would always see a guest — and its session-less branch revokes **every**
   token of the account and answers 401. Bindings come last, so a route-model lookup

@@ -1141,4 +1141,19 @@ return [
         ],
     ],
 
+    // The MCP server (ROADMAP "LLM access"): an assistant the user connects
+    // reads the engines' figures over `/mcp`. Off until FINUOSO_MCP_ENABLED, and
+    // independent of the client API's switch (EnsureMcpEnabled says why); either
+    // switch registers Passport's `/oauth`. Tokens and their lifetimes are the
+    // `api` block's: one Passport, two kinds of client (App\Enums\ClientAudience).
+    'mcp' => [
+        'enabled' => (bool) env('FINUOSO_MCP_ENABLED', false),
+        // The scopes an assistant is offered, all read-only, a subset of `api.scopes`
+        // so the consent screen reads the same words. Advertised in the discovery
+        // documents; each tool names the one it needs.
+        'scopes' => ['read:dashboard'],
+        // Self-registrations allowed per IP per hour (`/oauth/register`).
+        'registrations_per_hour' => (int) env('FINUOSO_MCP_REGISTRATIONS', 10),
+    ],
+
 ];

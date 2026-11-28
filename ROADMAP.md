@@ -584,31 +584,16 @@ reported to ship read-only MCP servers that expose rows, and none advertises a p
   OpenAI prohibits "unregulated financial services". Responses sized to the question (Anthropic:
   no "full database dump when a summary was requested"), which the capped lookup already is. A
   privacy policy URL, which `/privacy` is. Errors carry detail rather than a bare 500.
-- **Authorization rides on the mobile API, with four things to settle in a spike.** A connector
-  needs OAuth 2.1 authorization code + PKCE S256, RFC 9728 protected-resource metadata and a way to
-  register a client it was never issued. **Settled 2026-10-26: the mobile API is on Passport** (the
-  first rule in `docs/api-rules.md`), so MCP is a second client of the same token system: the same
-  consent screen, the *Connected apps and devices* card and the same scope vocabulary.
-  `laravel/mcp` provides discovery and dynamic registration through Passport (`Mcp::oauthRoutes()`).
-  The research turned up four gaps:
-  1. **Scopes.** Its docs say that integration issues a single `mcp:use` scope and supports no
-     custom ones, against a scope rule whose read scopes are only worth something if each tool
-     names one. Read the package source. The likely answer is to keep its routes for discovery and
-     registration and check our own `read:*` scope per tool.
-  2. **Audience.** The MCP spec says a server accepts only tokens issued *for it* (RFC 8707), and
-     both clients send `resource=`. Passport's JWT `aud` is the client id. At the least, a phone's
-     token must be refused at `/mcp` and an MCP token at `/api/v1`.
-  3. **Registration.** The spec now prefers Client ID Metadata Documents over dynamic registration,
-     and ChatGPT prefers them too. `laravel/mcp`'s server side reportedly does dynamic registration
-     only, which both clients still fall back to. Registration means clients the operator never
-     created, so the public registration route is throttled and the consent screen's naming of the
-     client carries more weight than it does for the phone.
-  4. **Version floor.** Check `laravel/mcp`'s Passport requirement against the `^13.7` pin (13.8+
-     needs phpseclib 4, which Socialite does not yet allow).
-- **The gate.** `mcp.enabled` (`FINUOSO_MCP_ENABLED`) is separate from `api.enabled`: a
-  self-hoster may want the phone app and not an LLM, and **the reverse** — so the MCP gate alone
-  must be enough to register Passport's `/oauth` routes, which only `api.enabled` registers today.
-  It 404s while off, as the API gate does.
+- **Authorization rides on the mobile API — settled by the spike, 2026-11-28.** MCP is a second
+  client of the API's Passport: the same consent screen, the same *Connected apps and devices*
+  card and the same scope vocabulary. The four gaps the research found are closed, and
+  `docs/mcp-rules.md` records how. In short: (1) laravel/mcp serves the transport only, and
+  Finuoso serves its own discovery documents, because the package's advertise a single `mcp:use`
+  scope. (2) `oauth_clients.audience` records which door a client's tokens open, since Passport's
+  `aud` is the client id, and each door refuses the other's token. (3) Self-registration stays,
+  narrowed by a redirect allowlist and a per-IP throttle, and Client ID Metadata Documents are a
+  later addition. (4) The package requires no Passport version, so the pin stands. The gate is
+  `FINUOSO_MCP_ENABLED`, and either it or the API's switch registers `/oauth`.
 - **What it must not get for free by accident.** The `web`-group protections (suspension,
   throttle strikes, recent-auth) do not cover a new route group; reuse the API group's set
   rather than rebuilding it. Agents call in loops, so tools need a limiter **keyed per token**.
@@ -634,10 +619,11 @@ reported to ship read-only MCP servers that expose rows, and none advertises a p
   is a one-off check of the consent and registration flow against a tunnel or a staging instance.
   The local-model demo needs real hardware: a CPU-only VM with two cores and no AVX2 runs only a
   model too small to choose tools reliably, at minutes per turn.
-- **Order of work.** (1) A spike: `laravel/mcp` on the Passport pin, one tier-A tool, connected
-  from a local MCP client, settling the four authorization gaps. (2) `docs/mcp-rules.md`, the
-  `api-rules.md` counterpart, written from what the spike proved. (3) Tier A with the transaction
-  lookup, then tier B, then tier C.
+- **Order of work.** (1) ~~The spike~~: done 2026-11-28, with `financial_snapshot` as its one tool,
+  proved end to end in `McpTest` (register → consent → PKCE exchange → call → disconnect). A
+  live connection from a local MCP client is still to do, and needs a person to press Allow.
+  (2) ~~`docs/mcp-rules.md`~~: written. (3) The strike policy for automated clients and the edge
+  jails. (4) Tier A with the transaction lookup, then tier B, then tier C.
 
 ## Categories
 

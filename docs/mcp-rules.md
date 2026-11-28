@@ -1,0 +1,94 @@
+# MCP server rules
+
+How an assistant the user connects — Claude, ChatGPT, a coding agent, a local model — reads
+Finuoso over the Model Context Protocol. Built 2026-11-28 as the spike ROADMAP's "LLM access"
+section orders first: the authorization path end to end and one tool. Everything is off until
+`FINUOSO_MCP_ENABLED=true`, independently of the client API's switch. The position (why
+engines rather than rows, why beside the assistants' own bank links) is ROADMAP's; this file is
+what the code does and why.
+
+Code: `routes/ai.php` (loaded by laravel/mcp's provider), `app/Mcp/` (the server and its tools),
+`app/Http/Controllers/Mcp/`, `App\Http\Middleware\EnsureMcpEnabled`,
+`App\Http\Middleware\EnsureTokenAudience`, `App\Enums\ClientAudience` and its
+`oauth_clients.audience` column, `App\Support\GlanceSnapshot`, the `mcp` middleware group in
+`bootstrap/app.php`, the `mcp` block of `config/finuoso.php` and `config/mcp.php`. Tests:
+`McpTest`, the MCP case in `ApiGateTest`, the loopback case in `CspAllowancesTest`. It is a second
+client of the API's Passport, so read `docs/api-rules.md` first; every rule there that is not
+contradicted here applies.
+
+- **laravel/mcp for the transport, not for OAuth.** `Mcp::web('/mcp', FinuosoServer::class)`
+  serves JSON-RPC over HTTP, and the package's tool, schema and testing layers are used as they
+  come. Its `Mcp::oauthRoutes()` is **not** called: it advertises one scope, `mcp:use`, in both
+  discovery documents, which would make every assistant's token one undivided grant, where the
+  scope rule needs each tool to name a read scope the user saw on the consent screen. So
+  `OAuthMetadataController` serves the protected-resource (RFC 9728) and authorization-server
+  (RFC 8414) documents itself, offering `finuoso.mcp.scopes` in the `api.scopes` vocabulary, and
+  `AppServiceProvider` points the package's `WWW-Authenticate` header at the former. The package
+  still adds `mcp:use` to Passport's scopes at boot. Nothing asks for it or checks it. The
+  package needs no Passport version of its own, so the `^13.7` pin stands.
+
+- **Audience rule.** The MCP spec requires a server to accept only tokens issued *for it*
+  (RFC 8707). Passport puts the client id in a token's `aud`, not the resource, and both kinds of
+  client are public authorization-code clients with PKCE, so nothing on a token said which door
+  it was for. A self-registered client could ask for the phone's scopes and walk into `/api/v1`,
+  which would make dynamic registration an open API. `oauth_clients.audience`
+  (`App\Enums\ClientAudience`) records it on the client. `finuoso:api-client` rows default to
+  `api`, `ClientRegistrationController` stamps `mcp`, and `EnsureTokenAudience` sits right after
+  `auth:api` in **both** groups. The wrong door answers 401 `invalid_token`, not 403: no scope
+  would fix it. The `resource` parameter clients send is accepted and ignored, since the client
+  row already answers the question it asks.
+
+- **Registration is anonymous, so it is narrowed three ways.** `POST /oauth/register` (RFC 7591)
+  is laravel/mcp's controller subclassed. Its validation is kept whole, and its `grantMcpScope()`
+  hook, a no-op on this schema, which has no client `scopes` column, becomes the audience stamp.
+  First, redirects must match `config/mcp.php`'s list. The package's default is `*`, and an
+  anonymous client named "Claude" with a redirect anywhere is the phishing case. The list
+  defaults to the hosted assistants' origins plus loopback, and a self-hoster extends it with
+  `FINUOSO_MCP_REDIRECT_DOMAINS`. Second, the route is throttled per IP (`mcp-register`). Third, the
+  client gets no secret and no tokens. Consent, shown on every sign-in, names the client and its
+  scopes, and is the step between a registration and an account. Client ID Metadata Documents,
+  which the spec and ChatGPT prefer, are not served. Both Claude and ChatGPT fall back to
+  registration, so it is a later addition rather than a gap.
+
+- **Loopback redirects are admitted to the consent page's `form-action`.** A coding agent on the
+  user's machine receives its code at `http://localhost:PORT/callback` (RFC 8252 §7.3), and
+  `CspAllowances::allowFormRedirects()` refused every `http:` URI, so its Allow button would have
+  thrown. `loopbackOriginOf()` admits `localhost`, `127.0.0.1` and `[::1]` with their port and
+  nothing else. A look-alike host (`localhost.evil.example`) or a URI carrying credentials is still
+  refused.
+
+- **The gate.** `EnsureMcpEnabled` is first in the `mcp` group and wraps the metadata and
+  registration routes, so with the switch off every route here 404s before a token is read.
+  Passport's own `/oauth` is decided at boot (`AppServiceProvider::register()`, the API rules'
+  reason) and is registered when **either** switch is on, so an install can run an assistant
+  without the phone app. `ApiGateTest` proves that case by rebuilding the app.
+
+- **The `mcp` group restates the `api` group's protections**, for the reason the API rules give
+  for restating the web group's. It runs the gate, `auth:api`, the audience check, suspension,
+  the strike recorder and the API's per-token limiter, and there are no bindings because tools
+  take arguments. Suspension revokes every token, the assistant's included, and a revoked
+  assistant appears on and disappears from *Connected apps and devices* exactly as a phone does.
+
+- **A tool is listed and callable only under its scope.** Each tool declares a `SCOPE` and a
+  `shouldRegister()` that asks the token for it. laravel/mcp resolves a call against the list,
+  so a hidden tool answers "not found" rather than its figures, and `handle()` checks again so
+  the rule does not rest on the package. Each tool carries a title and explicit `readOnlyHint`,
+  `destructiveHint`, `idempotentHint` and `openWorldHint: false`, as both vendors' directories
+  ask. Its description says literally what it returns and never addresses the model.
+
+- **Tools hand over restated value objects, shared with the phone where one exists.**
+  `financial_snapshot` is `/api/v1/glance`'s field list, moved into `App\Support\GlanceSnapshot`
+  so the two cannot disagree. `McpTest` asserts they are identical, and the same class's docblock
+  says why it restates the widgets rather than passing them through. It answers as
+  `structuredContent` under an `outputSchema`, with the JSON text block the spec asks for
+  beside it.
+
+- **Open before this ships to anyone** (ROADMAP has the full list):
+  - The strike policy for automated clients, since an agent's retry loop would count toward
+    suspending its owner today.
+  - The edge jails must tolerate the hosted assistants' egress ranges.
+  - Tier A's remaining tools, including the capped transaction lookup.
+  - A live connection from Claude Code (`claude mcp add --transport http …/mcp`) and from
+    claude.ai through a tunnel. This needs a person to press Allow.
+  - `.env.selfhost.example` and `docs/upgrade-notes.md` gain the switch in the release commit
+    that turns it from a spike into a feature.

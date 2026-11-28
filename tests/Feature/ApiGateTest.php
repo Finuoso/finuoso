@@ -40,4 +40,25 @@ class ApiGateTest extends TestCase
             Passport::$registersRoutes = true;
         }
     }
+
+    public function test_the_mcp_switch_alone_registers_oauth_and_leaves_the_api_closed(): void
+    {
+        $this->setGate('false');
+        putenv('FINUOSO_MCP_ENABLED=true');
+        $_ENV['FINUOSO_MCP_ENABLED'] = $_SERVER['FINUOSO_MCP_ENABLED'] = 'true';
+
+        try {
+            $this->refreshApplication();
+
+            $this->assertTrue(Route::has('passport.token'));
+            $this->assertTrue(Route::has('passport.authorizations.authorize'));
+            $this->getJson('/.well-known/oauth-authorization-server')->assertOk();
+            $this->getJson('/api/v1/me')->assertNotFound();
+        } finally {
+            putenv('FINUOSO_MCP_ENABLED');
+            unset($_ENV['FINUOSO_MCP_ENABLED'], $_SERVER['FINUOSO_MCP_ENABLED']);
+            $this->setGate('true');
+            Passport::$registersRoutes = true;
+        }
+    }
 }

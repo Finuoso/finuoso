@@ -73,6 +73,7 @@ final class CspAllowances
 
             $source = match (true) {
                 $scheme === 'https' => self::originOf($uri),
+                $scheme === 'http' => self::loopbackOriginOf($uri),
                 preg_match('/^[a-z][a-z0-9+.-]*$/', $scheme) === 1
                     && ! in_array($scheme, self::UNSAFE_SCHEMES, true) => $scheme.':',
                 default => null,
@@ -90,6 +91,26 @@ final class CspAllowances
 
     /** Schemes that load, run or embed content, rather than hand a URL to an app. */
     private const UNSAFE_SCHEMES = ['http', 'javascript', 'data', 'blob', 'filesystem', 'file', 'about', 'vbscript', 'ws', 'wss'];
+
+    /**
+     * A loopback redirect — `http://localhost:PORT` or `http://127.0.0.1:PORT` —
+     * which is how a native client on the user's own machine (a coding agent
+     * connecting to the MCP server) receives its code (RFC 8252 §7.3). Plain
+     * http, but it never leaves the machine the browser is on, so admitting it
+     * loads nothing from anywhere; every other http URI is still refused.
+     */
+    private static function loopbackOriginOf(string $uri): ?string
+    {
+        $host = parse_url($uri, PHP_URL_HOST);
+        $port = parse_url($uri, PHP_URL_PORT);
+
+        if (! in_array($host, ['localhost', '127.0.0.1', '[::1]'], true)
+            || parse_url($uri, PHP_URL_USER) !== null) {
+            return null;
+        }
+
+        return 'http://'.$host.($port ? ':'.$port : '');
+    }
 
     private static function originOf(string $uri): ?string
     {

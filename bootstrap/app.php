@@ -2,8 +2,10 @@
 
 use App\Http\Middleware\EnsureAccountsEnabled;
 use App\Http\Middleware\EnsureApiEnabled;
+use App\Http\Middleware\EnsureMcpEnabled;
 use App\Http\Middleware\EnsureNotSuspended;
 use App\Http\Middleware\EnsureSupportedAppVersion;
+use App\Http\Middleware\EnsureTokenAudience;
 use App\Http\Middleware\RecordThrottleStrikes;
 use App\Http\Middleware\RedirectAsJson;
 use App\Http\Middleware\RequiresRecentAuthentication;
@@ -82,10 +84,26 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureApiEnabled::class,
             EnsureSupportedAppVersion::class,
             'auth:api',
+            EnsureTokenAudience::class.':api',
             EnsureNotSuspended::class,
             RecordThrottleStrikes::class,
             ThrottleRequests::class.':api',
             SubstituteBindings::class,
+        ]);
+
+        // The MCP server (routes/ai.php), the `api` group's protections restated
+        // for the same reason, behind its own switch. The audience check refuses
+        // a token minted for the other door (App\Enums\ClientAudience). The
+        // limiter is the API's, keyed by access token, so an assistant retrying
+        // in a loop spends its own allowance rather than the phone's. No
+        // bindings: tools take arguments, not route parameters.
+        $middleware->group('mcp', [
+            EnsureMcpEnabled::class,
+            'auth:api',
+            EnsureTokenAudience::class.':mcp',
+            EnsureNotSuspended::class,
+            RecordThrottleStrikes::class,
+            ThrottleRequests::class.':api',
         ]);
 
         // The browser posts CSP violation reports with no CSRF token — it has

@@ -94,4 +94,15 @@ abstract class Explainer
     {
         return false;
     }
+
+    /**
+     * The optional tool (App\Modules) this belongs to, or null for the core. A
+     * module's surfaces are filtered by the registry's available() exactly as
+     * requiresAccounts() ones are — never removed from TYPES, so a saved row or a
+     * stale link still resolves. See docs/module-rules.md.
+     */
+    public function module(): ?string
+    {
+        return null;
+    }
 }

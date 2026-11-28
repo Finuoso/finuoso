@@ -6,6 +6,7 @@
 @php
     $tabs = [
         ['route' => 'settings.general', 'label' => 'General'],
+        ['route' => 'settings.tools', 'label' => 'Tools'],
         ['route' => 'settings.appearance', 'label' => 'Appearance'],
         ['route' => 'settings.import-mappings', 'label' => 'Import Memory'],
         ['route' => 'settings.security', 'label' => 'Security'],

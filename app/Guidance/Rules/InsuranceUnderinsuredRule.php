@@ -9,6 +9,7 @@ use App\Guidance\Nudge;
 use App\Guidance\Severity;
 use App\Models\InsuranceScenario;
 use App\Models\User;
+use App\Modules\LifeInsuranceModule;
 use App\Services\InsuranceNeedsProjector;
 use Illuminate\Support\Number;
 
@@ -40,6 +41,11 @@ class InsuranceUnderinsuredRule extends GuidanceRule
     public function key(): string
     {
         return 'insurance-underinsured';
+    }
+
+    public function module(): ?string
+    {
+        return LifeInsuranceModule::KEY;
     }
 
     public function label(): string

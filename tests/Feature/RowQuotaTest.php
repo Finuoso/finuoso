@@ -51,8 +51,10 @@ class RowQuotaTest extends TestCase
 
     public function test_unlisted_models_take_the_default(): void
     {
-        config()->set('finuoso.limits.rows.default', 1);
+        // Signed in first: the factory user's own user_modules rows are an
+        // unlisted model too, and would spend the ceiling before the test starts.
         $user = $this->signIn();
+        config()->set('finuoso.limits.rows.default', 1);
         Category::factory()->for($user)->create();
 
         $this->expectException(ValidationException::class);

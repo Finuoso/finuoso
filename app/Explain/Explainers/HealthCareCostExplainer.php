@@ -11,6 +11,7 @@ use App\Explain\ExplanationKind;
 use App\Explain\ExplanationRow;
 use App\Explain\ExplanationRowRole;
 use App\Models\HealthComparison;
+use App\Modules\HealthInsuranceModule;
 use App\Services\HealthPlanCostCalculator;
 use App\Support\Data\IrsHealthLimits;
 use App\Support\HealthCoverageChoice;
@@ -40,6 +41,11 @@ class HealthCareCostExplainer extends Explainer
     public function key(): string
     {
         return 'health.care-cost';
+    }
+
+    public function module(): ?string
+    {
+        return HealthInsuranceModule::KEY;
     }
 
     public function title(): string

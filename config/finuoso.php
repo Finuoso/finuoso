@@ -374,6 +374,36 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Optional tools (modules)
+    |--------------------------------------------------------------------------
+    |
+    | Which optional planning tools this instance offers its users — the operator
+    | half of the two-layer rule in docs/module-rules.md. Each user then turns on
+    | the ones they want from Settings → Tools. Unset or blank offers every
+    | module; otherwise a comma list of keys (`life-insurance,health-insurance`),
+    | and `none` offers nothing. A tool left out is off for everyone, its data
+    | untouched, so adding it back restores each user's own choice.
+    |
+    */
+
+    'modules' => [
+        'offered' => (function (): ?array {
+            $raw = trim((string) env('FINUOSO_MODULES', ''));
+
+            if ($raw === '') {
+                return null;
+            }
+
+            if (strtolower($raw) === 'none') {
+                return [];
+            }
+
+            return array_values(array_filter(array_map('trim', explode(',', $raw))));
+        })(),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Landing pages
     |--------------------------------------------------------------------------
     |

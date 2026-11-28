@@ -15,9 +15,9 @@ use App\Models\DashboardWidget;
 use App\Models\DebtAccount;
 use App\Models\DebtBalanceReading;
 use App\Models\DebtPlan;
-use App\Models\DismissedSuggestion;
 use App\Models\DebtPlanAction;
 use App\Models\DebtPlanSetting;
+use App\Models\DismissedSuggestion;
 use App\Models\EnactmentItem;
 use App\Models\HealthCareNeed;
 use App\Models\HealthComparison;
@@ -46,6 +46,7 @@ use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\TransactionSplit;
 use App\Models\User;
+use App\Models\UserModule;
 use App\Models\UserNudge;
 use App\Models\UserSetting;
 use Illuminate\Database\Eloquent\Builder;
@@ -109,6 +110,8 @@ final class UserDataManifest
                 ]),
             new UserDataSection('settings', 'settings', $own(UserSetting::class),
                 keep: ['landing_page', 'accounts_enabled', 'theme', 'density', 'category_sort', 'cash_flow_terms', 'view_preferences', 'release_emails', 'bank_emails', 'dashboard_seeded_at', 'dashboard_hint_dismissed_at']),
+            new UserDataSection('tools', 'tool', $own(UserModule::class),
+                keep: ['module', 'enabled_at']),
             new UserDataSection('linked-sign-in-methods', 'sign-in', $own(SocialIdentity::class),
                 keep: ['provider', 'email', 'name'],
                 omit: [

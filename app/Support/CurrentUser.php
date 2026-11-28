@@ -6,6 +6,7 @@ use App\Enums\BudgetAmountDisplay;
 use App\Enums\CashFlowTerms;
 use App\Enums\CategorySort;
 use App\Models\User;
+use App\Modules\ModuleRegistry;
 use Illuminate\Auth\AuthenticationException;
 
 /**
@@ -34,6 +35,16 @@ class CurrentUser
     public static function accountsEnabled(): bool
     {
         return static::get()->settings->accounts_enabled;
+    }
+
+    /**
+     * Whether an optional tool (App\Modules) is on for this user: offered by the
+     * operator *and* enabled by them. Tolerates no user, answering false, since the
+     * registries that ask can be reached from guest error pages and the console.
+     */
+    public static function moduleEnabled(string $key): bool
+    {
+        return app(ModuleRegistry::class)->isEnabled($key, auth()->user());
     }
 
     /**

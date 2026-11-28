@@ -79,10 +79,12 @@
                                href="{{ route('savings-goals.index') }}">Savings Goals</a></li>
                         <li><a class="dropdown-item {{ request()->routeIs('debt-advisor', 'debts.*') ? 'active' : '' }}"
                                href="{{ route('debt-advisor') }}">Debt Advisor</a></li>
-                        <li><a class="dropdown-item {{ request()->routeIs('life-insurance.*', 'insurance.*') ? 'active' : '' }}"
-                               href="{{ route('life-insurance.index') }}">Life Insurance</a></li>
-                        <li><a class="dropdown-item {{ request()->routeIs('health-insurance.*') ? 'active' : '' }}"
-                               href="{{ route('health-insurance.index') }}">Health Insurance</a></li>
+                        {{-- Optional tools: an entry per module this user has turned on
+                             (docs/module-rules.md), in the registry's order. --}}
+                        @foreach ($enabledModules as $module)
+                            <li><a class="dropdown-item {{ request()->routeIs(...$module->routePatterns()) ? 'active' : '' }}"
+                                   href="{{ route($module->homeRoute()) }}">{{ $module->label() }}</a></li>
+                        @endforeach
                         <li><a class="dropdown-item {{ request()->routeIs('retirement.*') ? 'active' : '' }}"
                                href="{{ route('retirement.index') }}">Retirement</a></li>
                     </ul>

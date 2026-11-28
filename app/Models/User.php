@@ -73,6 +73,28 @@ class User extends Authenticatable implements OAuthenticatable, PasskeyUser
     }
 
     /**
+     * The optional tools this user has turned on (Settings → Tools). Read through
+     * enabledModuleKeys(), and through App\Modules\ModuleRegistry everywhere else,
+     * since a row only counts while the operator still offers that module.
+     */
+    public function modules(): HasMany
+    {
+        return $this->hasMany(UserModule::class);
+    }
+
+    /**
+     * Keys of every module row, offered or not. Memoized by the relation, so the
+     * nav, three registries and a route middleware asking in one request cost one
+     * query; a writer must `unsetRelation('modules')` after changing them.
+     *
+     * @return list<string>
+     */
+    public function enabledModuleKeys(): array
+    {
+        return $this->modules->pluck('module')->all();
+    }
+
+    /**
      * Use the queued subclass so reset mail never blocks the request.
      */
     public function sendPasswordResetNotification($token): void

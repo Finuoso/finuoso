@@ -92,7 +92,7 @@ class SavingsGoalController extends Controller
             'accounts' => Account::visible()->orderBy('name')->get(),
             // Resolved here rather than named in Blade, the convention every
             // other enum-backed picker in this app follows.
-            'targetSources' => GoalTargetSource::cases(),
+            'targetSources' => GoalTargetSource::available(),
             // The pickers a derived target needs. Money-out only for the budget
             // line, the same filter the debt and retirement funding links use:
             // an income line has an annual figure too, and saving up a year of
@@ -111,7 +111,9 @@ class SavingsGoalController extends Controller
             // own table, so a user who keeps neither simply sees an empty list
             // and the source explains itself as unavailable.
             'debts' => DebtAccount::forUser()->open()->orderBy('name')->get(),
-            'insuranceScenarios' => InsuranceScenario::forUser()->orderBy('name')->get(),
+            'insuranceScenarios' => GoalTargetSource::InsuranceGap->isAvailable()
+                ? InsuranceScenario::forUser()->orderBy('name')->get()
+                : collect(),
         ]);
     }
 
@@ -157,7 +159,8 @@ class SavingsGoalController extends Controller
     {
         $source = GoalTargetSource::tryFrom((string) $request->query('target_source', ''));
 
-        abort_if($source === null, 404);
+        // A source whose tool is off does not exist for this user (docs/module-rules.md).
+        abort_if($source === null || ! $source->isAvailable(), 404);
 
         $result = $this->estimator->recommend($source, (array) $request->query('target_params', []));
 
@@ -260,7 +263,9 @@ class SavingsGoalController extends Controller
             // trusts, and the user may round the suggestion or type over it
             // entirely. See the derived-target rule in docs/savings-goal-rules.md.
             'target_amount' => ['required', 'numeric', 'gt:0', 'max:999999999'],
-            'target_source' => ['nullable', Rule::enum(GoalTargetSource::class)],
+            // Refused, not just hidden, when its tool is off — the accounts-off rule's
+            // validation half, for a module (docs/module-rules.md).
+            'target_source' => ['nullable', Rule::enum(GoalTargetSource::class)->only(GoalTargetSource::available())],
             'started_on' => ['required', 'date'],
             // Absent means an ongoing goal. The modal disables both date inputs
             // rather than posting a mode flag, so the payload says what the

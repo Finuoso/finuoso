@@ -112,8 +112,12 @@ class GuidanceEvaluator
      * v13 added goal-balance-stale, the same case again.
      *
      * v14 added ledger-review-overdue, the same case again.
+     *
+     * v15 made the insurance rules answer to their module (docs/module-rules.md).
+     * No key moved, but a warm entry predates the filter, and a toggle drops
+     * only the toggling user's entry.
      */
-    private const CACHE_VERSION = 'v14';
+    private const CACHE_VERSION = 'v15';
 
     /** @var array<int, GuidanceSnapshot> */
     private array $memo = [];

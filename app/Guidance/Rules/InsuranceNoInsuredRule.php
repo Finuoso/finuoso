@@ -7,6 +7,7 @@ use App\Guidance\Nudge;
 use App\Guidance\Severity;
 use App\Models\InsuranceScenario;
 use App\Models\User;
+use App\Modules\LifeInsuranceModule;
 
 /**
  * A needs analysis that does not say whose death it models.
@@ -32,6 +33,11 @@ class InsuranceNoInsuredRule extends GuidanceRule
     public function key(): string
     {
         return 'insurance-no-insured';
+    }
+
+    public function module(): ?string
+    {
+        return LifeInsuranceModule::KEY;
     }
 
     public function label(): string

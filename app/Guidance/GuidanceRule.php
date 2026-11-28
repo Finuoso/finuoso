@@ -136,6 +136,17 @@ abstract class GuidanceRule
     }
 
     /**
+     * The optional tool (App\Modules) this belongs to, or null for the core. A
+     * module's surfaces are filtered by the registry's available() exactly as
+     * requiresAccounts() ones are — never removed from TYPES, so a saved row or a
+     * stale link still resolves. See docs/module-rules.md.
+     */
+    public function module(): ?string
+    {
+        return null;
+    }
+
+    /**
      * Whether the user may make this go away without doing anything about it.
      * False is for guidance there is no way around — SetUpCategoriesRule, since
      * an account with no categories cannot budget or track at all. Enforced on

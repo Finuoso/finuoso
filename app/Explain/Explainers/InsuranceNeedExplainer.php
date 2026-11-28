@@ -12,6 +12,7 @@ use App\Explain\ExplanationRow;
 use App\Explain\ExplanationRowRole;
 use App\Http\Controllers\Concerns\BuildsInsuranceContext;
 use App\Models\InsuranceScenario;
+use App\Modules\LifeInsuranceModule;
 use App\Services\InsuranceNeedsProjector;
 
 /**
@@ -44,6 +45,11 @@ class InsuranceNeedExplainer extends Explainer
     public function key(): string
     {
         return 'insurance.needed';
+    }
+
+    public function module(): ?string
+    {
+        return LifeInsuranceModule::KEY;
     }
 
     public function title(): string

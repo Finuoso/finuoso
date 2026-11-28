@@ -9,6 +9,7 @@ use App\Guidance\Nudge;
 use App\Guidance\Severity;
 use App\Models\InsuranceScenario;
 use App\Models\User;
+use App\Modules\LifeInsuranceModule;
 use App\Services\InsuranceNeedsProjector;
 use Illuminate\Support\Number;
 
@@ -49,6 +50,11 @@ class InsuranceCoverageRunsOutRule extends GuidanceRule
     public function key(): string
     {
         return 'insurance-coverage-runs-out';
+    }
+
+    public function module(): ?string
+    {
+        return LifeInsuranceModule::KEY;
     }
 
     public function label(): string

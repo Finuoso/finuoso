@@ -625,6 +625,26 @@ reported to ship read-only MCP servers that expose rows, and none advertises a p
   (2) ~~`docs/mcp-rules.md`~~: written. (3) The strike policy for automated clients and the edge
   jails. (4) Tier A with the transaction lookup, then tier B, then tier C.
 
+## Optional tools (follow-ups to the module rule shipped on master 2026-11-28)
+
+`docs/module-rules.md` has what was built: life and health insurance are optional per account,
+the operator chooses what is offered, and a new account starts with the core.
+
+- **Giving**: the planning tool that prompted the module work. It gets its own design session,
+  and it should be the first tool built on the contract rather than retrofitted onto it. That
+  is the test of whether `Module` holds up.
+- **A public extension API**: deliberately not built. Revisit only once two modules have
+  shipped on the contract with no change to `Module`, and only as operator-installed Composer
+  packages, never anything a user installs. Weigh the cost first: a package gets full database
+  access to every user's financial data, and every contract change becomes a breaking change
+  for someone else.
+- **Delete a tool's stored data**: the `LedgerDataPurger` counterpart for a tool that is off.
+  It is deferred because visibility-only is the safe default, and the account-wide delete on
+  Your data already covers "make it forget everything".
+- **Discoverability**: a new account sees no insurance tools until it visits Settings → Tools.
+  If that turns out to hide them too well, a first-run step or a guidance rule is the next
+  thing to try. Do not reverse the default.
+
 ## Categories
 
 Deleting a category shipped 2026-08-05 (see the category-deletion rule in `docs/budget-planner-rules.md`).

@@ -52,6 +52,7 @@ use App\Http\Controllers\LedgerExportController;
 use App\Http\Controllers\LedgerSuggestionController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LifeInsuranceController;
+use App\Http\Controllers\ModuleController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RetirementAccountController;
 use App\Http\Controllers\RetirementController;
@@ -130,6 +131,11 @@ Route::middleware('auth')->group(function () {
     Route::put('/settings/general', [SettingsController::class, 'updateGeneral'])->name('settings.general.update');
     Route::delete('/settings/general/ledger-data', [SettingsController::class, 'destroyLedgerData'])
         ->name('settings.general.ledger-data.destroy');
+    // Settings → Tools: the optional planning tools (docs/module-rules.md).
+    // Outside every module group, or a tool that is off could not be turned on.
+    Route::get('/settings/tools', [ModuleController::class, 'index'])->name('settings.tools');
+    Route::put('/settings/tools/{module}', [ModuleController::class, 'update'])
+        ->where('module', '[a-z0-9-]+')->name('settings.tools.update');
     Route::get('/settings/appearance', [SettingsController::class, 'appearance'])->name('settings.appearance');
     Route::put('/settings/appearance', [SettingsController::class, 'updateAppearance'])->name('settings.appearance.update');
     // The remembered CSV import-name → category mappings, moved here from the
@@ -552,98 +558,105 @@ Route::middleware('auth')->group(function () {
     Route::post('/debt-plans/{plan}/actions', [DebtPlanActionController::class, 'store'])->name('debt-plan-actions.store');
     Route::put('/debt-plan-actions/{action}', [DebtPlanActionController::class, 'update'])->name('debt-plan-actions.update');
     Route::delete('/debt-plan-actions/{action}', [DebtPlanActionController::class, 'destroy'])->name('debt-plan-actions.destroy');
-    // Registered above the optional-parameter route below. That route's
-    // whereNumber already keeps it from swallowing this one; ordering keeps that
-    // true if the constraint ever goes.
-    Route::get('/life-insurance/scenarios', [InsuranceScenarioController::class, 'index'])
-        ->name('insurance.scenarios.index');
-    Route::get('/life-insurance/{scenario?}', [LifeInsuranceController::class, 'index'])
-        ->whereNumber('scenario')->name('life-insurance.index');
-    // Three segments, so this cannot be swallowed by the optional-parameter route above.
-    Route::get('/life-insurance/{scenario}/needs', [LifeInsuranceController::class, 'needs'])
-        ->whereNumber('scenario')->name('life-insurance.needs');
+    // An optional tool (docs/module-rules.md): every life-insurance route 404s until
+    // the instance offers it and the user turns it on in Settings → Tools.
+    Route::middleware('module:life-insurance')->group(function () {
+        // Registered above the optional-parameter route below. That route's
+        // whereNumber already keeps it from swallowing this one; ordering keeps that
+        // true if the constraint ever goes.
+        Route::get('/life-insurance/scenarios', [InsuranceScenarioController::class, 'index'])
+            ->name('insurance.scenarios.index');
+        Route::get('/life-insurance/{scenario?}', [LifeInsuranceController::class, 'index'])
+            ->whereNumber('scenario')->name('life-insurance.index');
+        // Three segments, so this cannot be swallowed by the optional-parameter route above.
+        Route::get('/life-insurance/{scenario}/needs', [LifeInsuranceController::class, 'needs'])
+            ->whereNumber('scenario')->name('life-insurance.needs');
 
-    // The guided setup for a scenario with no line items yet. Four segments, so
-    // it cannot collide with the needs grid above. Deliberately *not* a fourth
-    // tab — the insurance tabs rule makes those three one surface, and a
-    // one-time setup flow does not belong beside three live analysis screens.
-    // Steps carry their state in posted hidden fields, the backfill estimate
-    // wizard's arrangement; there is no session key and no draft table.
-    Route::get('/life-insurance/{scenario}/needs/start', [InsuranceNeedsWizardController::class, 'start'])
-        ->whereNumber('scenario')->name('insurance.wizard.start');
-    Route::post('/life-insurance/{scenario}/needs/start/step', [InsuranceNeedsWizardController::class, 'step'])
-        ->whereNumber('scenario')->name('insurance.wizard.step');
-    Route::post('/life-insurance/{scenario}/needs/start/save', [InsuranceNeedsWizardController::class, 'save'])
-        ->whereNumber('scenario')->name('insurance.wizard.save');
-    Route::post('/insurance-scenarios', [InsuranceScenarioController::class, 'store'])->name('insurance.scenarios.store');
-    Route::put('/insurance-scenarios/{scenario}', [InsuranceScenarioController::class, 'update'])->name('insurance.scenarios.update');
-    Route::delete('/insurance-scenarios/{scenario}', [InsuranceScenarioController::class, 'destroy'])->name('insurance.scenarios.destroy');
-    Route::post('/insurance-scenarios/{scenario}/line-items', [InsuranceLineItemController::class, 'store'])->name('insurance.items.store');
-    Route::put('/insurance-scenarios/{scenario}/line-items/order', [InsuranceLineItemController::class, 'order'])->name('insurance.items.order');
-    Route::put('/insurance-line-items/{item}', [InsuranceLineItemController::class, 'update'])->name('insurance.items.update');
-    Route::delete('/insurance-line-items/{item}', [InsuranceLineItemController::class, 'destroy'])->name('insurance.items.destroy');
-    Route::put('/insurance-line-items/{item}/overrides/{year}', [InsuranceLineItemController::class, 'upsertOverride'])
-        ->whereNumber('year')->name('insurance.items.override');
-    // POST rather than PUT, and the verb is load-bearing: a spoofed method is
-    // one hidden field between the click and the route, and a 405 here was
-    // reported from a page whose markup is provably correct on every render.
-    // Nothing about "put this plan in force" needs PUT — it is not idempotent
-    // addressing of a resource, it is an action on a scenario, the same shape
-    // as POST /debt-plans/{plan}/apply. Removing the spoof removes the class.
-    Route::post('/insurance-scenarios/{scenario}/policy-plan', [InsuranceScenarioController::class, 'selectPlan'])->name('insurance.scenarios.plan');
-    // Scenario-scoped so the page can carry the switcher, Outlook and chart, and
-    // know which scenario "Make active" is setting. Optional: plans can be built
-    // before any scenario exists.
-    Route::get('/insurance-policy-plans/{scenario?}', [InsurancePolicyPlanController::class, 'index'])
-        ->whereNumber('scenario')->name('insurance.plans.index');
-    Route::post('/insurance-policy-plans', [InsurancePolicyPlanController::class, 'store'])->name('insurance.plans.store');
-    Route::put('/insurance-policy-plans/{plan}', [InsurancePolicyPlanController::class, 'update'])->name('insurance.plans.update');
-    Route::delete('/insurance-policy-plans/{plan}', [InsurancePolicyPlanController::class, 'destroy'])->name('insurance.plans.destroy');
-    Route::post('/insurance-policy-plans/{plan}/policies', [InsurancePolicyController::class, 'store'])->name('insurance.policies.store');
-    Route::put('/insurance-policies/{policy}', [InsurancePolicyController::class, 'update'])->name('insurance.policies.update');
-    Route::delete('/insurance-policies/{policy}', [InsurancePolicyController::class, 'destroy'])->name('insurance.policies.destroy');
+        // The guided setup for a scenario with no line items yet. Four segments, so
+        // it cannot collide with the needs grid above. Deliberately *not* a fourth
+        // tab — the insurance tabs rule makes those three one surface, and a
+        // one-time setup flow does not belong beside three live analysis screens.
+        // Steps carry their state in posted hidden fields, the backfill estimate
+        // wizard's arrangement; there is no session key and no draft table.
+        Route::get('/life-insurance/{scenario}/needs/start', [InsuranceNeedsWizardController::class, 'start'])
+            ->whereNumber('scenario')->name('insurance.wizard.start');
+        Route::post('/life-insurance/{scenario}/needs/start/step', [InsuranceNeedsWizardController::class, 'step'])
+            ->whereNumber('scenario')->name('insurance.wizard.step');
+        Route::post('/life-insurance/{scenario}/needs/start/save', [InsuranceNeedsWizardController::class, 'save'])
+            ->whereNumber('scenario')->name('insurance.wizard.save');
+        Route::post('/insurance-scenarios', [InsuranceScenarioController::class, 'store'])->name('insurance.scenarios.store');
+        Route::put('/insurance-scenarios/{scenario}', [InsuranceScenarioController::class, 'update'])->name('insurance.scenarios.update');
+        Route::delete('/insurance-scenarios/{scenario}', [InsuranceScenarioController::class, 'destroy'])->name('insurance.scenarios.destroy');
+        Route::post('/insurance-scenarios/{scenario}/line-items', [InsuranceLineItemController::class, 'store'])->name('insurance.items.store');
+        Route::put('/insurance-scenarios/{scenario}/line-items/order', [InsuranceLineItemController::class, 'order'])->name('insurance.items.order');
+        Route::put('/insurance-line-items/{item}', [InsuranceLineItemController::class, 'update'])->name('insurance.items.update');
+        Route::delete('/insurance-line-items/{item}', [InsuranceLineItemController::class, 'destroy'])->name('insurance.items.destroy');
+        Route::put('/insurance-line-items/{item}/overrides/{year}', [InsuranceLineItemController::class, 'upsertOverride'])
+            ->whereNumber('year')->name('insurance.items.override');
+        // POST rather than PUT, and the verb is load-bearing: a spoofed method is
+        // one hidden field between the click and the route, and a 405 here was
+        // reported from a page whose markup is provably correct on every render.
+        // Nothing about "put this plan in force" needs PUT — it is not idempotent
+        // addressing of a resource, it is an action on a scenario, the same shape
+        // as POST /debt-plans/{plan}/apply. Removing the spoof removes the class.
+        Route::post('/insurance-scenarios/{scenario}/policy-plan', [InsuranceScenarioController::class, 'selectPlan'])->name('insurance.scenarios.plan');
+        // Scenario-scoped so the page can carry the switcher, Outlook and chart, and
+        // know which scenario "Make active" is setting. Optional: plans can be built
+        // before any scenario exists.
+        Route::get('/insurance-policy-plans/{scenario?}', [InsurancePolicyPlanController::class, 'index'])
+            ->whereNumber('scenario')->name('insurance.plans.index');
+        Route::post('/insurance-policy-plans', [InsurancePolicyPlanController::class, 'store'])->name('insurance.plans.store');
+        Route::put('/insurance-policy-plans/{plan}', [InsurancePolicyPlanController::class, 'update'])->name('insurance.plans.update');
+        Route::delete('/insurance-policy-plans/{plan}', [InsurancePolicyPlanController::class, 'destroy'])->name('insurance.plans.destroy');
+        Route::post('/insurance-policy-plans/{plan}/policies', [InsurancePolicyController::class, 'store'])->name('insurance.policies.store');
+        Route::put('/insurance-policies/{policy}', [InsurancePolicyController::class, 'update'])->name('insurance.policies.update');
+        Route::delete('/insurance-policies/{policy}', [InsurancePolicyController::class, 'destroy'])->name('insurance.policies.destroy');
+    });
 
-    // Health insurance planner — docs/health-insurance-rules.md. The manage
-    // screen is registered before the optional-parameter Overview route, the
-    // life-insurance arrangement, so "comparisons" is never read as an id.
-    Route::get('/health-insurance/comparisons', [HealthComparisonController::class, 'index'])
-        ->name('health-insurance.comparisons.index');
-    Route::get('/health-insurance/{comparison?}', [HealthInsuranceController::class, 'index'])
-        ->whereNumber('comparison')->name('health-insurance.index');
-    // The break-even chart's other views, fetched as its controls change. Each
-    // is a few hundred estimates, the Overview's own price, hence its throttle.
-    Route::get('/health-insurance/{comparison}/curve', [HealthInsuranceController::class, 'curve'])
-        ->whereNumber('comparison')->middleware('throttle:expensive-page')->name('health-insurance.curve');
-    // A thousand simulated years of every plan, asked for by a button — the
-    // retirement simulation's shape and its budget.
-    Route::get('/health-insurance/{comparison}/simulation', [HealthInsuranceController::class, 'simulation'])
-        ->whereNumber('comparison')->middleware('throttle:health-simulation')->name('health-insurance.simulation');
-    Route::get('/health-insurance/{comparison}/plans', [HealthInsuranceController::class, 'plans'])
-        ->whereNumber('comparison')->name('health-insurance.plans');
-    Route::get('/health-insurance/{comparison}/care', [HealthInsuranceController::class, 'care'])
-        ->whereNumber('comparison')->name('health-insurance.care');
-    Route::post('/health-comparisons', [HealthComparisonController::class, 'store'])->name('health-insurance.comparisons.store');
-    Route::put('/health-comparisons/{comparison}', [HealthComparisonController::class, 'update'])->name('health-insurance.comparisons.update');
-    Route::put('/health-comparisons/{comparison}/settings', [HealthComparisonController::class, 'updateSettings'])->name('health-insurance.comparisons.settings');
-    Route::delete('/health-comparisons/{comparison}', [HealthComparisonController::class, 'destroy'])->name('health-insurance.comparisons.destroy');
-    Route::post('/health-comparisons/{comparison}/plans', [HealthPlanController::class, 'store'])->name('health-insurance.plans.store');
-    Route::put('/health-plans/{plan}', [HealthPlanController::class, 'update'])->name('health-insurance.plans.update');
-    Route::delete('/health-plans/{plan}', [HealthPlanController::class, 'destroy'])->name('health-insurance.plans.destroy');
-    Route::post('/health-plans/{plan}/duplicate', [HealthPlanController::class, 'duplicate'])->name('health-insurance.plans.duplicate');
-    Route::post('/health-comparisons/{comparison}/coverage-options', [HealthCoverageOptionController::class, 'store'])->name('health-insurance.options.store');
-    Route::put('/health-coverage-options/{option}', [HealthCoverageOptionController::class, 'update'])->name('health-insurance.options.update');
-    Route::delete('/health-coverage-options/{option}', [HealthCoverageOptionController::class, 'destroy'])->name('health-insurance.options.destroy');
-    Route::post('/health-comparisons/{comparison}/members', [HealthMemberController::class, 'store'])->name('health-insurance.members.store');
-    Route::put('/health-members/{member}', [HealthMemberController::class, 'update'])->name('health-insurance.members.update');
-    Route::delete('/health-members/{member}', [HealthMemberController::class, 'destroy'])->name('health-insurance.members.destroy');
-    Route::post('/health-comparisons/{comparison}/needs', [HealthCareNeedController::class, 'store'])->name('health-insurance.needs.store');
-    Route::put('/health-care-needs/{need}', [HealthCareNeedController::class, 'update'])->name('health-insurance.needs.update');
-    Route::delete('/health-care-needs/{need}', [HealthCareNeedController::class, 'destroy'])->name('health-insurance.needs.destroy');
-    // JSON only: the care grid's count cells autosave here and repaint from the answer.
-    Route::put('/health-care-needs/{need}/counts', [HealthCareNeedController::class, 'counts'])->name('health-insurance.needs.counts');
-    Route::post('/health-comparisons/{comparison}/scenarios', [HealthScenarioController::class, 'store'])->name('health-insurance.scenarios.store');
-    Route::put('/health-scenarios/{scenario}', [HealthScenarioController::class, 'update'])->name('health-insurance.scenarios.update');
-    Route::delete('/health-scenarios/{scenario}', [HealthScenarioController::class, 'destroy'])->name('health-insurance.scenarios.destroy');
+    // An optional tool, the life-insurance group's arrangement.
+    Route::middleware('module:health-insurance')->group(function () {
+        // Health insurance planner — docs/health-insurance-rules.md. The manage
+        // screen is registered before the optional-parameter Overview route, the
+        // life-insurance arrangement, so "comparisons" is never read as an id.
+        Route::get('/health-insurance/comparisons', [HealthComparisonController::class, 'index'])
+            ->name('health-insurance.comparisons.index');
+        Route::get('/health-insurance/{comparison?}', [HealthInsuranceController::class, 'index'])
+            ->whereNumber('comparison')->name('health-insurance.index');
+        // The break-even chart's other views, fetched as its controls change. Each
+        // is a few hundred estimates, the Overview's own price, hence its throttle.
+        Route::get('/health-insurance/{comparison}/curve', [HealthInsuranceController::class, 'curve'])
+            ->whereNumber('comparison')->middleware('throttle:expensive-page')->name('health-insurance.curve');
+        // A thousand simulated years of every plan, asked for by a button — the
+        // retirement simulation's shape and its budget.
+        Route::get('/health-insurance/{comparison}/simulation', [HealthInsuranceController::class, 'simulation'])
+            ->whereNumber('comparison')->middleware('throttle:health-simulation')->name('health-insurance.simulation');
+        Route::get('/health-insurance/{comparison}/plans', [HealthInsuranceController::class, 'plans'])
+            ->whereNumber('comparison')->name('health-insurance.plans');
+        Route::get('/health-insurance/{comparison}/care', [HealthInsuranceController::class, 'care'])
+            ->whereNumber('comparison')->name('health-insurance.care');
+        Route::post('/health-comparisons', [HealthComparisonController::class, 'store'])->name('health-insurance.comparisons.store');
+        Route::put('/health-comparisons/{comparison}', [HealthComparisonController::class, 'update'])->name('health-insurance.comparisons.update');
+        Route::put('/health-comparisons/{comparison}/settings', [HealthComparisonController::class, 'updateSettings'])->name('health-insurance.comparisons.settings');
+        Route::delete('/health-comparisons/{comparison}', [HealthComparisonController::class, 'destroy'])->name('health-insurance.comparisons.destroy');
+        Route::post('/health-comparisons/{comparison}/plans', [HealthPlanController::class, 'store'])->name('health-insurance.plans.store');
+        Route::put('/health-plans/{plan}', [HealthPlanController::class, 'update'])->name('health-insurance.plans.update');
+        Route::delete('/health-plans/{plan}', [HealthPlanController::class, 'destroy'])->name('health-insurance.plans.destroy');
+        Route::post('/health-plans/{plan}/duplicate', [HealthPlanController::class, 'duplicate'])->name('health-insurance.plans.duplicate');
+        Route::post('/health-comparisons/{comparison}/coverage-options', [HealthCoverageOptionController::class, 'store'])->name('health-insurance.options.store');
+        Route::put('/health-coverage-options/{option}', [HealthCoverageOptionController::class, 'update'])->name('health-insurance.options.update');
+        Route::delete('/health-coverage-options/{option}', [HealthCoverageOptionController::class, 'destroy'])->name('health-insurance.options.destroy');
+        Route::post('/health-comparisons/{comparison}/members', [HealthMemberController::class, 'store'])->name('health-insurance.members.store');
+        Route::put('/health-members/{member}', [HealthMemberController::class, 'update'])->name('health-insurance.members.update');
+        Route::delete('/health-members/{member}', [HealthMemberController::class, 'destroy'])->name('health-insurance.members.destroy');
+        Route::post('/health-comparisons/{comparison}/needs', [HealthCareNeedController::class, 'store'])->name('health-insurance.needs.store');
+        Route::put('/health-care-needs/{need}', [HealthCareNeedController::class, 'update'])->name('health-insurance.needs.update');
+        Route::delete('/health-care-needs/{need}', [HealthCareNeedController::class, 'destroy'])->name('health-insurance.needs.destroy');
+        // JSON only: the care grid's count cells autosave here and repaint from the answer.
+        Route::put('/health-care-needs/{need}/counts', [HealthCareNeedController::class, 'counts'])->name('health-insurance.needs.counts');
+        Route::post('/health-comparisons/{comparison}/scenarios', [HealthScenarioController::class, 'store'])->name('health-insurance.scenarios.store');
+        Route::put('/health-scenarios/{scenario}', [HealthScenarioController::class, 'update'])->name('health-insurance.scenarios.update');
+        Route::delete('/health-scenarios/{scenario}', [HealthScenarioController::class, 'destroy'])->name('health-insurance.scenarios.destroy');
+    });
     // JSON only, for the edit-debt modal's live constraint sentence. POST rather
     // than GET because it answers about a debt being typed rather than a stored
     // one, so the whole form is the input and none of it belongs in a URL.

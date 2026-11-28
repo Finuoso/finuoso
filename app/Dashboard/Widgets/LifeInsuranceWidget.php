@@ -10,6 +10,7 @@ use App\Models\InsurancePolicyPlan;
 use App\Models\InsuranceScenario;
 use App\Models\RetirementAccount;
 use App\Models\RetirementPlan;
+use App\Modules\LifeInsuranceModule;
 use App\Services\InsuranceNeedsProjector;
 
 class LifeInsuranceWidget extends WidgetType
@@ -19,6 +20,11 @@ class LifeInsuranceWidget extends WidgetType
     public function key(): string
     {
         return 'life-insurance';
+    }
+
+    public function module(): ?string
+    {
+        return LifeInsuranceModule::KEY;
     }
 
     public function label(): string

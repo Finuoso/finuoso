@@ -56,7 +56,7 @@ enum RuleState: string
     /** Evaluated, and does not currently apply. Nothing to say, which is the good case. */
     case Quiet = 'quiet';
 
-    /** Filtered out by GuidanceRegistry::available() — it needs the ledger and Accounts is off. */
+    /** Filtered out by GuidanceRegistry::available() — it needs the ledger, or a tool (App\Modules), that is off. */
     case Unavailable = 'unavailable';
 
     public function label(): string
@@ -81,7 +81,7 @@ enum RuleState: string
             self::Dismissed => 'These still apply. You have asked not to be told about them yet.',
             self::Waiting => 'Not enough to go on yet. These start watching once there is.',
             self::Quiet => 'Checked, and nothing to report.',
-            self::Unavailable => 'These need the account ledger, which is turned off.',
+            self::Unavailable => 'These need a part of Finuoso you have turned off — the account ledger, or a tool in Settings → Tools.',
         };
     }
 

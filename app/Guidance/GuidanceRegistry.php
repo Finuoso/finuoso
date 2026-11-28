@@ -147,10 +147,11 @@ class GuidanceRegistry
      */
     public function available(): array
     {
-        if (CurrentUser::accountsEnabled()) {
-            return $this->all();
-        }
+        $accounts = CurrentUser::accountsEnabled();
 
-        return array_filter($this->all(), fn (GuidanceRule $rule) => ! $rule->requiresAccounts());
+        // A module's surfaces follow that module (docs/module-rules.md), the
+        // same filter-never-delete arrangement as the accounts one.
+        return array_filter($this->all(), fn (GuidanceRule $rule) => ($accounts || ! $rule->requiresAccounts())
+            && ($rule->module() === null || CurrentUser::moduleEnabled($rule->module())));
     }
 }

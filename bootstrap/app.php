@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureAccountsEnabled;
 use App\Http\Middleware\EnsureApiEnabled;
 use App\Http\Middleware\EnsureMcpEnabled;
+use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\EnsureNotSuspended;
 use App\Http\Middleware\EnsureSupportedAppVersion;
 use App\Http\Middleware\EnsureTokenAudience;
@@ -117,6 +118,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'accounts-enabled' => EnsureAccountsEnabled::class,
+
+            // `module:life-insurance` on an optional tool's route group: 404
+            // unless the instance offers it and this user has turned it on.
+            // docs/module-rules.md.
+            'module' => EnsureModuleEnabled::class,
 
             // `scope:read:ledger` on an /api/v1 route: the token must carry every
             // scope named (403 otherwise). docs/api-rules.md.

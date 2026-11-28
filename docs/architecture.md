@@ -120,6 +120,7 @@ undo.
 | `docs/mcp-rules.md` | the MCP server (0.4 spike): laravel/mcp for the transport but not OAuth, the audience rule, narrowed self-registration, loopback redirects, the gate, the mcp group, tools under their scope, shared value objects |
 | `docs/bank-sync-rules.md` | 0.3.0 bank sync (SimpleFIN, Teller): the provider contract and its conformance tests, per-user vs app credentials, connect flow, reconnect and link, staging, external-id identity, promotion, pending, secrets and SSRF |
 | `docs/debt-rules.md` | debt plans and actions, the three tabs, transfer analyzer, budget link, debt–savings contact, payoff strategy, promo charge dates |
+| `docs/module-rules.md` | optional tools (0.4.0): the module rule, the two layers (operator offers, user enables), who starts with what, releasing what reads from a tool, adding a module, why the contract is internal |
 | `docs/insurance-rules.md` | the three tabs, manage scenarios, insured, active plan, no-coverage baseline |
 | `docs/health-insurance-rules.md` | comparisons and the copy, tabs + Settings modal, one price, claim order, embedded OOP, accounts, HSA, tax, worst case, verdict, reality check, the curve drivers, what-if events, the simulation, the outlay and per-person charts |
 | `docs/savings-goal-rules.md` | goal status, ongoing vs dated, the progress bar, ordering, derived targets and the cross-feature sources |
@@ -404,6 +405,12 @@ Everything below this line is cross-cutting: it applies wherever you are working
   bump obligation) and the `/guidance` page live in `docs/guidance-framework.md`. **Read it before
   adding a rule or touching `GuidanceEvaluator`**; the catalog of candidate rules is
   `docs/guidance-catalog.md`.
+- **Module rule**: life insurance and health insurance are **optional tools** (`App\Modules`,
+  Settings → Tools): offered by the operator (`FINUOSO_MODULES`), turned on per user
+  (`user_modules`), and off for a new account. It is the accounts-off rule below made
+  general: visibility only, `module:<key>` route groups that 404, and `module()` on widgets,
+  rules and explainers, which each registry's `available()` filters on. Nothing in the core
+  may *need* a module. Read `docs/module-rules.md` before adding one.
 - **Accounts-off rule**: the ledger is optional, and the toggle is *visibility only* — no account
   or transaction row is ever touched, so re-enabling restores everything. Enforcement:
   `EnsureAccountsEnabled` (404, not 403) on the account/ledger/transaction/import route group, an

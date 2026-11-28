@@ -87,7 +87,11 @@ class GoalTargetEstimator
     {
         $source = $goal->target_source;
 
-        if ($source === null) {
+        // A source whose tool is off reads as a typed target: nothing moves it,
+        // nothing nudges about it, and retarget() 404s. Reached only when the
+        // operator stops offering the tool, since turning it off yourself
+        // releases the recipe first (LifeInsuranceModule::releaseLinks()).
+        if ($source === null || ! $source->isAvailable()) {
             return null;
         }
 

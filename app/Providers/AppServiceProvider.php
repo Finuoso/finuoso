@@ -15,6 +15,7 @@ use App\Models\Account;
 use App\Models\DashboardWidget;
 use App\Models\EnactmentItem;
 use App\Models\User;
+use App\Modules\ModuleRegistry;
 use App\Services\GuidanceEvaluator;
 use App\Support\CspAllowances;
 use App\Support\CspNonce;
@@ -186,6 +187,9 @@ class AppServiceProvider extends ServiceProvider
             $view->with([
                 'menuAccounts' => $user ? Account::inMenu()->get() : collect(),
                 'openFollowUpsCount' => $user ? EnactmentItem::forUser()->open()->count() : 0,
+                // The optional tools' entries under Financial Planning, offered
+                // by the instance and turned on by this user. docs/module-rules.md.
+                'enabledModules' => app(ModuleRegistry::class)->enabledFor($user),
             ]);
         });
 

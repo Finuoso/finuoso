@@ -52,6 +52,7 @@ use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\UserSetting;
+use App\Modules\ModuleRegistry;
 use App\Services\TransferService;
 use App\Support\HealthBenefits;
 use Illuminate\Database\Seeder;
@@ -82,6 +83,12 @@ class DemoSeeder extends Seeder
             ['name' => 'Owner', 'password' => bcrypt(str()->random(32))],
         );
         $user->forceFill(['is_admin' => true])->save();
+
+        // Every optional tool on, so the sample household shows all of them;
+        // a real new account starts with none (docs/module-rules.md).
+        foreach (app(ModuleRegistry::class)->keys() as $module) {
+            $user->modules()->firstOrCreate(['module' => $module], ['enabled_at' => now()]);
+        }
         $year = (int) now()->year;
 
         // Each line's history is a model rather than one rule for everything,

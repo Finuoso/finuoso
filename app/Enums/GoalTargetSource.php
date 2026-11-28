@@ -2,6 +2,9 @@
 
 namespace App\Enums;
 
+use App\Modules\LifeInsuranceModule;
+use App\Support\CurrentUser;
+
 /**
  * Where a savings goal's target amount is worked out from.
  *
@@ -46,6 +49,31 @@ enum GoalTargetSource: string
 
     /** A scenario's current life-insurance coverage gap — the cover you decline, you hold. */
     case InsuranceGap = 'insurance_gap';
+
+    /**
+     * The optional tool a source reads from, or null for one built on the core.
+     * A source whose tool is off is not offered, is refused on save, and freezes
+     * on a goal that already carries it (GoalTargetEstimator::refresh()) — the
+     * figure a hidden tool computes must not go on moving a visible target.
+     */
+    public function module(): ?string
+    {
+        return match ($this) {
+            self::InsuranceGap => LifeInsuranceModule::KEY,
+            default => null,
+        };
+    }
+
+    public function isAvailable(): bool
+    {
+        return $this->module() === null || CurrentUser::moduleEnabled($this->module());
+    }
+
+    /** @return list<self> the sources this user may pick, in declaration order */
+    public static function available(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $source) => $source->isAvailable()));
+    }
 
     public function label(): string
     {

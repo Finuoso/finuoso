@@ -505,51 +505,139 @@ parity stays on the web app (which already installs as a PWA). Phase A — the t
 - **A strike policy for automated clients** before MCP, not for the phone: see the per-token
   limiter rule.
 
-## LLM access — an MCP server (considered 2026-10-26)
+## LLM access — an MCP server (considered 2026-10-26, revised 2026-11-27 for 0.4.0)
 
 **The position.** People already paste statements into a chatbot and ask "can I afford this?",
 and the model does the arithmetic itself, badly. Finuoso already holds engines that get it right,
 so an MCP server would let the user's *own* model (their choice, their provider bill, no AI
-vendor of ours touching the data) **ask the engines instead of improvising**. Not soon: after
-0.3.0's bank sync and the OSS split, and after the mobile API's token layer exists (below).
+vendor of ours touching the data) **ask the engines instead of improvising**. Slotted for 0.4.0,
+behind its own gate (below), now that bank sync, the OSS split and the mobile API's token layer
+exist.
 
-- **Tools wrap engines, never raw data.** The explain rule (`docs/explain-rules.md`), moved one
-  step out: an explainer narrates a computed value object and never recalculates, and a tool
-  hands the model that same value object for the same reason. Candidates are the explainers'
-  own figures (`retirement_outlook`, `debt_payoff_order`, `insurance_need`, `health_plan_costs`)
-  plus the what-ifs that are the actual reason to bother, the questions that **cross features**:
-  "pay $300/mo more on debt, what happens to retirement" composes `PaymentAxis`, `RetirementAxis`
-  and the shared capacity tiers, which no single page does. Guidance's nudges are a ready-made
-  `next_steps` tool. Deliberately **not** a tool over the `UserDataManifest` export, or over the
-  mobile API's ledger endpoints: raw rows invite the model to redo the math, which is the
-  failure this exists to prevent. Tools are `laravel/mcp` classes calling services in-process,
-  not HTTP calls to `/api/v1`.
+**What changed in 2026: the assistants link banks themselves.** ChatGPT's *Finances* (May 2026)
+and Claude's *Personal Finance* (beta, November 2026) both link US accounts **through Plaid only**
+and are read-only. The model sees balances, limits, up to two years of transactions with the
+bank's own categories, card and loan terms and holdings. That is what *happened*. Neither offers a
+way for a third-party app to feed data **into** the feature. The sanctioned path for an app like
+this one is an ordinary remote MCP connector sitting **beside** it in the same chat: a Claude custom
+connector (any HTTPS URL, every plan; a directory listing is a reviewed extra) or a ChatGPT
+Apps SDK app. No bank-side standard governs any of it. §1033 is enjoined and being rewritten, and
+FDX has said nothing about assistants. Peer budgeting apps (Monarch, Copilot Money, YNAB) are
+reported to ship read-only MCP servers that expose rows, and none advertises a planning engine.
+
+- **Position against the bank link, not inside it.** Beside the bank link, Finuoso supplies what a
+  bank cannot: what was *meant* to happen and what it adds up to. That covers the user's own
+  categories, budgets and Budget Remaining, years of tracked history, promo dates and payoff order,
+  retirement intent, goals, the insurance need, health comparisons, guidance and follow-ups. The
+  model can then hold "your bank shows $X on dining" against "your budget is $Y and Where to Focus
+  ranks it first". *Instead of* the bank link, it is the answer for whoever will not hand bank
+  credentials to an AI vendor: anyone outside the US or on a plan the vendor feature skips, or a
+  user in a coding agent (Claude's feature is unavailable in Claude Code). The ledger there is fed
+  by CSV, SimpleFIN or Teller.
+- **Tools wrap engines first; ledger rows only when a question needs them.** The explain rule
+  (`docs/explain-rules.md`), moved one step out: an explainer narrates a computed value object and
+  never recalculates, and a tool hands the model that same value object for the same reason.
+  **Decided 2026-11-27**: a bounded **transaction lookup** is allowed, because "what was that $84
+  charge" and "what did I spend at Costco in March" are real questions, and only rows answer them.
+  It filters by account, category, payee text, date range and amount. Its page is capped and its
+  total is reported, so the model can see it was given a slice. It reuses `LedgerFilter` (the seed
+  the ledger page, the export and bulk edit already share) and is scoped `read:ledger`. **Still not** a
+  dump: no tool over the `UserDataManifest` export, and no unbounded listing. A question about a
+  total goes to an aggregate tool, since rows invite the model to redo the math, the failure this
+  exists to prevent. Tools are `laravel/mcp` classes calling services in-process, not HTTP calls to
+  `/api/v1`. Each returns a value object restated field by field (the `/api/v1` resource rule) as
+  `structuredContent` under an `outputSchema`, plus the text block the spec asks for.
+- **The candidate tools, in three tiers.**
+  - **A — what a page already computed:** a snapshot (reusing `/glance`'s restatement), budget
+    status, the budget reports (Summary, Where to Focus, Month in Review, Year-End Forecast, Plan
+    Accuracy, Seasonality, Next-Year Planner, Category Detail). These are the clearest gap in the
+    bank-link products. Also `next_steps` (the guidance snapshot), open follow-ups, savings goals,
+    the debt overview and payoff order, the retirement outlook, the insurance need, health plan
+    costs, and `explain(key)` over the explainers, so the model cites Finuoso's working rather than
+    inventing its own. The transaction lookup sits here.
+  - **B — the what-ifs, which are the reason to bother:** extra debt payments (`PaymentAxis`),
+    contribution and spend (`RetirementAxis`, affine and cheap), "can I afford $X/mo"
+    (`PaymentCapacityService`'s tiers, a missing tier named with its reason), an offer the user
+    pastes in (`OfferAnalyzer`), and the question that **crosses features** — "pay $300/mo more on
+    debt, what happens to retirement and the goals" — which composes those engines and which no
+    single page does. The Monte Carlo and health simulations stay out (below).
+  - **C — host features, after v1:** MCP *prompts* for guided sessions ("monthly review", "plan
+    next year"), which the user invokes, so they carry no injection from our side; and MCP Apps UI
+    (`laravel/mcp`'s `#[RendersApp]`, rendered by Claude, ChatGPT unconfirmed) for the payment-axis
+    curve or the retirement chart, once the CSP rule has been checked against an iframe host.
 - **Read-only first; writes only through a preview the model cannot skip.** Payees and memos
-  are stranger-authored text (bank files now, bank sync next; the hosting operator's log-review notes already
-  treats such text as aimed at LLMs), so every write tool is a prompt-injection amplifier. If
-  writes ever land, they reuse the appliers' existing `preview()`/`apply()` split with the
-  human confirming in Finuoso, not in the chat.
-- **Authorization is the real cost, and it rides on the mobile API.** A third-party connector
-  (claude.ai and the like) needs OAuth 2.1 with PKCE, discovery metadata and dynamic client
-  registration. `laravel/mcp` provides that through **Passport** (`Mcp::oauthRoutes()`), while
-  Sanctum gets it only personal access tokens. **Settled 2026-10-26: the mobile API is on
-  Passport** (the first rule in `docs/api-rules.md`), so MCP is a second client of the same token
-  system — its consent is the same screen, its connection lands on the same *Connected apps and
-  devices* card, its scopes come from the same vocabulary. What MCP still adds: `laravel/mcp`
-  (v1.1.x supports Laravel 13; check its Passport floor against the `^13.7` pin), discovery
-  metadata and dynamic client registration via `Mcp::oauthRoutes()`, and read-only scopes for
-  the tools. Dynamic registration means clients the operator did not create, so the consent
-  screen's naming of the client carries more weight there than it does for the phone.
+  are stranger-authored text (bank files now, bank sync next; the hosting operator's log-review
+  notes already treat such text as aimed at LLMs), so every write tool is a prompt-injection
+  amplifier. For the same reason the lookup labels payee and memo as data, and the aggregate
+  tools leave that text out wherever a total will do. If writes ever land, the first candidates are
+  a transaction's category and a nudge's snooze, each `write:*`. Anything that applies a plan answers with a
+  link to Finuoso's own `preview()` and never applies it, so the human confirms in Finuoso, not
+  in the chat. **Moving money is out permanently**: Anthropic's directory refuses connectors that
+  transfer money and OpenAI's guidelines prohibit them, which matches an app that never had a
+  transfer rail anyway.
+- **Both vendors' published rules, and where they bite.** Read and write tools split, each with a
+  `title` and explicit `readOnlyHint` / `destructiveHint` (and `openWorldHint: false`, which
+  OpenAI asks of a bounded private account). No catch-all tool taking a `method` argument. Tool
+  descriptions state literally what the tool does: no instructions to the model, no steering
+  toward other tools, no promotion. Wording that says *calculates* and *projects*, never
+  *recommends* a product, since Anthropic frames its own feature as "not investment advice" and
+  OpenAI prohibits "unregulated financial services". Responses sized to the question (Anthropic:
+  no "full database dump when a summary was requested"), which the capped lookup already is. A
+  privacy policy URL, which `/privacy` is. Errors carry detail rather than a bare 500.
+- **Authorization rides on the mobile API, with four things to settle in a spike.** A connector
+  needs OAuth 2.1 authorization code + PKCE S256, RFC 9728 protected-resource metadata and a way to
+  register a client it was never issued. **Settled 2026-10-26: the mobile API is on Passport** (the
+  first rule in `docs/api-rules.md`), so MCP is a second client of the same token system: the same
+  consent screen, the *Connected apps and devices* card and the same scope vocabulary.
+  `laravel/mcp` provides discovery and dynamic registration through Passport (`Mcp::oauthRoutes()`).
+  The research turned up four gaps:
+  1. **Scopes.** Its docs say that integration issues a single `mcp:use` scope and supports no
+     custom ones, against a scope rule whose read scopes are only worth something if each tool
+     names one. Read the package source. The likely answer is to keep its routes for discovery and
+     registration and check our own `read:*` scope per tool.
+  2. **Audience.** The MCP spec says a server accepts only tokens issued *for it* (RFC 8707), and
+     both clients send `resource=`. Passport's JWT `aud` is the client id. At the least, a phone's
+     token must be refused at `/mcp` and an MCP token at `/api/v1`.
+  3. **Registration.** The spec now prefers Client ID Metadata Documents over dynamic registration,
+     and ChatGPT prefers them too. `laravel/mcp`'s server side reportedly does dynamic registration
+     only, which both clients still fall back to. Registration means clients the operator never
+     created, so the public registration route is throttled and the consent screen's naming of the
+     client carries more weight than it does for the phone.
+  4. **Version floor.** Check `laravel/mcp`'s Passport requirement against the `^13.7` pin (13.8+
+     needs phpseclib 4, which Socialite does not yet allow).
+- **The gate.** `mcp.enabled` (`FINUOSO_MCP_ENABLED`) is separate from `api.enabled`: a
+  self-hoster may want the phone app and not an LLM, and **the reverse** — so the MCP gate alone
+  must be enough to register Passport's `/oauth` routes, which only `api.enabled` registers today.
+  It 404s while off, as the API gate does.
 - **What it must not get for free by accident.** The `web`-group protections (suspension,
   throttle strikes, recent-auth) do not cover a new route group; reuse the API group's set
-  rather than rebuilding it. Agents call in loops, so the simulations need a limiter **keyed per
-  token** with a strike policy that does not auto-suspend a user because their agent retried, and
-  the expensive tools (Monte Carlo, the health simulation) may be better left out than throttled.
-  Its own gate (`mcp.enabled`), separate from `api.enabled`: a self-hoster may want the phone app
-  and not an LLM. Consent names the client and its abilities; the Security tab's revoke list shows
-  it beside the phones.
+  rather than rebuilding it. Agents call in loops, so tools need a limiter **keyed per token**.
+  **The strike policy for automated clients is a blocker, not a follow-up**: an agent retrying
+  must cost its token rather than suspend the person who connected it. The edge needs the same
+  care, since a hosted assistant's calls arrive from its vendor's published egress range
+  (Anthropic's is `160.79.104.0/21`) as one busy block of addresses, and the IP jails must not
+  ban it. The expensive tools (Monte Carlo, the health simulation) are better left out than
+  throttled. Consent names the client and its abilities; the Security tab's revoke list shows it
+  beside the phones.
+- **Reaching a self-hosted install.** A connector for a hosted assistant needs a public HTTPS URL.
+  An install on a LAN needs the vendor's tunnel (Anthropic documents MCP tunnels) or stays
+  local. A **directory listing** fits the hosted instance only, since a listing names one URL. A
+  self-hoster adds theirs as a custom connector, and the Security tab can offer the one-click install
+  link Claude documents. A local stdio transport (`laravel/mcp`'s local servers) is the
+  household-only option.
 - **The self-hosted angle is the strongest one.** "Point a local model at your self-hosted
   Finuoso" is a privacy story no hosted AI feature can match: nothing leaves the household.
+- **Testing without a model.** Tool correctness is ordinary feature tests (`laravel/mcp`'s
+  structured-content assertions) plus MCP Inspector by hand. The everyday LLM client is a coding
+  agent that speaks MCP on the developer's own machine, which reaches the dev stack's `localhost`
+  without a tunnel, OAuth included. A connector to claude.ai or ChatGPT needs a public URL, so it
+  is a one-off check of the consent and registration flow against a tunnel or a staging instance.
+  The local-model demo needs real hardware: a CPU-only VM with two cores and no AVX2 runs only a
+  model too small to choose tools reliably, at minutes per turn.
+- **Order of work.** (1) A spike: `laravel/mcp` on the Passport pin, one tier-A tool, connected
+  from a local MCP client, settling the four authorization gaps. (2) `docs/mcp-rules.md`, the
+  `api-rules.md` counterpart, written from what the spike proved. (3) Tier A with the transaction
+  lookup, then tier B, then tier C.
 
 ## Categories
 

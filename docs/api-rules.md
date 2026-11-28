@@ -149,7 +149,8 @@ before changing any of it.
   page counts hours.
 
 - **Endpoints are shaped for the phone alone.** The MCP server will call services and explainers
-  in-process (ROADMAP: tools wrap engines, never raw rows), so nothing here is designed for it.
+  in-process (ROADMAP: tools wrap engines first, with only a capped transaction lookup over
+  `LedgerFilter`), so nothing here is designed for it.
   Three rules hold the shape:
   - **Every field is listed by name** in `app/Http/Resources/` or the controller — never
     `parent::toArray()`, never a model passed through — so a column added next year cannot reach a

@@ -190,6 +190,7 @@ class AppServiceProvider extends ServiceProvider
                 // The optional tools' entries under Financial Planning, offered
                 // by the instance and turned on by this user. docs/module-rules.md.
                 'enabledModules' => app(ModuleRegistry::class)->enabledFor($user),
+                'offersModules' => app(ModuleRegistry::class)->offered() !== [],
             ]);
         });
 

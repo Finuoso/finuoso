@@ -163,6 +163,18 @@ class ModuleTest extends TestCase
         $this->put("/savings-goals/{$goal->id}/target")->assertNotFound();
     }
 
+    public function test_financial_planning_ends_with_manage_tools(): void
+    {
+        $this->coreOnlyUser();
+        $link = 'href="'.route('settings.tools').'">Manage Tools</a>';
+
+        $this->get('/dashboard')->assertSee($link, false);
+
+        // Nothing to manage on an install that offers no tools.
+        config(['finuoso.modules.offered' => []]);
+        $this->get('/dashboard')->assertDontSee('Manage Tools');
+    }
+
     public function test_offered_parses_the_operator_list(): void
     {
         $registry = app(ModuleRegistry::class);

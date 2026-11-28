@@ -14,7 +14,10 @@
         @forelse ($modules as $key => $module)
             @php($on = isset($enabled[$key]))
             <div class="card mb-3">
-                <div class="card-body d-flex flex-wrap align-items-start justify-content-between gap-3">
+                {{-- A fixed layout per breakpoint, never flex-wrap: wrapping decided
+                     from each description's length, so one card's buttons sat
+                     beside its text while the next card's dropped below. --}}
+                <div class="card-body d-md-flex align-items-start gap-3">
                     <div class="flex-grow-1">
                         <h3 class="h6 mb-1">
                             {{ $module->label() }}
@@ -25,7 +28,7 @@
                         <p class="small text-body-secondary mb-1">{{ $module->description() }}</p>
                         <x-help-link :key="$module->helpKey()" label="About this tool" class="btn-sm p-0" />
                     </div>
-                    <div class="d-flex gap-2 align-items-center">
+                    <div class="d-flex gap-2 align-items-center flex-shrink-0 mt-3 mt-md-0">
                         @if ($on)
                             <a class="btn btn-sm btn-outline-primary" href="{{ route($module->homeRoute()) }}">Open</a>
                             @if (($linked[$key] ?? []) !== [])

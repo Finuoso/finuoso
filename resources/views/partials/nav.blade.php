@@ -87,6 +87,14 @@
                         @endforeach
                         <li><a class="dropdown-item {{ request()->routeIs('retirement.*') ? 'active' : '' }}"
                                href="{{ route('retirement.index') }}">Retirement</a></li>
+                        {{-- The Manage Accounts shape: a divider, then the page that decides
+                             what the menu above it holds. Absent when the instance offers no
+                             tools, since the page would have nothing to manage. --}}
+                        @if ($offersModules)
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item {{ request()->routeIs('settings.tools') ? 'active' : '' }}"
+                                   href="{{ route('settings.tools') }}">Manage Tools</a></li>
+                        @endif
                     </ul>
                 </li>
             </ul>

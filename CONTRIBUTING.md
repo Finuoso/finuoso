@@ -31,6 +31,9 @@ recipe in `docs/testing.md`.
 
 ## Pull requests
 
+- Open pull requests against `master`, where the next minor version is developed. The current
+  release line has its own branch (today `0.3.x`); if your fix should also ship there, say so in
+  the pull request and it will be carried across.
 - Keep a change focused and add or update tests.
 - Money is `DECIMAL(12,2)`; every domain table carries `user_id` and models use `BelongsToUser`.
   `user_id` must never be added to a `$fillable`.

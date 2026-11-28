@@ -14,8 +14,10 @@ public disclosure.
 
 ## Supported versions
 
-Security fixes land on the latest release. Self-hosters should stay on a current release
-tag; upgrade notes are in `docs/upgrade-notes.md`.
+Security fixes land on the latest release. While the next minor version is in development on
+`master`, the current release line keeps receiving fixes on its own branch (today `0.3.x`, tagged
+`v0.3.N`). Self-hosters should stay on a current release tag; upgrade notes are in
+`docs/upgrade-notes.md`.
 
 ## Scope
 

@@ -4818,3 +4818,26 @@ body[data-demo] {
         cursor: default;
     }
 }
+
+// The giving tool (docs/giving-rules.md). The "How much" step is a single
+// column of prose and controls, so it is capped to a readable measure rather
+// than the container; the grid's value column is wide enough for six figures.
+.giving-amount {
+    max-width: 44rem;
+}
+
+.giving-narrow {
+    max-width: 16rem;
+}
+
+.giving-pct {
+    width: 7rem;
+}
+
+.giving-category {
+    max-width: 28rem;
+}
+
+.giving-grid .giving-value-col {
+    width: 9rem;
+}

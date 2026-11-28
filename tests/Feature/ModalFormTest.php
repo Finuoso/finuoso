@@ -156,6 +156,7 @@ class ModalFormTest extends TestCase
             "/health-insurance/{$health->id}" => ['healthSettingsForm'],
             "/health-insurance/{$health->id}/plans" => ['healthPlanForm', 'healthOptionForm'],
             "/health-insurance/{$health->id}/care" => ['healthMemberForm', 'healthNeedForm', 'healthScenarioForm'],
+            '/giving/'.now()->year.'/causes' => ['givingCauseForm'],
         ];
 
         foreach ($pages as $uri => $formIds) {

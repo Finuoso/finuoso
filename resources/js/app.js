@@ -37,6 +37,7 @@ import { initHealthOptionModal, initHealthPlanModal } from './health-plans';
 import { initHealthScenarioModal } from './health-scenarios';
 import { initHealthCharts } from './health-charts';
 import { initHealthCompare } from './health-compare';
+import { initGiving } from './giving';
 import { initCloseout } from './closeout';
 import { initBankLink } from './bank-link';
 import { initBankWidget } from './bank-widget';
@@ -212,6 +213,7 @@ if (document.readyState === 'loading') {
         initHealthScenarioModal();
         initHealthCharts();
         initHealthCompare();
+        initGiving();
     });
 } else {
     initTheme();
@@ -241,6 +243,7 @@ if (document.readyState === 'loading') {
     initHealthScenarioModal();
     initHealthCharts();
     initHealthCompare();
+    initGiving();
 }
 
 export function debounce(fn, delay) {

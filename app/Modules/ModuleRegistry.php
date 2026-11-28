@@ -23,6 +23,7 @@ class ModuleRegistry
     private const TYPES = [
         LifeInsuranceModule::KEY => LifeInsuranceModule::class,
         HealthInsuranceModule::KEY => HealthInsuranceModule::class,
+        GivingModule::KEY => GivingModule::class,
     ];
 
     /** @var array<string, Module> */

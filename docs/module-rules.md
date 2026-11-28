@@ -2,7 +2,8 @@
 
 0.4.0 made some planning tools things an account **turns on** rather than things that simply
 exist: Settings → Tools, `App\Modules`, the `module:<key>` route middleware. Life insurance and
-health insurance are the first two. The budget, tracking worksheet, reports, accounts, savings
+health insurance were the first two, moved onto the contract; giving (`docs/giving-rules.md`) is
+the first built on it from the start, and needed no change to `Module`. The budget, tracking worksheet, reports, accounts, savings
 goals, debt advisor and retirement planner are the **core** and are always on. Read this before
 adding a module, moving a feature into or out of the core, or making anything outside `app/`
 depend on the contract.

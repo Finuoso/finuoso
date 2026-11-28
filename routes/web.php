@@ -29,6 +29,11 @@ use App\Http\Controllers\EnactmentController;
 use App\Http\Controllers\EnactmentItemController;
 use App\Http\Controllers\ExplainController;
 use App\Http\Controllers\FeedbackController;
+use App\Http\Controllers\GivingAllocationController;
+use App\Http\Controllers\GivingBudgetController;
+use App\Http\Controllers\GivingCauseController;
+use App\Http\Controllers\GivingController;
+use App\Http\Controllers\GivingPlanController;
 use App\Http\Controllers\GuidanceController;
 use App\Http\Controllers\GuidancePageController;
 use App\Http\Controllers\HealthCareNeedController;
@@ -656,6 +661,27 @@ Route::middleware('auth')->group(function () {
         Route::post('/health-comparisons/{comparison}/scenarios', [HealthScenarioController::class, 'store'])->name('health-insurance.scenarios.store');
         Route::put('/health-scenarios/{scenario}', [HealthScenarioController::class, 'update'])->name('health-insurance.scenarios.update');
         Route::delete('/health-scenarios/{scenario}', [HealthScenarioController::class, 'destroy'])->name('health-insurance.scenarios.destroy');
+    });
+
+    // An optional tool, the insurance groups' arrangement — docs/giving-rules.md.
+    Route::middleware('module:giving')->group(function () {
+        Route::get('/giving/{year?}', [GivingController::class, 'index'])->whereNumber('year')->name('giving.index');
+        Route::get('/giving/{year}/causes', [GivingController::class, 'causes'])->whereNumber('year')->name('giving.causes');
+        Route::get('/giving/{year}/amount', [GivingPlanController::class, 'amount'])->whereNumber('year')->name('giving.amount');
+        Route::put('/giving/{year}/plan', [GivingPlanController::class, 'update'])->whereNumber('year')->name('giving.plan.update');
+        Route::put('/giving/{year}/plan/refresh', [GivingPlanController::class, 'refresh'])->whereNumber('year')->name('giving.plan.refresh');
+        // The two over-plan moves. Each is behind a confirm modal rendered up front.
+        Route::put('/giving/{year}/plan/raise', [GivingPlanController::class, 'raise'])->whereNumber('year')->name('giving.plan.raise');
+        Route::put('/giving/{year}/fit', [GivingPlanController::class, 'fit'])->whereNumber('year')->name('giving.fit');
+        Route::post('/giving/{year}/copy', [GivingPlanController::class, 'copy'])->whereNumber('year')->name('giving.copy');
+        // The one write outside the tool, and only on a confirmed press (the budget-write rule).
+        Route::put('/giving/{year}/budget', [GivingBudgetController::class, 'update'])->whereNumber('year')->name('giving.budget');
+        // JSON only: the Causes grid autosaves here and repaints from the answer.
+        Route::put('/giving/{year}/allocations/{cause}', [GivingAllocationController::class, 'update'])
+            ->whereNumber('year')->name('giving.allocations.update');
+        Route::post('/giving-causes', [GivingCauseController::class, 'store'])->name('giving.causes.store');
+        Route::put('/giving-causes/{cause}', [GivingCauseController::class, 'update'])->name('giving.causes.update');
+        Route::delete('/giving-causes/{cause}', [GivingCauseController::class, 'destroy'])->name('giving.causes.destroy');
     });
     // JSON only, for the edit-debt modal's live constraint sentence. POST rather
     // than GET because it answers about a debt being typed rather than a stored

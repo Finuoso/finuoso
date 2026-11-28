@@ -1,0 +1,122 @@
+# Giving
+
+The giving tool (0.4.0) answers two questions a year at a time: how much to give, and how to
+split it. It is an optional tool (`App\Modules\GivingModule`, `docs/module-rules.md`), and it was
+the first one built on that contract from the start rather than moved onto it. It needed no
+change to `Module`. Read this before changing anything under `app/Giving/`, the three `giving_*`
+tables, or `resources/views/giving/`.
+
+## The shape
+
+- **A cause is a lasting record; an allocation is one year's.** `giving_causes` names who or
+  what the money goes to. `giving_allocations` (unique on cause + year) says what it gets that
+  year. A cause given to every year is entered once, and its history reads down the years. This
+  was chosen over copying a whole plan into each year (the health comparison copy), which would
+  duplicate the cause every year and scatter its history.
+- **A plan is the year's pool** (`giving_plans`, unique on user + year). It has three tabs:
+  Overview, How much and Causes, declared once in `giving/partials/_header`.
+- **The year is read from the budget's remembered year and never written to it.** Giving is
+  planned against a budget year, but visiting `/giving` must not move the year the planner,
+  worksheet and report open on (the remembered-year rule in `docs/budget-planner-rules.md`). So
+  a bare `/giving` calls `YearParam::resolve(null)`, and an explicit year is only `clamp()`ed.
+  The header switches years with plain links rather than `<x-year-nav>`, which carries Manage
+  Budgets and the planner's own script.
+
+## The pool-recipe rule
+
+`pool_amount` is authoritative and every reader takes it. `pool_source`
+(`App\Enums\GivingPoolSource`) and `pool_derivation` are the recipe stored **beside** it. This is
+the savings-goal derived-target rule, for the same reason: a change to the budget must never
+silently move what someone decided to give.
+
+- The server works the figure out **on save** from the recipe (`GivingPoolAdvisor::resolve()`).
+  A posted pool figure is ignored for any recipe the server can read; only a fixed amount is
+  taken as typed.
+- A recipe that cannot be read is **refused rather than guessed**: a share of a budget income
+  that is empty, or "what my budget says" with no line or no amount.
+- When the recipe would now give a different figure, the Overview says so
+  (`GivingPoolAdvisor::drift()`) and offers *Update to $X*. It never updates by itself.
+- **The income base is the user's choice** (`App\Enums\GivingIncomeBase`): the budget's Cash In
+  for the year (take-home for most people) or a typed gross figure, stored in the derivation.
+  Every reference point names the base it is a share of.
+
+## The percent-of-pool rule
+
+A percentage allocation is a share of the **pool**, never of income. The pool is the decision
+already made, and a percentage of it is what "split my giving" means. It follows that a
+percentage row moves when the pool does and a dollar row stays put. The grid's footer says
+this in one line. A dollar row carries a cadence (`GivingCadence`: one-time, monthly, yearly);
+a percentage row does not, so its cadence select is disabled.
+
+Switching a row between $ and % **keeps what it comes to over the year** ($500 of a $2,000 plan
+becomes 25%, not 500%). The server does the conversion (`GivingAllocationController::converted()`)
+so the grid never has to.
+
+## The one-engine rule
+
+`App\Giving\GivingPlanCalculator` is the only place the arithmetic lives. It is query-free and
+returns a `GivingSummary`. `GivingYear::load()` is the one loader, used by every page, the
+autosave endpoint and the fit-to-plan move. The autosave answers with the whole summary, and
+`resources/js/giving.js` only writes those figures into the page (the health care tab's
+arrangement). The one figure the browser computes is the How much step's **preview**: one
+multiplication standing in for a save that has not happened, mirroring
+`GivingPoolAdvisor::remainingAfter()`.
+
+## The over-plan rule
+
+Allocating more than the plan is **allowed and shown, never blocked**. No validation compares
+the total to the pool, and the calculator clamps nothing. Over the plan reads amber
+(`text-warning-emphasis`, `bg-warning`), never red, in the savings goals' fill-and-split bar.
+Two moves are offered and neither is taken for the reader:
+
+- **Raise the plan to match**, behind a `data-confirm` that says the plan becomes a fixed amount.
+- **Scale every cause to fit**: one factor, pool ÷ allocated, applied to every row's value. A
+  percentage row's dollars are linear in its value just as a dollar row's are, so a single
+  factor scales the total by exactly that. The confirm modal lists every row's new figure up
+  front and says rounding can leave the total a few cents off.
+
+The percentages-past-100% case gets its own line, because it is the mistake people actually make.
+
+## The budget-write rule
+
+The plan and its linked budget line are **reconciled, not coupled**: the Overview shows them
+side by side, and neither recomputes from the other. *Set as my budget*
+(`GivingBudgetController`) is the one write the tool makes outside itself. It runs only on a
+confirmed press, and only when the plan is not itself read off that line.
+
+- An **itemized** line is refused, as `BudgetEntryController` refuses it, because its amount is
+  the sum of its items. The Overview sends the reader to the planner instead.
+- Only Cash Out and Transfer lines can be linked. Linking validates ownership and refuses an
+  income line.
+- *Budget Remaining after* counts the linked line's current amount as giving the budget has
+  already planned for, so only the difference moves it.
+
+## The neutral reference rule
+
+The How much step shows three reference points as **facts set side by side**: what US
+households give (`GivingBenchmarks::TYPICAL_SHARE_PCT`), what the user gave last year (tracked
+giving on the linked line ÷ tracked Cash In), and a tithe. None is ranked, recommended or
+highlighted. The tax note states the year's charitable-deduction rules
+(`GivingBenchmarks::taxYear()`) and computes nothing for the user's own return, which would need
+filing status, a marginal rate and the itemizing decision. Every figure is **bundled, dated and
+cited**, as in `IrsHealthLimits`. Those provisions are permanent law, so a later year carries the
+newest bundled year forward and says so. An earlier, unbundled year says nothing.
+
+## Copying a year
+
+*Start {year} from {year − 1}* copies the plan's recipe, **re-read for the new year** (so 5% of
+next year's income, not last year's figure), and every allocation of a cause that is not
+archived. It is refused once the year holds a plan or any allocation, so it can never overwrite
+work. A recipe that cannot be read for the new year keeps last year's figure.
+
+## Archiving
+
+Archiving a cause takes it off the grid only for years where it has nothing. A year with an
+amount still lists it, marked archived (`GivingCause::scopeShownIn()`), so archiving never hides
+money. Deleting removes every year's amounts, and the confirm says so.
+
+## Not built yet
+
+These are in ROADMAP: giving actually made, read from the ledger and worksheet per cause; pace
+through the year; a year-end tax summary; a dashboard widget; guidance rules; an explainer for
+the pool; and mapping causes onto a budget line's sub-items.

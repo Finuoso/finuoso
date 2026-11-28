@@ -8,7 +8,7 @@ front-end mechanics in `docs/frontend-rules.md`.
 
 Finuoso is a personal-finance web app: budget planning, monthly expense tracking, budget reports,
 savings goals, a retirement projection calculator, a debt payoff advisor, a life-insurance needs
-planner, a health-insurance plan comparison, and a dashboard that summarizes all of it. It is a Laravel application (rewritten in 2026
+planner, a health-insurance plan comparison, a giving planner, and a dashboard that summarizes all of it. It is a Laravel application (rewritten in 2026
 from a legacy plain-PHP app).
 
 Agreed-but-unbuilt enhancements are tracked in `ROADMAP.md` — check it before proposing new
@@ -123,6 +123,7 @@ undo.
 | `docs/module-rules.md` | optional tools (0.4.0): the module rule, the two layers (operator offers, user enables), who starts with what, releasing what reads from a tool, adding a module, why the contract is internal |
 | `docs/insurance-rules.md` | the three tabs, manage scenarios, insured, active plan, no-coverage baseline |
 | `docs/health-insurance-rules.md` | comparisons and the copy, tabs + Settings modal, one price, claim order, embedded OOP, accounts, HSA, tax, worst case, verdict, reality check, the curve drivers, what-if events, the simulation, the outlay and per-person charts |
+| `docs/giving-rules.md` | the giving tool: causes vs allocations, the year it reads but never writes, the pool recipe, percent of pool, one engine, over-plan is allowed, the budget write, neutral references, copying a year, archiving |
 | `docs/savings-goal-rules.md` | goal status, ongoing vs dated, the progress bar, ordering, derived targets and the cross-feature sources |
 | `docs/retirement-rules.md` | the affine basis, strategies, milestones and their timeline, the spend estimate, life stage, the retirement axis, shared capacity |
 | `docs/guidance-framework.md` | the rule registry, nudges, the snapshot cache, `/guidance` |
@@ -405,7 +406,7 @@ Everything below this line is cross-cutting: it applies wherever you are working
   bump obligation) and the `/guidance` page live in `docs/guidance-framework.md`. **Read it before
   adding a rule or touching `GuidanceEvaluator`**; the catalog of candidate rules is
   `docs/guidance-catalog.md`.
-- **Module rule**: life insurance and health insurance are **optional tools** (`App\Modules`,
+- **Module rule**: life insurance, health insurance and giving are **optional tools** (`App\Modules`,
   Settings → Tools): offered by the operator (`FINUOSO_MODULES`), turned on per user
   (`user_modules`), and off for a new account. It is the accounts-off rule below made
   general: visibility only, `module:<key>` route groups that 404, and `module()` on widgets,

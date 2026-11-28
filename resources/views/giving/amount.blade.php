@@ -1,0 +1,138 @@
+@extends('layouts.app')
+
+@section('title', 'Finuoso: How Much to Give')
+
+@section('content')
+@include('giving.partials._header')
+
+<x-flash-errors />
+
+@php($source = old('pool_source', $plan?->pool_source?->value ?? 'income_share'))
+@php($base = old('base', $plan?->incomeBase()->value ?? ($budgetIncome ? 'budget' : 'gross')))
+@php($pct = old('pct', $plan?->pct() ?? ($lastYear['share'] ?? 5)))
+@php($gross = old('gross', $plan?->gross()))
+@php($fixed = old('amount', $plan && $plan->pool_source === \App\Enums\GivingPoolSource::Fixed ? (float) $plan->pool_amount : null))
+@php($categoryId = (int) old('category_id', $category?->id))
+
+{{-- The reference points are facts set side by side, never ranked and never a
+     recommendation (the neutral reference rule). Each names the base it is a
+     share of. giving.js draws the live figures from the data attributes and
+     computes only the preview; the saved pool is worked out by the server. --}}
+<form method="post" action="{{ route('giving.plan.update', $year) }}" id="givingAmountForm" class="mx-auto giving-amount"
+      data-budget-income="{{ $budgetIncome ?? '' }}" data-remaining="{{ $budgetRemaining }}">
+    @csrf @method('PUT')
+
+    <div class="card mb-4">
+        <div class="card-header">How would you like to set your {{ $year }} giving?</div>
+        <div class="card-body">
+            @foreach (\App\Enums\GivingPoolSource::cases() as $option)
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="pool_source" id="poolSource{{ $loop->index }}"
+                           value="{{ $option->value }}" @checked($source === $option->value) data-giving-source>
+                    <label class="form-check-label" for="poolSource{{ $loop->index }}">{{ $option->label() }}</label>
+                </div>
+            @endforeach
+
+            {{-- A share of income --}}
+            <div class="mt-3" data-giving-panel="income_share">
+                <fieldset class="mb-3">
+                    <legend class="form-label fw-bold fs-6">A share of</legend>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="base" id="baseBudget" value="budget"
+                               @checked($base === 'budget') @disabled(! $budgetIncome) data-giving-base>
+                        <label class="form-check-label" for="baseBudget">
+                            Your budgeted income for {{ $year }}:
+                            @if ($budgetIncome)<x-money :amount="$budgetIncome" :precision="0" />@else<span class="text-muted">none budgeted yet</span>@endif
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="base" id="baseGross" value="gross"
+                               @checked($base === 'gross') data-giving-base>
+                        <label class="form-check-label" for="baseGross">Your gross income, before tax</label>
+                    </div>
+                    <div class="input-group mt-2 giving-narrow" data-giving-panel-base="gross">
+                        <span class="input-group-text">$</span>
+                        <input type="text" inputmode="decimal" class="form-control money-input" name="gross" id="givingGross"
+                               value="{{ $gross }}" placeholder="e.g. 95,000" aria-label="Gross income">
+                    </div>
+                    <div class="form-text">Your budget's income is usually take-home pay. Giving is often talked about as a share of gross income instead; either is fine.</div>
+                </fieldset>
+
+                <label class="form-label fw-bold" for="givingPct">Share to give</label>
+                <div class="d-flex align-items-center gap-3">
+                    <input type="range" class="form-range flex-grow-1" min="0" max="20" step="0.5" id="givingPctRange"
+                           value="{{ min(20, (float) $pct) }}" aria-label="Share to give" data-giving-pct-range>
+                    <div class="input-group giving-pct">
+                        <input type="text" inputmode="decimal" class="form-control text-end" name="pct" id="givingPct"
+                               value="{{ rtrim(rtrim(number_format((float) $pct, 2), '0'), '.') }}" data-giving-pct>
+                        <span class="input-group-text">%</span>
+                    </div>
+                </div>
+
+                <ul class="list-unstyled small text-muted mt-2 mb-0 giving-references">
+                    <li><button type="button" class="btn btn-link btn-sm p-0" data-giving-ref="{{ $benchmarks['typical'] }}">{{ $benchmarks['typical'] }}%</button>
+                        &mdash; what US households gave in {{ $benchmarks['typicalYear'] }}, as a share of income after tax</li>
+                    @if ($lastYear)
+                        <li><button type="button" class="btn btn-link btn-sm p-0" data-giving-ref="{{ $lastYear['share'] }}">{{ $lastYear['share'] }}%</button>
+                            &mdash; what you gave in {{ $year - 1 }}: <x-money :amount="$lastYear['given']" :precision="0" /> of <x-money :amount="$lastYear['income']" :precision="0" /> tracked income</li>
+                    @endif
+                    <li><button type="button" class="btn btn-link btn-sm p-0" data-giving-ref="{{ $benchmarks['tithe'] }}">{{ (int) $benchmarks['tithe'] }}%</button>
+                        &mdash; a tithe, which some households give, usually as a share of gross income</li>
+                </ul>
+            </div>
+
+            {{-- A fixed amount --}}
+            <div class="mt-3" data-giving-panel="fixed">
+                <label class="form-label fw-bold" for="givingFixed">Amount for the year</label>
+                <div class="input-group giving-narrow">
+                    <span class="input-group-text">$</span>
+                    <input type="text" inputmode="decimal" class="form-control money-input" name="amount" id="givingFixed"
+                           value="{{ $fixed }}" placeholder="e.g. 3,000" data-giving-fixed>
+                </div>
+            </div>
+
+            {{-- The budget line: required for "what my budget says", optional otherwise --}}
+            <div class="mt-3">
+                <label class="form-label fw-bold" for="givingCategory">The budget line your giving comes out of</label>
+                <select class="form-select giving-category" name="category_id" id="givingCategory" data-giving-category>
+                    <option value="">Not linked</option>
+                    @foreach ($categories as $option)
+                        <option value="{{ $option->id }}" @selected($categoryId === $option->id)
+                                data-budget="{{ $budgets[$option->id] ?? '' }}">{{ $option->group_name }} &middot; {{ $option->name }}</option>
+                    @endforeach
+                </select>
+                <div class="form-text">Linking a line lets the Overview set your plan and your budget side by side. Nothing in your budget changes unless you ask it to.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body text-center">
+            <div class="text-muted small">Your {{ $year }} giving</div>
+            <div class="fs-3 fw-semibold" data-giving-preview="pool">&mdash;</div>
+            <div class="text-muted small" data-giving-preview="monthly"></div>
+            <p class="mb-0 mt-2" data-giving-preview="remaining"></p>
+        </div>
+    </div>
+
+    <div class="text-center mb-4">
+        <button type="submit" class="btn btn-primary">{{ $plan ? 'Save my plan' : 'Set as my '.$year.' giving plan' }}</button>
+    </div>
+</form>
+
+<div class="mx-auto giving-amount small text-muted">
+    <p class="mb-1"><strong>On taxes.</strong>
+        @if ($tax)
+            @if (isset($tax['carried_from']))Under the rules in force since {{ $tax['carried_from'] }}, @else For {{ $year }}, @endif
+            if you take the standard deduction you can still deduct up to
+            <x-money :amount="$tax['non_itemizer_cash'][0]" :precision="0" /> of cash gifts to qualifying charities
+            (<x-money :amount="$tax['non_itemizer_cash'][1]" :precision="0" /> filing jointly). If you itemize, only giving above
+            {{ $tax['itemizer_floor_pct'] }}% of your adjusted gross income counts. Gifts to a person are never deductible.
+            Finuoso does not work out your own tax; a tax professional can.
+        @else
+            Finuoso does not carry the charitable deduction rules for {{ $year }}.
+        @endif
+    </p>
+    <p class="mb-0">Sources: {{ $benchmarks['typicalSource'] }}@if ($tax); {{ $tax['source'] }}@endif.</p>
+</div>
+@endsection

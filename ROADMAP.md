@@ -630,9 +630,22 @@ reported to ship read-only MCP servers that expose rows, and none advertises a p
 `docs/module-rules.md` has what was built: life and health insurance are optional per account,
 the operator chooses what is offered, and a new account starts with the core.
 
-- **Giving**: the planning tool that prompted the module work. It gets its own design session,
-  and it should be the first tool built on the contract rather than retrofitted onto it. That
-  is the test of whether `Module` holds up.
+- **Giving**: ~~the first tool built on the contract~~. v1 shipped on master 2026-11-28
+  (`docs/giving-rules.md`): the pool and its recipe, causes split in dollars or as a share of the
+  plan, over-plan shown rather than blocked, and *Set as my budget*. `Module` needed no change,
+  which makes it the first of the two clean modules the extension-API item below waits for.
+  Still to build, in rough order:
+  - **Given so far**: what actually went to each cause, read from the linked line's worksheet
+    totals and, with Accounts on, from ledger payees matched per cause (the
+    `CategoryPayeeSummary` / `RecurringChargeObserver` reads). This needs a payee-match field on
+    `giving_causes`.
+  - **Pace**: planned vs given through the year, which is what a cause's cadence is for.
+  - **Year-end summary**: per cause, with a deductible flag (a gift to a person never is) and a
+    CSV, for the tax return.
+  - A dashboard widget, guidance rules (over plan, behind pace, no plan for a new year) and an
+    explainer for the pool, each tagged `module()`.
+  - **Causes as sub-items** of the linked budget line: the itemize popup would then hold the
+    split, and *Set as my budget* would work on an itemized line instead of refusing.
 - **A public extension API**: deliberately not built. Revisit only once two modules have
   shipped on the contract with no change to `Module`, and only as operator-installed Composer
   packages, never anything a user installs. Weigh the cost first: a package gets full database

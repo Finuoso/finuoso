@@ -19,6 +19,9 @@ use App\Models\DebtPlanAction;
 use App\Models\DebtPlanSetting;
 use App\Models\DismissedSuggestion;
 use App\Models\EnactmentItem;
+use App\Models\GivingAllocation;
+use App\Models\GivingCause;
+use App\Models\GivingPlan;
 use App\Models\HealthCareNeed;
 use App\Models\HealthComparison;
 use App\Models\HealthCoverageAssignment;
@@ -306,6 +309,15 @@ final class UserDataManifest
                 refs: ['comparison_id' => 'health-comparisons']),
             new UserDataSection('health-coverage-assignments', 'health-assignment', $own(HealthCoverageAssignment::class),
                 refs: ['option_id' => 'health-coverage-options', 'member_id' => 'health-members', 'plan_id' => 'health-plans']),
+
+            new UserDataSection('giving-causes', 'giving-cause', $own(GivingCause::class),
+                keep: ['name', 'kind', 'note', 'sort_order', 'archived_at']),
+            new UserDataSection('giving-plans', 'giving-plan', $own(GivingPlan::class),
+                keep: ['year', 'pool_amount', 'pool_source', 'pool_derivation'],
+                refs: ['category_id' => 'categories']),
+            new UserDataSection('giving-allocations', 'giving-allocation', $own(GivingAllocation::class),
+                keep: ['year', 'mode', 'value', 'cadence'],
+                refs: ['giving_cause_id' => 'giving-causes']),
 
             new UserDataSection('follow-ups', 'follow-up', $own(EnactmentItem::class),
                 keep: ['source_label', 'kind', 'subject', 'title', 'detail', 'due_on', 'sort_order', 'applied_at', 'completed_at'],

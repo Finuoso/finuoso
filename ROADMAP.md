@@ -129,7 +129,8 @@ the hosting operator's hardening checklist holds the full pre-public checklist; 
   find. The cheapest honest version is probably a `helpKey()` on the one non-dismissible rule
   plus a link from the setup modal, not a step-through overlay. The greeting half now exists as
   the `welcome` sign-in prompt (2026-11-28, behind `FINUOSO_PROMPTS_ENABLED`; see "Prompts and
-  wizards" below).
+  wizards" below), and since 2026-11-29 it opens the step-by-step first-run setup for an account
+  with no categories.
   Guidance past that first step shipped 2026-08-12 as the **guidance framework**
   (`app/Guidance/`, `user_nudges`, a Next Steps dashboard widget and a landing-page
   banner) — see `docs/guidance-framework.md` before proposing anything here; adding
@@ -234,8 +235,9 @@ rather than in a handoff doc of their own:
   is the one the guidance cache rule already describes: a container-scoped memo dies with
   the container in production but **not** in tests, where `RefreshDatabase` hands the next
   test a fresh user with the same id.
-- **Email / push nudge channels** — now planned as a channel layer shared with sign-in prompts;
-  see "Prompts and wizards" below, which supersedes this entry and the next. Kept for the detail.
+- ~~**Email / push nudge channels**~~ — email **built 2026-11-29** as the weekly digest shared
+  with sign-in prompts; push waits for Mobile Phase C. See "Prompts and wizards" below. Kept for
+  the history.
   (Agreed 2026-08-08, not built.) `GuidanceRule::channels()`
   and `App\Guidance\Channel::Email` already exist and the evaluator already filters on
   `Channel::InApp`, so this is additive rather than a reshape. What it actually costs is deploy
@@ -280,16 +282,27 @@ master, since every piece touches files the 0.3.x line shares and prompts must h
   budget for the current year, often a new account with no history to suggest from, and the
   planner's own setup is the better door there. And there is **no seasonal prompt**: "next year
   has no budget" is a condition, so it is guidance by `docs/prompt-rules.md`'s own test.
-  Left for later: a per-section "use every suggestion" shortcut, and planning into a year that
-  already exists, which is the Reset Budget question rather than this wizard's.
-- **Email, then push.** One channel layer for prompts and guidance: a scheduled command, one queued
-  digest per user per run, `user_settings.prompt_emails` as an opt-out separate from
-  `guidance.enabled`, an env gate that writes nothing while off (the `ANNOUNCE_RELEASES` rule),
-  and a privacy-policy line. `Prompt` gains `channels()` only then. Push is a third channel with
-  Mobile Phase C.
-- **Later wizards:** first-run setup (categories → accounts → first budget, which is where the
-  "categories from an imported file" handoff lands) and a budget review walk-through (Month in
-  Review → Where to Focus → Planner).
+  The per-section **Use every suggestion / Keep every budget** shortcut was added 2026-11-29. Left
+  for later: planning into a year that already exists, which is the Reset Budget question rather
+  than this wizard's.
+- ~~**Email**~~ — **built 2026-11-29** as the weekly digest, `finuoso:send-digest`, behind
+  `FINUOSO_DIGEST_ENABLED`: one email to a reader with no web sign-in for a week, read from the
+  same guidance snapshot and prompt rows as the app, opt-in per rule or prompt by listing
+  `Channel::Email`, mailed once per cadence period or occurrence. The opt-out is
+  `user_settings.digest_emails` (named for what it covers, since it carries guidance as well as
+  prompts) and the privacy policy says what it sends. See the digest section of
+  `docs/prompt-rules.md`. **Push** is still to come, as a third channel added *with* its sender
+  in Mobile Phase C, never declared ahead of it. Worth revisiting once there is a real quiet
+  reader to watch: which rules list Email (today the four dated ones), and whether `quiet_days`
+  (7) is right.
+- ~~**Later wizards**~~ — **built 2026-11-29.** The **first-run setup** at `/budget/setup`
+  (categories → accounts → a typical month per line), the Set up categories modal's first option
+  and the `welcome` prompt's link for an empty account; see the first-run setup rule in
+  `docs/budget-planner-rules.md`. The "categories from an imported file" handoff would land as a
+  second way to fill its categories screen, and is still blocked on what that entry says. And the
+  **budget review walk-through** at `/reports/budget/{year}/walkthrough`, a GET flow that writes
+  nothing, from Month in Review's toolbar and the new **`month-review`** prompt (an occasion: a
+  tracked month has closed); see the walk-through rule there.
 - ~~**An accounts-gated rule**~~ — **done 2026-08-26.** `debt-charges-unmodelled` and
   `debt-charges-drifted` are the first shipped rules with `requiresAccounts() === true`, so the
   registry's filtering is proven by real rules rather than only by `GuidanceEvaluatorTest`'s
@@ -348,8 +361,10 @@ backfill rule in `docs/tracking-worksheet-rules.md`. Deferred *from* that build,
   nothing reads it for that yet. The open question is what it should *say*: a whole-year badge is
   easy but wrong for a year that is half measured, and a per-figure marker is a lot of ink on a
   page that is already dense. Decide it once there is real estimated data to look at.
-- **Email nudges for `BackfillHistoryRule`** — the same blocker as every other channel: there is no
-  Laravel scheduler in this app. See the guidance-framework entry above.
+- **Email nudges for `BackfillHistoryRule`** — no longer blocked: the digest exists
+  (2026-11-29), so this is one `channels()` line. Left off on purpose for now; an invitation to
+  backfill is not dated the way the four rules that list Email are, and the digest should earn
+  trust on those first.
 
 ## Interop — the tracker somebody already uses
 

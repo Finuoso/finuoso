@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, test } from 'vitest';
-import { initBudgetPlan } from './budget-plan';
+import { initBudgetPlan, showShortcuts } from './budget-plan';
 
 beforeAll(() => {
     initBudgetPlan();
@@ -35,5 +35,54 @@ describe('own-figure box', () => {
         type(line(), '');
 
         expect(document.getElementById('plan7budget').checked).toBe(true);
+    });
+});
+
+describe('section shortcuts', () => {
+    function section() {
+        document.body.innerHTML = `
+            <form>
+                <div data-plan-all-group hidden>
+                    <button type="button" data-plan-all="suggested">Use every suggestion</button>
+                    <button type="button" data-plan-all="budget">Keep every budget</button>
+                </div>
+                <div data-plan-line>
+                    <input type="radio" name="rows[1][choice]" value="budget" id="a" checked>
+                    <input type="radio" name="rows[1][choice]" value="suggested" id="b">
+                </div>
+                <div data-plan-line>
+                    <input type="radio" name="rows[2][choice]" value="budget" id="c">
+                    <input type="radio" name="rows[2][choice]" value="own" id="d" checked>
+                </div>
+                <div data-plan-line>
+                    <input type="hidden" name="rows[3][choice]" value="items">
+                </div>
+            </form>
+        `;
+        showShortcuts();
+    }
+
+    test('the shortcuts are shown once the script runs', () => {
+        section();
+
+        expect(document.querySelector('[data-plan-all-group]').hidden).toBe(false);
+    });
+
+    test('use every suggestion ticks it where a line has one, and leaves the rest', () => {
+        section();
+        document.querySelector('[data-plan-all="suggested"]').click();
+
+        expect(document.getElementById('b').checked).toBe(true);
+        expect(document.getElementById('d').checked).toBe(true);
+    });
+
+    test('keep every budget ticks the budget on every line with radios', () => {
+        section();
+        document.querySelector('[data-plan-all="suggested"]').click();
+        document.querySelector('[data-plan-all="budget"]').click();
+
+        expect(document.getElementById('a').checked).toBe(true);
+        expect(document.getElementById('c').checked).toBe(true);
+        expect(document.querySelector('input[value="items"]').value).toBe('items');
     });
 });

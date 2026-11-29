@@ -22,7 +22,20 @@
     @include('wizards._next-step')
     @include('wizards._carry', ['fields' => $carry])
 
-    <h2 class="h5 mb-3">{{ $flow->sectionHeading() }}</h2>
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
+        <h2 class="h5 mb-0">{{ $flow->sectionHeading() }}</h2>
+        {{-- Shortcuts for a whole section, each only ticking radios: nothing is
+             written until Next, and a line can still be changed afterwards. Hidden
+             until budget-plan.js shows them, since without it they would do
+             nothing. A line with no suggestion, or one carried with its items, is
+             left as it is. --}}
+        @if (collect($lines)->contains(fn ($line) => $line['suggested'] !== null && $choices[$line['id']]['choice'] !== App\BudgetPlanning\PlanChoice::Items))
+            <div class="btn-group btn-group-sm" role="group" aria-label="Choose for every line in this section" data-plan-all-group hidden>
+                <button type="button" class="btn btn-outline-secondary" data-plan-all="suggested">Use every suggestion</button>
+                <button type="button" class="btn btn-outline-secondary" data-plan-all="budget">Keep every {{ $basis }} budget</button>
+            </div>
+        @endif
+    </div>
 
     @foreach (collect($lines)->groupBy('group') as $group => $groupLines)
         <div class="card mb-3">

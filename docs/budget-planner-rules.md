@@ -566,6 +566,13 @@ Typing into a line's own-figure box ticks its own-figure radio (`resources/js/bu
 so the number just typed is the one written. Without JavaScript the reader ticks it, and nothing
 else changes.
 
+Each section also offers **Use every suggestion** and **Keep every {year}−1 budget**, which tick
+that radio on every line that has one and write nothing. They are shortcuts over the defaults
+rule rather than an exception to it: the reader still chooses on purpose, once per section
+instead of once per line, and can change any line afterwards. A line with no suggestion keeps its
+choice, and an itemized line has no radios to tick. The pair renders `hidden` and the script
+shows it, so a page without JavaScript never offers a button that does nothing.
+
 ## The Category Detail rule
 
 `/reports/budget/{year}/category/{category?}`, `App\Services\BudgetCategoryReportService`. One

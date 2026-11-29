@@ -93,7 +93,10 @@ class BudgetPlanWizardTest extends TestCase
             ->assertSee('My own figure for the year')
             // The Gym line is built from items, so it offers no choice at all.
             ->assertSee('Carried with its 1 item', false)
-            ->assertDontSee('name="rows['.$this->gym->id.'][amount]"', false);
+            ->assertDontSee('name="rows['.$this->gym->id.'][amount]"', false)
+            // The section shortcuts, hidden until budget-plan.js shows them.
+            ->assertSee('data-plan-all="suggested"', false)
+            ->assertSee('Keep every 2026 budget');
     }
 
     public function test_pressing_next_all_the_way_through_writes_the_same_budget_a_copy_would(): void

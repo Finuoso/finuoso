@@ -83,10 +83,30 @@ contradicted here applies.
   `structuredContent` under an `outputSchema`, with the JSON text block the spec asks for
   beside it.
 
+- **Automated-client policy.** An assistant rate-limited persistently is **disconnected, and
+  its owner is never suspended for it**. `RecordThrottleStrikes` asks the bearer's client
+  audience (`ClientAudience::ofBearer()`), and an MCP connection's 429s go to
+  `ThrottleStrikes::recordAssistant()`. That method uses the same arithmetic (10 struck minutes
+  of 15, `finuoso.limits.abuse`) but counts against the **connection**, meaning that client and
+  that owner, so the account's count never sees them. A trip revokes that client's tokens and
+  unspent codes (`ConnectedApps::revokeClient()`), and reconnecting needs a person to approve the
+  consent screen, which no retry loop can do. Three things it deliberately does not do:
+  - **Suspend the owner.** A tool caller retrying is the expected failure of software, not
+    evidence that the person is a script.
+  - **Record or log an address.** The requests come from the assistant vendor's shared egress
+    range, and an `Account auto-suspended` line per address would have the `finuoso-abuse` jail
+    ban every user of that assistant at once. Its line, `Assistant disconnected after persistent
+    rate limiting`, names the user and client and no IP.
+  - **Mail the operator.** A runaway agent is the owner's problem and costs nobody else
+    anything once it is cut off.
+  It is keyed by client rather than token because a refresh issues a new token, which would
+  restart the count hourly. Administrators get the same treatment, since a disconnect closes no
+  door of theirs. The phone keeps the person's rule. `FINUOSO_ABUSE_SUSPEND=false` turns off
+  both. `ThrottleStrikesTest` drives each case through the real per-token limiter.
+
 - **Open before this ships to anyone** (ROADMAP has the full list):
-  - The strike policy for automated clients, since an agent's retry loop would count toward
-    suspending its owner today.
-  - The edge jails must tolerate the hosted assistants' egress ranges.
+  - The edge jails must tolerate the hosted assistants' egress ranges, and the app's own
+    rule now writes no ban line for them. The jails' configuration is the hosting operator's.
   - Tier A's remaining tools, including the capped transaction lookup.
   - A live connection from Claude Code (`claude mcp add --transport http …/mcp`) and from
     claude.ai through a tunnel. This needs a person to press Allow.

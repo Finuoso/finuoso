@@ -230,7 +230,10 @@ Everything below this line is cross-cutting: it applies wherever you are working
   addresses slipped between the two. `RecordThrottleStrikes` hands every 429 a signed-in
   user draws to `App\Services\ThrottleStrikes`, and 10 struck minutes of 15
   (`finuoso.limits.abuse`) suspends the account, mails the operator and logs each address
-  for the `finuoso-abuse` jail; administrators are alerted, never suspended. It reads the
+  for the `finuoso-abuse` jail; administrators are alerted, never suspended. An assistant
+  connected over MCP is the exception: its refusals are counted against the *connection*, which
+  a trip disconnects, with no address logged and no owner suspended (the automated-client
+  policy in `docs/mcp-rules.md`). It reads the
   response **status**, not the exception (the simulation limiter throws
   `HttpResponseException`), and it sits on the middleware **priority list** ahead of
   `ThrottleRequests` — appended to the web group alone, the framework sorted the throttle

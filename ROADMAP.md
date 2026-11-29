@@ -562,8 +562,6 @@ parity stays on the web app (which already installs as a PWA). Phase A — the t
   payloads ("3 transactions to review") — financial detail must not transit Expo or Apple.
   Device push tokens are a new per-user table and a manifest entry. Update the privacy policy in
   the same change.
-- **A strike policy for automated clients** before MCP, not for the phone: see the per-token
-  limiter rule.
 
 ## LLM access — an MCP server (considered 2026-10-26, revised 2026-11-27 for 0.4.0)
 
@@ -657,9 +655,9 @@ reported to ship read-only MCP servers that expose rows, and none advertises a p
 - **What it must not get for free by accident.** The `web`-group protections (suspension,
   throttle strikes, recent-auth) do not cover a new route group; reuse the API group's set
   rather than rebuilding it. Agents call in loops, so tools need a limiter **keyed per token**.
-  **The strike policy for automated clients is a blocker, not a follow-up**: an agent retrying
-  must cost its token rather than suspend the person who connected it. The edge needs the same
-  care, since a hosted assistant's calls arrive from its vendor's published egress range
+  The strike policy for automated clients is **built (2026-11-29)**: an assistant rate-limited
+  persistently is disconnected and its owner is never suspended (the automated-client policy in
+  `docs/mcp-rules.md`). The edge still needs the same care, since a hosted assistant's calls arrive from its vendor's published egress range
   (Anthropic's is `160.79.104.0/21`) as one busy block of addresses, and the IP jails must not
   ban it. The expensive tools (Monte Carlo, the health simulation) are better left out than
   throttled. Consent names the client and its abilities; the Security tab's revoke list shows it
@@ -682,8 +680,9 @@ reported to ship read-only MCP servers that expose rows, and none advertises a p
 - **Order of work.** (1) ~~The spike~~: done 2026-11-28, with `financial_snapshot` as its one tool,
   proved end to end in `McpTest` (register → consent → PKCE exchange → call → disconnect). A
   live connection from a local MCP client is still to do, and needs a person to press Allow.
-  (2) ~~`docs/mcp-rules.md`~~: written. (3) The strike policy for automated clients and the edge
-  jails. (4) Tier A with the transaction lookup, then tier B, then tier C.
+  (2) ~~`docs/mcp-rules.md`~~: written. (3) ~~The strike policy for automated clients~~: done
+  2026-11-29. The edge jails' tolerance of vendor egress is the hosting operator's. (4) Tier A
+  with the transaction lookup, then tier B, then tier C.
 
 ## Optional tools (follow-ups to the module rule shipped on master 2026-11-28)
 

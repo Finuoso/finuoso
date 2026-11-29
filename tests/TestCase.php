@@ -2,12 +2,14 @@
 
 namespace Tests;
 
+use App\Enums\ClientAudience;
 use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Laravel\Passport\ClientRepository;
+use Laravel\Passport\Passport;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -74,16 +76,41 @@ abstract class TestCase extends BaseTestCase
         $user ??= User::factory()->create();
         $scopes ??= array_keys(config('finuoso.api.scopes'));
 
+        return [$user, $this->mintToken($user, $scopes, ClientAudience::Api)];
+    }
+
+    /**
+     * An access token as an assistant connected over MCP holds one: the same
+     * real JWT as apiToken()'s, minted through a client stamped for the `/mcp`
+     * audience (App\Enums\ClientAudience), so the audience check and the
+     * automated-client strike policy see what they would in production.
+     *
+     * @param  list<string>  $scopes
+     */
+    protected function mcpToken(User $user, array $scopes = ['read:dashboard']): string
+    {
+        return $this->mintToken($user, $scopes, ClientAudience::Mcp);
+    }
+
+    /** @param  list<string>  $scopes */
+    private function mintToken(User $user, array $scopes, ClientAudience $audience): string
+    {
         // A personal-access client is only how the test mints the token; the
         // grant is not reachable over HTTP (Passport's JSON routes stay off).
-        app(ClientRepository::class)->createPersonalAccessGrantClient('Test client', 'users');
+        // Passport mints with the *latest* such client, so older ones are aged
+        // first: two created in the same second would otherwise tie, and a
+        // phone's token could come out stamped for the assistant's door.
+        Passport::client()->newQuery()->update(['created_at' => now()->subHour()]);
+        $client = app(ClientRepository::class)->createPersonalAccessGrantClient('Test client', 'users');
+        $client->forceFill(['audience' => $audience->value])->save();
+
         $token = $user->createToken('test', $scopes)->accessToken;
 
         // createToken marks the guard as having already resolved a user; a
         // later request must authenticate from its own header instead.
         app('auth')->forgetGuards();
 
-        return [$user, $token];
+        return $token;
     }
 
     /**

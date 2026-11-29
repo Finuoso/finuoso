@@ -120,10 +120,9 @@ before changing any of it.
   Each refresh issues a new access token and so a fresh bucket; nothing can refresh faster than
   its refresh token allows, so that buys a caller nothing. The strike recorder wraps it — the
   priority list already keeps the two in order — so a 429 here counts toward the throttle-strike
-  rule like any other. **That rule will need its own policy for automated clients before MCP
-  ships**: ten throttled minutes in fifteen reads as a script, and for an MCP connection it *is*
-  one, acting for its owner — an agent retrying in a loop must cost its token, not suspend the
-  person who connected it. Nothing changes for the phone, whose 429s are a person's.
+  rule like any other. An MCP connection's 429s do **not**: they go to the automated-client policy
+  (`docs/mcp-rules.md`), which counts them against the connection and disconnects it instead of
+  suspending its owner. Nothing changes for the phone, whose 429s are a person's.
 
 - **Revocation rule.** Passport's tables hang off nothing: no `user_id` has a foreign key, and a
   refresh token reaches its access token by a bare id. So nothing cascades from `users`, and

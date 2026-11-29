@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\ClientAudience;
 use App\Services\ThrottleStrikes;
 use Closure;
 use Illuminate\Http\Request;
@@ -35,7 +36,12 @@ class RecordThrottleStrikes
 
         if ($response->getStatusCode() === Response::HTTP_TOO_MANY_REQUESTS && $user = $request->user()) {
             try {
-                $this->strikes->record($user, $request->ip());
+                // An assistant over MCP is counted against its connection and
+                // disconnected, never against its owner (the automated-client
+                // policy, ThrottleStrikes::recordAssistant).
+                ClientAudience::ofBearer($user) === ClientAudience::Mcp
+                    ? $this->strikes->recordAssistant($user, ClientAudience::bearerClientId($user))
+                    : $this->strikes->record($user, $request->ip());
             } catch (Throwable $e) {
                 // A failure to count must never turn a refusal into a 500.
                 Log::error('Could not record a throttle strike', [

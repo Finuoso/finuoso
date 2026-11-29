@@ -86,6 +86,11 @@ It shows on `/settings/users` as an ordinary suspension. The reason is in
 column, for the reason the suspension migration gives. **Reinstate** it from the
 same page if it was a real person with a runaway tab; they sign in again.
 
+An **assistant connected over MCP** that is rate-limited this persistently is disconnected
+instead. Its owner is not suspended, no address is logged, and no mail is sent; the owner
+reconnects it from the assistant by signing in and approving it again. See the automated-client
+policy in `docs/mcp-rules.md`.
+
 **Administrators are never suspended automatically**, and no ban line is written
 for their addresses — the alert still goes out. An automatic lever that could
 close the operator's own door would turn one noisy browser tab into a lockout.

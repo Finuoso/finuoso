@@ -3,14 +3,12 @@
 namespace Tests\Feature;
 
 use App\Enums\ClientAudience;
-use App\Mcp\Tools\FinancialSnapshot;
 use App\Models\SavingsGoal;
 use App\Models\User;
 use App\Services\ConnectedApps;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
 
@@ -29,23 +27,6 @@ class McpTest extends TestCase
         parent::setUp();
 
         config(['finuoso.mcp.enabled' => true]);
-    }
-
-    /**
-     * A token whose client registered for `/mcp`. Minted through a personal
-     * access client, as apiToken() does, re-marked to the MCP audience; the
-     * older clients are aged first because Passport mints with the latest.
-     */
-    private function mcpToken(User $user, array $scopes = [FinancialSnapshot::SCOPE]): string
-    {
-        Passport::client()->newQuery()->update(['created_at' => now()->subHour()]);
-        $client = app(ClientRepository::class)->createPersonalAccessGrantClient('Assistant', 'users');
-        $client->forceFill(['audience' => ClientAudience::Mcp->value])->save();
-
-        $token = $user->createToken('assistant', $scopes)->accessToken;
-        app('auth')->forgetGuards();
-
-        return $token;
     }
 
     private function rpc(string $method, array $params = [], ?string $token = null): TestResponse
@@ -157,8 +138,6 @@ class McpTest extends TestCase
         SavingsGoal::factory()->for($user)->create(['name' => 'Emergency fund', 'target_amount' => 5000]);
         SavingsGoal::factory()->for(User::factory())->create(['name' => 'Someone else']);
 
-        // The phone's token first: mcpToken() ages it out of the way, while
-        // apiToken() after it would mint through the assistant's client.
         [, $phone] = $this->apiToken($user, ['read:dashboard']);
 
         $result = $this->rpc('tools/call', ['name' => 'financial_snapshot', 'arguments' => []], $this->mcpToken($user))

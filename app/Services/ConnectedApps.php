@@ -72,6 +72,25 @@ class ConnectedApps
         return $this->revokeTokens($ids) > 0;
     }
 
+    /**
+     * Disconnect every token one client holds for this user — an assistant the
+     * automated-client policy has cut off (ThrottleStrikes::recordAssistant).
+     * Its unspent codes go too, so nothing already in flight can mint a fresh
+     * token; reconnecting means signing in and approving the consent screen.
+     */
+    public function revokeClient(User $user, string $clientId): int
+    {
+        DB::table('oauth_auth_codes')->where('user_id', $user->id)->where('client_id', $clientId)->update(['revoked' => true]);
+
+        return $this->revokeTokens(
+            DB::table('oauth_access_tokens')
+                ->where('user_id', $user->id)
+                ->where('client_id', $clientId)
+                ->where('revoked', false)
+                ->pluck('id')
+        );
+    }
+
     /** Disconnect everything — the token half of signing an account out everywhere. */
     public function revokeAll(User $user): int
     {

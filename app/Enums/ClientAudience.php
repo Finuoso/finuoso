@@ -2,6 +2,9 @@
 
 namespace App\Enums;
 
+use Illuminate\Contracts\Auth\Authenticatable;
+use Laravel\Passport\Passport;
+
 /**
  * Which door an OAuth client's tokens open (`oauth_clients.audience`).
  *
@@ -17,4 +20,25 @@ enum ClientAudience: string
 
     /** Registered itself through `/oauth/register`; reaches `/mcp` only. */
     case Mcp = 'mcp';
+
+    /**
+     * The audience of the client behind the bearer token this request was
+     * authenticated with, or null for a browser session (no token at all) and
+     * for a token whose client is gone.
+     */
+    public static function ofBearer(?Authenticatable $user): ?self
+    {
+        $clientId = self::bearerClientId($user);
+        $audience = $clientId === null ? null : Passport::client()->newQuery()->whereKey($clientId)->value('audience');
+
+        return $audience === null ? null : self::tryFrom($audience);
+    }
+
+    /** The client id of the bearer token behind this user, or null for a session. */
+    public static function bearerClientId(?Authenticatable $user): ?string
+    {
+        $token = $user !== null && method_exists($user, 'token') ? $user->token() : null;
+
+        return $token?->oauth_client_id;
+    }
 }

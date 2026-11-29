@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Mail\AbuseSuspensionMail;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -47,19 +48,77 @@ class ThrottleStrikes
     /** Addresses kept per struck minute — enough to name a rotating pool, not to hold it. */
     private const IPS_PER_MINUTE = 20;
 
-    public function __construct(private UserSuspender $suspender) {}
+    public function __construct(private UserSuspender $suspender, private ConnectedApps $apps) {}
 
+    /** A 429 drawn by a person — a browser session, or the phone app. */
     public function record(User $user, ?string $ip): void
     {
         if (! config('finuoso.limits.abuse.enabled') || $user->suspended_at !== null) {
             return;
         }
 
-        $window = max(1, (int) config('finuoso.limits.abuse.window_minutes'));
+        $struck = $this->strike((string) $user->id, $ip);
+
+        if ($struck !== null) {
+            $this->trip($user, $struck->flatten()->unique()->values()->all(), $struck->count(), $this->window());
+        }
+    }
+
+    /**
+     * A 429 drawn by an assistant connected over MCP — **the automated-client
+     * policy**. Counted against the *connection* (its client and its owner),
+     * not the account, and a trip disconnects that assistant rather than
+     * suspending the person who connected it.
+     *
+     * Three reasons it cannot share the account's count. An agent retrying in
+     * a loop is the expected failure of a tool caller, not evidence the owner
+     * is a script, so closing the account would punish the person for their
+     * software. The addresses are the assistant vendor's shared egress, so
+     * writing them as ban lines would have the jail cut off every user of that
+     * assistant at once — no address is collected here at all. And the
+     * disconnect is the right brake: reconnecting means a person approving the
+     * consent screen again, which a loop cannot do. The phone keeps the
+     * account's count because its 429s are a person's.
+     *
+     * Keyed by client rather than access token because a refresh issues a new
+     * token, which would restart the count hourly. Administrators are treated
+     * the same, since a disconnect closes no door of theirs.
+     */
+    public function recordAssistant(User $user, string $clientId): void
+    {
+        if (! config('finuoso.limits.abuse.enabled') || $user->suspended_at !== null) {
+            return;
+        }
+
+        $struck = $this->strike("assistant:{$clientId}:{$user->id}", null);
+
+        if ($struck === null) {
+            return;
+        }
+
+        $revoked = $this->apps->revokeClient($user, $clientId);
+        $reason = "Rate-limited in {$struck->count()} of the last {$this->window()} minutes";
+
+        Log::channel('auth')->warning('Assistant disconnected after persistent rate limiting', [
+            'user_id' => $user->id,
+            'client_id' => $clientId,
+            'tokens_revoked' => $revoked,
+            'reason' => $reason,
+        ]);
+    }
+
+    /**
+     * Strike this minute for a subject and answer the struck minutes if that
+     * strike crossed the line — once per window, however many requests race
+     * to cross it — or null when it did not.
+     */
+    private function strike(string $subject, ?string $ip): ?Collection
+    {
+        $window = $this->window();
         $needed = max(1, (int) config('finuoso.limits.abuse.strike_minutes'));
         $minute = now()->startOfMinute()->getTimestamp();
         $ttl = now()->addMinutes($window + 1);
-        $key = $this->minuteKey($user, $minute);
+        $key = $this->minuteKey($subject, $minute);
 
         if (! Cache::add($key, array_filter([$ip]), $ttl)) {
             // Already struck this minute: just remember the address, if new.
@@ -68,25 +127,24 @@ class ThrottleStrikes
                 Cache::put($key, [...$ips, $ip], $ttl);
             }
 
-            return;
+            return null;
         }
 
         $struck = collect(Cache::many(array_map(
-            fn (int $i) => $this->minuteKey($user, $minute - $i * 60),
+            fn (int $i) => $this->minuteKey($subject, $minute - $i * 60),
             range(0, $window - 1),
         )))->filter(fn ($value) => $value !== null);
 
-        if ($struck->count() < $needed) {
-            return;
+        if ($struck->count() < $needed || ! Cache::add("throttle-strike-tripped:{$subject}", true, $ttl)) {
+            return null;
         }
 
-        // One trip per window, however many requests race to cross the line.
-        if (! Cache::add("throttle-strike-tripped:{$user->id}", true, $ttl)) {
-            return;
-        }
+        return $struck;
+    }
 
-        $ips = $struck->flatten()->unique()->values()->all();
-        $this->trip($user, $ips, $struck->count(), $window);
+    private function window(): int
+    {
+        return max(1, (int) config('finuoso.limits.abuse.window_minutes'));
     }
 
     /**
@@ -151,8 +209,9 @@ class ThrottleStrikes
         }
     }
 
-    private function minuteKey(User $user, int $minute): string
+    /** A person's subject is the bare user id, the key format before assistants were counted apart. */
+    private function minuteKey(string $subject, int $minute): string
     {
-        return "throttle-strike:{$user->id}:{$minute}";
+        return "throttle-strike:{$subject}:{$minute}";
     }
 }

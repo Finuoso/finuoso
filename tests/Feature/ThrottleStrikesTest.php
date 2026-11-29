@@ -208,6 +208,96 @@ class ThrottleStrikesTest extends TestCase
         }
     }
 
+    /**
+     * Draw one 429 at a bearer-token endpoint in each of the next $minutes
+     * minutes, through the API's own per-token limiter held to one a minute.
+     * `/mcp` for an assistant's token, `/api/v1/me` for the phone's.
+     */
+    private function bearerStrike(string $token, int $minutes, int $from = 0, bool $assistant = true): void
+    {
+        config()->set('finuoso.mcp.enabled', true);
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(1)
+            ->by('token:'.$request->user()?->token()?->oauth_access_token_id));
+
+        for ($i = 0; $i < $minutes; $i++) {
+            $this->travelTo(now()->startOfDay()->addHours(12)->addMinutes($from + $i));
+
+            foreach ([200, 429] as $status) {
+                app('auth')->forgetGuards();
+                $request = $this->withHeader('Authorization', 'Bearer '.$token);
+                ($assistant
+                    ? $request->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])
+                    : $request->getJson('/api/v1/me'))->assertStatus($status);
+            }
+        }
+    }
+
+    public function test_an_assistant_rate_limited_persistently_is_disconnected_and_its_owner_kept(): void
+    {
+        [$user, $phone] = $this->apiToken();
+        $assistant = $this->mcpToken($user);
+
+        $this->bearerStrike($assistant, 10);
+
+        // The owner is untouched: not suspended, no operator alert, and the
+        // phone — another client — still signed in.
+        $this->assertNull($user->fresh()->suspended_at);
+        Mail::assertNothingQueued();
+        app('auth')->forgetGuards();
+        $this->travel(2)->minutes();
+        $this->withHeader('Authorization', 'Bearer '.$phone)->getJson('/api/v1/me')->assertOk();
+
+        // The assistant is disconnected, and only a person approving the consent
+        // screen again brings it back.
+        app('auth')->forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$assistant)
+            ->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])
+            ->assertUnauthorized();
+
+        // Logged for the operator, and never as a ban line: the addresses are the
+        // assistant vendor's shared egress, and banning them would cut off every
+        // user of that assistant.
+        $log = $this->authLog();
+        $this->assertStringContainsString('Assistant disconnected after persistent rate limiting', $log);
+        $this->assertStringNotContainsString('Account auto-suspended', $log);
+        $this->assertStringNotContainsString('"ip"', $log);
+    }
+
+    public function test_an_assistants_strikes_never_add_to_its_owners(): void
+    {
+        [$user, $phone] = $this->apiToken();
+        $assistant = $this->mcpToken($user);
+
+        // Nine of the phone's minutes and five of the assistant's, inside one
+        // window: fourteen struck minutes for the account if they were pooled.
+        $this->bearerStrike($phone, 9, assistant: false);
+        $this->bearerStrike($assistant, 5, from: 9);
+
+        $this->assertNull($user->fresh()->suspended_at);
+        $this->assertStringNotContainsString('Assistant disconnected', $this->authLog());
+    }
+
+    public function test_the_phone_is_still_counted_as_a_person(): void
+    {
+        [$user, $phone] = $this->apiToken();
+
+        $this->bearerStrike($phone, 10, assistant: false);
+
+        $this->assertNotNull($user->fresh()->suspended_at);
+        $this->assertStringContainsString('Account auto-suspended', $this->authLog());
+    }
+
+    public function test_an_administrators_assistant_is_disconnected_too(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $assistant = $this->mcpToken($admin);
+
+        $this->bearerStrike($assistant, 10);
+
+        $this->assertNull($admin->fresh()->suspended_at);
+        $this->assertSame(0, $admin->tokens()->where('revoked', false)->count());
+    }
+
     public function test_a_blank_alert_address_still_suspends(): void
     {
         config()->set('finuoso.alerts.email', '');

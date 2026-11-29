@@ -15,6 +15,7 @@
      because a dated goal's saved-so-far is a figure nobody else watches. --}}
 <x-guidance-nudge :nudge="$debtNudge" />
 <x-guidance-nudge :nudge="$staleNudge" />
+<x-guidance-arrival :arrival="$arrival" />
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <span class="text-muted">
@@ -39,7 +40,7 @@
         @foreach ($goals as $goal)
             @php($status = $goal->status())
             <div class="col">
-                <div class="card h-100">
+                <div @class(['card', 'h-100', 'border-warning border-2' => $arrival?->highlights($goal->id, 'goal_ids')])>
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-start">
                             <h5 class="card-title">{{ $goal->name }}</h5>
@@ -137,6 +138,9 @@
                                 data-goal-id="{{ $goal->id }}"
                                 data-goal-name="{{ $goal->name }}"
                                 data-goal-saved="{{ \App\Support\Money::plain($goal->currentAmount()) }}"
+                                @if ($arrival?->opens($goal->id, 'finish'))
+                                    data-guidance-arrival="finish"
+                                @endif
                                 data-goal-linked="{{ $goal->accounts->isNotEmpty() ? '1' : '' }}">Finish</button>
                         <button type="button" class="btn btn-sm btn-outline-primary"
                                 data-bs-toggle="modal" data-bs-target="#goalModal"

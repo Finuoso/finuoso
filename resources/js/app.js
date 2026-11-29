@@ -25,6 +25,7 @@ import { initNotePopovers } from './note-popover';
 import { initAccountNumberHints } from './account-number-hint';
 import { initViewPrefs } from './view-prefs';
 import { initGuidance } from './guidance';
+import { initGuidanceArrival } from './guidance-arrival';
 import { initPrompts } from './prompts';
 import { initExplain } from './explain';
 import { initHelp } from './help';
@@ -216,6 +217,10 @@ if (document.readyState === 'loading') {
         initHealthCharts();
         initHealthCompare();
         initGiving();
+        // Last, and a task later: it presses a modal trigger, so every page's
+        // own show.bs.modal handler — including inline page scripts listening
+        // for DOMContentLoaded themselves — has to be registered first.
+        setTimeout(() => initGuidanceArrival());
     });
 } else {
     initTheme();
@@ -246,6 +251,7 @@ if (document.readyState === 'loading') {
     initHealthCharts();
     initHealthCompare();
     initGiving();
+    setTimeout(() => initGuidanceArrival());
 }
 
 export function debounce(fn, delay) {

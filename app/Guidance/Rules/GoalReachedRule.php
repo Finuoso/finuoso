@@ -2,6 +2,7 @@
 
 namespace App\Guidance\Rules;
 
+use App\Guidance\Arrival;
 use App\Guidance\Cadence;
 use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
@@ -111,7 +112,7 @@ class GoalReachedRule extends GuidanceRule
                 body: "{$count} of your goals have hit their target and are still open. Finishing one "
                     .'records what the money went to and frees whatever was funding it.',
                 ctaLabel: 'Finish them',
-                ctaUrl: route('savings-goals.index'),
+                ctaUrl: Arrival::url(route('savings-goals.index'), $this->key()),
                 context: $this->context($reached->pluck('id')->all()),
             );
         }
@@ -133,7 +134,7 @@ class GoalReachedRule extends GuidanceRule
                 $goal->target_date->isFuture() ? ', ahead of its date' : '',
             ),
             ctaLabel: "Finish {$goal->name}",
-            ctaUrl: route('savings-goals.index'),
+            ctaUrl: Arrival::url(route('savings-goals.index'), $this->key(), $goal->id, 'finish'),
             context: $this->context([$goal->id]),
         );
     }

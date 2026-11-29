@@ -7,6 +7,8 @@
 @section('content')
 @include('debts.partials._header')
 
+<x-guidance-arrival :arrival="$arrival" />
+
 <div class="card mb-4">
     <div class="card-header d-flex justify-content-between align-items-center">
         Debts
@@ -35,7 +37,7 @@
                     </thead>
                     <tbody>
                         @foreach ($debts as $debt)
-                            <tr>
+                            <tr @class(['table-warning' => $arrival?->highlights($debt->id, 'debt_ids')])>
                                 <td data-sort-value="{{ $debt->name }}">
                                     {{ $debt->name }}
                                     @if ($debt->category)
@@ -105,6 +107,9 @@
                                             data-debt-id="{{ $debt->id }}"
                                             data-debt-name="{{ $debt->name }}"
                                             data-debt-owed="{{ \App\Support\Money::plain($debt->balance) }}"
+                                            @if ($arrival?->opens($debt->id, 'closeout'))
+                                                data-guidance-arrival="closeout"
+                                            @endif
                                             aria-label="Mark {{ $debt->name }} paid off" title="Paid off"
                                     ><span class="d-none d-md-inline">Paid off</span><x-icon-check class="d-md-none" /></button>
                                     <button type="button" class="btn btn-sm btn-outline-primary"
@@ -125,6 +130,9 @@
                                             data-charge-pct="{{ $chargeDerivation->pct }}"
                                             data-charge-stat="{{ $chargeDerivation->stat->value }}"
                                             data-pay-by="{{ $debt->pay_by_date?->toDateString() }}"
+                                            @if ($arrival?->opens($debt->id, 'charges'))
+                                                data-guidance-arrival="charges"
+                                            @endif
                                             aria-label="Edit {{ $debt->name }}" title="Edit"
                                     ><span class="d-none d-md-inline">Edit</span><x-icon-pencil class="d-md-none" /></button>
                                     <form class="d-inline" method="post" action="{{ route('debts.destroy', $debt) }}"

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Guidance\FollowThrough;
 use App\Http\Controllers\Concerns\ClosesOutRecords;
 use App\Models\SavingsGoal;
 use App\Services\CloseoutService;
@@ -48,7 +49,7 @@ class SavingsGoalCloseoutController extends Controller
         );
     }
 
-    public function store(Request $request, SavingsGoal $goal): RedirectResponse
+    public function store(Request $request, SavingsGoal $goal, FollowThrough $followThrough): RedirectResponse
     {
         $this->authorizeOpen($goal);
 
@@ -58,7 +59,7 @@ class SavingsGoalCloseoutController extends Controller
 
         return redirect()
             ->route('savings-goals.index')
-            ->with('status', "{$goal->name} is finished.");
+            ->with('status', $followThrough->status($request, "{$goal->name} is finished."));
     }
 
     /** The mis-click escape hatch. See CloseoutService::reopen(). */

@@ -12,6 +12,7 @@
     lead="Estimate how much coverage your family needs to stay financially secure" />
 
 <x-flash-errors />
+<x-guidance-arrival :arrival="$arrival" />
 
 {{-- The manage screen for scenarios, reached from the switcher's last item the
      way the ledger reaches Manage Accounts. Creating, renaming and removing a
@@ -62,6 +63,9 @@
                         data-insured="{{ $scenario->insured_id }}"
                         data-start="{{ $scenario->start_year }}"
                         data-end="{{ $scenario->end_year }}"
+                        @if ($arrival?->opens($scenario->id, 'insured'))
+                            data-guidance-arrival="insured"
+                        @endif
                         data-note="{{ $scenario->note }}">Edit</button>
                 <form class="d-inline" method="post" action="{{ route('insurance.scenarios.destroy', $scenario) }}"
                       data-confirm="Remove this scenario and all of its line items? Its policies stay in their plans.">

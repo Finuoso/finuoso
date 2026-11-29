@@ -2,6 +2,7 @@
 
 namespace App\Guidance\Rules;
 
+use App\Guidance\Arrival;
 use App\Guidance\Cadence;
 use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
@@ -93,7 +94,7 @@ class DebtChargesDriftedRule extends GuidanceRule
                     : 'You are charging less on '.$debt->name.' than your plan assumes',
                 body: $notice->text.' Re-opening the debt reads the card again and updates the figure.',
                 ctaLabel: 'Update the forecast',
-                ctaUrl: route('debt-advisor.debts'),
+                ctaUrl: Arrival::url(route('debt-advisor.debts'), $this->key(), $debt->id, 'charges'),
                 severity: $observed > $stored ? Severity::Warning : Severity::Info,
                 context: [
                     'debt' => $debt->name,

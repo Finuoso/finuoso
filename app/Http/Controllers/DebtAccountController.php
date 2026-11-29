@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\BalanceReadingKind;
 use App\Enums\ChargeStat;
+use App\Guidance\FollowThrough;
 use App\Models\Account;
 use App\Models\DebtAccount;
 use App\Models\DebtBalanceReading;
@@ -32,7 +33,7 @@ class DebtAccountController extends Controller
         return redirect()->route('debt-advisor.debts')->with('status', 'Debt added.');
     }
 
-    public function update(Request $request, DebtAccount $debt): RedirectResponse
+    public function update(Request $request, DebtAccount $debt, FollowThrough $followThrough): RedirectResponse
     {
         $this->authorizeDebt($debt);
         $debt->update($this->validated($request, $debt));
@@ -52,7 +53,7 @@ class DebtAccountController extends Controller
         // which is what a reading is. See App\Support\DebtProgress.
         DebtBalanceReading::record($debt, BalanceReadingKind::Reported);
 
-        return redirect()->route('debt-advisor.debts')->with('status', 'Debt updated.');
+        return redirect()->route('debt-advisor.debts')->with('status', $followThrough->status($request, 'Debt updated.'));
     }
 
     public function destroy(DebtAccount $debt): RedirectResponse

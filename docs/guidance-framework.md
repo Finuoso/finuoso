@@ -94,7 +94,9 @@ never appears on `/guidance`. That doc carries the test for telling the two apar
   answer a nudge, and it happens quarterly at most. Without it a reader follows
   `debt-balances-stale`'s own link, does the work, returns to the dashboard and is told for another
   five minutes that their balances are four months old — the one screen built to answer that nudge
-  appearing not to. A fourth exception should be viewed with suspicion; the test is not "does this
+  appearing not to. The fourth is `App\Guidance\FollowThrough` (the arrival rule below), which
+  forgets only for a save posted from a modal a nudge opened, which is the same bar. A fifth
+  exception should be viewed with suspicion; the test is not "does this
   change a rule's answer" (most writes do) but "is this write *for* the rule". One cost:
   `recordShown()` runs on a cold compute only, so `shown_count`/`last_shown_at` count evaluation
   windows rather than views — nothing reads either, and the cadence rollover is unaffected because
@@ -130,6 +132,55 @@ never appears on `/guidance`. That doc carries the test for telling the two apar
   optimistic removal: here an answer *moves* a row between sections rather than deleting it.
   The page is also what the Next Steps widget's `widget_limit` cap leans on — the overflow always
   has somewhere to go, which is why that widget's footer links here unconditionally.
+- **Arrival rule** (added 2026-11-28): a nudge about **one record** lands the reader *in* the fix,
+  not on the page that holds it. "Account for it" used to open `/debt-advisor/debts` and leave the
+  reader to find the card, press Edit, then find "Account for ongoing charges". Now the CTA is
+  built by `App\Guidance\Arrival::url()` as `?guidance=<key>&target=<id>&focus=<section>`, and the
+  landing controller's `Arrival::fromRequest()` hands the view an `Arrival` or null. The view marks
+  that row's **own** modal trigger `data-guidance-arrival`, and `resources/js/guidance-arrival.js`
+  (run a task after every other DOM-ready initialiser) presses it. It moves the
+  `<x-guidance-arrival>` note into the opened modal, opens the named section (`charges` presses
+  `#chargeAdd` while it still shows) and pulses it, and takes the parameters off the address so a
+  reload does not reopen. Five things are load-bearing.
+  **The URL is a claim checked against the snapshot.** `fromRequest()` reads the cached nudge for
+  that key, from any outcome that holds one, since the guidance page draws a snoozed rule's button
+  too. The request's three parameters must equal the ones in **that nudge's own `ctaUrl`**, and its
+  path must be this page. So the target is always an id the rule picked for this user, and a
+  hand-edited URL naming another debt, somebody else's debt, another focus or another page renders
+  an ordinary visit. Never a 404: the worst case of a bad arrival is no arrival. No text travels in
+  the URL. The note's sentence is the nudge's title, read from the snapshot.
+  **The page owns its focus whitelist**, passed to `fromRequest()` (debts: `charges`, `closeout`;
+  savings: `finish`; scenarios: `insured`), and the JS looks each section up *inside the opened
+  modal*, the page-module rule's reason.
+  **It goes through the real trigger, never around it.** Each modal's `show.bs.modal` handler
+  fills the form from `relatedTarget`'s `data-*`, so clicking the button is the only way to get a
+  modal filled exactly as by hand. Opening the modal programmatically would have meant every page
+  learning a second way in.
+  **The note leaves with the modal.** It carries the two hidden fields below, and a reader who
+  cancels and edits a different row must not have that save credited to the suggestion.
+  **Its help link is not `<x-help-link>`**, which opens `#helpModal`, and Bootstrap cannot stack it
+  over the open one. It is a plain link to the topic with `popout=1`, aimed at the pop-out window's
+  name (`finuoso-help`). It is deliberately not the pop-out *button*, which moves the launching tab
+  on and would discard the half-filled form.
+  **Closing the loop** is `App\Guidance\FollowThrough::status()`, wrapped around the writer's own
+  flash in the four saves an arrival leads to (debt update, debt close-out, goal finish, scenario
+  update). It forgets the snapshot and **re-asks that one rule** before saying anything. The rule
+  goes quiet: "That suggestion is taken care of." It names a different record: "Another is waiting
+  in your suggestions: …". It still names this one (an edit that set no charges): nothing, because
+  this claim is the one the class exists not to make falsely. That forget is the fourth write-side
+  exception in the cache rule above, and it passes that rule's test: it runs only when the post
+  carries `from_guidance`, so it is a write made *for* the rule.
+  A nudge about **several** records (`debt-paid-off`, `goal-reached` when more than one qualifies)
+  carries the key alone. Nothing opens, the note renders as a visible strip, and the rows its
+  `context` ids name are highlighted. **Rejected, and why**: a tutorial modal per CTA, and a live
+  step-by-step tour. Both put a step between the reader and the fix, both drift with every UI
+  change across forty-odd rules, and the tour would have to track the toolbar collapse, the ledger
+  ladder and scroll-locked modals. **Adopting it** is one `Arrival::url()` in the rule, the focus
+  in the page's whitelist, an `@if` on that row's trigger (on its own lines, never mid-line) and,
+  if the section is new, a `FOCUSES` entry. Five rules use it: `debt-charges-unmodelled`,
+  `debt-charges-drifted`, `debt-paid-off`, `goal-reached`, `insurance-no-insured`. A rule whose
+  next step is a *page* rather than a modal (most of the retirement ones) has nothing to open, and
+  stays a plain `route()`.
 - **Next Steps widget carousel**: the dashboard tile pages its open nudges one at a time through a
   Bootstrap carousel with its own dot indicators (`resources/views/dashboard/widgets/next-steps.blade.php`),
   rather than stacking every nudge up to `widget_limit` — a stacked list made the card's height a

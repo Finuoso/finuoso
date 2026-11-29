@@ -2,6 +2,7 @@
 
 namespace App\Guidance\Rules;
 
+use App\Guidance\Arrival;
 use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
 use App\Guidance\Severity;
@@ -92,7 +93,7 @@ class InsuranceNoInsuredRule extends GuidanceRule
                 .($others > 0 ? ' '.$others.' other '.($others === 1 ? 'scenario is' : 'scenarios are')
                     .' missing one too.' : ''),
             ctaLabel: 'Set an insured',
-            ctaUrl: route('insurance.scenarios.index'),
+            ctaUrl: Arrival::url(route('insurance.scenarios.index'), $this->key(), $scenario->id, 'insured'),
             severity: Severity::Warning,
             context: [
                 'scenario_id' => $scenario->id,

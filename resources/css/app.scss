@@ -849,6 +849,28 @@ body.modal-scroll-lock {
     animation: cell-flash-fade 1.5s ease-out;
 }
 
+// The section a nudge's button sent the reader to, pulsed once inside the modal
+// it opened (resources/js/guidance-arrival.js, the arrival rule in
+// docs/guidance-framework.md). The cell flash's token and its from-only shape, plus a
+// ring, because this marks a block of controls rather than one figure. Off
+// under reduced motion: the note at the top of the modal already says why the
+// reader is here, so nothing is lost.
+@keyframes arrival-pulse-fade {
+    from {
+        background-color: var(--bs-warning-bg-subtle);
+        box-shadow: 0 0 0 0.25rem var(--bs-warning-border-subtle);
+    }
+}
+
+.arrival-pulse {
+    border-radius: var(--bs-border-radius);
+    animation: arrival-pulse-fade 2s ease-out;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+}
+
 // The inline filter bar, which renders at ≥xl and is replaced by a button and
 // #ledgerFilterModal below that. These two caps are what make the ≥xl tier true rather
 // than aspirational: a <select> sizes itself to its widest option, and this one's are

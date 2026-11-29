@@ -2,6 +2,7 @@
 
 namespace App\Guidance\Rules;
 
+use App\Guidance\Arrival;
 use App\Guidance\Cadence;
 use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
@@ -117,7 +118,7 @@ class DebtChargesUnmodelledRule extends GuidanceRule
                     .$movement.'. Telling the advisor what you expect to keep charging makes every '
                     .'projection it shows you a real one.',
                 ctaLabel: 'Account for it',
-                ctaUrl: route('debt-advisor.debts'),
+                ctaUrl: Arrival::url(route('debt-advisor.debts'), $this->key(), $debt->id, 'charges'),
                 severity: Severity::Warning,
                 context: [
                     'debt' => $debt->name,

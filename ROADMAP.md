@@ -249,6 +249,16 @@ rather than in a handoff doc of their own:
   input — prior-year budget vs actual per category — is already computed by
   `BudgetSummaryService`, and `YearNavigationService::copyBudgetFromYear` is the write half.
   Nothing in the guidance framework has to change: a rule's CTA is one `route()` call.
+- **Act in place** (agreed 2026-11-28, not built). This is the step after the arrival rule. A rule
+  that has already computed its answer offers it on the nudge itself: "Use $189.50/mo" on
+  `debt-charges-unmodelled`, confirmed through a modal (the "offer behind a button" pattern
+  `/balances` uses). The reader then never visits the debt modal at all. It needs a per-rule action
+  contract (what the offer is, its preview, its write, validated server-side like any form), and it
+  would be **guidance's first domain write**. Every write today belongs to a page's own controller,
+  and `PUT /guidance/{key}` only answers the nudge. That is why it was split from the arrival build
+  rather than folded in. Candidates: the two charge rules (the observation is already in hand), and
+  `debt-paid-off` with no goal involved (the close-out's zero-amount path). `FollowThrough`'s
+  closing sentence would serve it unchanged.
 
 ## Prompts and wizards (0.4, planned 2026-11-28)
 
@@ -1126,6 +1136,17 @@ transfer analyzer and the budget-category link. What is left:
   meet rule by rule. That is four disjointness arguments hand-maintained in docblocks now, each one
   a thing the next rule has to be checked against. See guidance catalog §0.1; this is the point at
   which the suppression mechanism starts being cheaper than the arguments.
+
+- **The charge dial looks chosen before it is** (surfaced 2026-11-28 while verifying the arrival
+  rule). Pressing "Account for ongoing charges" loads the observation and draws *Typical month*
+  as the active claim, with *Same as recent* ticked. But `state.basis` stays 0 until a claim button
+  is actually **clicked** (`resources/js/charge-forecast.js`, the `els.claims` listener is "the one
+  place a basis moves"), so Save writes no charge and `#chargeResult` stays empty. A reader who
+  trusts what they see saves nothing. `FollowThrough` correctly reports nothing in that case, but
+  the dial is still misleading. The fix is one of two. Either seed `state.basis` from the active
+  stat when `load()` resolves on a dial opened with no stored basis, which keeps the charge-basis
+  rule intact since the basis is still the observation's own figure. Or draw no claim as active
+  until one is chosen. The first matches what the screen already says.
 
 - ~~**Consolidation as one action**~~ — **done 2026-08-18**, from the other end: rather than a
   single action wrapping `new_debt` + N × `lump_sum`, both `balance_transfer` and `lump_sum` learned

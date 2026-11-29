@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Guidance\Arrival;
+use App\Guidance\FollowThrough;
 use App\Http\Controllers\Concerns\BuildsInsuranceContext;
 use App\Models\InsuranceScenario;
+use App\Services\GuidanceEvaluator;
 use App\Services\InsuranceNeedsProjector;
 use App\Support\CurrentUser;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +28,7 @@ class InsuranceScenarioController extends Controller
      * Stats only, no charts — the pools are fetched once and every scenario is
      * projected against them, so the page costs a fixed number of queries.
      */
-    public function index(InsuranceNeedsProjector $projector): View
+    public function index(Request $request, InsuranceNeedsProjector $projector, GuidanceEvaluator $evaluator): View
     {
         $scenarios = InsuranceScenario::forUser()
             ->with(['lineItems.yearOverrides', 'insured', 'policyPlan'])
@@ -43,6 +46,7 @@ class InsuranceScenarioController extends Controller
                 )['summary'],
             ]),
             'insuredPeople' => $this->insuredPeople(),
+            'arrival' => Arrival::fromRequest($request, $evaluator, ['insured']),
         ]);
     }
 
@@ -53,14 +57,14 @@ class InsuranceScenarioController extends Controller
         return redirect()->route('life-insurance.index', $scenario)->with('status', 'Scenario added.');
     }
 
-    public function update(Request $request, InsuranceScenario $scenario): RedirectResponse
+    public function update(Request $request, InsuranceScenario $scenario, FollowThrough $followThrough): RedirectResponse
     {
         $this->authorizeScenario($scenario);
         $scenario->update($this->validated($request, $scenario));
 
         // Edit is reached from the manage screen, so back() keeps the reader on
         // the list rather than bouncing them into the scenario after a rename.
-        return redirect()->back()->with('status', 'Scenario updated.');
+        return redirect()->back()->with('status', $followThrough->status($request, 'Scenario updated.'));
     }
 
     /** Point the scenario at the policy plan its coverage is compared against. */

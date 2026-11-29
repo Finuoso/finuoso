@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Guidance\FollowThrough;
 use App\Http\Controllers\Concerns\ClosesOutRecords;
 use App\Models\DebtAccount;
 use App\Services\CloseoutService;
@@ -47,7 +48,7 @@ class DebtCloseoutController extends Controller
         );
     }
 
-    public function store(Request $request, DebtAccount $debt): RedirectResponse
+    public function store(Request $request, DebtAccount $debt, FollowThrough $followThrough): RedirectResponse
     {
         $this->authorizeOpen($debt);
 
@@ -57,7 +58,7 @@ class DebtCloseoutController extends Controller
 
         return redirect()
             ->route('debt-advisor.debts')
-            ->with('status', "{$debt->name} is paid off.");
+            ->with('status', $followThrough->status($request, "{$debt->name} is paid off."));
     }
 
     public function destroy(DebtAccount $debt): RedirectResponse

@@ -126,7 +126,7 @@ undo.
 | `docs/giving-rules.md` | the giving tool: causes vs allocations, the year it reads but never writes, the pool recipe, percent of pool, one engine, over-plan is allowed, the budget write, neutral references, copying a year, archiving |
 | `docs/savings-goal-rules.md` | goal status, ongoing vs dated, the progress bar, ordering, derived targets and the cross-feature sources |
 | `docs/retirement-rules.md` | the affine basis, strategies, milestones and their timeline, the spend estimate, life stage, the retirement axis, shared capacity |
-| `docs/guidance-framework.md` | the rule registry, nudges, the snapshot cache, `/guidance` |
+| `docs/guidance-framework.md` | the rule registry, nudges, the snapshot cache, `/guidance`, arrivals (a CTA that opens the fix) |
 | `docs/prompt-rules.md` | sign-in prompts (0.4): occasion vs condition, adding one, one per sign-in on the first page, the three answers and why ignoring is not one |
 | `docs/enactment-rules.md` | follow-ups: the doctrine and emission test, what emits nothing, frozen sentences, `/follow-ups`, why `done` stays unreachable |
 | `docs/explain-rules.md` | "show my math": the narration rule, the three kinds, folding, what gets no link |
@@ -404,8 +404,9 @@ Everything below this line is cross-cutting: it applies wherever you are working
   a topic, before writing anything about a third-party export format, or before adding a second
   guided flow.
 - **Guidance** — the registry/rule/nudge model, the snapshot cache (including the `CACHE_VERSION`
-  bump obligation) and the `/guidance` page live in `docs/guidance-framework.md`. **Read it before
-  adding a rule or touching `GuidanceEvaluator`**; the catalog of candidate rules is
+  bump obligation), the `/guidance` page and the arrival rule (a CTA that opens that record's
+  modal and says afterwards whether it worked) live in `docs/guidance-framework.md`. **Read it
+  before adding a rule or touching `GuidanceEvaluator`**; the catalog of candidate rules is
   `docs/guidance-catalog.md`.
 - **Sign-in prompts** — `app/Prompts/`, the fourth thing that speaks to a reader, and the
   line against guidance is the design: a guidance rule is a *condition* re-read from the data,

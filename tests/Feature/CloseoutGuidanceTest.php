@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\CashFlow;
 use App\Enums\GoalTargetSource;
+use App\Guidance\Arrival;
 use App\Guidance\GuidanceRegistry;
 use App\Guidance\Rules\DebtPaidOffRule;
 use App\Guidance\Rules\GoalReachedRule;
@@ -48,7 +49,7 @@ class CloseoutGuidanceTest extends TestCase
 
     public function test_goal_reached_speaks_for_a_funded_dated_goal(): void
     {
-        SavingsGoal::factory()->for($this->user)->create([
+        $goal = SavingsGoal::factory()->for($this->user)->create([
             'name' => 'New Roof',
             'target_amount' => 9000,
             'current_amount' => 9000,
@@ -60,7 +61,11 @@ class CloseoutGuidanceTest extends TestCase
         $this->assertNotNull($nudge);
         $this->assertSame('New Roof is fully funded', $nudge->title);
         $this->assertStringContainsString('ahead of its date', $nudge->body);
-        $this->assertSame(route('savings-goals.index'), $nudge->ctaUrl);
+        // Lands on that goal's Finish modal — the arrival rule.
+        $this->assertSame(
+            Arrival::url(route('savings-goals.index'), 'goal-reached', $goal->id, 'finish'),
+            $nudge->ctaUrl,
+        );
     }
 
     /**
@@ -117,7 +122,7 @@ class CloseoutGuidanceTest extends TestCase
 
     public function test_debt_paid_off_speaks_for_a_cleared_debt_and_names_what_it_frees(): void
     {
-        DebtAccount::factory()->for($this->user)->create([
+        $debt = DebtAccount::factory()->for($this->user)->create([
             'name' => 'Store Card', 'balance' => 0, 'minimum_payment' => 340,
         ]);
 
@@ -126,7 +131,10 @@ class CloseoutGuidanceTest extends TestCase
         $this->assertNotNull($nudge);
         $this->assertSame('Store Card is paid off', $nudge->title);
         $this->assertStringContainsString('$340.00 a month', $nudge->body);
-        $this->assertSame(route('debt-advisor.debts'), $nudge->ctaUrl);
+        $this->assertSame(
+            Arrival::url(route('debt-advisor.debts'), 'debt-paid-off', $debt->id, 'closeout'),
+            $nudge->ctaUrl,
+        );
     }
 
     public function test_debt_paid_off_honours_a_balance_target(): void

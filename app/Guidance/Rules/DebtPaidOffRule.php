@@ -2,6 +2,7 @@
 
 namespace App\Guidance\Rules;
 
+use App\Guidance\Arrival;
 use App\Guidance\Cadence;
 use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
@@ -98,7 +99,7 @@ class DebtPaidOffRule extends GuidanceRule
                     .'still in the advisor. Closing them out keeps the record and takes them out of '
                     .'your projections.',
                 ctaLabel: 'Close them out',
-                ctaUrl: route('debt-advisor.debts'),
+                ctaUrl: Arrival::url(route('debt-advisor.debts'), $this->key()),
                 context: $this->context($cleared->pluck('id')->all()),
             );
         }
@@ -108,7 +109,7 @@ class DebtPaidOffRule extends GuidanceRule
             title: "{$debt->name} is paid off",
             body: $this->body($debt),
             ctaLabel: "Close out {$debt->name}",
-            ctaUrl: route('debt-advisor.debts'),
+            ctaUrl: Arrival::url(route('debt-advisor.debts'), $this->key(), $debt->id, 'closeout'),
             context: $this->context([$debt->id]),
         );
     }

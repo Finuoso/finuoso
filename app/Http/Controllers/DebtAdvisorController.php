@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Guidance\Arrival;
 use App\Http\Controllers\Concerns\BuildsDebtContext;
 use App\Models\Account;
 use App\Models\Category;
@@ -12,6 +13,7 @@ use App\Services\CardChargeObserver;
 use App\Services\DebtBudgetReconciler;
 use App\Services\DebtPayoffCalculator;
 use App\Services\DebtPlanProjector;
+use App\Services\GuidanceEvaluator;
 use App\Services\PaymentAxis;
 use App\Support\CloseoutPartners;
 use App\Support\CurrentUser;
@@ -211,6 +213,8 @@ class DebtAdvisorController extends Controller
         DebtPayoffCalculator $calculator,
         DebtBudgetReconciler $reconciler,
         CardChargeObserver $observer,
+        Request $request,
+        GuidanceEvaluator $evaluator,
     ): View {
         $context = $this->debtContext($projector);
 
@@ -223,6 +227,9 @@ class DebtAdvisorController extends Controller
         $debts->load(['balanceReadings' => fn ($query) => $query->limit(2)]);
 
         return view('debts.debts', $context + [
+            // A reader sent here by a nudge's button: which row's modal to open,
+            // and which section of it. See the arrival rule.
+            'arrival' => Arrival::fromRequest($request, $evaluator, ['charges', 'closeout']),
             'progress' => $debts->mapWithKeys(fn (DebtAccount $debt) => [
                 $debt->id => DebtProgress::of($debt, $debt->balanceReadings, $calculator, $observer),
             ])->filter(),

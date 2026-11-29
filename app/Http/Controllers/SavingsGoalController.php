@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\CashFlow;
 use App\Enums\GoalTargetSource;
+use App\Guidance\Arrival;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\DebtAccount;
@@ -63,6 +64,7 @@ class SavingsGoalController extends Controller
         return view('savings.index', [
             'debtNudge' => $evaluator->carried($request->user(), 'high-apr-vs-savings'),
             'staleNudge' => $evaluator->carried($request->user(), 'goal-balance-stale'),
+            'arrival' => Arrival::fromRequest($request, $evaluator, ['finish']),
             'goals' => $goals,
             'finished' => $finished,
             // Manual, open goals a leftover could be moved into. Linked goals are

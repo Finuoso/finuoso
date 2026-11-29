@@ -71,6 +71,7 @@ use App\Http\Controllers\SavingsGoalController;
 use App\Http\Controllers\SecuritySettingsController;
 use App\Http\Controllers\SessionKeepAliveController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\StarterSetupController;
 use App\Http\Controllers\SystemStatusController;
 use App\Http\Controllers\TrackingController;
 use App\Http\Controllers\TrackingCsvController;
@@ -320,6 +321,12 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('year')->name('budget.plan.step');
     Route::post('/budget/manage/plan/{year}/save', [BudgetPlanWizardController::class, 'save'])
         ->whereNumber('year')->name('budget.plan.save');
+    // First-run setup: categories, accounts and a first budget for an account
+    // that has no categories yet. Refused once any exist. Static segments, so
+    // the whereNumber route below can never read "setup" as a year.
+    Route::get('/budget/setup', [StarterSetupController::class, 'start'])->name('budget.setup.start');
+    Route::post('/budget/setup/step', [StarterSetupController::class, 'step'])->name('budget.setup.step');
+    Route::post('/budget/setup/save', [StarterSetupController::class, 'save'])->name('budget.setup.save');
     Route::get('/budget/{year?}', [BudgetController::class, 'index'])
         ->whereNumber('year')->name('budget.index');
     Route::post('/budget/{year}', [BudgetYearController::class, 'store'])

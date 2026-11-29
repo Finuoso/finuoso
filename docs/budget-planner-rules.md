@@ -69,7 +69,10 @@ Read this before changing anything it covers.
   (`BudgetYearController@manage`, `budget/manage.blade.php`) and nowhere else. The one apparent
   exception is not one: the **next-year wizard** (`/budget/manage/plan/{year}`, below) is the Add
   modal's fourth option, *Plan it step by step*, made into a flow. It lives under this page and
-  takes only a year that does not exist yet. There is **no
+  takes only a year that does not exist yet. The **first-run setup** writes the current year's rows
+  for the categories it creates, which is no more than typing into the planner's own current year
+  does (`BudgetEntryController` creates a row on the first figure): a new account's first year was
+  never made on this page. There is **no
   Edit** — a year is not a record, only the key `budgets` rows are grouped under, so there is
   nothing to rename; rewriting a year's figures is **Reset Budget**, which stays on the planner
   where the year it acts on is the one on screen. One card per year, its stats from
@@ -173,7 +176,9 @@ Read this before changing anything it covers.
   is `/budget#edit-categories`, consumed by `enterEditModeFromHash`; on the planner itself the
   page intercepts `#setupFromScratch` and switches in place. `App\Services\CategorySetInstaller`
   writes the set and numbers `sort_order` per (cash flow, group) so the authored order survives.
-  It is the *only* caller path — there is no sign-up seeding to keep in step with it.
+  It is the *only* caller path — there is no sign-up seeding to keep in step with it; the
+  first-run setup below installs through it too, with the reader's unticked lines left out. A
+  fourth way in, **Set up step by step**, heads the modal (the first-run setup rule).
   The set's **groups are anchored to COICOP 2018**, the UN classification of household consumption
   by purpose, and its own config header carries the division per group. That anchor was chosen in
   2026-09 over the obvious alternative — naming rows after the seventeen merchant labels the CSV
@@ -488,6 +493,34 @@ three yardsticks. Four decisions:
   one July holiday mark August, September and October "unusual" for not containing a holiday.
 - The month rides in the query string so the route's one parameter stays the year; the year
   arrows therefore drop it and land on that year's latest tracked month.
+
+## The first-run setup rule
+
+`/budget/setup` (+ `/step`, `/save`), `App\BudgetPlanning\StarterSetup` and
+`StarterSetupController`, on the wizard engine. Categories, accounts and a first budget for an
+account with **no categories yet**, in one sitting, with one transactional write at Create.
+Reached from the Set up categories modal's first option and the `welcome` sign-in prompt, whose
+link points here while the account is empty. Five decisions:
+
+- **It is the modal's sample set, asked about rather than installed blind.** Every sample
+  category starts ticked and the reader unticks what does not apply. Nothing exists until
+  Create, so the category-onboarding rule holds: an account starts with nothing, and installs
+  go through `CategorySetInstaller`. The categories are addressed by their position in
+  `finuoso.sample_categories`, since there are no rows to point at yet. Building from scratch
+  stays the planner's Edit Categories mode, linked from the intro.
+- **Refused once any category exists**, at start, every step and Create. From then on the
+  planner changes categories and budgets, and a second pass could only duplicate them. Losing
+  that race to a second tab is a redirect with a sentence, not an error.
+- **A typical month, written as twelve times it.** People think in months when nothing is
+  tracked yet; the planner's figure is annual. Blank is $0 and every category gets a row, as a
+  blank year writes it. The review shows Budget Remaining per month, tinted on the year.
+- **Accounts are optional and off with Accounts.** Up to three rows of name, type and balance
+  today; an unnamed row is not created. A card's figure is what is owed, entered positive and
+  stored negative-means-owed, as the Accounts page's modal does it. A name the user already has
+  (or an earlier row took) is skipped and the review says so, rather than failing at Create:
+  intermediate screens are tolerant, and this is the one thing the review can show in advance.
+  The Accounts step is out of the sequence while Accounts is off, and Create ignores posted rows.
+- **It writes the current year**, which the Manage Budgets rule allows for the reason it gives.
 
 ## The budget review walk-through rule
 

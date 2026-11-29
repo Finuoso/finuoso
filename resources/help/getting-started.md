@@ -28,6 +28,11 @@ You do not have to invent them. The setup offers a ready-made set of about thirt
 categories grouped into Food, Housing, Transportation and so on — rename what does not fit,
 delete what you do not use, and add your own.
 
+**Set up step by step** in the same place takes the first two steps here in one sitting: untick
+the categories that do not apply, name the accounts you want a ledger for, and give each
+category a typical month. Nothing is created until its last screen, and it is offered only to
+an account with no categories yet.
+
 ## 2. Plan a year
 
 The **budget planner** is one row per category and one number each: what you expect to spend

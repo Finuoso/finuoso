@@ -6,12 +6,13 @@ The shared engine behind the app's step-by-step guided flows: `app/Wizards/` (`W
 next-year budget wizard became the second flow of its kind. It was shaped by both. Read this
 before adding a guided flow.
 
-Three flows use it today:
+Four flows use it today:
 
 | Flow | Steps come from | Content rules |
 |---|---|---|
 | Needs analysis setup (`InsuranceNeedsWizardController`, `App\Insurance\NeedsWizard`) | `InsuranceLineItemKind::cases()` | `docs/help-rules.md`, seed-never-invent and the two writers |
 | Next-year budget (`BudgetPlanWizardController`, `App\BudgetPlanning\NextYearPlan`) | the cash-flow sections the user has lines in | the next-year wizard rule in `docs/budget-planner-rules.md` |
+| First-run setup (`StarterSetupController`, `App\BudgetPlanning\StarterSetup`) | `StarterStep::cases()`, less Accounts while Accounts is off | the first-run setup rule in `docs/budget-planner-rules.md` |
 | Budget review walk-through (`BudgetWalkthroughController`, `App\BudgetPlanning\BudgetWalkthrough`) | `ReviewStop::cases()`, less Where to Focus for an unbudgeted year | the walk-through rule in `docs/budget-planner-rules.md` |
 
 `/backfill`'s estimate → review is **not** one of them, and is not a candidate. It is a

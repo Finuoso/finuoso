@@ -2,6 +2,7 @@
 
 namespace App\Prompts\Library;
 
+use App\Models\Category;
 use App\Models\User;
 use App\Prompts\Prompt;
 use App\Prompts\PromptMessage;
@@ -34,6 +35,17 @@ class WelcomePrompt extends Prompt
 
     public function message(User $user): PromptMessage
     {
+        // An account with nothing in it yet is offered the first-run setup
+        // itself; one that has started is pointed at the order to go on in.
+        if (Category::forUser()->doesntExist()) {
+            return new PromptMessage(
+                title: 'Welcome to Finuoso',
+                body: 'Underneath is a budget and a tracker; on top sit the planning tools, which read those figures rather than asking for them again. Setting up takes a few screens: your categories, your accounts and a first budget.',
+                ctaLabel: 'Set up step by step',
+                ctaUrl: route('budget.setup.start'),
+            );
+        }
+
         return new PromptMessage(
             title: 'Welcome to Finuoso',
             body: 'Underneath is a budget and a tracker; on top sit the planning tools, which read those figures rather than asking for them again. Getting started has the order to set it up in.',

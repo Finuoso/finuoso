@@ -1,0 +1,181 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\AccountType;
+use App\Models\Account;
+use App\Models\Budget;
+use App\Models\Category;
+use App\Models\User;
+use App\Models\UserSetting;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Tests\TestCase;
+
+/**
+ * The first-run setup: the sample categories to untick from, accounts and a
+ * typical month per line, written in one go at Create. See the first-run
+ * setup rule in docs/budget-planner-rules.md and docs/wizard-rules.md.
+ */
+class StarterSetupTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $user;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(Carbon::create(2026, 3, 2));
+        $this->user = $this->signIn();
+    }
+
+    /** Position of a sample category by name. */
+    private function index(string $name): int
+    {
+        return collect(config('finuoso.sample_categories'))->search(fn (array $category) => $category['name'] === $name);
+    }
+
+    private function everyKept(array $except = []): array
+    {
+        return collect(config('finuoso.sample_categories'))
+            ->map(fn (array $category) => in_array($category['name'], $except, true) ? '0' : '1')
+            ->all();
+    }
+
+    public function test_the_intro_lists_three_screens_and_every_sample_category_starts_ticked(): void
+    {
+        $this->get(route('budget.setup.start'))
+            ->assertOk()
+            ->assertSee('Step 1 of 5')
+            ->assertSee('Next: your categories');
+
+        $this->post(route('budget.setup.step'), ['step' => 1])
+            ->assertOk()
+            ->assertSee('Your categories')
+            ->assertSee('name="keep['.$this->index('Groceries').']" value="1"', false)
+            ->assertSee('id="keep'.$this->index('Groceries').'" checked', false)
+            ->assertSee('Next: your accounts');
+    }
+
+    public function test_create_writes_the_kept_categories_a_budget_for_each_and_the_accounts(): void
+    {
+        $this->post(route('budget.setup.save'), [
+            'keep' => $this->everyKept(except: ['Car Payment', 'Student Loans']),
+            'amounts' => [$this->index('Paycheck') => '5,000', $this->index('Groceries') => '650', $this->index('Fuel') => 'abc'],
+            'accounts' => [
+                ['name' => 'Everyday checking', 'type' => AccountType::Checking->value, 'balance' => '2400'],
+                ['name' => 'Visa', 'type' => AccountType::CreditCard->value, 'balance' => '310.50'],
+                ['name' => '', 'type' => 0, 'balance' => '99'],
+            ],
+        ])->assertRedirect(route('budget.index', 2026));
+
+        $count = count(config('finuoso.sample_categories')) - 2;
+        $this->assertSame($count, Category::forUser()->count());
+        $this->assertFalse(Category::forUser()->where('name', 'Car Payment')->exists());
+
+        $budgets = Budget::forUser()->where('year', 2026)->with('category')->get()->keyBy('category.name');
+        $this->assertCount($count, $budgets);
+        $this->assertEquals(60000, (float) $budgets['Paycheck']->amount);
+        $this->assertEquals(7800, (float) $budgets['Groceries']->amount);
+        // An unreadable figure reads as blank, and blank is $0.
+        $this->assertEquals(0, (float) $budgets['Fuel']->amount);
+
+        $accounts = Account::forUser()->get()->keyBy('name');
+        $this->assertCount(2, $accounts);
+        $this->assertEquals(2400, (float) $accounts['Everyday checking']->starting_balance);
+        // What is owed on a card is entered positive and stored negative-means-owed.
+        $this->assertEquals(-310.50, (float) $accounts['Visa']->starting_balance);
+        $this->assertTrue($accounts['Visa']->started_on->isToday());
+    }
+
+    public function test_the_review_shows_what_will_be_made_and_back_keeps_every_choice(): void
+    {
+        $state = [
+            'keep' => $this->everyKept(except: ['Travel']),
+            'amounts' => [$this->index('Paycheck') => '4000', $this->index('Rent/Mortgage') => '1500'],
+            'accounts' => [['name' => 'Checking', 'type' => '0', 'balance' => '100']],
+        ];
+
+        $this->post(route('budget.setup.step'), $state + ['step' => 4])
+            ->assertOk()
+            ->assertSee((count(config('finuoso.sample_categories')) - 1).' categories')
+            ->assertSee('2 with a monthly figure')
+            ->assertSee('$2,500.00')
+            ->assertSee('Checking (Checking)')
+            ->assertSee('formaction="'.route('budget.setup.step').'"', false);
+
+        // Back to the categories screen: Travel is still unticked, the rest carried.
+        $this->post(route('budget.setup.step'), $state + ['step' => 1])
+            ->assertOk()
+            ->assertDontSee('id="keep'.$this->index('Travel').'" checked', false)
+            ->assertSee('name="amounts['.$this->index('Paycheck').']" value="4000"', false)
+            ->assertSee('name="accounts[0][name]" value="Checking"', false);
+    }
+
+    public function test_an_account_name_already_in_use_is_skipped_and_said_so(): void
+    {
+        Account::factory()->for($this->user)->create(['name' => 'Checking']);
+        $state = ['keep' => $this->everyKept(), 'accounts' => [['name' => 'checking', 'type' => '0', 'balance' => '1'], ['name' => 'Savings', 'type' => '1', 'balance' => '']]];
+
+        $this->post(route('budget.setup.step'), $state + ['step' => 4])
+            ->assertOk()->assertSee('not created: you already have an account by this name');
+
+        $this->post(route('budget.setup.save'), $state)->assertRedirect();
+        $this->assertSame(['Checking', 'Savings'], Account::forUser()->orderBy('name')->pluck('name')->all());
+    }
+
+    public function test_the_accounts_screen_is_skipped_while_accounts_are_off(): void
+    {
+        UserSetting::query()->forceCreate(['user_id' => $this->user->id, 'accounts_enabled' => false]);
+
+        $this->get(route('budget.setup.start'))->assertOk()->assertSee('Step 1 of 4');
+        $this->post(route('budget.setup.step'), ['step' => 2])->assertOk()->assertSee('A first budget for 2026');
+
+        $this->post(route('budget.setup.save'), ['keep' => $this->everyKept(), 'accounts' => [['name' => 'Sneaky', 'type' => '0']]])->assertRedirect();
+        $this->assertSame(0, Account::query()->count());
+    }
+
+    public function test_nothing_kept_creates_nothing(): void
+    {
+        $this->post(route('budget.setup.save'), ['keep' => array_fill(0, count(config('finuoso.sample_categories')), '0')])
+            ->assertRedirect(route('budget.setup.start'));
+
+        $this->assertSame(0, Category::query()->count());
+    }
+
+    public function test_an_account_with_categories_is_sent_to_the_planner_and_nothing_is_written(): void
+    {
+        Category::factory()->for($this->user)->create();
+
+        $this->get(route('budget.setup.start'))->assertRedirect(route('budget.index'));
+        $this->post(route('budget.setup.save'), ['keep' => $this->everyKept()])->assertRedirect(route('budget.index'));
+
+        $this->assertSame(1, Category::query()->count());
+        $this->assertSame(0, Budget::query()->count());
+    }
+
+    public function test_the_setup_modal_and_the_welcome_offer_it_to_an_empty_account(): void
+    {
+        $this->get(route('budget.index'))->assertOk()
+            ->assertSeeInOrder(['Set up step by step', 'Start with a sample set'])
+            ->assertSee(route('budget.setup.start'), false);
+
+        config(['finuoso.prompts.enabled' => true]);
+        $this->post('/logout');
+        $fresh = User::factory()->create();
+        $this->post('/login', ['email' => $fresh->email, 'password' => 'password'])->assertRedirect();
+        $this->get(route('dashboard'))->assertSee('Welcome to Finuoso')->assertSee(route('budget.setup.start'), false);
+    }
+
+    public function test_another_users_categories_do_not_block_or_leak(): void
+    {
+        Category::factory()->for(User::factory()->create())->create(['name' => 'Theirs']);
+
+        $this->get(route('budget.setup.start'))->assertOk();
+        $this->post(route('budget.setup.save'), ['keep' => $this->everyKept()])->assertRedirect(route('budget.index', 2026));
+
+        $this->assertFalse(Category::forUser()->where('name', 'Theirs')->exists());
+        $this->assertSame(count(config('finuoso.sample_categories')), Category::forUser()->count());
+    }
+}

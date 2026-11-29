@@ -1,0 +1,61 @@
+@extends('layouts.app')
+
+@section('title', 'Finuoso: Set up — accounts')
+
+@section('content')
+{{-- Up to StarterSetup::ACCOUNT_ROWS accounts, each a name, a type and what it
+     holds today. Optional: a row left unnamed is not created, and the Accounts
+     page adds more, an institution and a different start date. --}}
+@include('budget.setup._frame')
+
+<form method="POST" action="{{ route('budget.setup.step') }}">
+    @csrf
+    @include('wizards._next-step')
+    @include('wizards._carry', ['fields' => $carry])
+
+    <h2 class="h5">Your accounts</h2>
+    <p class="text-body-secondary">Add the accounts you want a ledger of transactions for, such as your main
+        checking account and a credit card. This is optional; leave it blank to skip, and add accounts any
+        time from the Accounts page.</p>
+
+    <div class="card mb-3">
+        <ul class="list-group list-group-flush">
+            @foreach ($state['accounts'] as $row => $account)
+                <li class="list-group-item">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-5">
+                            <label class="form-label small mb-1" for="account{{ $row }}name">Name</label>
+                            <input type="text" class="form-control" id="account{{ $row }}name" maxlength="60"
+                                   name="accounts[{{ $row }}][name]" value="{{ $account['name'] }}"
+                                   placeholder="{{ ['Everyday checking', 'Credit card', 'Savings'][$row] ?? '' }}">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small mb-1" for="account{{ $row }}type">Type</label>
+                            <select class="form-select" id="account{{ $row }}type" name="accounts[{{ $row }}][type]">
+                                @foreach (App\Enums\AccountType::cases() as $type)
+                                    <option value="{{ $type->value }}" @selected($account['type'] === $type)>{{ $type->label() }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small mb-1" for="account{{ $row }}balance">Balance today</label>
+                            <div class="input-group">
+                                <span class="input-group-text">$</span>
+                                <input type="text" inputmode="decimal" class="form-control" id="account{{ $row }}balance"
+                                       name="accounts[{{ $row }}][balance]" value="{{ $account['balance'] }}">
+                            </div>
+                        </div>
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+    </div>
+    <p class="small text-body-secondary">For a credit card, enter what you owe today, as the Accounts page asks
+        for it; enter it as negative if the card is in credit instead.</p>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 my-4">
+        @include('wizards._back')
+        <button type="submit" class="btn btn-primary">{{ $step->nextLabel() }}</button>
+    </div>
+</form>
+@endsection

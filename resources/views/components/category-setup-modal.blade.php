@@ -4,8 +4,11 @@
     declaratively (data-bs-target="#categorySetupModal"); nothing pops it open
     on its own.
 
-    Three ways in, in the order most people want them:
+    Four ways in, in the order most people want them:
 
+      0. step by step    — the first-run setup (budget.setup.start): the sample
+                           set to untick from, accounts and a first budget, in
+                           one sitting with a review before anything is made
       1. the sample set  — a plain POST to categories.sample, which redirects
                            back to whichever page opened this
       2. from scratch    — the planner's Edit Categories mode. On the planner
@@ -36,6 +39,12 @@
                     else here is built on them. Pick a starting point:</p>
 
                 <div class="list-group">
+                    <a href="{{ route('budget.setup.start') }}" class="list-group-item list-group-item-action p-3">
+                        <span class="d-block fw-bold">Set up step by step</span>
+                        <span class="d-block small text-muted">Choose from the sample set below, add your accounts
+                            and sketch a first budget, with a review before anything is created.</span>
+                    </a>
+
                     <form method="POST" action="{{ route('categories.sample') }}" class="list-group-item list-group-item-action p-0">
                         @csrf
                         <button type="submit" class="btn btn-link text-start text-decoration-none w-100 h-100 p-3 text-body">

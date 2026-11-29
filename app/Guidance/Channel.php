@@ -3,14 +3,15 @@
 namespace App\Guidance;
 
 /**
- * Where a nudge is allowed to speak.
+ * Where a nudge or a sign-in prompt is allowed to speak.
  *
- * Email is declared but never sent in v1 — deliberately, so a rule can state its
- * intent from the day it is written and the sending half is purely additive when
- * it arrives. That half is real deploy surface: this app has no Laravel scheduler
- * at all, so it needs one before it needs a mailable. ROADMAP.md carries the list.
- * GuidanceEvaluator filters on InApp and nothing reads Email yet; adding a channel
- * must not silently start sending.
+ * InApp is the banner, the Next Steps widget and the page-carried nudge (or,
+ * for a prompt, the first-page card). Email is the weekly digest
+ * (finuoso:send-digest, App\Services\DigestComposer), which reads only rules
+ * and prompts that list it, so declaring it is opting in. A channel that is
+ * listed but has no sender must not exist: a third one (push, with the phone
+ * app) is added together with what sends it, never ahead of it. See
+ * docs/prompt-rules.md.
  */
 enum Channel: string
 {

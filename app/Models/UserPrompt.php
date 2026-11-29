@@ -32,6 +32,7 @@ class UserPrompt extends Model
             'shown_at' => 'datetime',
             'remind_at' => 'datetime',
             'answered_at' => 'datetime',
+            'emailed_at' => 'datetime',
         ];
     }
 

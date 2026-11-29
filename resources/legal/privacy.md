@@ -39,6 +39,10 @@ Finuoso asks the service for balances and transactions and nothing else.
 **A record of sign-ins.** The date, the outcome, and the IP address of each
 attempt, kept so that an attack on your account can be noticed. Active sessions
 record an IP address and a browser description so you can recognize and end them.
+The time of your last sign-in is kept on your account, so that the weekly digest
+email, where this server sends one, reaches only someone who has not signed in for a
+week. It can be turned off under Settings → General, and it carries the same
+suggestions the app would show you, which can name figures from your budget.
 
 **Nothing about how you browse.** There are no analytics, no advertising and no
 tracking pixels. Nobody is measuring which pages you visit. The one third-party

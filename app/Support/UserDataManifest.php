@@ -111,9 +111,10 @@ final class UserDataManifest
                     // would be a privilege escalation by file upload.
                     'is_admin' => 'platform: a role granted by the operator',
                     'suspended_at' => 'platform: the operator\'s lever',
+                    'last_sign_in_at' => 'platform: when this instance last saw a sign-in, which a restored account has not had',
                 ]),
             new UserDataSection('settings', 'settings', $own(UserSetting::class),
-                keep: ['landing_page', 'accounts_enabled', 'theme', 'density', 'category_sort', 'cash_flow_terms', 'view_preferences', 'release_emails', 'bank_emails', 'dashboard_seeded_at', 'dashboard_hint_dismissed_at']),
+                keep: ['landing_page', 'accounts_enabled', 'theme', 'density', 'category_sort', 'cash_flow_terms', 'view_preferences', 'release_emails', 'bank_emails', 'digest_emails', 'dashboard_seeded_at', 'dashboard_hint_dismissed_at']),
             new UserDataSection('tools', 'tool', $own(UserModule::class),
                 keep: ['module', 'enabled_at']),
             new UserDataSection('linked-sign-in-methods', 'sign-in', $own(SocialIdentity::class),
@@ -337,10 +338,10 @@ final class UserDataManifest
                     ],
                 ]),
             new UserDataSection('suggestion-history', 'suggestion', $own(UserNudge::class),
-                keep: ['key', 'state', 'snoozed_until', 'last_shown_at', 'shown_count'],
+                keep: ['key', 'state', 'snoozed_until', 'last_shown_at', 'shown_count', 'emailed_at'],
                 omit: ['context' => 'derived: which records set the rule off, worked out again on the next evaluation']),
             new UserDataSection('prompt-history', 'prompt', $own(UserPrompt::class),
-                keep: ['key', 'occurrence', 'shown_at', 'shown_count', 'remind_at', 'answer', 'answered_at']),
+                keep: ['key', 'occurrence', 'shown_at', 'shown_count', 'remind_at', 'answer', 'answered_at', 'emailed_at']),
 
             new UserDataSection('budget-items', 'budget-item', BudgetItem::query()->whereIn(
                 'budget_id',

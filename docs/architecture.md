@@ -37,6 +37,7 @@ php artisan finuoso:set-password <email>  # set a login password from the consol
 php artisan finuoso:invite <email>        # create an invitation and print its accept URL (--send to email it)
 php artisan finuoso:mail-test <email>     # send a test email through the configured mailer (sync, not queued)
 php artisan finuoso:announce-release      # email this version's changelog notes to every user (--dry-run, --force)
+php artisan finuoso:send-digest           # the weekly email digest to users who have gone quiet (FINUOSO_DIGEST_ENABLED, --dry-run)
 php artisan finuoso:status                # how the platform is doing (--snapshot records the day, --email mails the digest)
 php artisan finuoso:rotate-key            # re-encrypt stored secrets under the current APP_KEY so an old one can retire (--dry-run)
 php artisan finuoso:honey-account        # create the decoy user whose sign-in means the users table leaked (prompts for the address)
@@ -458,6 +459,9 @@ Everything below this line is cross-cutting: it applies wherever you are working
   deliberate exception, so operators see transport errors in the console, not in `failed_jobs`.
   A stopped bank feed mails its owner once per run of trouble (`App\BankSync\AttentionNotifier`,
   opt-out `user_settings.bank_emails` — the attention-mail rule in `docs/bank-sync-rules.md`).
+  The **weekly digest** (`finuoso:send-digest`, off until `FINUOSO_DIGEST_ENABLED`) mails a user who
+  has not signed in for a week what guidance and the sign-in prompts would have said, opt-out
+  `user_settings.digest_emails`. See the digest section of `docs/prompt-rules.md`.
   **Release notes** are the one broadcast: `docker/deploy.sh` runs `finuoso:announce-release` after
   the health gate, mailing `App\Mail\ReleaseNotesMail` with *this version's* `about.changelog` notes
   only. `release_announcements.version` is unique, which is what makes a redeploy and a rollback

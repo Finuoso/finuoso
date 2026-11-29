@@ -65,8 +65,9 @@ never appears on `/guidance`. That doc carries the test for telling the two apar
   switch is
   `guidance.enabled` in `ViewPreference::KEYS` — the one key there that is **not** scoped to a single
   view, and the one whose control is not on the page it acts on (Settings → General) — honoured once
-  inside the evaluator so a new surface cannot forget to ask. `channels()` and `Channel::Email` ship
-  unused: nothing sends mail, and doing so needs a scheduler this app does not have (see ROADMAP).
+  inside the evaluator so a new surface cannot forget to ask. A rule whose `channels()` also lists
+  `Channel::Email` is in the weekly email digest for a reader who has stopped signing in, read from
+  this same snapshot. See the digest section of `docs/prompt-rules.md`.
   The catalog of ~40 candidate rules is `docs/guidance-catalog.md`; read it before inventing one.
 - **Guidance cache rule**: `GuidanceEvaluator` returns a `GuidanceSnapshot` — not a list of nudges —
   and caches it per user for `config('finuoso.guidance.cache_ttl')` (300s). Three layers now avoid

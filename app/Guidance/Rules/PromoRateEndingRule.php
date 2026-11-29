@@ -3,6 +3,7 @@
 namespace App\Guidance\Rules;
 
 use App\Guidance\Cadence;
+use App\Guidance\Channel;
 use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
 use App\Models\DebtAccount;
@@ -48,6 +49,12 @@ class PromoRateEndingRule extends GuidanceRule
     public function priority(): int
     {
         return 30;
+    }
+
+    /** Also in the email digest, for a reader who has stopped signing in (docs/prompt-rules.md). */
+    public function channels(): array
+    {
+        return [Channel::InApp, Channel::Email];
     }
 
     public function cadence(): Cadence

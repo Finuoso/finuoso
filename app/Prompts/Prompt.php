@@ -2,6 +2,7 @@
 
 namespace App\Prompts;
 
+use App\Guidance\Channel;
 use App\Models\User;
 
 /**
@@ -56,6 +57,19 @@ abstract class Prompt
     public function module(): ?string
     {
         return null;
+    }
+
+    /**
+     * Where this prompt may speak: the first-page card, and optionally the
+     * weekly email digest for a reader who has stopped signing in. Emailing an
+     * occurrence is not an answer — the card still shows at the next sign-in —
+     * but it is mailed only once (user_prompts.emailed_at).
+     *
+     * @return list<Channel>
+     */
+    public function channels(): array
+    {
+        return [Channel::InApp];
     }
 
     /** How long "Remind me later" holds this back, in days. */

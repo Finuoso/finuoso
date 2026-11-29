@@ -122,6 +122,21 @@
                             </label>
                         </div>
                     @endif
+                    {{-- Only where the operator has the digest on, the bank_emails reasoning. --}}
+                    @if (config('finuoso.digest.enabled'))
+                        <div class="form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox" role="switch" value="1"
+                                   name="digest_emails" id="digest_emails" aria-describedby="digestEmailsHelp"
+                                   @checked($settings->digest_emails)>
+                            <label class="form-check-label" for="digest_emails">
+                                Email me what is waiting when I have not signed in for a week
+                            </label>
+                            <div id="digestEmailsHelp" class="form-text">
+                                A short list of the suggestions and reminders you would have seen here.
+                                Nothing is sent while you are signing in.
+                            </div>
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -286,6 +301,7 @@
             // Absent while bank sync is off, and then not sent: the endpoint
             // leaves a key it is not given alone.
             ...(document.getElementById('bank_emails') ? { bank_emails: document.getElementById('bank_emails').checked } : {}),
+            ...(document.getElementById('digest_emails') ? { digest_emails: document.getElementById('digest_emails').checked } : {}),
             cash_flow_terms: document.querySelector('input[name="cash_flow_terms"]:checked').value,
             ...extra,
         };
@@ -331,6 +347,10 @@
     const bankEmails = document.getElementById('bank_emails');
     bankEmails?.addEventListener('change', () => {
         save({}, { revert: () => { bankEmails.checked = ! bankEmails.checked; } });
+    });
+    const digestEmails = document.getElementById('digest_emails');
+    digestEmails?.addEventListener('change', () => {
+        save({}, { revert: () => { digestEmails.checked = ! digestEmails.checked; } });
     });
     document.querySelectorAll('input[name="cash_flow_terms"]').forEach((input) => {
         input.addEventListener('change', () => save());

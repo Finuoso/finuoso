@@ -2,6 +2,7 @@
 
 namespace App\Prompts\Library;
 
+use App\Guidance\Channel;
 use App\Models\TrackingEntry;
 use App\Models\User;
 use App\Prompts\Prompt;
@@ -47,6 +48,12 @@ class MonthReviewPrompt extends Prompt
             ctaLabel: "Walk through {$name}",
             ctaUrl: route('reports.budget.walkthrough', ['year' => $month->year, 'month' => $month->month]),
         );
+    }
+
+    /** In the digest too: a month to review is the occasion most worth a quiet reader's inbox. */
+    public function channels(): array
+    {
+        return [Channel::InApp, Channel::Email];
     }
 
     /** After the welcome, which a new account should meet first. */

@@ -37,6 +37,7 @@ class UserNudge extends Model
         return [
             'snoozed_until' => 'date',
             'last_shown_at' => 'datetime',
+            'emailed_at' => 'datetime',
             'context' => 'array',
         ];
     }

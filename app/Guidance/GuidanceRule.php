@@ -108,8 +108,9 @@ abstract class GuidanceRule
     }
 
     /**
-     * Where this rule is allowed to speak. Declared from day one and filtered on
-     * by the evaluator, but nothing sends Email in v1 — see App\Guidance\Channel.
+     * Where this rule is allowed to speak. InApp is filtered on by the evaluator;
+     * listing Email as well puts the rule in the weekly digest for a reader who
+     * has stopped signing in — see App\Guidance\Channel.
      *
      * @return list<Channel>
      */

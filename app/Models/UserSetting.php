@@ -19,7 +19,7 @@ class UserSetting extends Model
 {
     use BelongsToUser;
 
-    protected $fillable = ['landing_page', 'accounts_enabled', 'release_emails', 'bank_emails', 'cash_flow_terms', 'theme', 'density', 'category_sort', 'view_preferences'];
+    protected $fillable = ['landing_page', 'accounts_enabled', 'release_emails', 'bank_emails', 'digest_emails', 'cash_flow_terms', 'theme', 'density', 'category_sort', 'view_preferences'];
 
     protected $attributes = [
         'landing_page' => 'dashboard',
@@ -30,6 +30,8 @@ class UserSetting extends Model
         'release_emails' => true,
         // The same kind of thing: whether a stopped bank feed is worth an email.
         'bank_emails' => true,
+        // And whether the weekly digest may reach someone who has stopped signing in.
+        'digest_emails' => true,
         'cash_flow_terms' => 'cash_in_out',
         'theme' => 'system',
         'density' => 'comfortable',
@@ -69,6 +71,7 @@ class UserSetting extends Model
             'accounts_enabled' => 'boolean',
             'release_emails' => 'boolean',
             'bank_emails' => 'boolean',
+            'digest_emails' => 'boolean',
             'cash_flow_terms' => CashFlowTerms::class,
             'theme' => ColorMode::class,
             'density' => Density::class,

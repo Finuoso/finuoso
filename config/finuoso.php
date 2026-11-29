@@ -212,6 +212,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The email digest
+    |--------------------------------------------------------------------------
+    |
+    | One email, at most one a week, gathering what guidance and the sign-in
+    | prompts would have said to someone who has stopped signing in
+    | (finuoso:send-digest, docs/prompt-rules.md's email section). Off until
+    | FINUOSO_DIGEST_ENABLED, and the gate being off writes nothing at all, so
+    | turning it on later starts clean (the ANNOUNCE_RELEASES rule).
+    | `quiet_days` is how long since the last sign-in before anyone is mailed:
+    | a reader who signs in sees all of it in the app already.
+    |
+    */
+
+    'digest' => [
+        'enabled' => (bool) env('FINUOSO_DIGEST_ENABLED', false),
+        'quiet_days' => 7,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Retirement Monte Carlo
     |--------------------------------------------------------------------------
     |

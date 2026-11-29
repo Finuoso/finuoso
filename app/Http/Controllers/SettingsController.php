@@ -89,6 +89,7 @@ class SettingsController extends Controller
             // must leave the stored value alone rather than reset it to false.
             'release_emails' => ['sometimes', 'boolean'],
             'bank_emails' => ['sometimes', 'boolean'],
+            'digest_emails' => ['sometimes', 'boolean'],
         ]);
 
         // Disabling Accounts is blocked while other features still read values out
@@ -110,6 +111,7 @@ class SettingsController extends Controller
         $settings->accounts_enabled = $validated['accounts_enabled'];
         $settings->release_emails = $validated['release_emails'] ?? $settings->release_emails;
         $settings->bank_emails = $validated['bank_emails'] ?? $settings->bank_emails;
+        $settings->digest_emails = $validated['digest_emails'] ?? $settings->digest_emails;
         $settings->cash_flow_terms = $validated['cash_flow_terms'];
         $this->store($request, $settings);
 
@@ -119,6 +121,7 @@ class SettingsController extends Controller
                 'accounts_enabled' => $settings->accounts_enabled,
                 'release_emails' => $settings->release_emails,
                 'bank_emails' => $settings->bank_emails,
+                'digest_emails' => $settings->digest_emails,
                 'cash_flow_terms' => $settings->cash_flow_terms->value,
             ]);
         }

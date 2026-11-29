@@ -80,11 +80,46 @@ back at all.
   condition, and why `track-last-month` (guidance) owns the untracked case instead. Priority 50,
   after `welcome`.
 
+## The email digest: a channel, not a source
+
+`finuoso:send-digest` (`App\Console\Commands\SendDigest`, `App\Services\DigestComposer`,
+`App\Mail\DigestMail`), weekly on Mondays at 14:30 UTC, off until `FINUOSO_DIGEST_ENABLED`.
+Built 2026-11-29. It serves guidance and prompts both, which is why it lives here and in
+`App\Guidance\Channel`, shared by the two.
+
+- **It never decides anything the app has not.** Guidance comes from the very snapshot the
+  banner draws, so `guidance.enabled`, a dismissal and a snooze silence the email too. Prompts
+  come from the same `occurrence()` and delivery rows as the card, so an answered or held-back
+  prompt is not mailed. All the digest adds is the opt-in and a memory of what it sent.
+- **Opting in is listing `Channel::Email`** in `channels()`, on a rule or a prompt. Today that is
+  `track-last-month`, `plan-next-year`, `promo-ending`, `deferred-interest-deadline` and the
+  `month-review` prompt: the ones about a date, where a week's silence costs something. A rule
+  that is only true while you look (an over-budget line) is better left to the app.
+- **Only to a reader who has gone quiet**: no web sign-in for `finuoso.digest.quiet_days` (7),
+  read from `users.last_sign_in_at` (`App\Listeners\StampLastSignIn`, stamped whether or not the
+  digest is on). Anyone signing in already sees all of it. An account that has not signed in
+  since the column existed counts by its age, so yesterday's account is not "quiet". Not
+  suspended, not the honey account, and not opted out (`user_settings.digest_emails`, on
+  Settings → General while the digest is on; matched with `whereDoesntHave` for the
+  release-notes reason). An account with nothing to say gets no email.
+- **Never sooner than the app would repeat itself.** A guidance rule is mailed once per its
+  cadence period, the span a dismissal holds (`user_nudges.emailed_at`): once a month for a
+  monthly rule, once ever for a `Cadence::Once` one. Its "Not now" period was the first
+  candidate and is wrong, since a monthly rule's is a week and every digest would repeat it. A
+  prompt is mailed once per occurrence (`user_prompts.emailed_at`), and mailing it is **not an
+  answer**: the card still shows at the next sign-in, because a reader who came back after the
+  email should still be able to act on it there.
+- **The gate off composes nothing and writes nothing**, not even the showing stamp an
+  evaluation leaves, so turning it on later starts clean (the `ANNOUNCE_RELEASES` rule).
+  `--dry-run` composes, to say what would go, and records nothing. The schedule entry is
+  registered only while the gate is on.
+- The mail carries each item's title, body and link, which can name the user's own figures. The
+  privacy policy says so. Push, with the phone app, is a **third channel added with its sender**,
+  never declared ahead of one: `Channel::Email` sat declared and unsent for two years, and its
+  first sender had to check every rule that listed it.
+
 ## What is deliberately not here yet
 
-The rest of the plan, in ROADMAP's "Prompts and wizards" section: email (and later push) as
-channels shared with guidance. A prompt can open a guided flow (`docs/wizard-rules.md`), but the
-next-year budget wizard deliberately has none. "Next year has no budget" is a condition, so
-`plan-next-year` guidance carries it (this doc's own test). The `Prompt` contract has no
-`channels()` yet on purpose. Declaring channels nothing sends was a cost guidance paid for two
-years (`Channel::Email`), and the method is additive when the sender exists.
+A prompt can open a guided flow (`docs/wizard-rules.md`), but the next-year budget wizard
+deliberately has none. "Next year has no budget" is a condition, so `plan-next-year` guidance
+carries it (this doc's own test), and since that rule lists Email, the digest says it too.

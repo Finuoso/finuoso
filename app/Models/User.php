@@ -37,6 +37,7 @@ class User extends Authenticatable implements OAuthenticatable, PasskeyUser
             'password' => 'hashed',
             'is_admin' => 'boolean',
             'suspended_at' => 'datetime',
+            'last_sign_in_at' => 'datetime',
         ];
     }
 

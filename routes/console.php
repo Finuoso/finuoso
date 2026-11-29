@@ -77,3 +77,15 @@ if (config('finuoso.api.enabled')) {
         ->dailyAt('09:50')
         ->description('Drop revoked and expired OAuth tokens and codes');
 }
+
+// The email digest (docs/prompt-rules.md): Mondays at 14:30 UTC, the start of
+// the working morning on US Central time, so it is read rather than buried
+// under the weekend's mail. Registered only while the digest is on, the
+// bank-sync precedent; the command's own gate is the second half, for a run
+// by hand.
+if (config('finuoso.digest.enabled')) {
+    Schedule::command('finuoso:send-digest')
+        ->weeklyOn(1, '14:30')
+        ->withoutOverlapping()
+        ->description('Email the weekly digest to users who have gone quiet');
+}

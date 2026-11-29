@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Guidance\Channel;
 use App\Models\User;
 use App\Models\UserPrompt;
 use App\Prompts\Prompt;
@@ -44,6 +45,10 @@ class PromptInbox
             ->keyBy(fn (UserPrompt $row) => $row->key.'|'.$row->occurrence);
 
         foreach ($this->registry->available() as $key => $prompt) {
+            if (! in_array(Channel::InApp, $prompt->channels(), true)) {
+                continue;
+            }
+
             $occurrence = $prompt->occurrence($user);
 
             if ($occurrence === null) {

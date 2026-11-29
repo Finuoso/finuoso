@@ -49,6 +49,14 @@ class BudgetPlannerReportService
     /** Year-on-year change under this reads as flat. */
     private const FLAT_BAND = 0.05;
 
+    /**
+     * The flags that make a line "worth a second look" (attentionCount). The
+     * estimated-history flag is a caveat on the figure, not a question about
+     * the line, so it is not one. Public for the budget review walk-through,
+     * which lists the lines this counts.
+     */
+    public const ATTENTION_FLAGS = ['run-over', 'run-under', 'unbudgeted', 'unused', 'outlier'];
+
     /** The flags that ask whether a line is still what it was — see attachMakeup(). */
     private const MAKEUP_FLAGS = ['unused', 'outlier'];
 
@@ -165,8 +173,6 @@ class BudgetPlannerReportService
             ];
         };
 
-        $attention = ['run-over', 'run-under', 'unbudgeted', 'unused', 'outlier'];
-
         return [
             'state' => $rows->isEmpty() ? 'empty' : 'ready',
             'year' => $year,
@@ -187,7 +193,7 @@ class BudgetPlannerReportService
                 'next_budget' => $hasNextBudget ? $remaining('next_budget') : null,
             ],
             'attentionCount' => $rows->filter(
-                fn ($row) => array_intersect(array_column($row->flags, 'key'), $attention) !== []
+                fn ($row) => array_intersect(array_column($row->flags, 'key'), self::ATTENTION_FLAGS) !== []
             )->count(),
         ];
     }

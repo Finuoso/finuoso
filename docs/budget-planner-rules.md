@@ -489,6 +489,30 @@ three yardsticks. Four decisions:
 - The month rides in the query string so the route's one parameter stays the year; the year
   arrows therefore drop it and land on that year's latest tracked month.
 
+## The budget review walk-through rule
+
+`/reports/budget/{year}/walkthrough?month=&step=`, `App\BudgetPlanning\BudgetWalkthrough` and
+`BudgetWalkthroughController`, on the wizard engine (`docs/wizard-rules.md`). One tracked month
+read through Month in Review, Where to Focus and the Next-Year Planner, a screen each, then a
+wrap-up naming one thing to do about each. Reached from Month in Review's toolbar and the
+`month-review` sign-in prompt. Four decisions:
+
+- **It condenses the reports and never computes.** Each screen is the report's own array with
+  most of it left out (the first few lines of each list, the headline figure), and each links to
+  its report in full. It is an order to read three reports in, not a fourth report, so it is not
+  in `BudgetReport` and not in the report selector. The planner screen lists the lines carrying
+  `BudgetPlannerReportService::ATTENTION_FLAGS`, the same set the report counts as "worth a
+  second look".
+- **A GET flow, unlike the other two.** It writes nothing, so its state is the month and the
+  step, and each screen is an address the browser's Back also understands. The engine's partials
+  work unchanged under GET (the hidden default button first, Back's own `step` last).
+- **Its steps are derived.** Where to Focus is a stop only when the year has a budget, since
+  without one there is nothing to be over. A year with nothing tracked has no walk-through at all
+  and goes to Month in Review, which says what to do. Only the screen on view computes its
+  report; the wrap-up computes each stop's once.
+- **Its one onward write belongs to another flow.** The wrap-up offers *Plan {year+1} step by
+  step* while that year has no budget, which opens the next-year wizard behind its own review.
+
 ## The Next-Year Planner rule
 
 `/reports/budget/{year}/planner`, `App\Services\BudgetPlannerReportService`. Read from `{year}`

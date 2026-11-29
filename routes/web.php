@@ -13,6 +13,7 @@ use App\Http\Controllers\BudgetEntryController;
 use App\Http\Controllers\BudgetItemController;
 use App\Http\Controllers\BudgetItemSuggestionController;
 use App\Http\Controllers\BudgetPlanWizardController;
+use App\Http\Controllers\BudgetWalkthroughController;
 use App\Http\Controllers\BudgetYearController;
 use App\Http\Controllers\CategoryAliasController;
 use App\Http\Controllers\CategoryController;
@@ -417,6 +418,11 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('year')->name('reports.budget.seasonality');
     Route::get('/reports/budget/{year}/planner', [ReportController::class, 'planner'])
         ->whereNumber('year')->name('reports.budget.planner');
+    // The budget review walk-through: three of the reports above, a screen
+    // each, for one tracked month (?month=, ?step=). GET because it writes
+    // nothing; not a report of its own, so it is not in BudgetReport.
+    Route::get('/reports/budget/{year}/walkthrough', [BudgetWalkthroughController::class, 'show'])
+        ->whereNumber('year')->name('reports.budget.walkthrough');
     // One line in detail. The category names the page, as {scenario} does on
     // the insurance pages, so it is a path segment; optional, because the report
     // selector links here by year alone and lands on the busiest line. A

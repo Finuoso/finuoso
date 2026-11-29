@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
+use App\Models\TrackingEntry;
 use App\Models\User;
 use App\Models\UserPrompt;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -153,5 +155,49 @@ class SignInPromptTest extends TestCase
 
         $this->putJson('/prompts/welcome', ['action' => 'dismiss'])->assertOk()->assertJson(['answer' => null]);
         $this->assertSame(0, UserPrompt::query()->count());
+    }
+
+    private function track(User $user, int $year, int $month): void
+    {
+        $category = Category::factory()->for($user)->create();
+        TrackingEntry::factory()->for($user)->create([
+            'category_id' => $category->id, 'year' => $year, 'month' => $month, 'amount' => 120,
+        ]);
+    }
+
+    public function test_a_tracked_month_that_has_closed_is_offered_as_a_walk_through_once(): void
+    {
+        $this->travelTo(now()->setDate(2026, 11, 4));
+        $user = User::factory()->create(['created_at' => now()->subYear()]);
+        $this->track($user, 2026, 10);
+
+        $this->signInThroughTheForm($user);
+        $this->get(route('dashboard'))->assertOk()
+            ->assertSee('October is tracked. Review it?')
+            ->assertSee(route('reports.budget.walkthrough', ['year' => 2026, 'month' => 10]), false);
+        $this->putJson('/prompts/month-review', ['action' => 'acted'])->assertOk();
+        $this->signOut();
+
+        $this->signInThroughTheForm($user);
+        $this->get(route('dashboard'))->assertDontSee('October is tracked');
+
+        $this->assertSame('2026-10', UserPrompt::query()->where('key', 'month-review')->sole()->occurrence);
+    }
+
+    public function test_an_untracked_month_is_not_offered_and_a_new_account_is_welcomed_first(): void
+    {
+        $this->travelTo(now()->setDate(2026, 11, 4));
+        $old = User::factory()->create(['created_at' => now()->subYear()]);
+        $this->track($old, 2026, 9);
+
+        $this->signInThroughTheForm($old);
+        $this->get(route('dashboard'))->assertDontSee('is tracked. Review it?');
+        $this->signOut();
+
+        $new = User::factory()->create();
+        $this->track($new, 2026, 10);
+
+        $this->signInThroughTheForm($new);
+        $this->get(route('dashboard'))->assertSee(self::WELCOME)->assertDontSee('October is tracked');
     }
 }

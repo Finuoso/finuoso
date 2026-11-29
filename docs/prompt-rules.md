@@ -74,6 +74,11 @@ back at all.
   pointed at Getting started. The age limit is what keeps an account that predates the feature
   from being greeted as a stranger. It does not replace `set-up-categories`, which is guidance
   and is not dismissible.
+- **`month-review`**: once the month that has just closed has tracking, offer the budget review
+  walk-through for it. The occurrence is the month (`2026-10`). Reviewing writes nothing, so
+  nothing in the data could ever say it was done. That is what makes it an occasion rather than a
+  condition, and why `track-last-month` (guidance) owns the untracked case instead. Priority 50,
+  after `welcome`.
 
 ## What is deliberately not here yet
 

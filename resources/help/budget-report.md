@@ -54,6 +54,11 @@ No single comparison is the right one. A twelfth of the budget is unfair to a bi
 few times a year, recent months know nothing about the season, and last year knows nothing about
 what has changed since. A line that is far from all three is worth a look.
 
+**Walk through** a month from its toolbar for a guided review: the month, then where the year is
+running over its budget (when it has one), then what the year suggests for next year, a screen
+each, and a last screen naming one thing to do about each. Every screen links to its report in
+full, and walking through changes nothing.
+
 ## Year-End Forecast
 
 **Year-End Forecast** answers where the year is heading and how much will be left over when it

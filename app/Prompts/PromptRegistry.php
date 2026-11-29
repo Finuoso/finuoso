@@ -14,6 +14,7 @@ class PromptRegistry
     /** @var array<string, class-string<Prompt>> */
     private const TYPES = [
         'welcome' => Library\WelcomePrompt::class,
+        'month-review' => Library\MonthReviewPrompt::class,
     ];
 
     /** @var array<string, Prompt> */

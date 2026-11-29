@@ -37,6 +37,9 @@
 
 <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mt-3 mb-2">
     @if ($ready)
+        {{-- The budget review walk-through starts from the month on screen. --}}
+        <a class="btn btn-sm btn-primary d-print-none"
+           href="{{ route('reports.budget.walkthrough', ['year' => $year, 'month' => $month]) }}">Walk through {{ $full[$month] }}</a>
         <button type="button" class="btn btn-sm btn-outline-secondary d-print-none"
                 data-bs-toggle="modal" data-bs-target="#exportReportModal">Export</button>
     @endif

@@ -15,8 +15,9 @@
 
     <h2 class="h5">Your accounts</h2>
     <p class="text-body-secondary">Add the accounts you want a ledger of transactions for, such as your main
-        checking account and a credit card. This is optional; leave it blank to skip, and add accounts any
-        time from the Accounts page.</p>
+        checking account and a credit card. There is room for three here; if you have more, start with
+        these and add the rest from the Accounts page once you finish. This is optional, so leave it blank
+        to skip.</p>
 
     <div class="card mb-3">
         <ul class="list-group list-group-flush">

@@ -42,7 +42,7 @@ class EmailDigestTest extends TestCase
     /** An account a year old whose last sign-in was a fortnight ago. */
     private function quietUser(array $attributes = []): User
     {
-        return User::factory()->create($attributes + ['created_at' => now()->subYear(), 'last_sign_in_at' => now()->subDays(14)]);
+        return User::factory()->create($attributes + ['created_at' => now()->subYear(), 'last_sign_in_at' => now()->subDays(30)]);
     }
 
     /** A user with a category and nothing tracked for May: track-last-month speaks. */
@@ -111,7 +111,7 @@ class EmailDigestTest extends TestCase
 
     public function test_someone_signing_in_opted_out_suspended_or_new_is_not_mailed(): void
     {
-        $recent = $this->quietUser(['last_sign_in_at' => now()->subDays(2)]);
+        $recent = $this->quietUser(['last_sign_in_at' => now()->subDays(21)]);
         $optedOut = $this->quietUser();
         UserSetting::query()->forceCreate(['user_id' => $optedOut->id, 'digest_emails' => false]);
         $suspended = $this->quietUser(['suspended_at' => now()]);

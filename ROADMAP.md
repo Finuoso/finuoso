@@ -286,7 +286,7 @@ master, since every piece touches files the 0.3.x line shares and prompts must h
   for later: planning into a year that already exists, which is the Reset Budget question rather
   than this wizard's.
 - ~~**Email**~~ — **built 2026-11-29** as the weekly digest, `finuoso:send-digest`, behind
-  `FINUOSO_DIGEST_ENABLED`: one email to a reader with no web sign-in for a week, read from the
+  `FINUOSO_DIGEST_ENABLED`: one email to a reader with no web sign-in for 22 days, read from the
   same guidance snapshot and prompt rows as the app, opt-in per rule or prompt by listing
   `Channel::Email`, mailed once per cadence period or occurrence. The opt-out is
   `user_settings.digest_emails` (named for what it covers, since it carries guidance as well as
@@ -294,7 +294,7 @@ master, since every piece touches files the 0.3.x line shares and prompts must h
   `docs/prompt-rules.md`. **Push** is still to come, as a third channel added *with* its sender
   in Mobile Phase C, never declared ahead of it. Worth revisiting once there is a real quiet
   reader to watch: which rules list Email (today the four dated ones), and whether `quiet_days`
-  (7) is right.
+  (22) is right.
 - ~~**Later wizards**~~ — **built 2026-11-29.** The **first-run setup** at `/budget/setup`
   (categories → accounts → a typical month per line), the Set up categories modal's first option
   and the `welcome` prompt's link for an empty account; see the first-run setup rule in

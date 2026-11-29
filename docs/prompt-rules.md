@@ -94,15 +94,21 @@ Built 2026-11-29. It serves guidance and prompts both, which is why it lives her
   prompt is not mailed. All the digest adds is the opt-in and a memory of what it sent.
 - **Opting in is listing `Channel::Email`** in `channels()`, on a rule or a prompt. Today that is
   `track-last-month`, `plan-next-year`, `promo-ending`, `deferred-interest-deadline` and the
-  `month-review` prompt: the ones about a date, where a week's silence costs something. A rule
+  `month-review` prompt: the ones about a date, where three weeks of silence costs something. A rule
   that is only true while you look (an over-budget line) is better left to the app.
-- **Only to a reader who has gone quiet**: no web sign-in for `finuoso.digest.quiet_days` (7),
+- **Only to a reader who has gone quiet**: no web sign-in for `finuoso.digest.quiet_days` (22),
   read from `users.last_sign_in_at` (`App\Listeners\StampLastSignIn`, stamped whether or not the
   digest is on). Anyone signing in already sees all of it. An account that has not signed in
   since the column existed counts by its age, so yesterday's account is not "quiet". Not
   suspended, not the honey account, and not opted out (`user_settings.digest_emails`, on
   Settings → General while the digest is on; matched with `whereDoesntHave` for the
-  release-notes reason). An account with nothing to say gets no email.
+  release-notes reason). An account with nothing to say gets no email. **Why 22 and not 30**:
+  the clock is the last sign-in, not the month, so a reader last seen on the 31st (that month not
+  yet due) and quiet since is first mailed `quiet_days` plus up to a week later. At 30 that lands
+  at the next month's end, two months untracked; at 22 it lands inside the month that is owed.
+  Fewer than that pesters a reader on a three-week rhythm, and a weekly run is what keeps the
+  worst case near the threshold. A month-anchored run (mail on the 8th anyone not back since the
+  1st) was considered and set aside, since it mails a habitual mid-month reader every month.
 - **Never sooner than the app would repeat itself.** A guidance rule is mailed once per its
   cadence period, the span a dismissal holds (`user_nudges.emailed_at`): once a month for a
   monthly rule, once ever for a `Cadence::Once` one. Its "Not now" period was the first

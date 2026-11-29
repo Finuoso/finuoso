@@ -463,7 +463,7 @@ Everything below this line is cross-cutting: it applies wherever you are working
   A stopped bank feed mails its owner once per run of trouble (`App\BankSync\AttentionNotifier`,
   opt-out `user_settings.bank_emails` — the attention-mail rule in `docs/bank-sync-rules.md`).
   The **weekly digest** (`finuoso:send-digest`, off until `FINUOSO_DIGEST_ENABLED`) mails a user who
-  has not signed in for a week what guidance and the sign-in prompts would have said, opt-out
+  has not signed in for 22 days what guidance and the sign-in prompts would have said, opt-out
   `user_settings.digest_emails`. See the digest section of `docs/prompt-rules.md`.
   **Release notes** are the one broadcast: `docker/deploy.sh` runs `finuoso:announce-release` after
   the health gate, mailing `App\Mail\ReleaseNotesMail` with *this version's* `about.changelog` notes

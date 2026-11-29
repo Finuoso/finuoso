@@ -129,7 +129,7 @@
                                    name="digest_emails" id="digest_emails" aria-describedby="digestEmailsHelp"
                                    @checked($settings->digest_emails)>
                             <label class="form-check-label" for="digest_emails">
-                                Email me what is waiting when I have not signed in for a week
+                                Email me what is waiting when I have not signed in for {{ config('finuoso.digest.quiet_days') }} days
                             </label>
                             <div id="digestEmailsHelp" class="form-text">
                                 A short list of the suggestions and reminders you would have seen here.

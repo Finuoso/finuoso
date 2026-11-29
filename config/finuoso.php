@@ -221,13 +221,15 @@ return [
     | FINUOSO_DIGEST_ENABLED, and the gate being off writes nothing at all, so
     | turning it on later starts clean (the ANNOUNCE_RELEASES rule).
     | `quiet_days` is how long since the last sign-in before anyone is mailed:
-    | a reader who signs in sees all of it in the app already.
+    | a reader who signs in sees all of it in the app already. 22, not a round
+    | 30: someone who signs in on the 31st and then goes quiet still hears about
+    | that month's tracking within the next month, not two months behind.
     |
     */
 
     'digest' => [
         'enabled' => (bool) env('FINUOSO_DIGEST_ENABLED', false),
-        'quiet_days' => 7,
+        'quiet_days' => 22,
     ],
 
     /*

@@ -17,7 +17,7 @@ There are a few things in Finuoso worth a look:
 Open Finuoso
 </x-mail::button>
 
-You get this only after a week without signing in, and no item more than once a month.
+You get this only after {{ config('finuoso.digest.quiet_days') }} days without signing in, and no item more than once a month.
 
 {{-- A labeled markdown link, not a bare URL, for the reason the release-notes mail gives. --}}
 Don't want these? Turn them off under [Settings → General]({{ route('settings.general') }}).

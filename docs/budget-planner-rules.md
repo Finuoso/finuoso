@@ -66,7 +66,10 @@ Read this before changing anything it covers.
   a script: an explicit `{year}` param is what writes `YearParam::SESSION_KEY`, so the planner and
   worksheet come back to today with you.
 - **Manage Budgets rule**: creating and deleting a budget year live on `/budget/manage`
-  (`BudgetYearController@manage`, `budget/manage.blade.php`) and nowhere else. There is **no
+  (`BudgetYearController@manage`, `budget/manage.blade.php`) and nowhere else. The one apparent
+  exception is not one: the **next-year wizard** (`/budget/manage/plan/{year}`, below) is the Add
+  modal's fourth option, *Plan it step by step*, made into a flow. It lives under this page and
+  takes only a year that does not exist yet. There is **no
   Edit** — a year is not a record, only the key `budgets` rows are grouped under, so there is
   nothing to rename; rewriting a year's figures is **Reset Budget**, which stays on the planner
   where the year it acts on is the one on screen. One card per year, its stats from
@@ -511,8 +514,10 @@ from what 2025 knew. Six decisions:
   tracked, Average needs two earlier years, and next year's budget column appears once any
   `{year}+1` budget row exists (a line that budget has not reached reads `$0.00`, not a dash:
   the budget exists and says nothing for it).
-- **Read-only.** Nothing here writes a budget; the button goes to the planner for `{year}+1`.
-  "Use this figure" is on ROADMAP, with the itemized-line question it has to answer first.
+- **Read-only.** Nothing here writes a budget. While `{year}+1` has no budget, the toolbar's
+  *Plan {year+1} step by step* opens the next-year wizard (below), which is where its
+  suggestions can be taken. That wizard is the answer to the old "Use this figure" follow-up,
+  including its itemized-line question.
   A questioned line also names what it is made of — its items and its ledger's repeating
   charges — which informs and changes nothing; see the recurring-charge rule.
 
@@ -522,6 +527,44 @@ in the suggestion holds `TrackingSource::Estimate` rows. That last one is the an
 long-open "report caveating an estimated year" question, for this report: per line, only where an
 estimate actually fed the figure, and not counted among the lines worth a second look. Amounts are
 annual with the monthly figure printed under each suggestion; the report takes no display unit.
+
+## The next-year wizard rule
+
+`/budget/manage/plan/{year}`, `BudgetPlanWizardController` over `App\BudgetPlanning\NextYearPlan`,
+on the shared wizard engine (`docs/wizard-rules.md`). It plans `{year}` from `{year}−1` one
+cash-flow section per screen. Each line shows its budget, its projected or actual year, and the
+Next-Year Planner's suggestion with its sentence. The reader keeps the budget, takes the
+suggestion or types a figure, and one transaction writes the year. Built 2026-11-29. Six decisions:
+
+- **It creates a year and never rewrites one.** It is Manage Budgets' Add made into a flow (the
+  Manage Budgets rule), so a year that already has a budget is refused with a pointer to Reset
+  Budget, at the start and again inside the save transaction, since a second tab may have made
+  the year meanwhile. Revising an existing year is the planner's job, line by line.
+- **It reads the Next-Year Planner and never re-derives it.** Every suggestion and its sentence
+  come from `BudgetPlannerReportService::report({year}−1)`, so the wizard and the report cannot
+  disagree about what a line's history suggests. Every figure on offer is the user's own budget,
+  their own history with its reason, or one they typed (seed-never-invent, `docs/help-rules.md`).
+- **Every line starts on its budget, even at $0.** So pressing Next all the way through writes
+  exactly what a copy from Manage Budgets would, and nothing the reader did not look at. Starting
+  unbudgeted lines on their suggestion was considered and rejected: it breaks that sentence, and
+  the planner rule already calls taking a suggestion "a guess the reader should make on purpose".
+- **An itemized line is carried with its items and offers no choice** (`PlanChoice::Items`). A
+  line with items has a derived amount (the auto-rollup rule), so a typed figure would either be
+  undone by the next item edit or have to delete the items to stick. A posted choice on such a
+  line is ignored. The planner is where a line built from items is changed.
+- **It writes a row for every category**, as a blank year does, with each line's note carried as
+  a copy carries it. The year therefore lists the same lines a blank or copied year would, and a
+  line with no budget arrives as `$0.00` rather than missing.
+- **Three ways in, each offered only where the wizard takes the year.** These are the Add
+  modal's fourth option, the planner report's toolbar while `{year}+1` has no budget, and
+  `plan-next-year`'s CTA (that rule only speaks while the year has no budget). There is
+  deliberately no seasonal *prompt* as well. "Next year has no budget" is a condition that can be
+  read back from the data, so it is guidance (`docs/prompt-rules.md`'s test), and a prompt would
+  say the same thing twice.
+
+Typing into a line's own-figure box ticks its own-figure radio (`resources/js/budget-plan.js`),
+so the number just typed is the one written. Without JavaScript the reader ticks it, and nothing
+else changes.
 
 ## The Category Detail rule
 

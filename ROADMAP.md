@@ -244,11 +244,8 @@ rather than in a handoff doc of their own:
   still needs a `finuoso:send-nudges` command on that schedule, a queued digest mailable +
   markdown template (the `InvitationMail` shape), and a per-user opt-out separate from
   `guidance.enabled`, since silencing an inbox and silencing a banner are different asks.
-- **The next-year budget wizard** (agreed 2026-08-08, not built) — `CreateBudgetRule` and
-  `PlanNextYearRule` point at `/budget/<year>` today; the wizard is what those CTAs become. Its
-  input — prior-year budget vs actual per category — is already computed by
-  `BudgetSummaryService`, and `YearNavigationService::copyBudgetFromYear` is the write half.
-  Nothing in the guidance framework has to change: a rule's CTA is one `route()` call.
+- ~~**The next-year budget wizard**~~ (agreed 2026-08-08) — **built 2026-11-29**; see "Prompts and
+  wizards" below.
 - **Act in place** (agreed 2026-11-28, not built). This is the step after the arrival rule. A rule
   that has already computed its answer offers it on the nudge itself: "Use $189.50/mo" on
   `debt-charges-unmodelled`, confirmed through a modal (the "offer behind a button" pattern
@@ -272,15 +269,19 @@ master, since every piece touches files the 0.3.x line shares and prompts must h
   `user_prompts`, the first-page card and the `welcome` prompt. See `docs/prompt-rules.md`, in
   particular the occasion-vs-condition test. The dashboard's tip tile was considered for
   migration and left alone: it is a sample tile in the widget grid, not a sign-in message.
-- **The wizard engine.** Extract the posted-hidden-field machinery the backfill estimate and the
-  needs-analysis setup each hand-roll (`docs/help-rules.md`: Back/Next as one action, the hidden
-  `step` field, `_carry`, clamping) into `app/Wizards/`. Neither existing wizard may change
-  behaviour, and their tests pass untouched.
-- **The next-year budget wizard** (the entry above), as the engine's first new user: per line, this
-  year's budget, the projection and the Next-Year Planner's suggested figure with its sentence;
-  choose one or type your own; one transactional write that respects locked itemized lines. It is
-  also the Planner's "Use this figure" follow-up. `PlanNextYearRule`/`CreateBudgetRule` point at it,
-  and a seasonal prompt (occurrence = the year) offers it once each autumn.
+- ~~**The wizard engine**~~ — **built 2026-11-29** as `app/Wizards/` + `resources/views/wizards/`,
+  shaped by the needs-analysis setup (moved onto it, its tests untouched) and the budget wizard
+  below. `/backfill` turned out not to be a step-through at all and stays as it is. See
+  `docs/wizard-rules.md`.
+- ~~**The next-year budget wizard**~~ — **built 2026-11-29** at `/budget/manage/plan/{year}`: the
+  Add modal's fourth option, reached also from the Planner report's toolbar and `plan-next-year`'s
+  CTA. See the next-year wizard rule in `docs/budget-planner-rules.md`. Two deliberate departures
+  from the plan above. `CreateBudgetRule` was **not** repointed: it fires for a user with no
+  budget for the current year, often a new account with no history to suggest from, and the
+  planner's own setup is the better door there. And there is **no seasonal prompt**: "next year
+  has no budget" is a condition, so it is guidance by `docs/prompt-rules.md`'s own test.
+  Left for later: a per-section "use every suggestion" shortcut, and planning into a year that
+  already exists, which is the Reset Budget question rather than this wizard's.
 - **Email, then push.** One channel layer for prompts and guidance: a scheduled command, one queued
   digest per user per run, `user_settings.prompt_emails` as an opt-out separate from
   `guidance.enabled`, an env gate that writes nothing while off (the `ANNOUNCE_RELEASES` rule),
@@ -761,11 +762,9 @@ Focus**, **Month in Review**, the **Year-End Forecast**, **Plan Accuracy**, **Se
 **Next-Year Planner**, plus **Category Detail** (2026-11-19), the drill-down one line opens onto —
 the over-budget nudge's destination for a single line. What is left is follow-ups:
 
-- **Planner follow-ups** — "Use this figure" writing a suggestion into next year's budget (itemized
-  lines are locked and need their own answer; a bulk "start next year from these" is the same
-  question at scale and overlaps `copyBudgetFromYear`); `PlanNextYearRule`'s nudge still opens the
-  planner for next year directly and could name this report in its body; the projection's
-  low–high spread is computed per line and not yet shown.
+- **Planner follow-ups** — "Use this figure" is answered by the next-year wizard (2026-11-29),
+  including the itemized-line question: such a line is carried with its items. Still open: the
+  projection's low–high spread is computed per line and not yet shown.
 - **Recurring-charge follow-ups** — the reader, the itemize popup's offer and the Planner's
   pointer are built (the recurring-charge rule in `docs/budget-planner-rules.md`). Left out on
   purpose: a **guidance rule** for a budgeted line whose repeating charge has had none since,

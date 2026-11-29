@@ -78,7 +78,8 @@ back at all.
 ## What is deliberately not here yet
 
 The rest of the plan, in ROADMAP's "Prompts and wizards" section: email (and later push) as
-channels shared with guidance, the wizard engine extracted from the two existing guided flows,
-and the next-year budget wizard a seasonal prompt would open. The `Prompt` contract has no
+channels shared with guidance. A prompt can open a guided flow (`docs/wizard-rules.md`), but the
+next-year budget wizard deliberately has none. "Next year has no budget" is a condition, so
+`plan-next-year` guidance carries it (this doc's own test). The `Prompt` contract has no
 `channels()` yet on purpose. Declaring channels nothing sends was a cost guidance paid for two
 years (`Channel::Email`), and the method is additive when the sender exists.

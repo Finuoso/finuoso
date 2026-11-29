@@ -31,6 +31,12 @@
 @endphp
 
 <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mt-3 mb-2">
+    {{-- The report is read-only by rule; this is the door to the one place that
+         writes from it — the guided form of Manage Budgets' Add — offered only
+         while the year it plans has no budget, the one case the wizard takes. --}}
+    @if ($ready && ! $showNext && $planYear <= $maxYear)
+        <a class="btn btn-sm btn-primary d-print-none" href="{{ route('budget.plan.start', $planYear) }}">Plan {{ $planYear }} step by step</a>
+    @endif
     @if ($ready)
         <button type="button" class="btn btn-sm btn-outline-secondary d-print-none"
                 data-bs-toggle="modal" data-bs-target="#exportReportModal">Export</button>

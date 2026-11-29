@@ -132,6 +132,17 @@
                         <div class="text-muted small">Start fresh with all amounts at $0.00</div>
                     </label>
                 </div>
+                {{-- The guided form of Add, and the reason a year is still created
+                     here and nowhere else: the wizard is this option made into a
+                     flow (the Manage Budgets rule). It navigates rather than posting,
+                     since the flow decides the figures before anything is written. --}}
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="radio" name="addBudgetOption" id="addGuided"
+                           value="guided" @disabled($categoryCount === 0)>
+                    <label class="form-check-label" for="addGuided"><strong>Plan it step by step</strong>
+                        <div class="text-muted small">Go through each line with the year before's budget and a suggestion from its history</div>
+                    </label>
+                </div>
 
                 <div class="alert alert-danger d-none" id="addBudgetError" role="alert"></div>
             </div>
@@ -205,7 +216,7 @@ function validateYear() {
 yearInput.addEventListener('input', validateYear);
 validateYear();
 
-for (const id of ['addCopyLatest', 'addCopySpecific', 'addCreateBlank']) {
+for (const id of ['addCopyLatest', 'addCopySpecific', 'addCreateBlank', 'addGuided']) {
     document.getElementById(id).addEventListener('change', () => {
         document.getElementById('addSourceYearGroup').classList.toggle(
             'd-none', document.getElementById('addCopySpecific').checked === false,
@@ -218,6 +229,13 @@ addBtn.addEventListener('click', async () => {
     const option = document.querySelector('input[name="addBudgetOption"]:checked')?.value;
     const errorEl = document.getElementById('addBudgetError');
     errorEl.classList.add('d-none');
+
+    // The guided option creates nothing here: the flow writes the year at its end.
+    if (option === 'guided') {
+        window.releaseModalScrollLock?.();
+        window.location.href = `/budget/manage/plan/${year}`;
+        return;
+    }
     addBtn.disabled = true;
     addBtn.textContent = 'Creating…';
 

@@ -114,7 +114,9 @@ year's figure, and a **suggested** amount for next year.
 - The total at the foot shows what next year would have left over if you took every suggestion.
 
 Nothing on this report changes your budget. It is a worksheet to read beside the planner, and
-its CSV export is a starting point to edit.
+its CSV export is a starting point to edit. While next year has no budget, **Plan step by step**
+at the top takes you through the same suggestions one section at a time, and creates the year
+with the figures you choose.
 
 ## Category Detail
 

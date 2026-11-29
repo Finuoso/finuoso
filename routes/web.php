@@ -12,6 +12,7 @@ use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\BudgetEntryController;
 use App\Http\Controllers\BudgetItemController;
 use App\Http\Controllers\BudgetItemSuggestionController;
+use App\Http\Controllers\BudgetPlanWizardController;
 use App\Http\Controllers\BudgetYearController;
 use App\Http\Controllers\CategoryAliasController;
 use App\Http\Controllers\CategoryController;
@@ -309,6 +310,15 @@ Route::middleware('auth')->group(function () {
     // whereNumber already keeps it from swallowing this one; ordering keeps that
     // true if the constraint ever goes.
     Route::get('/budget/manage', [BudgetYearController::class, 'manage'])->name('budget.manage');
+    // The guided way to add a year — Manage Budgets' Add made into a flow, so a
+    // year is still created from /budget/manage and nowhere else (the Manage
+    // Budgets rule). Back and Next share the step action; only save() writes.
+    Route::get('/budget/manage/plan/{year}', [BudgetPlanWizardController::class, 'start'])
+        ->whereNumber('year')->name('budget.plan.start');
+    Route::post('/budget/manage/plan/{year}/step', [BudgetPlanWizardController::class, 'step'])
+        ->whereNumber('year')->name('budget.plan.step');
+    Route::post('/budget/manage/plan/{year}/save', [BudgetPlanWizardController::class, 'save'])
+        ->whereNumber('year')->name('budget.plan.save');
     Route::get('/budget/{year?}', [BudgetController::class, 'index'])
         ->whereNumber('year')->name('budget.index');
     Route::post('/budget/{year}', [BudgetYearController::class, 'store'])

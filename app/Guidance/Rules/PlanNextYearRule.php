@@ -92,11 +92,15 @@ class PlanNextYearRule extends GuidanceRule
         return new Nudge(
             key: $this->key(),
             title: "Plan your {$next} budget",
-            body: "The year is nearly out and {$next} has no budget yet. Copying this "
-                .'year\'s across is a minute\'s work, and it means January starts with '
-                .'something to track against.',
-            ctaLabel: "Start the {$next} budget",
-            ctaUrl: route('budget.index', ['year' => $next]),
+            body: "The year is nearly out and {$next} has no budget yet. Going through it "
+                .'line by line, with this year\'s budget and a suggestion from its history '
+                .'beside each one, means January starts with something to track against.',
+            ctaLabel: "Plan the {$next} budget",
+            // The guided form of Manage Budgets' Add (the next-year wizard rule).
+            // Safe to send here unconditionally: the rule only speaks once
+            // categories exist and while the year has no budget, the two things
+            // the wizard itself refuses without.
+            ctaUrl: route('budget.plan.start', ['year' => $next]),
             context: ['year' => $next],
         );
     }

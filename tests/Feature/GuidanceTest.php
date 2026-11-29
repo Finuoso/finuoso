@@ -342,7 +342,7 @@ class GuidanceTest extends TestCase
         $this->travelTo(now()->setMonth(11)->setDay(15));
         $nudge = $this->nudgeFrom(new PlanNextYearRule);
         $this->assertNotNull($nudge);
-        $this->assertStringEndsWith('/budget/'.(now()->year + 1), $nudge->ctaUrl);
+        $this->assertStringEndsWith('/budget/manage/plan/'.(now()->year + 1), $nudge->ctaUrl);
     }
 
     public function test_plan_next_year_stops_once_next_year_has_a_budget(): void

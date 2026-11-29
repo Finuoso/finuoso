@@ -34,6 +34,12 @@ You will not type a fresh budget every January. **Manage Budgets** — the last 
 picker — is where a year is created, and it offers to copy an existing year forward, including
 any sub-items. Then change the handful of lines that moved.
 
+Or choose **Plan it step by step** there instead. It goes through your budget one section at a
+time. Each line shows the year before's budget and, where there is history to read, a suggested
+figure with a sentence saying where it came from. You keep the budget, take the suggestion, or
+type your own. Nothing is saved until the last screen, and pressing Next all the way through
+makes the same budget a copy would. A line built from sub-items comes across with its sub-items.
+
 ## Sub-items
 
 A category can be broken into named pieces that add up to its total — "Insurance" into car,

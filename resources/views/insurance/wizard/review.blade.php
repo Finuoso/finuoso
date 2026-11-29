@@ -78,9 +78,7 @@
             {{-- Back goes to the last kind step rather than to this form's own
                  action, so it is a separate form: this one posts to save(). --}}
             <span class="d-flex align-items-center gap-2">
-                <button type="submit" class="btn btn-outline-secondary" formnovalidate
-                        formaction="{{ route('insurance.wizard.step', $scenario->id) }}"
-                        name="step" value="{{ $step->previous()->index }}">Back</button>
+                @include('wizards._back', ['formaction' => route('insurance.wizard.step', $scenario->id)])
                 <a class="btn btn-link text-body-secondary text-decoration-none"
                    href="{{ route('life-insurance.needs', $scenario->id) }}">Leave setup</a>
             </span>

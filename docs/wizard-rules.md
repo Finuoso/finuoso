@@ -1,0 +1,78 @@
+# Wizard rules
+
+The shared engine behind the app's step-by-step guided flows: `app/Wizards/` (`WizardSequence`,
+`WizardStep`, `Carry`) and `resources/views/wizards/` (`_progress`, `_next-step`, `_back`,
+`_carry`). Extracted 2026-11-29 from the life-insurance needs-analysis setup, at the moment the
+next-year budget wizard became the second flow of its kind. It was shaped by both. Read this
+before adding a guided flow.
+
+Two flows use it today:
+
+| Flow | Steps come from | Content rules |
+|---|---|---|
+| Needs analysis setup (`InsuranceNeedsWizardController`, `App\Insurance\NeedsWizard`) | `InsuranceLineItemKind::cases()` | `docs/help-rules.md`, seed-never-invent and the two writers |
+| Next-year budget (`BudgetPlanWizardController`, `App\BudgetPlanning\NextYearPlan`) | the cash-flow sections the user has lines in | the next-year wizard rule in `docs/budget-planner-rules.md` |
+
+`/backfill`'s estimate → review is **not** one of them, and is not a candidate. It is a
+two-screen form with its own routes and a `formaction` Back. It has no step index, no progress
+bar and no step field, and the only thing it shares with these flows is the posted-state idea
+below. Moving it onto the engine would add a progress bar to a form that does not need one.
+
+## A flow says what its steps are; the engine owns how they move
+
+`WizardSequence::of()` takes the middle steps, each a `payload` (what the screen is about: a
+kind, a cash-flow section) and a `label` (how the Next button names it: "Next: expenses"). The
+intro and the review are implied. Index 0 is the intro, 1..n are the middle steps in the order
+given, and n+1 is the review.
+
+- **Steps are derived, never enumerated in a view.** A flow builds its sequence from the model's
+  own shape: an enum's cases, or the sections a user actually has. A sixth line-item kind grows
+  a sixth step with no edit anywhere else. A user with no transfer categories is never walked
+  through an empty Transfers screen.
+- **An instance, not statics**, because the budget wizard's steps depend on the user. The needs
+  wizard's happen to be fixed, and it builds the same kind of object.
+- **An out-of-range step clamps rather than 404s.** A reader who double-submits Back off the
+  front of the flow lands on the intro, not on an error page.
+- **Progress counts every screen**, the intro and review included (`number()`, `total()`),
+  because that is what the reader clicks through. Counting only the middle steps would fill the
+  bar one screen early.
+
+## State is posted hidden fields, with no session key and no draft table
+
+- **Back and Next are the same controller action.** The posted `step` is where to go, not where
+  you were, so neither direction needs a branch. `WizardSequence::fromRequest()` reads it.
+- **`wizards/_next-step` carries the default step, and a pressed button's own `name`/`value`
+  overrides it.** PHP takes the last of a repeated key, and a submit button's value is appended
+  after the field, which is how Back wins when it is pressed.
+- **Enter presses the form's first submit button, so that button is a nameless, visually hidden
+  one in `_next-step`.** The needs wizard was written believing Enter submits "with no button
+  value at all", and in a real browser it does not. Implicit submission clicks the *default
+  button*, the first submit button in the form, which in a step screen was Back. Enter in a
+  figure box went backwards in both flows until the browser drive of 2026-11-29 caught it. The
+  hidden button has no name, so it submits only the hidden field: forward. It is
+  `visually-hidden` rather than `display: none` (an unrendered default button is not reliably
+  clicked), `tabindex="-1"` and `aria-hidden`, since it duplicates the visible Next. A feature test
+  cannot see this, because it is browser behaviour; `BudgetPlanWizardTest` pins only the markup
+  order. **Include `_next-step` before any other button in the form.**
+- **`wizards/_back` is `formnovalidate`**, so going back is never blocked by something
+  half-typed. It takes a `formaction` when the form's own action is the final write, as on both
+  reviews.
+- **The carried fields are everything *except* what the step on screen renders as real
+  inputs.** A field posted twice would take the stale copy. `Carry::fields()` flattens a nested
+  array of scalars into `name[a][b]` pairs and keeps keys, so `rows[7]` comes back as `rows[7]`.
+  Turning enums and booleans into scalars is the flow's job, since only the flow knows which way
+  round they go. A checkbox's state rides as an explicit 0/1, because an unticked checkbox posts
+  nothing.
+- **Intermediate steps are tolerant and only the final write is strict.** Rejecting a
+  half-typed figure three screens before Finish is the worst moment to refuse it. Each flow reads
+  posted state leniently (an unknown choice falls back, an unparseable figure reads as blank) and
+  decides what is writable once, on the review's submit.
+- **An abandoned wizard leaves nothing behind to clean up**, because nothing is written until
+  the review's final button.
+
+## Each flow lives outside the surface it writes to
+
+A guided flow you run once does not belong beside the live screens forever. The needs wizard is
+not a fourth insurance tab, and the budget wizard sits under Manage Budgets rather than in the
+planner's year navigation, since the year it plans does not exist yet. Each opens with the same
+`<x-page-header>` as the surface it belongs to, and leaving it (`_progress`'s link) costs nothing.

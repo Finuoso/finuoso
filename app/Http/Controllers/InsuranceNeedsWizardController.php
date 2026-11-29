@@ -4,12 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Enums\InsuranceLineItemKind;
 use App\Enums\InsuranceLineItemLink;
-use App\Insurance\NeedsWizardStep;
+use App\Insurance\NeedsWizard;
 use App\Models\InsuranceScenario;
 use App\Services\InsuranceNeedsStarter;
 use App\Support\CurrentUser;
 use App\Support\InsuranceLineItemInput;
 use App\Support\NumericInput;
+use App\Wizards\WizardStep;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,7 +49,7 @@ class InsuranceNeedsWizardController extends Controller
     /** The front door: the intro, with nothing yet entered. */
     public function start(InsuranceScenario $scenario): View
     {
-        return $this->render($this->owned($scenario), NeedsWizardStep::first(), []);
+        return $this->render($this->owned($scenario), NeedsWizard::sequence()->first(), []);
     }
 
     /**
@@ -64,7 +65,7 @@ class InsuranceNeedsWizardController extends Controller
 
         return $this->render(
             $scenario,
-            NeedsWizardStep::at((int) $request->input('step', 0)),
+            NeedsWizard::sequence()->fromRequest($request),
             $this->rows($request),
         );
     }
@@ -134,7 +135,7 @@ class InsuranceNeedsWizardController extends Controller
     /**
      * @param  list<array<string, mixed>>  $entered
      */
-    private function render(InsuranceScenario $scenario, NeedsWizardStep $step, array $entered): View
+    private function render(InsuranceScenario $scenario, WizardStep $step, array $entered): View
     {
         $view = match (true) {
             $step->isIntro() => 'insurance.wizard.intro',
@@ -149,7 +150,7 @@ class InsuranceNeedsWizardController extends Controller
             // Every step's rows travel on every step, as hidden fields, so the
             // review has the lot and Back has whatever the reader typed.
             'rows' => $step->isIntro() ? $this->seedAll() : $this->merge($entered),
-            'kind' => $step->kind(),
+            'kind' => $step->payload(),
         ]);
     }
 
@@ -162,7 +163,7 @@ class InsuranceNeedsWizardController extends Controller
     {
         $rows = [];
 
-        foreach (NeedsWizardStep::kinds() as $kind) {
+        foreach (NeedsWizard::kinds() as $kind) {
             foreach ($this->starter->forKind($kind) as $starter) {
                 $rows[] = [
                     'name' => $starter->name,

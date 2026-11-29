@@ -23,14 +23,7 @@
 
 <form method="POST" action="{{ route('insurance.wizard.step', $scenario->id) }}">
     @csrf
-    {{-- The default destination, overridden by whichever button was pressed:
-         a submit button's own name/value is appended *after* this field, and
-         PHP takes the last of a repeated key. That ordering is load-bearing and
-         is why this field is here rather than the buttons carrying the only
-         answer — pressing Enter in a text field submits with no button value at
-         all, and without this the step would read as 0 and throw the reader back
-         to the intro. --}}
-    <input type="hidden" name="step" value="{{ $step->next()->index }}">
+    @include('wizards._next-step')
     @include('insurance.wizard._carry', ['skip' => $kind])
 
     <div class="card mb-4">
@@ -119,12 +112,7 @@
 
         <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span class="d-flex align-items-center gap-2">
-                {{-- Back posts the same form to the same action; only the step
-                     number differs, which is why the controller needs no branch.
-                     formnovalidate so going back is never blocked by something
-                     half-typed on the way forward. --}}
-                <button type="submit" class="btn btn-outline-secondary" formnovalidate
-                        name="step" value="{{ $step->previous()->index }}">Back</button>
+                @include('wizards._back')
                 <x-help-link :key="'insurance-kind-'.str_replace('_', '-', $kind->value)" label="Tell me more" />
             </span>
             <button type="submit" class="btn btn-primary">{{ $step->nextLabel() }}</button>

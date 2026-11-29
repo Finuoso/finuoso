@@ -50,7 +50,7 @@
         <x-help-link key="insurance-needs-analysis" label="How the analysis works" />
         <form method="POST" action="{{ route('insurance.wizard.step', $scenario->id) }}">
             @csrf
-            <input type="hidden" name="step" value="{{ $step->next()->index }}">
+            @include('wizards._next-step')
             @include('insurance.wizard._carry')
             <button type="submit" class="btn btn-primary">{{ $step->nextLabel() }}</button>
         </form>

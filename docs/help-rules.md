@@ -5,7 +5,7 @@ needs-analysis wizard. Shipped 2026-09-13; the `/import` front door that shipped
 retired 2026-09-23 and its layout became the help chapters.
 
 Read this before adding a help topic, before writing copy that states something about a
-third-party product, and before adding a second guided flow.
+third-party product, and before adding a second guided flow (whose mechanics are `docs/wizard-rules.md`).
 
 ## What it is, and what it is not
 
@@ -124,28 +124,16 @@ one width, and a flow you run once does not belong beside three live analysis sc
 It is the Manage Scenarios arrangement: its own route, reached from the needs grid, opening with
 the same `<x-page-header>` the tabs use so the surface still reads as one thing.
 
-**State is posted hidden fields — no session key, no draft table.** The `BackfillController`
-estimate → review arrangement. Consequences worth knowing:
+**State is posted hidden fields, with no session key and no draft table.** The step mechanics
+(Back and Next as one action, the hidden `step` field and why Enter needs it, the carried fields,
+clamping) are the shared wizard engine since 2026-11-29, and live in `docs/wizard-rules.md`. What
+is this flow's own: `insurance/wizard/_carry` turns each row's enums and its `checked` flag into
+scalars for `App\Wizards\Carry` and leaves out the kind on screen (`$skip`).
 
-- Back and Next are **the same controller action**; the posted `step` is where to go, not where
-  you were, so neither direction needs a branch.
-- A hidden `step` field carries the default and the pressed button's own `name`/`value`
-  overrides it, because PHP takes the last of a repeated key and a submit button's value is
-  appended after the field. That ordering is load-bearing: pressing **Enter** in a text field
-  submits with no button value at all, and without the hidden field the step would read as 0 and
-  throw the reader back to the intro.
-- `_carry.blade.php` renders every row *except* the step on screen (`$skip`), whose own view
-  renders them as real inputs. A field posted twice would take the stale copy.
-- An abandoned wizard leaves nothing behind to clean up.
-
-Steps are **derived from `InsuranceLineItemKind::cases()`**, not enumerated, so a sixth kind
-grows a sixth step with no edit to `App\Insurance\NeedsWizardStep` and no view holding a list
-that could fall behind. Teaching copy is the enum's own `description()` and `effect()` — never a
-second copy — which is what keeps the wizard, the line-item modal and the help topics saying the
-same thing about a kind.
-
-An out-of-range step **clamps rather than 404s**: a reader who double-submits Back off the front
-of the flow should land on the intro, not on an error page.
+Steps are **derived from `InsuranceLineItemKind::cases()`** (`App\Insurance\NeedsWizard`), not
+enumerated, so a sixth kind grows a sixth step with no other edit. Teaching copy is the enum's
+own `description()` and `effect()`, never a second copy, which is what keeps the wizard, the
+line-item modal and the help topics saying the same thing about a kind.
 
 ## The two writers share one set of rules
 

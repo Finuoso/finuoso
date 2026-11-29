@@ -562,6 +562,12 @@ parity stays on the web app (which already installs as a PWA). Phase A — the t
   payloads ("3 transactions to review") — financial detail must not transit Expo or Apple.
   Device push tokens are a new per-user table and a manifest entry. Update the privacy policy in
   the same change.
+- **A phone in daily use counts as quiet for the email digest.** `users.last_sign_in_at` is
+  stamped by web sign-ins only (`App\Listeners\StampLastSignIn`); a bearer-token request fires no
+  `Login`, so someone who reads the app every day and never opens the web app would be mailed the
+  weekly digest. Harmless while no app exists. Once Phase B's app shows guidance (`/api/v1/guidance`),
+  count its activity too — a throttled "last seen" stamp in the `api` group, not a fake sign-in —
+  and decide whether push (Phase C) replaces the digest for that reader rather than adding to it.
 
 ## LLM access — an MCP server (considered 2026-10-26, revised 2026-11-27 for 0.4.0)
 

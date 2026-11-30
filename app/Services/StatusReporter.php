@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\AuthEventKind;
+use App\Enums\BankConnectionStatus;
 use App\Models\BankConnection;
 use App\Models\StatusSnapshot;
 use App\Models\User;
@@ -49,9 +50,10 @@ class StatusReporter
      * as long as the entry stays warm. So: a new property means a new version.
      *
      * v1 was the first version. v2 added BackupHealth. v3 added the bank
-     * connection counts. v4 added KeyHealth.
+     * connection counts. v4 added KeyHealth. v5 added the erroring bank
+     * connections.
      */
-    private const CACHE_VERSION = 'v4';
+    private const CACHE_VERSION = 'v5';
 
     /** How many days of history the sparklines draw. */
     private const SERIES_DAYS = 30;
@@ -146,6 +148,7 @@ class StatusReporter
             build: $this->build($database),
             bankConnections: $this->bankConnections(),
             keys: $this->keys(),
+            bankFailing: $this->bankFailing(),
         );
     }
 
@@ -181,6 +184,34 @@ class StatusReporter
         foreach (BankConnection::query()->selectRaw('provider, status, count(*) as total')->groupBy('provider', 'status')->toBase()->get() as $row) {
             $counts[$row->provider][$row->status] = (int) $row->total;
         }
+        ksort($counts);
+
+        return $counts;
+    }
+
+    /**
+     * Active connections whose syncs have been failing for over a day, by
+     * provider. The status count alone cannot see them: a lapsed subscription,
+     * a provider that is down or one bank wanting a sign-in leaves the
+     * connection Active, and its owner is mailed only after
+     * `attention_mail_after_days`. `failing_since` is that rule's own clock
+     * (AttentionNotifier), so this and the mail agree on what trouble is. A
+     * day rather than the mail's three: the operator should hear first, and a
+     * six-hour schedule has had four tries by then.
+     *
+     * @return array<string, int>
+     */
+    private function bankFailing(): array
+    {
+        $counts = BankConnection::query()
+            ->where('status', BankConnectionStatus::Active)
+            ->where('failing_since', '<=', CarbonImmutable::now()->subDay())
+            ->selectRaw('provider, count(*) as total')
+            ->groupBy('provider')
+            ->toBase()
+            ->pluck('total', 'provider')
+            ->map(fn ($n) => (int) $n)
+            ->all();
         ksort($counts);
 
         return $counts;

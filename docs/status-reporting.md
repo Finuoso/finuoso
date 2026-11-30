@@ -319,6 +319,15 @@ provider's Active count is the drain still to go, and a NeedsAttention count ris
 on one provider is that provider failing, not its users. It added a readonly
 property, which is why `CACHE_VERSION` went to v3.
 
+Status alone cannot see the commonest trouble. A lapsed subscription, a provider
+that is down or one bank wanting a sign-in leaves a connection **Active** while
+every sync errors, and until 0.3.4 the operator heard of it only through the owner's
+mail after `attention_mail_after_days`. So the panel also counts, per provider,
+Active connections whose `failing_since` is over a day old
+(`StatusReport::$bankFailing`, the **Erroring 1d+** column). `failing_since` is the
+attention-mail rule's own clock (`AttentionNotifier`), so the column and the mail
+agree on what trouble is. It is still a count. It is why `CACHE_VERSION` went to v5.
+
 ## The key check is a banner, like the backups
 
 `StatusReport::$keys` (`App\Support\KeyHealth`, from `App\Services\KeyRingAudit`)

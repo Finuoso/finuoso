@@ -145,4 +145,6 @@ contradicted here applies.
     URL whole: a terminal-wrapped copy breaks `redirect_uri` and Passport answers
     `invalid_client`.
   - `.env.selfhost.example` and `docs/upgrade-notes.md` gain the switch in the release commit
-    that turns it from a spike into a feature.
+    that turns it from a spike into a feature. `ReleaseObligationsTest` holds that commit to it:
+    once `about.version` reaches 0.4.0 it fails until the template carries `FINUOSO_MCP_ENABLED`
+    and a `## 0.4.0` section of the upgrade notes mentions it.

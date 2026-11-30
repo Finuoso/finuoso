@@ -1157,16 +1157,11 @@ transfer analyzer and the budget-category link. What is left:
   a thing the next rule has to be checked against. See guidance catalog §0.1; this is the point at
   which the suppression mechanism starts being cheaper than the arguments.
 
-- **The charge dial looks chosen before it is** (surfaced 2026-11-28 while verifying the arrival
-  rule). Pressing "Account for ongoing charges" loads the observation and draws *Typical month*
-  as the active claim, with *Same as recent* ticked. But `state.basis` stays 0 until a claim button
-  is actually **clicked** (`resources/js/charge-forecast.js`, the `els.claims` listener is "the one
-  place a basis moves"), so Save writes no charge and `#chargeResult` stays empty. A reader who
-  trusts what they see saves nothing. `FollowThrough` correctly reports nothing in that case, but
-  the dial is still misleading. The fix is one of two. Either seed `state.basis` from the active
-  stat when `load()` resolves on a dial opened with no stored basis, which keeps the charge-basis
-  rule intact since the basis is still the observation's own figure. Or draw no claim as active
-  until one is chosen. The first matches what the screen already says.
+- ~~**The charge dial looks chosen before it is**~~ — **fixed for 0.3.4** (surfaced 2026-11-28 while
+  verifying the arrival rule). Opening the dial drew *Typical month* active while `state.basis`
+  stayed 0, so Save wrote no charge. The first reading of an empty dial now takes the drawn claim as
+  its basis (`resources/js/charge-forecast.js`), the option this entry preferred. See the
+  charge-basis rule in `docs/debt-rules.md`.
 
 - ~~**Consolidation as one action**~~ — **done 2026-08-18**, from the other end: rather than a
   single action wrapping `new_debt` + N × `lump_sum`, both `balance_transfer` and `lump_sum` learned

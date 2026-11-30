@@ -410,8 +410,8 @@ formats — it is the repeat cost.
     Then steps 2–5 of the upgrade notes on the hosted instance.
   - ~~A review inbox for Held rows~~ — **built 2026-11-14** as `/bank-review` (the held-review
     rule): the same one / a different one / dismiss, per row or per ledger. A Dismiss can be
-    restored from the page's Dismissed list (2026-11-16). Left out: undoing a wrong "the same
-    one" pairing.
+    restored from the page's Dismissed list (2026-11-16), and a pairing from its Paired list
+    (0.3.4).
   - **Reconciliation** — cost (3) below still stands and is what the inbox's "match to existing"
     half needs anyway. The provider's reported balance is now stored on `remote_accounts`, which
     is the figure a reconciliation compares the ledger against.
@@ -431,9 +431,9 @@ formats — it is the repeat cost.
     job is bounded (75 s, the timeout note in the failure rule) and a routine sync is about a
     second, so this waits for real volume; it is a host-side compose change (a second
     `queue:work --queue=bank-sync`) plus `onQueue()` on `SyncBankConnection`.
-  - **Undo for a wrong "the same one" pairing** on `/bank-review`: clear the ledger row's
-    `external_id` and return the bank row to Held. Dismiss has its restore (2026-11-16); this is
-    the remaining answer that cannot be taken back.
+  - ~~**Undo for a wrong "the same one" pairing**~~ — **built for 0.3.4** as the review page's
+    collapsed Paired list (`HeldReview::unpair()`): the ledger row gives the bank's id back and the
+    bank row returns to Held. See the held-review rule.
   - **Found in the 0.3.0 readiness review (2026-11-16), deferred past it.** None is verified by
     a run; each is from reading the code. *Posted dates are UTC dates*
     (`SimpleFinProvider`'s timestamp conversion, `app.timezone` UTC), so a US evening purchase can

@@ -32,8 +32,9 @@ use Illuminate\Validation\ValidationException;
  *
  * Every answer leaves the row decided ("a decided row stays decided"), and
  * every one refuses a row that is not Held, so a double post is inert.
- * A Dismiss is the one answer its owner can take back (restore()): the row
- * returns to Held and is asked about again.
+ * A Dismiss and a "the same one" can both be taken back (restore(),
+ * unpair()): the row returns to Held and is asked about again. A "different
+ * one" is a transaction in the ledger, and deleting it is the ledger's job.
  *
  * The page lists only rows whose bank account feeds an active ledger: a held
  * row is a question about one ledger, and without one there is nothing to
@@ -220,6 +221,71 @@ final class HeldReview
             $held->forceFill([
                 'state' => RemoteTransactionState::Written,
                 'transaction_id' => $existing->id,
+            ])->save();
+        });
+    }
+
+    /**
+     * Rows answered "the same one", per ledger, newest first, so a wrong
+     * pairing can be seen and taken back (unpair()). A pairing is a Written
+     * bank row whose ledger row the sync did not write. That is the one
+     * thing same() leaves behind, and the only way such a row exists, since
+     * promotion and "a different one" both write `source = Sync`. Capped per
+     * ledger like the Dismissed list.
+     *
+     * @return list<array{account: Account, remote: RemoteAccount, rows: list<RemoteTransaction>, total: int}>
+     */
+    public function paired(int $userId): array
+    {
+        $groups = [];
+        foreach ($this->feeds($userId) as $remote) {
+            $query = $remote->remoteTransactions()
+                ->where('state', RemoteTransactionState::Written)
+                ->whereHas('transaction', fn ($q) => $q->where('source', '!=', TransactionSource::Sync));
+            $total = (clone $query)->count();
+            if ($total === 0) {
+                continue;
+            }
+            $groups[] = [
+                'account' => $remote->account,
+                'remote' => $remote,
+                'rows' => $query->with('transaction')->orderByDesc('updated_at')->orderByDesc('id')->limit(self::DISMISSED_SHOWN)->get()->all(),
+                'total' => $total,
+            ];
+        }
+
+        return $groups;
+    }
+
+    /**
+     * Take back a wrong "the same one": the ledger row gives up the bank's id
+     * and the bank row is Held again, beside the row it was paired with, so
+     * the question is asked afresh. Like restore(), nothing is written to the
+     * ledger here. The ledger row's other fields were never touched by the
+     * pairing, so clearing the id is the whole undo, and it is a query update
+     * for the reason same() gives (the fingerprint does not read the id).
+     * Refused for a row the sync wrote itself: that is a transaction in the
+     * ledger, and deleting it is the ledger's business.
+     */
+    public function unpair(RemoteTransaction $written): void
+    {
+        DB::transaction(function () use ($written) {
+            $row = RemoteTransaction::query()->whereKey($written->id)->lockForUpdate()->first();
+            $existing = $row?->transaction_id !== null ? Transaction::query()->find($row->transaction_id) : null;
+            if ($row === null || $row->state !== RemoteTransactionState::Written || $existing === null) {
+                throw $this->refused('That transaction is not paired with a ledger row.');
+            }
+            if ($existing->source === TransactionSource::Sync) {
+                throw $this->refused('The sync wrote that transaction itself. Delete it from the ledger instead.');
+            }
+
+            if ($existing->external_id === $row->external_id) {
+                Transaction::query()->whereKey($existing->id)->update(['external_id' => null]);
+            }
+            $row->forceFill([
+                'state' => RemoteTransactionState::Held,
+                'transaction_id' => null,
+                'matched_transaction_id' => $existing->id,
             ])->save();
         });
     }

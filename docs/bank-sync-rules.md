@@ -319,9 +319,14 @@ CSV importer), `App\Jobs\SyncBankConnection`, the `bank_connections` / `remote_a
   that took a genuine transaction with the repeats, left the ledger's balance off the bank's with
   nothing saying why. Restore goes to Held rather than to the ledger on purpose: the row was held
   because it resembles something, and one path writes every row. It is the one way a decided row
-  reopens besides the reset rule, and like it only ever by its owner's hand. Not built: undoing a
-  wrong **The same one** pairing (clear the ledger row's `external_id`, return the bank row to
-  Held).
+  reopens besides the reset rule, and like it only ever by its owner's hand. **A wrong The same
+  one can be taken back too** (0.3.4): a collapsed **Paired** list per ledger, and **Unpair**
+  (`HeldReview::unpair()`) clears the ledger row's `external_id` and returns the bank row to Held
+  beside the row it was paired with (`matched_transaction_id`). Nothing else on the ledger row
+  moved when it was paired, so clearing the id is the whole undo. A pairing is identified
+  rather than recorded: a Written bank row whose ledger row's `source` is not `Sync`, which only
+  `same()` produces. **A different one** has no undo here: it is a transaction in the ledger, and
+  deleting it is the ledger's business.
 - **Uncategorized-queue rule.** The second thing a sync leaves for its owner is rows that *were*
   written but resolved to no category — most of them on SimpleFIN, which sends none. One
   definition, `Transaction::scopeNeedsCategory()` (synced, no category, not a transfer leg, not

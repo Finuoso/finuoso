@@ -192,4 +192,68 @@
         </div>
     </div>
 @endif
+
+{{-- What was answered "the same one", so a wrong pairing can be taken back. The
+     Dismissed card's shape: shut behind a count. Unpairing returns the bank row
+     to the list above beside the row it was paired with; it writes nothing. --}}
+@if ($paired !== [])
+    @php($pairedTotal = array_sum(array_column($paired, 'total')))
+    <div class="card mb-4" id="bankPaired">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>
+                Paired
+                <span class="text-muted small ms-1">{{ $pairedTotal }} matched to a transaction already in your {{ count($paired) === 1 ? 'ledger' : 'ledgers' }}</span>
+            </span>
+            <button class="btn btn-sm btn-outline-secondary collapse-toggle collapsed" type="button"
+                    data-bs-toggle="collapse" data-bs-target="#bankPairedBody"
+                    aria-expanded="false" aria-controls="bankPairedBody">
+                <span class="when-collapsed">Show</span>
+                <span class="when-expanded">Hide</span>
+            </button>
+        </div>
+        <div class="collapse" id="bankPairedBody">
+            @foreach ($paired as $group)
+                @php($account = $group['account'])
+                <div class="px-3 py-2 border-bottom" data-paired-ledger="{{ $account->id }}">
+                    <a href="{{ route('ledger.index', $account) }}" class="link-body-emphasis">{{ $account->name }}</a>
+                    <span class="text-muted small ms-1">
+                        from {{ $group['remote']->name }} &middot; {{ $group['total'] }} paired
+                        @if ($group['total'] > count($group['rows']))
+                            (the newest {{ count($group['rows']) }} shown)
+                        @endif
+                    </span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0 table-stack">
+                        <tbody>
+                            @foreach ($group['rows'] as $row)
+                                <tr data-paired="{{ $row->id }}">
+                                    <td class="ps-3" data-label="From the bank">
+                                        <div>{{ $row->payee }}</div>
+                                        <div class="small text-muted">
+                                            {{ $row->posted_on->format('M j, Y') }}@if ($row->memo) &middot; {{ $row->memo }}@endif
+                                        </div>
+                                    </td>
+                                    <td data-label="Paired with">
+                                        <div>{{ $row->transaction->payee }}</div>
+                                        <div class="small text-muted">{{ $row->transaction->date->format('M j, Y') }}</div>
+                                    </td>
+                                    <td class="text-end text-nowrap"><x-money :amount="$row->amount" /></td>
+                                    <td class="text-end pe-3 stack-actions">
+                                        <form method="post" action="{{ route('bank-review.decide', $row) }}" class="d-inline">
+                                            @csrf
+                                            <input type="hidden" name="action" value="unpair">
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary"
+                                                    title="They are not the same: ask about it again in the list above">Unpair</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endforeach
+        </div>
+    </div>
+@endif
 @endsection

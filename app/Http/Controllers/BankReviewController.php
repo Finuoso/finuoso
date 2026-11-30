@@ -16,7 +16,8 @@ use Illuminate\View\View;
  * The review page for bank rows a dedupe tier held back: each beside the
  * ledger row it resembles, with the three answers HeldReview gives. This
  * validates, calls and words the outcome; every decision is HeldReview's. A
- * Dismiss can be taken back from the page's Dismissed list. See
+ * Dismiss can be taken back from the page's Dismissed list, and a pairing from
+ * its Paired list. See
  * the held-review rule in docs/bank-sync-rules.md.
  *
  * Inside the accounts-enabled group and 404s while bank sync is off, like the
@@ -35,6 +36,7 @@ class BankReviewController extends Controller
             'groups' => $this->review->groups($userId),
             'unreachable' => $this->review->unreachable($userId),
             'dismissed' => $this->review->dismissed($userId),
+            'paired' => $this->review->paired($userId),
         ]);
     }
 
@@ -43,7 +45,7 @@ class BankReviewController extends Controller
         $this->ensureEnabled();
         abort_unless((int) $remoteTransaction->user_id === CurrentUser::id(), 404);
         $data = $request->validate([
-            'action' => ['required', Rule::in(['same', 'add', 'dismiss', 'restore'])],
+            'action' => ['required', Rule::in(['same', 'add', 'dismiss', 'restore', 'unpair'])],
             'transaction_id' => ['required_if:action,same', 'nullable', 'integer'],
         ]);
 
@@ -52,6 +54,7 @@ class BankReviewController extends Controller
             'add' => $this->add($remoteTransaction),
             'dismiss' => $this->dismiss($remoteTransaction),
             'restore' => $this->restore($remoteTransaction),
+            'unpair' => $this->unpair($remoteTransaction),
         };
 
         return redirect()->route('bank-review.index')->with('status', $message);
@@ -87,7 +90,7 @@ class BankReviewController extends Controller
         $existing = Transaction::query()->forUser()->findOrFail($transactionId);
         $this->review->same($held, $existing);
 
-        return "Paired with {$existing->payee}. Nothing was added.";
+        return "Paired with {$existing->payee}. Nothing was added. It is listed under Paired below, where it can be undone.";
     }
 
     private function add(RemoteTransaction $held): string
@@ -109,6 +112,13 @@ class BankReviewController extends Controller
         $this->review->restore($dismissed);
 
         return "Restored {$dismissed->payee}. Say what it is below.";
+    }
+
+    private function unpair(RemoteTransaction $written): string
+    {
+        $this->review->unpair($written);
+
+        return "Unpaired {$written->payee}. Say what it is below.";
     }
 
     private function ensureEnabled(): void

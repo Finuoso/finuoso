@@ -243,6 +243,66 @@ class BankReviewTest extends TestCase
         $this->assertSame(RemoteTransactionState::Held, $held->refresh()->state);
     }
 
+    public function test_a_wrong_pairing_is_listed_and_can_be_undone(): void
+    {
+        [$typed, $held] = $this->holdOne();
+        $this->post("/bank-review/{$held->id}", ['action' => 'same', 'transaction_id' => $typed->id]);
+        $this->assertSame('T1', $typed->refresh()->external_id);
+
+        // Listed under Paired; a row the sync wrote itself (T2) is not a pairing.
+        $this->get('/bank-review')->assertOk()
+            ->assertSee('Nothing is waiting')
+            ->assertSee('id="bankPaired"', false)
+            ->assertSee('PROPERTY MGMT LLC')
+            ->assertSee('Unpair')
+            ->assertDontSee('Corner Grocer');
+
+        $before = $this->ledger->transactions()->count();
+        $this->post("/bank-review/{$held->id}", ['action' => 'unpair'])->assertRedirect('/bank-review');
+
+        // The ledger row gives the id back and is otherwise untouched; the bank row asks again.
+        $typed->refresh();
+        $this->assertNull($typed->external_id);
+        $this->assertSame('Rent (typed)', $typed->payee);
+        $held->refresh();
+        $this->assertSame(RemoteTransactionState::Held, $held->state);
+        $this->assertNull($held->transaction_id);
+        $this->assertSame($typed->id, $held->matched_transaction_id);
+        $this->assertSame($before, $this->ledger->transactions()->count());
+        $this->get('/bank-review')->assertSee('The same one')->assertDontSee('id="bankPaired"', false);
+
+        // A repeat is refused, and a sync leaves the reopened question alone.
+        $this->post("/bank-review/{$held->id}", ['action' => 'unpair'])->assertSessionHasErrors('bank');
+        $this->travel(7)->hours();
+        $this->post("/bank-connections/{$this->connection->id}/sync");
+        $this->assertSame(RemoteTransactionState::Held, $held->refresh()->state);
+
+        // Answered the other way this time, it is written as its own row.
+        $this->post("/bank-review/{$held->id}", ['action' => 'add'])->assertRedirect('/bank-review');
+        $this->assertSame($before + 1, $this->ledger->transactions()->count());
+    }
+
+    public function test_only_a_pairing_can_be_unpaired_and_only_by_its_owner(): void
+    {
+        [$typed, $held] = $this->holdOne();
+
+        // A row the sync wrote itself is a ledger transaction, not a pairing.
+        $synced = RemoteTransaction::query()->where('external_id', 'T2')->firstOrFail();
+        $this->assertSame(RemoteTransactionState::Written, $synced->state);
+        $this->post("/bank-review/{$synced->id}", ['action' => 'unpair'])->assertSessionHasErrors('bank');
+        $this->assertSame(RemoteTransactionState::Written, $synced->refresh()->state);
+
+        // A held row is not paired yet.
+        $this->post("/bank-review/{$held->id}", ['action' => 'unpair'])->assertSessionHasErrors('bank');
+
+        $this->post("/bank-review/{$held->id}", ['action' => 'same', 'transaction_id' => $typed->id]);
+        $this->signIn(User::factory()->create());
+        $this->get('/bank-review')->assertOk()->assertDontSee('PROPERTY MGMT LLC');
+        $this->post("/bank-review/{$held->id}", ['action' => 'unpair'])->assertNotFound();
+        $this->assertSame(RemoteTransactionState::Written, $held->refresh()->state);
+        $this->assertSame('T1', $typed->refresh()->external_id);
+    }
+
     public function test_dismiss_all_can_be_taken_back_for_a_ledger_and_only_by_its_owner(): void
     {
         [, $held] = $this->holdOne();

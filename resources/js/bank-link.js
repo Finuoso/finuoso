@@ -114,6 +114,7 @@ export function initBankLink(root = document) {
     root.querySelectorAll('.bank-link-form[data-preview-url]').forEach((form) => {
         wireStart(form);
         wireEdit(form);
+        wireFedNote(form);
         wire(form, modal);
     });
 }
@@ -160,6 +161,26 @@ export function wireEdit(form) {
     window.addEventListener('pageshow', () => {
         if (select.value !== saved) form.classList.add('is-editing');
     });
+}
+
+/**
+ * A ledger another feed holds is listed by name alone, under "Already fed"
+ * (a native select is as wide as its longest option, and the holder's name
+ * made that one option the table's width). The holder is named here instead,
+ * from the option's data-fed-note, for whichever ledger is picked.
+ */
+export function wireFedNote(form) {
+    const select = form.elements.account_id;
+    const box = form.querySelector('[data-fed-note-box]');
+    if (!select || !box) return;
+    const paint = () => {
+        const note = select.selectedOptions[0]?.dataset.fedNote ?? '';
+        box.textContent = note;
+        box.hidden = note === '';
+    };
+    select.addEventListener('change', paint);
+    window.addEventListener('pageshow', paint);
+    paint();
 }
 
 /**

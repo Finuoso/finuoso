@@ -73,8 +73,8 @@ ask the bank again, so you do not have to wait for **Sync now** to become availa
 ## Changing an account that is already linked
 
 Once an account feeds a ledger, changing it — pointing it at another ledger, moving its import
-date, unlinking it, or picking a ledger another account already feeds (marked **currently fed by**
-in the list) — asks you to confirm first, and says what will happen:
+date, unlinking it, or picking a ledger another account already feeds (listed under **Already fed**,
+with the account feeding it named under the list) — asks you to confirm first, and says what will happen:
 
 - **The transactions it has already written stay put unless you move them.** Tick **Move** to
   carry them to the new ledger. Transfers stay behind, since a transfer belongs to two accounts,

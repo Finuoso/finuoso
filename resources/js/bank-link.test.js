@@ -5,7 +5,7 @@
 // cover for the hold-then-send flow and for which answers are offered.
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { describeImpact, initBankLink, openOnHash, wireEdit, wireStart } from './bank-link';
+import { describeImpact, initBankLink, openOnHash, wireEdit, wireFedNote, wireStart } from './bank-link';
 
 const base = {
     needs_confirm: true, unlinking: false, changes_ledger: true, creating: false,
@@ -448,6 +448,44 @@ describe('changing the ledger', () => {
         window.dispatchEvent(new Event('pageshow'));
 
         expect(form.classList.contains('is-editing')).toBe(true);
+    });
+});
+
+// A held ledger is listed by name; the note under the picker names its feed.
+describe('the already-fed note', () => {
+    function mount() {
+        document.body.innerHTML = `
+            <form class="bank-link-form">
+                <select name="account_id">
+                    <option value="">Not linked / Reset</option>
+                    <optgroup label="Available"><option value="7" selected>Checking</option></optgroup>
+                    <optgroup label="Already fed">
+                        <option value="8" data-fed-note="Visa feeds this ledger now. Saving takes it over.">Savings</option>
+                    </optgroup>
+                </select>
+                <div data-fed-note-box hidden></div>
+            </form>`;
+        const form = document.querySelector('form');
+        wireFedNote(form);
+
+        return form;
+    }
+
+    test('picking a held ledger names its feed, and a free one clears it', () => {
+        const form = mount();
+        const select = form.elements.account_id;
+        const box = form.querySelector('[data-fed-note-box]');
+        expect(box.hidden).toBe(true);
+
+        select.value = '8';
+        select.dispatchEvent(new Event('change'));
+        expect(box.hidden).toBe(false);
+        expect(box.textContent).toBe('Visa feeds this ledger now. Saving takes it over.');
+
+        select.value = '7';
+        select.dispatchEvent(new Event('change'));
+        expect(box.hidden).toBe(true);
+        expect(box.textContent).toBe('');
     });
 });
 

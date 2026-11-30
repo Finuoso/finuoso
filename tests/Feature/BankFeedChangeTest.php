@@ -267,7 +267,22 @@ class BankFeedChangeTest extends TestCase
             'external_id' => 'ACT-2', 'name' => 'Second Account',
         ]);
 
-        $this->get('/accounts')->assertSee('Ledger A (currently fed by Everyday Checking)', false);
+        // By name alone, grouped, with its feed in the note: a native select is
+        // as wide as its longest option, and the feed's name made that one the
+        // table's width.
+        $this->get('/accounts')
+            ->assertSee('<optgroup label="Already fed">', false)
+            ->assertSee('data-fed-note="Everyday Checking feeds this ledger now. Saving takes it over."', false)
+            ->assertDontSee('currently fed by');
+    }
+
+    public function test_a_picker_with_no_held_ledger_is_a_plain_list(): void
+    {
+        $this->feedA();
+
+        $this->get('/accounts')
+            ->assertDontSee('<optgroup', false)
+            ->assertDontSee('data-fed-note=', false);
     }
 
     public function test_a_sync_records_how_far_back_the_bank_has_answered(): void

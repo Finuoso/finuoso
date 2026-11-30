@@ -590,8 +590,10 @@ CSV importer), `App\Jobs\SyncBankConnection`, the `bank_connections` / `remote_a
   the rows moving in. An **earlier start date** writes what is already staged from that date and
   asks the provider nothing — the import-from rule keeps it inside what has been received.
   **Taking a ledger** from a live feed is `link(takeOver: true)`, reachable only through a
-  confirmed change; every other caller is still refused, and the picker marks such a ledger
-  "currently fed by …" instead of hiding it.
+  confirmed change; every other caller is still refused, and the picker lists such a ledger
+  under *Already fed* instead of hiding it, naming its feed in a note under the picker once picked.
+  The name stays out of the option itself because a native select is as wide as its longest
+  option: "Savings (currently fed by …)" once took the whole card's width.
 - **Skip guards.** Nothing syncs while `finuoso.bank_sync.enabled` is off, the connection's
   **provider is no longer served** (its switch off, or its application credentials gone —
   `served()`, not `offered()`, so a pivot drains rather than halts), the connection is not Active,

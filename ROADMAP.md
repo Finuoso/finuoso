@@ -506,10 +506,14 @@ formats — it is the repeat cost.
     transfers*, so a card payment arrives as two uncategorized rows. *The ledger type of a new
     account is guessed from its name.* And the staging walk is one SELECT per transaction, fine at
     340 rows.
-  - A **real-token round trip** through the page before 0.3.0 is tagged: connect with a Bridge account of the maintainer's own, link over a ledger
-    with imported history, clear the review page, categorize, reconnect, disconnect. The demo
-    Access URL has no setup token to claim, so the claim step is the one thing the 2026-11-14
-    live run did not exercise.
+  - ~~A **real-token round trip** through the page~~ — **done**, with a Bridge account of the
+    maintainer's own: connect, link over a ledger with imported history, clear the review page,
+    categorize, reconnect, disconnect. The claim step, which the 2026-11-14 live run's demo Access
+    URL could not exercise, first failed in production on 2026-11-18 because the SimpleFIN host
+    list had been narrowed to `bridge.` (see the SSRF rule in `docs/bank-sync-rules.md`). It passed
+    once the list was back at its default. Linking over imported history on 2026-11-19 is what
+    produced the start-date choice for a first feed into an existing ledger. Reconnect and
+    disconnect were signed off on 2026-11-30.
 
   The original costs, for the two still open: (3) **reconciliation does not exist** (see the
   Transaction ledger section, where gating inline edits is already blocked on it), and a sync that

@@ -135,6 +135,19 @@ body.modal-scroll-lock {
         visibility: visible;
     }
 
+    // The slide-in depends on the incoming slide being placed offstage
+    // (carousel-item-next/-prev, ±100%) without animating, then sliding from
+    // there once carousel-item-start/-end lands. Under display:none that
+    // placement could not animate; laid out under visibility:hidden it took
+    // the 0.6s transition from 0, Bootstrap reversed it the next frame, and
+    // the new nudge appeared in place over the old one as that slid away.
+    // So an idle slide, and the frame that places it, do not transition.
+    .carousel-item:not(.active, .carousel-item-next, .carousel-item-prev),
+    .carousel-item-next:not(.carousel-item-start),
+    .carousel-item-prev:not(.carousel-item-end) {
+        transition: none;
+    }
+
     // prev [dots] next in one row, replacing Bootstrap's stock overlay arrows
     // (sized for a full-bleed image carousel, wrong for a card this narrow).
     .next-steps-carousel-nav {

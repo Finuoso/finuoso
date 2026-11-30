@@ -14,6 +14,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Number;
 
 /**
  * What the Accounts page's Bank connections card draws, worked out once so
@@ -209,7 +210,7 @@ class ConnectionsPanel
      * bank itself reported on the account. The second is the per-account
      * signal — a sync can succeed against a bank that has stopped updating.
      *
-     * @return array{label: string, tone: string, asOf: ?string, stale: bool}
+     * @return array{label: string, tone: string, asOf: ?string, warning: ?string, currency: ?string, stale: bool}
      */
     private function feedStatus(BankConnection $connection, RemoteAccount $remote): array
     {
@@ -226,9 +227,29 @@ class ConnectionsPanel
             'asOf' => $asOf?->format('M j, Y'),
             // What the provider said about this one account on its last report.
             'warning' => $remote->last_warning,
+            'currency' => self::currencyNote($remote),
             'stale' => $tone === 'success' && $asOf !== null
                 && $asOf->lessThan(CarbonImmutable::now()->subDays(self::STALE_AFTER_DAYS)),
         ];
+    }
+
+    /**
+     * A feed reporting in another currency than the one every amount is shown
+     * in. Nothing converts: the bank's figures are written as they come, so a
+     * EUR account reads as dollars on every page. The currency was stored and
+     * ignored without a word until 0.3.4. Said, not refused, since a ledger
+     * kept in one foreign currency is still a usable record of itself.
+     * Public so the link flash says the same sentence.
+     */
+    public static function currencyNote(RemoteAccount $remote): ?string
+    {
+        $theirs = strtoupper((string) $remote->currency);
+        $ours = strtoupper(Number::defaultCurrency());
+        if ($theirs === '' || $theirs === 'XXX' || $theirs === $ours) {
+            return null;
+        }
+
+        return "The bank reports this account in {$theirs}. Finuoso shows every amount in {$ours} and does not convert, so its figures are written as they come.";
     }
 
     /**

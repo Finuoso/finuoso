@@ -118,7 +118,11 @@ contradicted here applies.
     rule now writes no ban line for them. The jails' configuration is the hosting operator's.
   - Tier A's remaining tools, including the capped transaction lookup.
   - A live connection from claude.ai through a tunnel. Claude Code's was made against the dev
-    stack on 2026-11-29 (`claude mcp add --transport http finuoso-dev http://localhost:8000/mcp`).
+    stack on 2026-11-29 (`claude mcp add --transport http finuoso-dev http://localhost:8000/mcp`),
+    and the whole life of a connection held: a call after the access token expired refreshed on
+    the same client without a new sign-in; disconnecting from *Connected apps* answered the next
+    call 401 and the refresh attempt 400, and Claude Code asked for a new sign-in; and with the
+    switch off, `/mcp`, both discovery documents, registration and `/oauth` all answered 404.
     From a headless box, forward port 8000 from the machine with the browser
     (`ssh -L 8000:localhost:8000 …`), open the authorization URL Claude Code prints there, and
     paste the failed `localhost:PORT/callback?code=…` address back into Claude Code. Copy the

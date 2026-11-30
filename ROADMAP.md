@@ -498,8 +498,8 @@ formats — it is the repeat cost.
     a run; each is from reading the code. *Posted dates are UTC dates*
     (`SimpleFinProvider`'s timestamp conversion, `app.timezone` UTC), so a US evening purchase can
     be dated the next day — the near-match tier holds it rather than doubling it, at the cost of
-    more held rows. *Sync now and the first link run inside the web request*, where a slow Bridge
-    can outlast nginx's 60-second `fastcgi_read_timeout` and show a 504 over a sync that finished.
+    more held rows. ~~*Sync now and the first link run inside the web request*~~: since 0.3.4
+    an inline fetch past 20 seconds hands the rest to the queue rather than 504ing.
     *The status page counts connections by status only*, so an Active connection that has failed
     for days is invisible to the operator until the three-day mail. *A non-USD account* is written
     with no warning (the currency is stored and ignored). *Synced rows are never paired as

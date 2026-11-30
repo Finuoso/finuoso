@@ -6,6 +6,7 @@ use App\BankSync\Exceptions\ProviderAuthFailed;
 use App\BankSync\Exceptions\ProviderPaymentRequired;
 use App\BankSync\Exceptions\ProviderRateLimited;
 use App\BankSync\Exceptions\ProviderUnavailable;
+use App\BankSync\Exceptions\SyncOutlastedRequest;
 use App\Enums\BankConnectionStatus;
 use App\Enums\RemoteTransactionState;
 use App\Enums\TransactionSource;
@@ -56,7 +57,13 @@ class BankSyncer
 
     public const UNEXPECTED_FAILURE = 'The last sync stopped on an unexpected error. It will be tried again at the next scheduled sync.';
 
-    public function sync(BankConnection $connection, ?CarbonImmutable $now = null): SyncReport
+    /**
+     * @param  ?int  $budgetSeconds  for a sync run inside a web request: how long the
+     *                               fetch may go on before it stops short of its next
+     *                               chunk and throws SyncOutlastedRequest, writing
+     *                               nothing. Null (the job, the console) never stops.
+     */
+    public function sync(BankConnection $connection, ?CarbonImmutable $now = null, ?int $budgetSeconds = null): SyncReport
     {
         $now ??= CarbonImmutable::now();
 
@@ -70,7 +77,7 @@ class BankSyncer
         }
 
         try {
-            return $this->run($connection, $now);
+            return $this->run($connection, $now, $budgetSeconds);
         } finally {
             $lock->release();
         }
@@ -87,13 +94,13 @@ class BankSyncer
         return Cache::lock('bank-sync:'.$connection->id, self::LOCK_SECONDS);
     }
 
-    private function run(BankConnection $connection, CarbonImmutable $now): SyncReport
+    private function run(BankConnection $connection, CarbonImmutable $now, ?int $budgetSeconds = null): SyncReport
     {
         $provider = $connection->provider();
         [$from, $to] = $this->window($connection, $provider->capabilities(), $now);
 
         try {
-            $result = $this->fetch($connection, $from, $to);
+            $result = $this->fetch($connection, $from, $to, $budgetSeconds);
         } catch (ProviderPaymentRequired $e) {
             // The credential is good, so the connection stays Active: the
             // schedule and Sync now are the retry once the bill is paid, and
@@ -289,14 +296,26 @@ class BankSyncer
         return $now->subDays($capabilities->maxHistoryDays)->startOfDay()->addDay();
     }
 
-    /** Every chunk of the window the provider will answer, merged; a later answer about the same transaction wins. */
-    private function fetch(BankConnection $connection, CarbonImmutable $from, CarbonImmutable $to): FetchResult
+    /**
+     * Every chunk of the window the provider will answer, merged; a later answer about the same transaction wins.
+     *
+     * With a budget, the clock is read before each chunk after the first, so
+     * an inline run lasts at most the budget plus one chunk. A first sync is
+     * several chunks, and each SimpleFIN request may take 30 seconds, which
+     * outlasted nginx's 60-second fastcgi_read_timeout and showed a 504 over a
+     * sync that went on to finish.
+     */
+    private function fetch(BankConnection $connection, CarbonImmutable $from, CarbonImmutable $to, ?int $budgetSeconds = null): FetchResult
     {
         $provider = $connection->provider();
         $step = max(1, $provider->capabilities()->maxWindowDays);
         $accounts = $transactions = $warnings = [];
+        $deadline = $budgetSeconds === null ? null : CarbonImmutable::now()->addSeconds($budgetSeconds);
 
         for ($start = $from; $start->lessThan($to); $start = $end) {
+            if ($deadline !== null && $start->greaterThan($from) && CarbonImmutable::now()->greaterThan($deadline)) {
+                throw new SyncOutlastedRequest("Stopped before {$start->toDateString()}, past the request's budget.");
+            }
             $end = $start->addDays($step)->min($to);
             $chunk = $provider->fetch($connection->credentials ?? [], $start, $end);
 

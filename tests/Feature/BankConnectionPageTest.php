@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\BankSync\BankConnector;
+use App\BankSync\BankSyncer;
 use App\BankSync\ConnectFlow;
 use App\BankSync\ConnectionsPanel;
 use App\BankSync\ConnectKind;
@@ -13,6 +14,7 @@ use App\BankSync\ProviderRegistry;
 use App\Enums\BankConnectionStatus;
 use App\Enums\TransactionSource;
 use App\Guidance\Rules\BankConnectionAttentionRule;
+use App\Jobs\SyncBankConnection;
 use App\Models\Account;
 use App\Models\BankConnection;
 use App\Models\RemoteAccount;
@@ -20,6 +22,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\Support\FakeBankProvider;
 use Tests\TestCase;
 
@@ -216,6 +219,60 @@ class BankConnectionPageTest extends TestCase
 
         $this->assertSame(BankConnectionStatus::Active, $connection->fresh()->status);
         $this->assertSame(['token' => 'fresh'], $connection->fresh()->credentials);
+    }
+
+    /**
+     * A first sync is several chunks, and each provider request may take 30
+     * seconds, which outlasted nginx's 60 and showed a 504 over a sync that
+     * went on to finish. Past its budget the inline fetch stops before the
+     * next chunk, writes nothing, and the queue takes the whole sync over.
+     */
+    public function test_a_slow_first_fetch_carries_on_in_the_background_rather_than_timing_out(): void
+    {
+        Queue::fake();
+        $connection = $this->connection();
+        $ledger = Account::factory()->for($this->user)->create(['name' => 'Checking', 'active' => true]);
+        $remote = RemoteAccount::query()->sole();
+        $this->fake->posted('T1', 'ACT-1', '2026-03-19', -42.10, 'Corner Grocer');
+        $this->fake->onFetch = fn () => $this->travel(25)->seconds();
+
+        $this->put("/remote-accounts/{$remote->id}/link", ['account_id' => $ledger->id, 'sync_from' => '2026-01-01'])
+            ->assertRedirect('/accounts')
+            ->assertSessionHas('status', fn (string $status) => str_contains($status, "The bank's history is still being fetched."));
+
+        // One chunk asked, then stopped short of the next: nothing written, nothing recorded.
+        $this->assertCount(1, $this->fake->fetches);
+        $this->assertSame(0, Transaction::query()->count());
+        $this->assertNull($connection->fresh()->last_synced_at);
+        $this->assertNull($connection->fresh()->last_error);
+        Queue::assertPushed(SyncBankConnection::class, fn (SyncBankConnection $job) => $job->bankConnection->is($connection));
+
+        // Sync now on a slow provider is handed over the same way.
+        Queue::fake();
+        $this->post("/bank-connections/{$connection->id}/sync")
+            ->assertRedirect('/accounts')
+            ->assertSessionHas('status', fn (string $status) => str_contains($status, 'carries on in the background'));
+        Queue::assertPushed(SyncBankConnection::class);
+
+        // The job has no budget, and finishes what the request could not.
+        $this->fake->fetches = [];
+        (new SyncBankConnection($connection->fresh()))->handle(app(BankSyncer::class));
+        $this->assertGreaterThan(1, count($this->fake->fetches));
+        $this->assertSame(1, Transaction::query()->count());
+    }
+
+    public function test_a_routine_sync_now_is_one_chunk_and_never_reaches_the_budget(): void
+    {
+        Queue::fake();
+        $connection = $this->connection();
+        $connection->forceFill(['last_synced_at' => now()->subDay(), 'fetched_from' => '2025-12-20'])->save();
+        $this->fake->onFetch = fn () => $this->travel(40)->seconds();
+
+        $this->post("/bank-connections/{$connection->id}/sync")
+            ->assertRedirect('/accounts')
+            ->assertSessionHas('status', fn (string $status) => str_starts_with($status, 'Synced '));
+        $this->assertCount(1, $this->fake->fetches);
+        Queue::assertNothingPushed();
     }
 
     public function test_linking_a_ledger_fetches_and_writes_without_a_sync_now_press(): void

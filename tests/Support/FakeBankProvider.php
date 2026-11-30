@@ -105,9 +105,15 @@ class FakeBankProvider implements BankDataProvider
         return new ProviderGrant(['token' => $token], 'Fake Bank');
     }
 
+    /** Called at the start of every fetch, e.g. to let the clock run as a slow provider would. */
+    public ?\Closure $onFetch = null;
+
     public function fetch(array $secret, CarbonImmutable $from, CarbonImmutable $to): FetchResult
     {
         $this->fetches[] = ['from' => $from->toDateString(), 'to' => $to->toDateString()];
+        if ($this->onFetch !== null) {
+            ($this->onFetch)();
+        }
 
         if ($this->failWith !== null) {
             [$error, $this->failWith] = [$this->failWith, null];

@@ -9,8 +9,10 @@ use App\BankSync\ConnectionsPanel;
 use App\BankSync\ConnectKind;
 use App\BankSync\Exceptions\ConnectionRefused;
 use App\BankSync\Exceptions\ProviderException;
+use App\BankSync\Exceptions\SyncOutlastedRequest;
 use App\BankSync\ProviderRegistry;
 use App\BankSync\WidgetNonces;
+use App\Jobs\SyncBankConnection;
 use App\Models\Account;
 use App\Models\BankConnection;
 use App\Models\RemoteAccount;
@@ -33,6 +35,15 @@ use Illuminate\Validation\ValidationException;
  */
 class BankConnectionController extends Controller
 {
+    /**
+     * How long an inline sync may fetch before the rest is handed to the
+     * queue. Read before each chunk after the first, so the worst case is this
+     * plus one provider request (SimpleFIN's 30-second ceiling): about 50
+     * seconds, inside nginx's 60-second fastcgi_read_timeout. A routine sync is
+     * one chunk and never reaches the check.
+     */
+    private const INLINE_BUDGET_SECONDS = 20;
+
     public function __construct(private BankConnector $connector, private WidgetNonces $nonces) {}
 
     public function store(Request $request, ProviderRegistry $registry): RedirectResponse
@@ -283,7 +294,11 @@ class BankConnectionController extends Controller
         }
 
         try {
-            $report = $syncer->sync($connection);
+            $report = $syncer->sync($connection, budgetSeconds: self::INLINE_BUDGET_SECONDS);
+        } catch (SyncOutlastedRequest) {
+            SyncBankConnection::dispatch($connection);
+
+            return "The bank's history is still being fetched. It will appear in a minute or two.";
         } catch (ProviderException $e) {
             return "The bank's history could not be fetched yet: {$e->getMessage()} It will be tried again on its own.";
         }
@@ -333,7 +348,8 @@ class BankConnectionController extends Controller
     /**
      * Sync one connection inline, the console's --now: the reader is looking
      * at the page that will show the result, and a queued job would answer a
-     * press with nothing. Spaced by the provider's own interval
+     * press with nothing. A fetch that outlasts INLINE_BUDGET_SECONDS is the
+     * exception, queued rather than left to 504. Spaced by the provider's own interval
      * (ConnectionsPanel::nextSync()), and behind the bank-sync-now limiter for
      * the presses that interval cannot see — a failed sync records no
      * last_synced_at, so without it a provider that is down would be asked
@@ -352,7 +368,12 @@ class BankConnectionController extends Controller
         }
 
         try {
-            $report = $syncer->sync($bankConnection);
+            $report = $syncer->sync($bankConnection, budgetSeconds: self::INLINE_BUDGET_SECONDS);
+        } catch (SyncOutlastedRequest) {
+            SyncBankConnection::dispatch($bankConnection);
+
+            return redirect()->route('accounts.index')->with('status', "{$bankConnection->label} is taking a while to answer, "
+                .'so the sync carries on in the background. Its transactions will appear in a minute or two.');
         } catch (ProviderException $e) {
             return redirect()->route('accounts.index')->withErrors(['bank' => $e->getMessage()]);
         }

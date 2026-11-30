@@ -259,7 +259,15 @@ CSV importer), `App\Jobs\SyncBankConnection`, the `bank_connections` / `remote_a
   `minIntervalMinutes` — the Bridge refreshes from banks about daily, so asking sooner spends the
   user's request quota on nothing new — and sits behind the `bank-sync-now` limiter
   (`bank_sync.sync_now_per_hour`) for the presses that interval cannot see, since a failed sync
-  records no `last_synced_at`. And **no step-up** (`RequiresRecentAuthentication`): that guard is
+  records no `last_synced_at`. **Inline has a budget** (0.3.4): both paths pass
+  `INLINE_BUDGET_SECONDS` (20) to `BankSyncer::sync()`, and `fetch()` reads the clock before each
+  chunk after the first. Past it, it throws `SyncOutlastedRequest` before anything is mirrored or
+  written, and the controller dispatches `SyncBankConnection`, saying the sync carries on in the
+  background. A first sync is several chunks at up to 30 seconds a SimpleFIN request, which
+  outlasted nginx's 60-second `fastcgi_read_timeout` and showed a 504 over a sync that went on to
+  finish. Worst case is now the budget plus one request. A routine sync is one chunk and never
+  reaches the check, so it still answers with its result. Not a `ProviderException`, and never the
+  connection's `last_error`: the provider did nothing wrong. And **no step-up** (`RequiresRecentAuthentication`): that guard is
   for actions that grant a way in or hand data out, and nothing here does either — connecting
   pairs *the attacker's* token with the victim's ledger at worst, and no endpoint ever shows a
   credential. The setup-token field carries `data-allow-digits`, a base64 string being digits and

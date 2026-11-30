@@ -29,6 +29,7 @@ final class StatusReport
      * @param  list<LimitWatch>  $limits
      * @param  array<string, mixed>  $build
      * @param  array<string, array<string, int>>  $bankConnections  provider key => BankConnectionStatus value => connections
+     * @param  array<string, int>  $bankFailing  provider key => Active connections erroring for over a day
      */
     public function __construct(
         public readonly CarbonImmutable $generatedAt,
@@ -54,6 +55,7 @@ final class StatusReport
         public readonly array $build,
         public readonly array $bankConnections = [],
         public readonly ?KeyHealth $keys = null,
+        public readonly array $bankFailing = [],
     ) {}
 
     public function count(AuthEventKind $kind): int

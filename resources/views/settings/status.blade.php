@@ -424,6 +424,7 @@
                             @foreach (\App\Enums\BankConnectionStatus::cases() as $status)
                                 <th class="text-end">{{ $status->label() }}</th>
                             @endforeach
+                            <th class="text-end" title="Active, but every sync for over a day has ended in an error">Erroring 1d+</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -440,6 +441,10 @@
                                         {{ number_format($byStatus[$status->value] ?? 0) }}
                                     </td>
                                 @endforeach
+                                @php
+                                    $erroring = $report->bankFailing[$provider] ?? 0;
+                                @endphp
+                                <td class="text-end {{ $erroring > 0 ? 'text-warning' : '' }}" data-bank-erroring="{{ $provider }}">{{ number_format($erroring) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -447,6 +452,8 @@
             </div>
             <div class="card-footer small text-body-secondary">
                 Counts only. Active connections on a provider that is not offered are the drain still to go.
+                Erroring counts Active connections whose syncs have failed for over a day; their owners
+                are emailed after {{ config('finuoso.bank_sync.attention_mail_after_days') }} days.
             </div>
         </div>
     @endif

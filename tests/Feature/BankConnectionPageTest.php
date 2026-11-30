@@ -22,6 +22,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\FakeBankProvider;
 use Tests\TestCase;
@@ -862,5 +863,32 @@ class BankConnectionPageTest extends TestCase
             ->assertOk()
             ->assertSee('Connections by provider')
             ->assertDontSee('Everyday Checking');
+    }
+
+    /**
+     * A lapsed subscription or a provider that is down leaves a connection
+     * Active, so the count by status could not see it, and the operator heard
+     * nothing until its owner's three-day mail.
+     */
+    public function test_the_status_page_counts_active_connections_that_have_been_erroring_for_a_day(): void
+    {
+        $failing = $this->connection();
+        $failing->forceFill(['last_error' => 'The bridge is down.', 'last_error_at' => now()])->save();
+        $fresh = $this->connection();
+        $this->signInAsAdmin();
+
+        // Erroring for a few hours is not yet worth a column.
+        $this->travel(6)->hours();
+        $fresh->forceFill(['last_error' => 'The bridge is down.', 'last_error_at' => now()])->save();
+        $this->assertStringContainsString('data-bank-erroring="fake">0<', $this->get('/settings/status')->assertOk()->assertSee('Erroring 1d+')->getContent());
+
+        Cache::flush();
+        $this->travel(20)->hours();
+        $this->assertStringContainsString('data-bank-erroring="fake">1<', $this->get('/settings/status')->getContent());
+
+        // A clean sync ends the run (AttentionNotifier clears failing_since).
+        $failing->forceFill(['last_error' => null, 'last_error_at' => null])->save();
+        Cache::flush();
+        $this->assertStringContainsString('data-bank-erroring="fake">0<', $this->get('/settings/status')->getContent());
     }
 }

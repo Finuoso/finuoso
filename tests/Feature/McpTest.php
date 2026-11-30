@@ -7,6 +7,7 @@ use App\Models\SavingsGoal;
 use App\Models\User;
 use App\Services\ConnectedApps;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
@@ -71,6 +72,74 @@ class McpTest extends TestCase
         $this->rpc('tools/list')
             ->assertUnauthorized()
             ->assertHeader('WWW-Authenticate', 'Bearer realm="mcp", resource_metadata="'.url('/.well-known/oauth-protected-resource/mcp').'"');
+    }
+
+    public function test_a_client_that_accepts_anything_still_gets_the_401_not_the_sign_in_page(): void
+    {
+        $this->withHeaders(['Accept' => '*/*'])
+            ->post('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])
+            ->assertUnauthorized()
+            ->assertHeader('WWW-Authenticate', 'Bearer realm="mcp", resource_metadata="'.url('/.well-known/oauth-protected-resource/mcp').'"');
+    }
+
+    public function test_the_prune_removes_only_assistant_clients_that_hold_no_connection(): void
+    {
+        $user = User::factory()->create();
+        $client = function (string $name, string $audience = 'mcp', int $hoursOld = 48) {
+            $id = (string) Str::uuid();
+            DB::table('oauth_clients')->insert([
+                'id' => $id, 'name' => $name, 'secret' => null, 'provider' => null,
+                'redirect_uris' => '["http://localhost:1/callback"]',
+                'grant_types' => '["authorization_code","refresh_token"]',
+                'revoked' => false, 'audience' => $audience,
+                'created_at' => now()->subHours($hoursOld), 'updated_at' => now()->subHours($hoursOld),
+            ]);
+
+            return $id;
+        };
+        $token = function (string $clientId, bool $revoked = false, int $expiresInMinutes = 60, ?int $refreshDays = null) use ($user) {
+            $id = Str::random(80);
+            DB::table('oauth_access_tokens')->insert([
+                'id' => $id, 'user_id' => $user->id, 'client_id' => $clientId, 'name' => null,
+                'scopes' => '["read:dashboard"]', 'revoked' => $revoked,
+                'created_at' => now(), 'updated_at' => now(), 'expires_at' => now()->addMinutes($expiresInMinutes),
+            ]);
+            if ($refreshDays !== null) {
+                DB::table('oauth_refresh_tokens')->insert([
+                    'id' => Str::random(80), 'access_token_id' => $id, 'revoked' => false,
+                    'expires_at' => now()->addDays($refreshDays),
+                ]);
+            }
+        };
+
+        $abandoned = $client('abandoned');
+        $disconnected = $client('disconnected');
+        $token($disconnected, revoked: true, refreshDays: 30);
+        $connected = $client('connected');
+        $token($connected);
+        // Its access token ran out a week ago, and it can still refresh: the
+        // card still lists it, so the prune must not take it.
+        $idle = $client('idle');
+        $token($idle, expiresInMinutes: -60 * 24 * 7, refreshDays: 20);
+        $signingIn = $client('signing in');
+        DB::table('oauth_auth_codes')->insert([
+            'id' => Str::random(80), 'user_id' => $user->id, 'client_id' => $signingIn,
+            'scopes' => '["read:dashboard"]', 'revoked' => false, 'expires_at' => now()->addMinutes(10),
+        ]);
+        $fresh = $client('fresh', hoursOld: 1);
+        $phone = $client('phone', audience: 'api');
+
+        $this->artisan('finuoso:prune-assistant-clients')
+            ->expectsOutput('Removed 2 unused assistant clients.')
+            ->assertSuccessful();
+
+        $this->assertEqualsCanonicalizing(
+            [$connected, $idle, $signingIn, $fresh, $phone],
+            DB::table('oauth_clients')->pluck('id')->all(),
+        );
+        $this->assertSame(0, DB::table('oauth_access_tokens')->where('client_id', $disconnected)->count());
+        $this->assertSame(1, DB::table('oauth_refresh_tokens')->count(), 'only the idle connection\'s refresh row is left');
+        $this->assertCount(2, app(ConnectedApps::class)->forUser($user));
     }
 
     public function test_registration_creates_a_public_client_stamped_for_mcp(): void

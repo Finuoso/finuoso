@@ -53,5 +53,10 @@
              boot. TestCase supplies the signing keys. ApiGateTest rebuilds the app with
              it off to prove the off state. -->
         <env name="FINUOSO_API_ENABLED" value="true"/>
+        <!-- Off, whatever a developer's .env says: a dev stack testing an assistant
+             sets it on there, and ApiGateTest's "API off" case would then find
+             Passport's routes registered for the MCP server. McpTest turns it on
+             in config for itself. -->
+        <env name="FINUOSO_MCP_ENABLED" value="false"/>
     </php>
 </phpunit>

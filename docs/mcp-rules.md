@@ -46,7 +46,12 @@ contradicted here applies.
   defaults to the hosted assistants' origins plus loopback, and a self-hoster extends it with
   `FINUOSO_MCP_REDIRECT_DOMAINS`. Second, the route is throttled per IP (`mcp-register`). Third, the
   client gets no secret and no tokens. Consent, shown on every sign-in, names the client and its
-  scopes, and is the step between a registration and an account. Client ID Metadata Documents,
+  scopes, and is the step between a registration and an account. A registration is made per
+  *sign-in attempt*, not per assistant (Claude Code registers again each time it starts one), so
+  an abandoned attempt leaves a client nothing can reach. `finuoso:prune-assistant-clients` runs
+  daily and deletes `mcp` clients over a day old that hold no live token and no pending code,
+  judging "live" by the same test as the *Connected apps* card
+  (`ConnectedApps::pruneAbandonedAssistants()`), so nothing the card lists is touched. Client ID Metadata Documents,
   which the spec and ChatGPT prefer, are not served. Both Claude and ChatGPT fall back to
   registration, so it is a later addition rather than a gap.
 
@@ -68,6 +73,10 @@ contradicted here applies.
   the strike recorder and the API's per-token limiter, and there are no bindings because tools
   take arguments. Suspension revokes every token, the assistant's included, and a revoked
   assistant appears on and disappears from *Connected apps and devices* exactly as a phone does.
+
+- **`/mcp` always answers in JSON.** `bootstrap/app.php`'s `shouldRenderJsonWhen` names the path
+  beside `api/*`. Without it a client sending `Accept: */*` was redirected to `/login`, where the
+  spec wants a 401 whose `WWW-Authenticate` header names the metadata document.
 
 - **A tool is listed and callable only under its scope.** Each tool declares a `SCOPE` and a
   `shouldRegister()` that asks the token for it. laravel/mcp resolves a call against the list,
@@ -108,7 +117,12 @@ contradicted here applies.
   - The edge jails must tolerate the hosted assistants' egress ranges, and the app's own
     rule now writes no ban line for them. The jails' configuration is the hosting operator's.
   - Tier A's remaining tools, including the capped transaction lookup.
-  - A live connection from Claude Code (`claude mcp add --transport http …/mcp`) and from
-    claude.ai through a tunnel. This needs a person to press Allow.
+  - A live connection from claude.ai through a tunnel. Claude Code's was made against the dev
+    stack on 2026-11-29 (`claude mcp add --transport http finuoso-dev http://localhost:8000/mcp`).
+    From a headless box, forward port 8000 from the machine with the browser
+    (`ssh -L 8000:localhost:8000 …`), open the authorization URL Claude Code prints there, and
+    paste the failed `localhost:PORT/callback?code=…` address back into Claude Code. Copy the
+    URL whole: a terminal-wrapped copy breaks `redirect_uri` and Passport answers
+    `invalid_client`.
   - `.env.selfhost.example` and `docs/upgrade-notes.md` gain the switch in the release commit
     that turns it from a spike into a feature.

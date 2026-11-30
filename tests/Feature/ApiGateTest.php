@@ -55,8 +55,8 @@ class ApiGateTest extends TestCase
             $this->getJson('/.well-known/oauth-authorization-server')->assertOk();
             $this->getJson('/api/v1/me')->assertNotFound();
         } finally {
-            putenv('FINUOSO_MCP_ENABLED');
-            unset($_ENV['FINUOSO_MCP_ENABLED'], $_SERVER['FINUOSO_MCP_ENABLED']);
+            putenv('FINUOSO_MCP_ENABLED=false');
+            $_ENV['FINUOSO_MCP_ENABLED'] = $_SERVER['FINUOSO_MCP_ENABLED'] = 'false';
             $this->setGate('true');
             Passport::$registersRoutes = true;
         }

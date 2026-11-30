@@ -154,9 +154,12 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // The app's AJAX endpoints live on web routes, so honor the Accept
-        // header rather than only an api/* path prefix
+        // header rather than only an api/* path prefix. /mcp is the other door
+        // with no pages behind it: a client that sent `Accept: */*` was
+        // redirected to /login, where the MCP spec wants a 401 whose
+        // WWW-Authenticate header says where to sign in (docs/mcp-rules.md).
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->expectsJson() || $request->is('api/*'),
+            fn (Request $request) => $request->expectsJson() || $request->is('api/*', 'mcp'),
         );
 
         // A form's CSRF token is a snapshot of the session that rendered it, and

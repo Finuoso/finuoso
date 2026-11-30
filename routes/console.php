@@ -67,15 +67,30 @@ if (config('finuoso.bank_sync.enabled')) {
         ->description('Queue a sync for every bank connection that is due');
 }
 
-// The client API (docs/api-rules.md): Passport keeps every revoked and expired
-// token row, and a phone refreshing hourly writes a new one each time, so the
-// tables only grow. passport:purge drops what can no longer be used — revoked
-// rows, and expired ones past its own one-week grace. Daily at 09:50 UTC, clear
-// of the snapshot and the weekly prune. Registered only while the API is on.
-if (config('finuoso.api.enabled')) {
-    Schedule::command('passport:purge')
+// The client API and the MCP server (docs/api-rules.md): Passport keeps every
+// revoked and expired token row, and a phone refreshing hourly writes a new one
+// each time, so the tables only grow. passport:purge drops what can no longer be
+// used. Daily at 09:50 UTC, clear of the snapshot and the weekly prune, while
+// either door is open, since an install may run an assistant without the phone.
+//
+// Its grace is the refresh lifetime plus a week, not its own one-week default.
+// An access token's row is how a connection is found (ConnectedApps), and its
+// refresh token outlives it by the refresh lifetime: at the default, an app left
+// alone for eight days lost its row while it could still refresh, and dropped
+// off the card it is disconnected from.
+if (config('finuoso.api.enabled') || config('finuoso.mcp.enabled')) {
+    Schedule::command('passport:purge', ['--hours' => ((int) config('finuoso.api.refresh_token_days') + 7) * 24])
         ->dailyAt('09:50')
         ->description('Drop revoked and expired OAuth tokens and codes');
+}
+
+// The MCP server (docs/mcp-rules.md): every sign-in attempt registers a client,
+// so one that was abandoned leaves a row behind. After the purge, so a client
+// whose last token it just dropped goes the same morning.
+if (config('finuoso.mcp.enabled')) {
+    Schedule::command('finuoso:prune-assistant-clients')
+        ->dailyAt('09:55')
+        ->description('Delete self-registered assistant clients that hold no connection');
 }
 
 // The email digest (docs/prompt-rules.md): Mondays at 14:30 UTC, the start of

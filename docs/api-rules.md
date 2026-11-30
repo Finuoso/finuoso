@@ -140,8 +140,11 @@ before changing any of it.
   two rows of one client. A row whose access token has expired still counts while its refresh token
   lives — that is a phone left in a drawer for an afternoon, and it must stay on the list it can be
   disconnected from. "Last checked in" is the row's issue time, near enough to last use without a
-  write per request. `passport:purge` runs daily (scheduler, only while the API is on) to drop
-  revoked and long-expired rows, which otherwise grow by one per phone per hour.
+  write per request. `passport:purge` runs daily (scheduler, while the API or the MCP server is
+  on) to drop revoked and long-expired rows, which otherwise grow by one per phone per hour. Its
+  grace is the refresh lifetime plus a week, not Passport's one-week default: the row *is* the
+  connection, so at the default an app left alone for eight days dropped off the card while its
+  refresh token still worked, and could no longer be disconnected.
 
 - **Logged and counted once per connection.** Passport fires `AccessTokenCreated` for a refresh as
   well as for a sign-in. `ConnectedApps::isNewConnection()` reads the grant type, and only an

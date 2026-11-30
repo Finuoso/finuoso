@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\ClientAudience;
 use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -35,16 +37,9 @@ class ConnectedApps
     {
         $now = now();
 
-        return DB::table('oauth_access_tokens as t')
+        return self::live(DB::table('oauth_access_tokens as t'), $now)
             ->join('oauth_clients as c', 'c.id', '=', 't.client_id')
             ->where('t.user_id', $user->id)
-            ->where('t.revoked', false)
-            ->where(fn ($q) => $q->where('t.expires_at', '>', $now)->orWhereExists(
-                fn ($r) => $r->from('oauth_refresh_tokens as r')
-                    ->whereColumn('r.access_token_id', 't.id')
-                    ->where('r.revoked', false)
-                    ->where('r.expires_at', '>', $now)
-            ))
             ->orderByDesc('t.created_at')
             ->get(['t.id', 'c.name as client', 't.scopes', 't.created_at'])
             ->map(fn ($row) => (object) [
@@ -121,6 +116,64 @@ class ConnectedApps
     public static function isNewConnection(AccessTokenCreated $event): bool
     {
         return request()?->input('grant_type') === 'authorization_code';
+    }
+
+    /**
+     * Delete the self-registered assistant clients that hold no connection:
+     * registered before `$before`, with no live token (by the list's own test
+     * above, so nothing that card shows is touched) and no code still waiting
+     * to be exchanged. Returns how many went.
+     *
+     * Needed because dynamic registration makes a client per *sign-in attempt*,
+     * not per assistant: Claude Code registers again whenever it starts a new
+     * sign-in, so an abandoned or timed-out attempt leaves a row nobody can
+     * reach and nothing else ever removes. Only `mcp` clients are touched; an
+     * `api` client is made by the operator with finuoso:api-client and stays
+     * until they remove it. Each client's dead token and code rows go with it,
+     * since none of Passport's tables cascades.
+     */
+    public function pruneAbandonedAssistants(Carbon $before): int
+    {
+        $now = now();
+
+        $ids = DB::table('oauth_clients as c')
+            ->where('c.audience', ClientAudience::Mcp->value)
+            ->where('c.created_at', '<', $before)
+            ->whereNotExists(fn ($q) => self::live($q->from('oauth_access_tokens as t'), $now)
+                ->whereColumn('t.client_id', 'c.id'))
+            ->whereNotExists(fn ($q) => $q->from('oauth_auth_codes as a')
+                ->whereColumn('a.client_id', 'c.id')
+                ->where('a.revoked', false)
+                ->where('a.expires_at', '>', $now))
+            ->pluck('c.id');
+
+        if ($ids->isEmpty()) {
+            return 0;
+        }
+
+        $tokens = DB::table('oauth_access_tokens')->whereIn('client_id', $ids)->pluck('id');
+        DB::table('oauth_refresh_tokens')->whereIn('access_token_id', $tokens)->delete();
+        DB::table('oauth_access_tokens')->whereIn('id', $tokens)->delete();
+        DB::table('oauth_auth_codes')->whereIn('client_id', $ids)->delete();
+
+        return DB::table('oauth_clients')->whereIn('id', $ids)->delete();
+    }
+
+    /**
+     * Narrow a query over `oauth_access_tokens as t` to the connections that
+     * still work: not revoked, and either unexpired or holding a live refresh
+     * token. The one statement of it, shared by the list and the prune.
+     */
+    private static function live(Builder $tokens, Carbon $now): Builder
+    {
+        return $tokens
+            ->where('t.revoked', false)
+            ->where(fn ($q) => $q->where('t.expires_at', '>', $now)->orWhereExists(
+                fn ($r) => $r->from('oauth_refresh_tokens as r')
+                    ->whereColumn('r.access_token_id', 't.id')
+                    ->where('r.revoked', false)
+                    ->where('r.expires_at', '>', $now)
+            ));
     }
 
     /** @param  Collection<int, string>  $ids */

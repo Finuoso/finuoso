@@ -512,7 +512,7 @@ return [
     ],
 
     'about' => [
-        'version' => env('APP_VERSION', '0.3.3'),
+        'version' => env('APP_VERSION', '0.3.4'),
         'prerelease' => true,
 
         // The first two default to the documents this app serves itself
@@ -551,6 +551,16 @@ return [
         'support_contact' => env('FINUOSO_SUPPORT_CONTACT', ''),
 
         'changelog' => [
+            [
+                'version' => '0.3.4',
+                'notes' => [
+                    'A transaction wrongly marked "the same one" can now be unpaired, from the Paired list on the bank review page.',
+                    'A slow first bank sync, or Sync now, no longer ends in an error page: it carries on in the background.',
+                    'A bank account that reports in another currency is now flagged. Its amounts are still not converted.',
+                    'Account for ongoing charges on a debt now saves the charge it shows as chosen.',
+                    'Fixes and polish: a tidier Bank connections card, a smoother Next Steps card, and updated libraries.',
+                ],
+            ],
             [
                 'version' => '0.3.3',
                 'notes' => [

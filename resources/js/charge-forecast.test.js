@@ -124,6 +124,40 @@ describe('the charge-basis rule', () => {
         expect(posted(els)).toEqual({ basis: '444.00', pct: '100', stat: 'mean' });
         expect(forecast.figure()).toBe(444);
     });
+
+    test('an empty dial posts the claim it draws as chosen', async () => {
+        // The defect: Typical month drew active and Same as recent ticked, but
+        // the basis stayed 0 until a claim was clicked, so Save wrote nothing.
+        const { els, forecast } = mount();
+
+        forecast.reset({ account: '7' });
+        els.add.click();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        const median = els.claims.querySelector('[data-charge-claim="median"]');
+        expect(median.classList.contains('active')).toBe(true);
+        expect(els.same.checked).toBe(true);
+        expect(posted(els)).toEqual({ basis: '294.00', pct: '100', stat: 'median' });
+        expect(els.result.classList.contains('d-none')).toBe(false);
+        expect(els.claimBlurb.textContent).not.toBe('');
+    });
+
+    test('an empty dial with no claim on offer still posts nothing', async () => {
+        for (const observation of [
+            { ...OBSERVATION, transactor: true },
+            { ...OBSERVATION, meaningful: false },
+        ]) {
+            const { els, forecast } = mount(observation);
+
+            forecast.reset({ account: '7' });
+            els.add.click();
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(posted(els)).toEqual({ basis: '', pct: '', stat: '' });
+        }
+    });
 });
 
 describe('the dial', () => {

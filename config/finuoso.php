@@ -1223,7 +1223,7 @@ return [
         // The scopes an assistant is offered, all read-only, a subset of `api.scopes`
         // so the consent screen reads the same words. Advertised in the discovery
         // documents; each tool names the one it needs.
-        'scopes' => ['read:dashboard'],
+        'scopes' => ['read:dashboard', 'read:ledger'],
         // Self-registrations allowed per IP per hour (`/oauth/register`).
         'registrations_per_hour' => (int) env('FINUOSO_MCP_REGISTRATIONS', 10),
     ],

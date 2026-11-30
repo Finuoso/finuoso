@@ -3,7 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\ClientAudience;
+use App\Models\Account;
+use App\Models\Category;
 use App\Models\SavingsGoal;
+use App\Models\Transaction;
+use App\Models\TransactionSplit;
 use App\Models\User;
 use App\Services\ConnectedApps;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -56,7 +60,7 @@ class McpTest extends TestCase
             ->assertOk()
             ->assertJsonPath('resource', url('/mcp'))
             ->assertJsonPath('authorization_servers', [url('/')])
-            ->assertJsonPath('scopes_supported', ['read:dashboard']);
+            ->assertJsonPath('scopes_supported', ['read:dashboard', 'read:ledger']);
 
         $this->getJson('/.well-known/oauth-authorization-server')
             ->assertOk()
@@ -64,7 +68,7 @@ class McpTest extends TestCase
             ->assertJsonPath('token_endpoint', route('passport.token'))
             ->assertJsonPath('registration_endpoint', route('mcp.register'))
             ->assertJsonPath('code_challenge_methods_supported', ['S256'])
-            ->assertJsonPath('scopes_supported', ['read:dashboard']);
+            ->assertJsonPath('scopes_supported', ['read:dashboard', 'read:ledger']);
     }
 
     public function test_no_token_is_401_pointing_at_our_metadata(): void
@@ -284,5 +288,108 @@ class McpTest extends TestCase
 
         $this->rpc('tools/list', token: $this->mcpToken($user))->assertUnauthorized();
         $this->assertSame(0, $user->tokens()->where('revoked', false)->count());
+    }
+
+    /** @return array<string, mixed> the tool's result, asserted not to be an error */
+    private function findTransactions(string $token, array $arguments = []): array
+    {
+        $result = $this->rpc('tools/call', ['name' => 'find_transactions', 'arguments' => $arguments], $token)
+            ->assertOk()->json('result');
+        $this->assertFalse($result['isError'] ?? false, $result['content'][0]['text'] ?? '');
+
+        return $result['structuredContent'];
+    }
+
+    public function test_the_lookup_is_listed_read_only_under_read_ledger_and_hidden_while_accounts_are_off(): void
+    {
+        $user = User::factory()->create();
+
+        $tools = $this->rpc('tools/list', token: $this->mcpToken($user, ['read:dashboard', 'read:ledger']))
+            ->assertOk()->json('result.tools');
+        $this->assertSame(['financial_snapshot', 'find_transactions'], array_column($tools, 'name'));
+        $this->assertSame(
+            ['title' => 'Find transactions', 'readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            $tools[1]['annotations'],
+        );
+
+        $dashboardOnly = $this->mcpToken($user, ['read:dashboard']);
+        $this->assertSame(['financial_snapshot'], array_column($this->rpc('tools/list', token: $dashboardOnly)->json('result.tools'), 'name'));
+        $this->rpc('tools/call', ['name' => 'find_transactions', 'arguments' => []], $dashboardOnly)->assertStatus(400);
+
+        // Accounts off: to this user the ledger does not exist, scope or no scope.
+        $user->settings->fill(['accounts_enabled' => false])->save();
+        $ledger = $this->mcpToken($user, ['read:ledger']);
+        $this->assertSame([], $this->rpc('tools/list', token: $ledger)->json('result.tools'));
+        $this->rpc('tools/call', ['name' => 'find_transactions', 'arguments' => []], $ledger)->assertStatus(400);
+    }
+
+    public function test_the_lookup_filters_like_the_ledger_and_reports_the_total_beside_a_capped_page(): void
+    {
+        $user = User::factory()->create();
+        $checking = Account::factory()->for($user)->create(['name' => 'Checking']);
+        $card = Account::factory()->for($user)->create(['name' => 'Rewards Card']);
+        $groceries = Category::factory()->for($user)->create(['name' => 'Groceries']);
+        $household = Category::factory()->for($user)->create(['name' => 'Household']);
+
+        $row = fn (Account $account, string $date, float $amount, string $payee, array $extra = []) => Transaction::factory()
+            ->for($user)->for($account)->create(['date' => $date, 'amount' => $amount, 'payee' => $payee] + $extra);
+
+        $row($checking, '2026-03-04', -84.00, 'COSTCO WHSE #123', ['category_id' => $groceries->id]);
+        $row($checking, '2026-03-20', -212.50, 'Costco Gas', ['memo' => 'fill-up']);
+        $row($card, '2026-04-02', -84.10, 'Hardware Store', ['category_id' => $household->id]);
+        $row($checking, '2026-03-15', 2500.00, 'Payroll');
+        $split = $row($card, '2026-03-28', -60.00, 'Target');
+        TransactionSplit::factory()->for($split)->create(['category_id' => $groceries->id, 'amount' => -40]);
+        TransactionSplit::factory()->for($split)->create(['category_id' => $household->id, 'amount' => -20]);
+        // Another user's Costco run, which nothing here may see.
+        Transaction::factory()->create(['payee' => 'Costco', 'date' => '2026-03-05']);
+
+        $token = $this->mcpToken($user, ['read:ledger']);
+
+        $costco = $this->findTransactions($token, ['text' => 'costco', 'from' => '2026-03-01', 'to' => '2026-03-31']);
+        $this->assertSame(['Costco Gas', 'COSTCO WHSE #123'], array_column($costco['transactions'], 'payee'), 'newest first');
+        $this->assertSame([
+            'id' => Transaction::where('payee', 'COSTCO WHSE #123')->value('id'),
+            'date' => '2026-03-04', 'account' => 'Checking', 'amount' => '-84.00',
+            'payee' => 'COSTCO WHSE #123', 'memo' => null, 'category' => 'Groceries', 'splits' => [],
+            'status' => 'uncleared', 'transfer' => false,
+        ], $costco['transactions'][1]);
+
+        // "What was that $84 charge": magnitude, so a charge is found by its price.
+        $eightyFour = $this->findTransactions($token, ['amount_min' => 83.5, 'amount_max' => 84.5]);
+        $this->assertSame(['Hardware Store', 'COSTCO WHSE #123'], array_column($eightyFour['transactions'], 'payee'));
+
+        $this->assertSame(['Payroll'], array_column($this->findTransactions($token, ['direction' => 'in'])['transactions'], 'payee'));
+        $this->assertSame(['Hardware Store', 'Target'], array_column($this->findTransactions($token, ['account' => 'rewards card'])['transactions'], 'payee'));
+
+        // A split is found by the category of one of its lines, as on the ledger page.
+        $byCategory = $this->findTransactions($token, ['category' => 'GROCERIES']);
+        $this->assertSame(['Target', 'COSTCO WHSE #123'], array_column($byCategory['transactions'], 'payee'));
+        $this->assertNull($byCategory['transactions'][0]['category']);
+        $this->assertSame([['category' => 'Groceries', 'amount' => '-40.00'], ['category' => 'Household', 'amount' => '-20.00']], $byCategory['transactions'][0]['splits']);
+
+        // The cap: two of five listed, and the total says it was a slice.
+        $page = $this->findTransactions($token, ['limit' => 2]);
+        $this->assertSame([5, 2], [$page['matching'], $page['returned']]);
+        $this->assertSame(['Hardware Store', 'Target'], array_column($page['transactions'], 'payee'));
+    }
+
+    public function test_the_lookup_names_what_would_match_and_refuses_an_unbounded_page(): void
+    {
+        $user = User::factory()->create();
+        Account::factory()->for($user)->create(['name' => 'Checking']);
+        Category::factory()->for($user)->create(['name' => 'Dining Out']);
+        $token = $this->mcpToken($user, ['read:ledger']);
+
+        $call = fn (array $arguments) => $this->rpc('tools/call', ['name' => 'find_transactions', 'arguments' => $arguments], $token)
+            ->assertOk()->json('result');
+
+        $unknown = $call(['account' => 'Savings']);
+        $this->assertTrue($unknown['isError']);
+        $this->assertSame('No account is named "Savings". The user\'s accounts are: Checking.', $unknown['content'][0]['text']);
+
+        $this->assertStringContainsString('Dining Out', $call(['category' => 'Restaurants'])['content'][0]['text']);
+        $this->assertTrue($call(['limit' => 500])['isError']);
+        $this->assertTrue($call(['from' => '2026-04-01', 'to' => '2026-03-01'])['isError']);
     }
 }

@@ -10,7 +10,7 @@ what the code does and why.
 Code: `routes/ai.php` (loaded by laravel/mcp's provider), `app/Mcp/` (the server and its tools),
 `app/Http/Controllers/Mcp/`, `App\Http\Middleware\EnsureMcpEnabled`,
 `App\Http\Middleware\EnsureTokenAudience`, `App\Enums\ClientAudience` and its
-`oauth_clients.audience` column, `App\Support\GlanceSnapshot`, the `mcp` middleware group in
+`oauth_clients.audience` column, `App\Support\GlanceSnapshot`, `App\Support\TransactionLookup`, the `mcp` middleware group in
 `bootstrap/app.php`, the `mcp` block of `config/finuoso.php` and `config/mcp.php`. Tests:
 `McpTest`, the MCP case in `ApiGateTest`, the loopback case in `CspAllowancesTest`. It is a second
 client of the API's Passport, so read `docs/api-rules.md` first; every rule there that is not
@@ -92,6 +92,21 @@ contradicted here applies.
   `structuredContent` under an `outputSchema`, with the JSON text block the spec asks for
   beside it.
 
+- **The transaction lookup is the one tool that hands over rows, and it is bounded.**
+  `find_transactions` (`read:ledger`) answers "what was that $84 charge", which no aggregate
+  can, and `App\Support\TransactionLookup` bounds it three ways. It returns at most 50 rows
+  (20 by default), newest first, with `matching` beside `returned` so the model can see it was
+  handed a slice. It has no offset, because a question that needs every row belongs to an
+  aggregate. The date range and the payee-or-memo text go through `LedgerFilter`, the seed the
+  ledger page, the export, bulk edit and the phone's listing share. It reads only
+  `Account::visible()`, and the tool is hidden as well while the user has Accounts off. Accounts
+  and categories are asked for **by name** and rows carry names, since the model holds no ids. A
+  name that matches nothing is an error listing the names that would match, rather than an empty
+  page that reads as "no such spending". The amount range is compared on the column, never
+  `abs(amount)`: PDO binds a float as text, and SQLite compares an expression with no column
+  affinity against text as text, so `abs()` matched nothing. Payee and memo are text strangers
+  wrote, so the output schema says where they come from, and no aggregate tool repeats them.
+
 - **Automated-client policy.** An assistant rate-limited persistently is **disconnected, and
   its owner is never suspended for it**. `RecordThrottleStrikes` asks the bearer's client
   audience (`ClientAudience::ofBearer()`), and an MCP connection's 429s go to
@@ -116,7 +131,8 @@ contradicted here applies.
 - **Open before this ships to anyone** (ROADMAP has the full list):
   - The edge jails must tolerate the hosted assistants' egress ranges, and the app's own
     rule now writes no ban line for them. The jails' configuration is the hosting operator's.
-  - Tier A's remaining tools, including the capped transaction lookup.
+  - Tier A's remaining tools. The transaction lookup was built on 2026-11-29, and the budget
+    reports are next.
   - A live connection from claude.ai through a tunnel. Claude Code's was made against the dev
     stack on 2026-11-29 (`claude mcp add --transport http finuoso-dev http://localhost:8000/mcp`),
     and the whole life of a connection held: a call after the access token expired refreshed on

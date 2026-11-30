@@ -321,6 +321,9 @@
                                             @if ($status['warning'])
                                                 <div class="small text-warning-emphasis">{{ $status['warning'] }}</div>
                                             @endif
+                                            @if ($status['currency'])
+                                                <div class="small text-warning-emphasis" data-feed-currency>{{ $status['currency'] }}</div>
+                                            @endif
                                         </td>
                                     </tr>
                                 @endforeach

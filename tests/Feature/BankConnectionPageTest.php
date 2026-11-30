@@ -114,6 +114,26 @@ class BankConnectionPageTest extends TestCase
         $this->assertStringContainsString('id="bankConnectSteps"', $html);
     }
 
+    /** Nothing converts, so a feed in another currency says so on its row and when it is linked. */
+    public function test_a_feed_in_another_currency_is_flagged_rather_than_written_silently(): void
+    {
+        $connection = $this->connection();
+        $connection->forceFill(['last_synced_at' => now()])->save();
+        $remote = RemoteAccount::query()->sole();
+        $ledger = Account::factory()->for($this->user)->create(['name' => 'Checking', 'active' => true]);
+
+        $remote->forceFill(['currency' => 'USD'])->save();
+        $this->assertStringNotContainsString('data-feed-currency', $this->get('/accounts')->assertOk()->getContent());
+
+        $remote->forceFill(['currency' => 'EUR'])->save();
+        $this->get('/accounts')->assertSee('data-feed-currency', false)->assertSee('reports this account in EUR');
+
+        $this->put("/remote-accounts/{$remote->id}/link", ['account_id' => $ledger->id, 'sync_from' => '2026-03-01'])
+            ->assertRedirect('/accounts')
+            ->assertSessionHas('status', fn (string $status) => str_contains($status, 'reports this account in EUR')
+                && str_contains($status, 'does not convert'));
+    }
+
     /** What the provider says about one account is stored on its feed, shown there, and cleared by a clean report. */
     public function test_a_warning_about_one_account_is_shown_on_its_feed(): void
     {
@@ -593,7 +613,7 @@ class BankConnectionPageTest extends TestCase
         $ledger = Account::factory()->for($this->user)->create(['name' => 'Checking', 'active' => true]);
         $remote->forceFill(['account_id' => $ledger->id, 'balance_as_of' => '2026-03-19 08:00:00'])->save();
         $status = app(ConnectionsPanel::class)->for($this->user)['feedStatus'][$remote->id];
-        $this->assertSame(['label' => 'Active', 'tone' => 'success', 'asOf' => 'Mar 19, 2026', 'warning' => null, 'stale' => false], $status);
+        $this->assertSame(['label' => 'Active', 'tone' => 'success', 'asOf' => 'Mar 19, 2026', 'warning' => null, 'currency' => null, 'stale' => false], $status);
         $this->get('/accounts')->assertSee('Bank data as of Mar 19, 2026');
 
         // A bank that has stopped reporting, while the sync itself succeeds.

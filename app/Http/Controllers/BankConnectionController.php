@@ -196,6 +196,7 @@ class BankConnectionController extends Controller
             array_unshift($notes, trans_choice(':count transaction moved|:count transactions moved', $moved)." from {$impact->fromLedger}.");
         }
         $notes[] = $this->firstSync($remoteAccount->connection, $syncer);
+        $notes[] = ConnectionsPanel::currencyNote($remoteAccount) ?? '';
 
         return redirect()->route('accounts.index')->with('status', trim(($creating ? "Created {$ledger->name}. " : '')
             ."{$remoteAccount->name} now feeds {$ledger->name}, from ".$remoteAccount->fresh()->sync_from->format('M j, Y').'. '.implode(' ', $notes)));
@@ -277,6 +278,10 @@ class BankConnectionController extends Controller
 
         return redirect()->route('accounts.index')->with('status', trim(
             trans_choice('Linked :count bank account.|Linked :count bank accounts.', count($linked)).' '.$this->firstSync($bankConnection, $syncer)
+            .' '.implode(' ', array_filter(array_map(
+                fn (RemoteAccount $remote) => ($note = ConnectionsPanel::currencyNote($remote)) ? "{$remote->name}: {$note}" : null,
+                $linked,
+            )))
         ));
     }
 

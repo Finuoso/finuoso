@@ -441,8 +441,8 @@ formats — it is the repeat cost.
     more held rows. ~~*Sync now and the first link run inside the web request*~~: since 0.3.4
     an inline fetch past 20 seconds hands the rest to the queue rather than 504ing.
     ~~*The status page counts connections by status only*~~: since 0.3.4 it also counts Active
-    connections erroring for over a day. *A non-USD account* is written
-    with no warning (the currency is stored and ignored). *Synced rows are never paired as
+    connections erroring for over a day. ~~*A non-USD account* is written
+    with no warning~~: since 0.3.4 its feed and the link flash say so (still not converted). *Synced rows are never paired as
     transfers*, so a card payment arrives as two uncategorized rows. *The ledger type of a new
     account is guessed from its name.* And the staging walk is one SELECT per transaction, fine at
     340 rows.

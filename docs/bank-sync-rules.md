@@ -538,7 +538,12 @@ CSV importer), `App\Jobs\SyncBankConnection`, the `bank_connections` / `remote_a
   replaced by every report, so a clean one clears it — and the feed's Status cell prints it.
   The connection's `last_error` still carries every message, which is what opens the card. A
   `con.auth` error is worded with where to fix it: **at the Bridge**, not through Reconnect,
-  since the Bridge's own access to us is still good.
+  since the Bridge's own access to us is still good. The same cell also says when a feed reports
+  in **another currency** than `Number::defaultCurrency()` (`ConnectionsPanel::currencyNote()`,
+  0.3.4), and the link flash repeats it. Nothing converts: the bank's figures are written as
+  they come, so a EUR account reads as dollars everywhere. It is said rather than refused,
+  because a ledger kept in one foreign currency is still a faithful record of itself. Before,
+  `remote_accounts.currency` was stored and never read.
 - **Attention-mail rule.** The nudge reaches only someone who signs in, and a ledger that has gone
   quiet is exactly why somebody stops. So a stopped feed is also an **email**
   (`App\BankSync\AttentionNotifier` → `BankConnectionAttentionMail`, queued), **once per run of

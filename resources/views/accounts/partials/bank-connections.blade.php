@@ -248,18 +248,46 @@
                                                         <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-link-edit-open>Change</button>
                                                     </div>
                                                 @endif
+                                                {{-- A native select is as wide as its longest option, so the feed
+                                                     holding a ledger is never part of the option's text: it filled
+                                                     the table's width with one long name. Held ledgers are grouped
+                                                     instead, and the one picked is named in the note below the
+                                                     picker (bank-link.js). The confirm dialog still says what the
+                                                     other feed loses. --}}
+                                                @php
+                                                    $held = collect($bankSync['ledgerChoices'][$remote->id])
+                                                        ->filter(fn (array $c) => ($c['keptBy'] || $c['moving']) && $c['id'] !== $remote->account_id);
+                                                    $free = collect($bankSync['ledgerChoices'][$remote->id])->diffKeys($held);
+                                                @endphp
                                                 <div class="d-flex flex-wrap align-items-center gap-1" data-link-edit>
                                                     <select name="account_id" class="form-select form-select-sm w-auto" aria-label="Ledger fed by {{ $remote->name }}">
                                                         <option value="">Not linked / Reset</option>
-                                                        @foreach ($bankSync['ledgerChoices'][$remote->id] as $choice)
-                                                            <option value="{{ $choice['id'] }}" @selected($choice['id'] === $remote->account_id)>{{ $choice['name'] }}@if ($choice['keptBy'] && $choice['id'] !== $remote->account_id) (currently fed by {{ $choice['keptBy'] }})@elseif ($choice['moving'] && $choice['id'] !== $remote->account_id) (move from {{ $choice['moving'] }})@endif</option>
-                                                        @endforeach
+                                                        @if ($held->isEmpty())
+                                                            @foreach ($free as $choice)
+                                                                <option value="{{ $choice['id'] }}" @selected($choice['id'] === $remote->account_id)>{{ $choice['name'] }}</option>
+                                                            @endforeach
+                                                        @else
+                                                            @if ($free->isNotEmpty())
+                                                                <optgroup label="Available">
+                                                                    @foreach ($free as $choice)
+                                                                        <option value="{{ $choice['id'] }}" @selected($choice['id'] === $remote->account_id)>{{ $choice['name'] }}</option>
+                                                                    @endforeach
+                                                                </optgroup>
+                                                            @endif
+                                                            <optgroup label="Already fed">
+                                                                @foreach ($held as $choice)
+                                                                    <option value="{{ $choice['id'] }}"
+                                                                            data-fed-note="{{ $choice['keptBy'] ? $choice['keptBy'].' feeds this ledger now. Saving takes it over.' : 'Linked to '.$choice['moving'].' now. Saving moves it here.' }}">{{ $choice['name'] }}</option>
+                                                                @endforeach
+                                                            </optgroup>
+                                                        @endif
                                                         <option value="new">+ Create a new ledger for this account</option>
                                                     </select>
                                                     <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
                                                     @if ($remote->account_id)
                                                         <button type="button" class="btn btn-link btn-sm" data-link-edit-cancel>Cancel</button>
                                                     @endif
+                                                    <div class="w-100 small text-muted" data-fed-note-box hidden></div>
                                                 </div>
                                                 {{-- Where the feed starts writing, shown only while editing: at rest
                                                      it only restated a start chosen once, and the Status column

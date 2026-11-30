@@ -14,6 +14,14 @@
 // did cut their spending would watch the app trim another 40% off the reduced
 // figure, and again the time after that. Re-basing is therefore always an
 // explicit click on one of the two claim buttons, never a side effect of saving.
+//
+// The one exception is a dial opened with **no** stored basis: the first
+// reading draws a claim as chosen, so that claim's figure is taken as the
+// basis there and then. Before this, the screen showed *Typical month* active
+// and *Same as recent* ticked while the basis stayed 0, so Save wrote nothing
+// and a reader who trusted the screen lost the forecast. Seeding is not a
+// re-base — there was no basis to move — and it is still the observation's
+// own figure, which is all the rule asks.
 
 import { cleanMoneyValue, formatMoney } from './money-input';
 
@@ -33,6 +41,15 @@ export function createChargeForecast(els, fetchObservation) {
         // has switched to account B. Compared rather than aborted because a
         // stale response is harmless as long as nothing renders it.
         request: 0,
+    };
+
+    const offersClaims = () =>
+        Boolean(state.observation?.meaningful) && !state.observation.transactor;
+
+    const describeClaim = () => {
+        els.claimBlurb.textContent = state.stat === 'median'
+            ? 'The middle month, so one unusual month does not set your plan.'
+            : 'Every month averaged, so occasional big purchases stay in the figure.';
     };
 
     const show = (el, visible) => el?.classList.toggle('d-none', !visible);
@@ -81,7 +98,7 @@ export function createChargeForecast(els, fetchObservation) {
 
     const renderClaims = () => {
         const observation = state.observation;
-        const offer = Boolean(observation?.meaningful) && !observation.transactor;
+        const offer = offersClaims();
         show(els.claims, offer);
         show(els.dial, offer && !state.manual);
         show(els.claimBlurb, offer);
@@ -182,9 +199,7 @@ export function createChargeForecast(els, fetchObservation) {
         state.stat = button.dataset.chargeClaim;
         state.basis = state.observation[state.stat];
         state.manual = false;
-        els.claimBlurb.textContent = state.stat === 'median'
-            ? 'The middle month, so one unusual month does not set your plan.'
-            : 'Every month averaged, so occasional big purchases stay in the figure.';
+        describeClaim();
         render();
     });
 
@@ -242,6 +257,12 @@ export function createChargeForecast(els, fetchObservation) {
             if (token !== state.request) return;
             state.observation = data.observation;
             state.notice = data.notice;
+            // What the screen is about to draw as chosen is what Save posts.
+            // Only on an empty dial: a stored basis is never re-read (the rule).
+            if (state.basis <= 0 && !state.manual && offersClaims()) {
+                state.basis = state.observation[state.stat];
+                describeClaim();
+            }
         } catch {
             if (token !== state.request) return;
             state.observation = null;

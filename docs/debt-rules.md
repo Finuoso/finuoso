@@ -736,7 +736,11 @@ Read this before changing anything on those screens or in that service layer.
   actually cut their spending would watch the app trim another 40% off the already-reduced figure,
   and again the next time. The dial would eat itself. So re-opening renders the *stored* basis and
   the *stored* percentage, pressing Save writes the number it read, and the only thing that moves a
-  basis is clicking one of the two claim buttons on a fresh reading. `DebtChargeForecastTest::test_saving_an_untouched_forecast_is_idempotent`
+  basis is clicking one of the two claim buttons on a fresh reading. The one seed that is not a
+  click: a dial opened with **no** stored basis takes the claim it draws as chosen (*Typical month*)
+  as its basis the moment the reading lands. Until 0.3.4 it drew that claim active and *Same as
+  recent* ticked while the basis stayed 0, so Save wrote nothing. Seeding an empty dial moves no
+  basis, and the figure is still the observation's own. `DebtChargeForecastTest::test_saving_an_untouched_forecast_is_idempotent`
   and `charge-forecast.test.js` pin the two halves. Nothing recomputes on its own — the ledger
   moving away from the stored basis is what `debt-charges-drifted` exists to mention, the same
   division of labour `retirement-spend-stale` keeps.

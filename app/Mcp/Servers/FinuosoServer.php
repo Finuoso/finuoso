@@ -6,6 +6,11 @@ use App\Mcp\Tools\FinancialSnapshot;
 use App\Mcp\Tools\FindTransactions;
 use App\Mcp\Tools\FollowUpsTool;
 use App\Mcp\Tools\NextStepsTool;
+use App\Mcp\Tools\SavingsGoalsTool;
+use App\Mcp\Tools\RetirementOutlookTool;
+use App\Mcp\Tools\RetirementOutlookAtTool;
+use App\Mcp\Tools\DebtOverviewTool;
+use App\Mcp\Tools\DebtPayoffAtTool;
 use Laravel\Mcp\Server;
 
 /**
@@ -35,6 +40,11 @@ class FinuosoServer extends Server
         FindTransactions::class,
         NextStepsTool::class,
         FollowUpsTool::class,
+        SavingsGoalsTool::class,
+        RetirementOutlookTool::class,
+        RetirementOutlookAtTool::class,
+        DebtOverviewTool::class,
+        DebtPayoffAtTool::class,
     ];
 
     protected array $resources = [];

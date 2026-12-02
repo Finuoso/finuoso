@@ -30,7 +30,8 @@ The areas are:
 - your dashboard figures and suggested next steps, with the follow-ups from plans you applied;
 - your budgets and the budget reports;
 - your savings goals;
-- your debts and how they pay off;
+- your debts and how they pay off, what your budget could put toward them, and a balance
+  transfer or consolidation loan you ask it to weigh;
 - your retirement outlook;
 - your life and health insurance figures, and your giving plan, if you use those tools;
 - your accounts and their transactions, through a search that returns at most 50 at a time.

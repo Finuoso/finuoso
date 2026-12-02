@@ -146,11 +146,11 @@ contradicted here applies.
   | `read:guidance` | `next_steps` (`App\Support\NextSteps`, shared with `/api/v1/guidance`), `follow_ups` |
   | `read:budget` | `budget_summary`, `where_to_focus`, `month_in_review`, `year_end_forecast`, `plan_accuracy`, `seasonality`, `next_year_plan`, `category_detail` |
   | `read:goals` | `savings_goals` |
-  | `read:debts` | `debt_overview`, `debt_payoff_at` |
+  | `read:debts` | `debt_overview`, `debt_payoff_at`, `payment_capacity`, `analyze_offer` |
   | `read:retirement` | `retirement_outlook`, `retirement_outlook_at` |
   | `read:insurance` | `life_insurance_need` (module `life-insurance`), `health_plan_costs` (module `health-insurance`) |
   | `read:giving` | `giving_plan` (module `giving`) |
-  | either of the last two areas it covers | `explain_figure` |
+  | any of the three areas its keys cover | `explain_figure` |
 
   No tool takes a `report` or `method` argument (both vendors refuse a catch-all), and every
   record is asked for **by name**, an unknown one answering with the names that would match
@@ -177,15 +177,44 @@ contradicted here applies.
   and the engine raises a figure under the minimums to them exactly as on the Overview.
   `retirement_outlook_at` clones the plan and its accounts and spreads a contribution with
   `RetirementStrategyApplier::spreadContribution()`, the Overview commit's own split. Neither
-  saves; `McpToolsTest` compares the tables before and after. That is why these two and no
-  others: `PaymentAxis`, `RetirementAxis` and `OfferAnalyzer` are chart-shaped sweeps of up to 64
-  simulations, and both Monte Carlo runners stay off this server altogether.
+  saves; `McpToolsTest` compares the tables before and after. `PaymentAxis` and `RetirementAxis`
+  stay off: they are the chart, a sweep of up to 64 simulations whose every point a what-if at one
+  amount already answers. Both Monte Carlo runners stay off this server altogether.
 
-- **`explain_figure` offers only the explainers that take no parameters**, and is the one tool
-  listed under more than one scope (`ReadTool::scopes()`): its retirement keys need
-  `read:retirement` and `debt.payoff-order` needs `read:debts`, checked again per key, a refusal
-  naming the keys this connection may ask for (`ToolRefusal`). The others identify their record by
-  id, which an assistant does not hold, and `retirement.simulation` runs the Monte Carlo.
+- **What pays for an amount is `PaymentCapacityService`'s answer, never a new sum.**
+  `payment_capacity` restates its tiers for the whole portfolio (the reconciler rule in
+  `docs/debt-rules.md`), each missing one with its reason, and places one amount in a tier with
+  `tierAt()` over the months that course takes to clear. `debt_payoff_at` carries the same
+  `funding` block for its new amount. A blind capacity answers `funding: null`, never a tier,
+  for the reason `PaymentAffordability::blind()` exists. Only the two income tiers are
+  `paid_from_income`; a savings tier is described, never called affordable.
+
+- **`analyze_offer` runs the analyzer page's whole sweep and returns none of it.** The best
+  funded move is read off the sampled curve, so a cheaper sweep would be a second engine whose
+  answer could differ from the page's; the call costs one page load, and the curve, series and
+  bands are dropped from the answer. It is therefore held to the page's ceiling,
+  `expensive_page_per_minute` per user, in the tool itself (`OfferFigures::throttle()`): the
+  token's own limiter allows `api.requests_per_minute`, and a refusal is a tool error rather than
+  a 429, which the strike recorder would count against the connection. Debts are named, not
+  ticked; the rules are `TransferAnalyzerController::validated()`'s less the page's `payment`
+  slider, and a lump sum that clears the balances is refused as the page refuses it.
+  `McpToolsTest` compares its verdict and cells with `OfferAnalyzer::analyze()` run as the
+  controller runs it.
+
+- **The cross-feature question has no tool of its own, on purpose.** "Pay $300/mo more on debt:
+  what happens to retirement?" is `debt_payoff_at` (with its `funding`) beside
+  `retirement_outlook_at`, each an engine's own answer. A tool combining them would have to
+  decide where the $300 comes from, and that choice is new arithmetic no page has made and none
+  could check. The assistant composes the two calls and says which source it assumed.
+
+- **`explain_figure` names its records**, and is the one tool listed under more than one scope
+  (`ReadTool::scopes()`): its retirement keys need `read:retirement`, `debt.payoff-order` needs
+  `read:debts` and the two insurance keys `read:insurance`, checked again per key, a refusal naming
+  the keys this connection may ask for (`ToolRefusal`). Three explainers take a record by id; the
+  tool looks the named account, scenario, comparison or plan up among the user's own and hands the
+  explainer that id, so its `rules()` and its default (the page's) are untouched. A key whose
+  module is off is refused rather than answered null. `retirement.simulation` runs the Monte Carlo
+  and is never offered.
 
 - **Connecting is one card on the Security tab**, shown while the switch is on: the address,
   the Claude Code command proven against the dev stack, and the help topic
@@ -198,9 +227,7 @@ contradicted here applies.
 - **Open before this ships to anyone** (ROADMAP has the full list):
   - The edge jails must tolerate the hosted assistants' egress ranges, and the app's own
     rule now writes no ban line for them. The jails' configuration is the hosting operator's.
-  - The keys of `explain_figure` that take a record, once there is a name lookup for them, and
-    tier B's remaining what-ifs (`PaymentCapacityService`, the offer analyzer, the cross-feature
-    question). Tier A is built (2026-12-01).
+  - Nothing in tiers A and B: both are built (2026-12-01, 2026-12-02).
   - A live connection from claude.ai through a tunnel. Claude Code's was made against the dev
     stack on 2026-11-29 (`claude mcp add --transport http finuoso-dev http://localhost:8000/mcp`),
     and the whole life of a connection held: a call after the access token expired refreshed on

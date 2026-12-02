@@ -2,11 +2,14 @@
 
 namespace App\Mcp\Figures;
 
+use App\Enums\PaymentTier;
 use App\Models\DebtAccount;
 use App\Models\DebtPlanSetting;
 use App\Services\DebtPlanProjector;
+use App\Services\PaymentCapacityService;
 use App\Support\CurrentUser;
 use App\Support\Money;
+use App\Support\PaymentCapacity;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -24,6 +27,12 @@ use Illuminate\Support\Collection;
  * the course's monthly amount (extra_payment is retired); the engine floors a
  * figure under the committed minimums to them, and `minimum_monthly` says so.
  * One simulation each, the same cost as the page.
+ *
+ * **What pays for a monthly amount is PaymentCapacityService's answer**, asked
+ * of the whole portfolio as every page asks it (the reconciler rule in
+ * docs/debt-rules.md), and restated tier by tier. A savings tier is described
+ * and never called affordable: only the two income tiers are funded(), the line
+ * the offer analyzer's best move is drawn on.
  */
 class DebtFigures
 {
@@ -72,10 +81,95 @@ class DebtFigures
 
         $moved = clone $settings;
         $moved->monthly_pool = $monthlyAmount;
+        $whatIf = $this->projector->project(null, $debts, $moved);
 
         return [
             'current' => $this->course($this->projector->project(null, $debts, $settings)),
-            'what_if' => $this->course($this->projector->project(null, $debts, $moved)),
+            'what_if' => $this->course($whatIf),
+            'funding' => self::funding(
+                app(PaymentCapacityService::class)->for($debts),
+                (float) $whatIf['monthly_total'],
+                $whatIf['never_pays_off'] ? null : (int) $whatIf['months'],
+            ),
+        ];
+    }
+
+    /** @return array<string, mixed>|null null when the user has no open debts */
+    public function capacity(?float $monthlyAmount): ?array
+    {
+        [$debts, $settings] = $this->load();
+
+        if ($debts->isEmpty()) {
+            return null;
+        }
+
+        $capacity = app(PaymentCapacityService::class)->for($debts);
+        $course = null;
+
+        if ($monthlyAmount !== null) {
+            $moved = clone $settings;
+            $moved->monthly_pool = $monthlyAmount;
+            $course = $this->projector->project(null, $debts, $moved);
+        }
+
+        return [
+            'capacity' => self::capacityFigures($capacity),
+            'at' => $course === null ? null : [
+                'monthly_amount' => Money::plain($course['monthly_total']),
+                'pays_off' => ! $course['never_pays_off'],
+                'funding' => self::funding($capacity, (float) $course['monthly_total'],
+                    $course['never_pays_off'] ? null : (int) $course['months']),
+            ],
+        ];
+    }
+
+    /** @return array<string, mixed> PaymentCapacity, field by field */
+    public static function capacityFigures(PaymentCapacity $capacity): array
+    {
+        $money = fn (?float $value) => $value === null ? null : Money::plain($value);
+
+        return [
+            'budget_year' => $capacity->year,
+            'minimums' => Money::plain($capacity->committed),
+            'debt_budget_headroom' => $money($capacity->debtBudget),
+            'unallocated_income' => $money($capacity->unallocated),
+            'debt_lines_short_by' => Money::plain($capacity->shortfall),
+            'budget_ceiling' => Money::plain($capacity->budgetCeiling()),
+            'income_ceiling' => Money::plain($capacity->fundedCeiling()),
+            'savings' => $money($capacity->savings),
+            'savings_past_target' => $money($capacity->savingsPastTarget),
+            'savings_in_goals' => $money($capacity->savingsInGoals()),
+            'budget_can_tell' => ! $capacity->blind(),
+            'missing' => collect($capacity->missing)->map(fn (string $reason, string $tier) => [
+                'tier' => PaymentTier::from($tier)->label(),
+                'reason' => $reason,
+            ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Which pool pays for a monthly amount kept up for $months (null: the
+     * debts never clear, so no stock lasts), or null when the budget has
+     * nothing to say — PaymentAffordability's blind case, which no tier may
+     * stand in for.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function funding(PaymentCapacity $capacity, float $payment, ?int $months): ?array
+    {
+        if ($capacity->blind()) {
+            return null;
+        }
+
+        $tier = $capacity->tierAt($payment, $months);
+
+        return [
+            'tier' => $tier->value,
+            'tier_label' => $tier->label(),
+            'paid_from_income' => $tier->funded(),
+            'from_savings_monthly' => Money::plain($capacity->drawAt($payment)),
+            'savings_last_months' => $capacity->runwayMonths($payment),
+            'months_before_goal_money' => $capacity->goalFreeMonths($payment),
         ];
     }
 
@@ -113,6 +207,41 @@ class DebtFigures
                 'month' => (int) $p['month'],
                 'first_payment' => Money::plain($p['monthly_payment']),
             ])->values()->all(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function capacitySchema(JsonSchema $schema): array
+    {
+        return [
+            'budget_year' => $schema->integer(),
+            'minimums' => $schema->string()->description('What the open debts already require each month.'),
+            'debt_budget_headroom' => $schema->string()->nullable()->description('Budgeted to the debt categories beyond the minimums; null when no debt is linked to a budgeted category.'),
+            'unallocated_income' => $schema->string()->nullable()->description('Monthly income the budget assigns to nothing, after any minimums the debt lines do not cover; can be negative. Null with no budget.'),
+            'debt_lines_short_by' => $schema->string()->description('How far the debt categories fall below the minimums.'),
+            'budget_ceiling' => $schema->string()->description('The most payable from what the budget gives the debts.'),
+            'income_ceiling' => $schema->string()->description('The most payable out of income at all; above it, savings are drawn down.'),
+            'savings' => $schema->string()->nullable()->description('Everything saved in savings goals; null with no goals.'),
+            'savings_past_target' => $schema->string()->nullable()->description('The part saved beyond every goal\'s target.'),
+            'savings_in_goals' => $schema->string()->nullable()->description('The part a goal is still counting on.'),
+            'budget_can_tell' => $schema->boolean()->description('False when there is no budget to judge any amount against.'),
+            'missing' => $schema->array()->items($schema->object([
+                'tier' => $schema->string(),
+                'reason' => $schema->string(),
+            ])),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function fundingSchema(JsonSchema $schema): array
+    {
+        return [
+            'tier' => $schema->string()->enum(array_column(PaymentTier::cases(), 'value')),
+            'tier_label' => $schema->string(),
+            'paid_from_income' => $schema->boolean()->description('True for the two income tiers; a savings tier draws a balance down.'),
+            'from_savings_monthly' => $schema->string(),
+            'savings_last_months' => $schema->integer()->nullable()->description('Months all savings would cover the draw; null when nothing is drawn.'),
+            'months_before_goal_money' => $schema->integer()->nullable()->description('Months before the draw reaches money a goal is counting on.'),
         ];
     }
 

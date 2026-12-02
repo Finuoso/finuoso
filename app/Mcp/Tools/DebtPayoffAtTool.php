@@ -23,8 +23,10 @@ class DebtPayoffAtTool extends ReadTool
         and returns it beside the current course in the same fields as
         `debt_overview`'s course: when they are paid off, total interest and cost, and
         the order they clear in. An amount below the debts' combined minimums is raised
-        to them, as Finuoso's own projection does. Nothing is saved in Finuoso. Both
-        are null when the user has no open debts.
+        to them, as Finuoso's own projection does. `funding` says which pool pays the
+        new amount, in `payment_capacity`'s tiers, and is null when there is no budget
+        to judge against. Nothing is saved in Finuoso. All three are null when the user
+        has no open debts.
     MARKDOWN;
 
     public function answer(Request $request): array
@@ -32,7 +34,7 @@ class DebtPayoffAtTool extends ReadTool
         $input = $request->validate(['monthly_amount' => ['required', 'numeric', 'min:0', 'max:999999']]);
 
         return app(DebtFigures::class)->at((float) $input['monthly_amount'])
-            ?? ['current' => null, 'what_if' => null];
+            ?? ['current' => null, 'what_if' => null, 'funding' => null];
     }
 
     /** @return array<string, mixed> */
@@ -49,6 +51,7 @@ class DebtPayoffAtTool extends ReadTool
         return [
             'current' => $schema->object(DebtFigures::courseSchema($schema))->nullable(),
             'what_if' => $schema->object(DebtFigures::courseSchema($schema))->nullable(),
+            'funding' => $schema->object(DebtFigures::fundingSchema($schema))->nullable(),
         ];
     }
 }

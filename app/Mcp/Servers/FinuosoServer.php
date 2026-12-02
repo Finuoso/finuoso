@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Tools\AnalyzeOfferTool;
 use App\Mcp\Tools\BudgetSummaryTool;
 use App\Mcp\Tools\CategoryDetailTool;
 use App\Mcp\Tools\DebtOverviewTool;
@@ -16,6 +17,7 @@ use App\Mcp\Tools\LifeInsuranceNeedTool;
 use App\Mcp\Tools\MonthInReviewTool;
 use App\Mcp\Tools\NextStepsTool;
 use App\Mcp\Tools\NextYearPlanTool;
+use App\Mcp\Tools\PaymentCapacityTool;
 use App\Mcp\Tools\PlanAccuracyTool;
 use App\Mcp\Tools\RetirementOutlookAtTool;
 use App\Mcp\Tools\RetirementOutlookTool;
@@ -61,6 +63,8 @@ class FinuosoServer extends Server
         RetirementOutlookAtTool::class,
         DebtOverviewTool::class,
         DebtPayoffAtTool::class,
+        PaymentCapacityTool::class,
+        AnalyzeOfferTool::class,
         BudgetSummaryTool::class,
         WhereToFocusTool::class,
         MonthInReviewTool::class,

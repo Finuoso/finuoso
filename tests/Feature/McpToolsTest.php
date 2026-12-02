@@ -14,6 +14,7 @@ use App\Models\EnactmentItem;
 use App\Models\GivingAllocation;
 use App\Models\GivingCause;
 use App\Models\GivingPlan;
+use App\Models\HealthCareNeed;
 use App\Models\HealthComparison;
 use App\Models\HealthMember;
 use App\Models\HealthPlan;
@@ -26,6 +27,8 @@ use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\BudgetReportCsvService;
+use App\Services\OfferAnalyzer;
+use App\Services\PaymentCapacityService;
 use App\Services\RetirementProjector;
 use App\Support\Money;
 use App\Support\YearParam;
@@ -280,6 +283,90 @@ class McpToolsTest extends TestCase
         // Under the minimums, the engine's own floor applies and says so.
         $floored = $this->tool($user, 'debt_payoff_at', ['monthly_amount' => 10]);
         $this->assertSame('90.00', $floored['what_if']['monthly_amount']);
+
+        // No budget: nothing to judge the amount against, so no tier is named.
+        $this->assertNull($data['funding']);
+    }
+
+    public function test_payment_capacity_reads_the_budget_and_places_an_amount_in_a_tier(): void
+    {
+        $user = User::factory()->create();
+        $this->assertNull($this->tool($user, 'payment_capacity')['payment_capacity']);
+
+        DebtAccount::factory()->for($user)->create(['name' => 'Visa', 'balance' => 3000, 'apr_pct' => 24, 'minimum_payment' => 90]);
+
+        $blind = $this->tool($user, 'payment_capacity', ['monthly_amount' => 200])['payment_capacity'];
+        $this->assertFalse($blind['capacity']['budget_can_tell']);
+        $this->assertNull($blind['at']['funding']);
+        $this->assertContains('there is no '.now()->year.' budget yet', array_column($blind['capacity']['missing'], 'reason'));
+
+        // $500/mo of income the budget assigns to nothing.
+        $pay = Category::factory()->income()->create(['user_id' => $user->id, 'name' => 'Paycheck']);
+        Budget::factory()->create(['user_id' => $user->id, 'category_id' => $pay->id, 'year' => now()->year, 'amount' => 6000]);
+
+        $capacity = $this->tool($user, 'payment_capacity')['payment_capacity'];
+        $this->assertTrue($capacity['capacity']['budget_can_tell']);
+        $this->assertSame('90.00', $capacity['capacity']['minimums']);
+        $this->assertNull($capacity['at']);
+
+        $this->actingAs($user);
+        $expected = app(PaymentCapacityService::class)->for(DebtAccount::forUser()->open()->with('category')->get());
+        $this->assertSame(Money::plain($expected->fundedCeiling()), $capacity['capacity']['income_ceiling']);
+
+        $within = $this->tool($user, 'payment_capacity', ['monthly_amount' => 200])['payment_capacity']['at']['funding'];
+        $this->assertTrue($within['paid_from_income']);
+        $this->assertSame('0.00', $within['from_savings_monthly']);
+
+        // Beyond income with no savings goals: nothing visible pays for it.
+        $beyond = $this->tool($user, 'debt_payoff_at', ['monthly_amount' => 2000])['funding'];
+        $this->assertSame('unfunded', $beyond['tier']);
+        $this->assertFalse($beyond['paid_from_income']);
+    }
+
+    public function test_analyze_offer_answers_as_the_analyzer_page_does_for_debts_named(): void
+    {
+        $user = User::factory()->create();
+        $visa = DebtAccount::factory()->for($user)->create(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 24, 'minimum_payment' => 180]);
+        DebtAccount::factory()->for($user)->create(['name' => 'Store card', 'balance' => 1500, 'apr_pct' => 27, 'minimum_payment' => 45]);
+        $terms = ['offer_kind' => 'balance_transfer', 'fee_pct' => 3, 'promo_months' => 18, 'promo_apr_pct' => 0, 'goto_apr_pct' => 25];
+        $before = [DB::table('debt_plans')->count(), DB::table('debt_accounts')->get()->toArray()];
+
+        $analysis = $this->tool($user, 'analyze_offer', ['debts' => [['name' => 'visa']], ...$terms])['analysis'];
+
+        $this->assertSame(['Visa'], array_column($analysis['debts'], 'name'));
+        $this->assertSame('180.00', $analysis['fee']);
+        $this->assertSame(['Store card'], array_column($analysis['against_each_other_debt'], 'name'));
+        $this->assertEquals($before, [DB::table('debt_plans')->count(), DB::table('debt_accounts')->get()->toArray()]);
+
+        // The page's own analysis, from the controller's inputs.
+        $this->actingAs($user);
+        $debts = DebtAccount::forUser()->open()->with('category')->orderByDesc('apr_pct')->get();
+        $selected = $debts->where('id', $visa->id)->values();
+        $page = app(OfferAnalyzer::class)->analyze($selected, [
+            'sources' => [['debt_id' => $visa->id, 'amount' => null]], 'name' => null, 'lump_sum' => 0,
+            'fee_min' => null, 'fee_max' => null, 'term_months' => null, 'deferred_interest' => false, 'payment' => null, ...$terms,
+        ], app(PaymentCapacityService::class)->for($debts, $selected));
+
+        $this->assertSame($page['verdict']->headline, $analysis['verdict']['headline']);
+        $this->assertSame(Money::plain($page['transfer_now']['total_cost']), $analysis['take_offer']['at_current_payment']['total_cost']);
+        $this->assertSame(Money::plain($page['stay_more']['total_cost']), $analysis['stay']['at_offer_payment']['total_cost']);
+        $this->assertNull($analysis['best_funded_move'], 'no budget, so no move is called affordable');
+
+        $this->assertStringContainsString('Store card, Visa', $this->toolError($user, 'analyze_offer', ['debts' => [['name' => 'Amex']], ...$terms]));
+        $this->assertStringContainsString('outright', $this->toolError($user, 'analyze_offer', ['debts' => [['name' => 'Visa']], 'lump_sum' => 6000, ...$terms]));
+        $this->assertStringContainsString('term months', $this->toolError($user, 'analyze_offer', [...$terms, 'debts' => [['name' => 'Visa']], 'offer_kind' => 'consolidation_loan']));
+    }
+
+    public function test_analyze_offer_is_held_to_the_analyzer_pages_rate(): void
+    {
+        config(['finuoso.limits.expensive_page_per_minute' => 1]);
+        $user = User::factory()->create();
+        DebtAccount::factory()->for($user)->create(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 24, 'minimum_payment' => 180]);
+        $arguments = ['debts' => [['name' => 'Visa']], 'offer_kind' => 'consolidation_loan', 'fee_pct' => 1, 'term_months' => 36, 'goto_apr_pct' => 9];
+
+        $this->tool($user, 'analyze_offer', $arguments);
+
+        $this->assertStringContainsString('limited to 1 a minute', $this->toolError($user, 'analyze_offer', $arguments));
     }
 
     /** A user with a budget and three tracked months, as last year */
@@ -430,6 +517,41 @@ class McpToolsTest extends TestCase
 
         // The Monte Carlo explainer runs the simulation, which this server never offers.
         $this->assertStringContainsString('key', $this->toolError($user, 'explain_figure', ['key' => 'retirement.simulation']));
+    }
+
+    public function test_explain_figure_takes_its_records_by_name(): void
+    {
+        $user = User::factory()->create();
+        $scenario = InsuranceScenario::factory()->create(['user_id' => $user->id, 'name' => 'If Sam dies']);
+        InsuranceLineItem::factory()->create([
+            'user_id' => $user->id, 'scenario_id' => $scenario->id, 'name' => 'Mortgage',
+            'kind' => InsuranceLineItemKind::Liability, 'base_amount' => 250000, 'growth_pct' => 0,
+        ]);
+        $comparison = HealthComparison::factory()->create(['user_id' => $user->id, 'name' => 'Open enrollment']);
+        $sam = HealthMember::factory()->create(['comparison_id' => $comparison->id, 'name' => 'Sam']);
+        HealthCareNeed::factory()->create(['member_id' => $sam->id, 'name' => 'Specialist', 'service' => 'specialist', 'unit_cost' => 400, 'high_count' => 6]);
+        HealthPlan::factory()->create(['comparison_id' => $comparison->id, 'name' => 'Cheap', 'premium_per_period' => 100]);
+        HealthPlan::factory()->hdhp()->create(['comparison_id' => $comparison->id, 'name' => 'Dear', 'premium_per_period' => 400, 'sort_order' => 1]);
+        RetirementAccount::factory()->create(['user_id' => $user->id, 'name' => 'Roth IRA']);
+
+        $need = $this->tool($user, 'explain_figure', ['key' => 'insurance.needed', 'scenario' => 'if sam dies', 'year' => (int) now()->year])['explanation'];
+        $this->assertSame('insurance.needed', $need['key']);
+        $this->assertStringContainsString('250,000', $need['answer']);
+
+        $cheap = $this->tool($user, 'explain_figure', ['key' => 'health.care-cost', 'comparison' => 'Open enrollment', 'plan' => 'cheap', 'level' => 'high'])['explanation'];
+        $dear = $this->tool($user, 'explain_figure', ['key' => 'health.care-cost', 'plan' => 'Dear', 'level' => 'high'])['explanation'];
+        $this->assertNotSame($cheap['answer'], $dear['answer'], 'each name reaches its own plan');
+
+        // An account with no stated mix has nothing to explain; the name still resolves.
+        $this->assertArrayHasKey('explanation', $this->tool($user, 'explain_figure', ['key' => 'retirement.allocation', 'account' => 'roth ira']));
+
+        $this->assertStringContainsString('Cheap, Dear', $this->toolError($user, 'explain_figure', ['key' => 'health.care-cost', 'plan' => 'Gold']));
+        $this->assertStringContainsString('Roth IRA', $this->toolError($user, 'explain_figure', ['key' => 'retirement.allocation', 'account' => '401k']));
+        $this->assertStringContainsString('If Sam dies', $this->toolError($user, 'explain_figure', ['key' => 'insurance.needed', 'scenario' => 'If Alex dies']));
+
+        // A figure from a tool the user has turned off is refused, not answered null.
+        $core = User::factory()->coreOnly()->create();
+        $this->assertStringContainsString('turned off', $this->toolError($core, 'explain_figure', ['key' => 'insurance.needed']));
     }
 
     public function test_follow_ups_are_grouped_by_what_produced_them_and_done_ones_counted(): void

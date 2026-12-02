@@ -696,9 +696,11 @@ reported to ship read-only MCP servers that expose rows, and none advertises a p
   `read:debts`, `read:retirement`, `read:insurance`, `read:giving`, plus `read:guidance`), with
   the Security tab's connect card and the `connect-an-assistant` help topic. Tier B's two cheap
   what-ifs came with it (`debt_payoff_at`, `retirement_outlook_at`, on unsaved copies). See the
-  tools rules in `docs/mcp-rules.md`. (5) The rest of tier B: payment capacity, the offer
-  analyzer, the cross-feature question, and `explain_figure`'s keys that take a record. Then
-  tier C.
+  tools rules in `docs/mcp-rules.md`. (5) ~~The rest of tier B~~: done 2026-12-02 —
+  `payment_capacity` (and a `funding` block on `debt_payoff_at`), `analyze_offer` throttled to the
+  page's own rate, and `explain_figure`'s three record keys by name. The cross-feature question
+  deliberately got no tool: the two what-ifs answer it, and choosing where the money comes from is
+  the assistant's stated assumption rather than arithmetic Finuoso would invent. Next, tier C.
 
 ## Optional tools (follow-ups to the module rule shipped on master 2026-11-28)
 

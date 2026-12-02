@@ -2,14 +2,23 @@
 
 namespace Tests\Feature;
 
+use App\Enums\BudgetAmountDisplay;
+use App\Enums\InsuranceLineItemKind;
 use App\Mcp\Servers\FinuosoServer;
 use App\Mcp\Tools\ReadTool;
-use App\Enums\BudgetAmountDisplay;
 use App\Models\Account;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\DebtAccount;
 use App\Models\EnactmentItem;
+use App\Models\GivingAllocation;
+use App\Models\GivingCause;
+use App\Models\GivingPlan;
+use App\Models\HealthComparison;
+use App\Models\HealthMember;
+use App\Models\HealthPlan;
+use App\Models\InsuranceLineItem;
+use App\Models\InsuranceScenario;
 use App\Models\RetirementAccount;
 use App\Models\RetirementPlan;
 use App\Models\SavingsGoal;
@@ -96,8 +105,10 @@ class McpToolsTest extends TestCase
             $tool = app($class);
             $name = $tool->name();
 
-            $this->assertContains($class::SCOPE, config('finuoso.mcp.scopes'), "{$name}'s scope is offered to assistants");
-            $this->assertArrayHasKey($class::SCOPE, config('finuoso.api.scopes'), "{$name}'s scope has consent words");
+            foreach ($class::scopes() as $scope) {
+                $this->assertContains($scope, config('finuoso.mcp.scopes'), "{$name}'s scope is offered to assistants");
+                $this->assertArrayHasKey($scope, config('finuoso.api.scopes'), "{$name}'s scope has consent words");
+            }
             $this->assertTrue($listed->has($name), "{$name} is listed with every scope");
             $this->assertSame(
                 ['title' => $tool->title(), 'readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
@@ -107,9 +118,9 @@ class McpToolsTest extends TestCase
             // A description states what the tool returns; it never addresses the model.
             $this->assertDoesNotMatchRegularExpression('/\b(you should|you must|always call|use this tool)\b/i', $tool->description());
 
-            $others = array_values(array_diff(config('finuoso.mcp.scopes'), [$class::SCOPE]));
+            $others = array_values(array_diff(config('finuoso.mcp.scopes'), $class::scopes()));
             $without = $this->mcpToken($user, $others);
-            $this->assertNotContains($name, $this->listed($without), $name.' is hidden without '.$class::SCOPE);
+            $this->assertNotContains($name, $this->listed($without), $name.' is hidden without '.implode(' or ', $class::scopes()));
             $this->rpc('tools/call', ['name' => $name, 'arguments' => []], $without)
                 ->assertStatus(400)
                 ->assertJsonPath('error.message', "Tool [{$name}] not found.");
@@ -311,6 +322,87 @@ class McpToolsTest extends TestCase
         $this->assertStringNotContainsString('IGNORE PRIOR', json_encode($report));
 
         $this->assertStringContainsString('No category is named "Dining". The user\'s categories are: ', $this->toolError($user, 'category_detail', ['category' => 'Dining']));
+    }
+
+    public function test_giving_plan_reads_the_year_the_overview_reads(): void
+    {
+        $user = User::factory()->create();
+        $this->assertSame('no-plan', $this->tool($user, 'giving_plan')['state']);
+
+        GivingPlan::factory()->create(['user_id' => $user->id, 'pool_amount' => 1000]);
+        $cause = GivingCause::factory()->create(['user_id' => $user->id, 'name' => 'Food bank']);
+        GivingAllocation::factory()->create(['giving_cause_id' => $cause->id, 'value' => 100]);
+
+        $giving = $this->tool($user, 'giving_plan');
+
+        $this->assertSame('1000.00', $giving['plan']);
+        $this->assertSame('100.00', $giving['allocated']);
+        $this->assertSame('900.00', $giving['unallocated']);
+        $this->assertSame('under', $giving['state']);
+        $this->assertSame(['Food bank'], array_column($giving['causes'], 'name'));
+        $this->assertSame('100.00', $giving['causes'][0]['year_amount']);
+    }
+
+    public function test_life_insurance_need_is_asked_for_by_name_and_reads_the_projector(): void
+    {
+        $user = User::factory()->create();
+        $this->assertNull($this->tool($user, 'life_insurance_need')['need']);
+
+        $scenario = InsuranceScenario::factory()->create(['user_id' => $user->id, 'name' => 'If Sam dies']);
+        InsuranceLineItem::factory()->create([
+            'user_id' => $user->id, 'scenario_id' => $scenario->id, 'name' => 'Mortgage',
+            'kind' => InsuranceLineItemKind::Liability, 'base_amount' => 250000, 'growth_pct' => 0,
+        ]);
+
+        $need = $this->tool($user, 'life_insurance_need', ['scenario' => 'if sam dies'])['need'];
+
+        $this->assertSame('If Sam dies', $need['scenario']);
+        $this->assertSame('250000.00', $need['need']);
+        $this->assertSame('250000.00', $need['gap'], 'no plan of policies is active');
+        $this->assertCount(26, $need['by_year']);
+        $this->assertStringContainsString('If Sam dies', $this->toolError($user, 'life_insurance_need', ['scenario' => 'If Alex dies']));
+    }
+
+    public function test_health_plan_costs_name_the_cheapest_plan_at_each_level(): void
+    {
+        $user = User::factory()->create();
+        $this->assertNull($this->tool($user, 'health_plan_costs')['costs']);
+
+        $comparison = HealthComparison::factory()->create(['user_id' => $user->id, 'name' => 'Open enrollment']);
+        HealthMember::factory()->create(['comparison_id' => $comparison->id, 'name' => 'Sam']);
+        HealthPlan::factory()->create(['comparison_id' => $comparison->id, 'name' => 'Cheap', 'premium_per_period' => 100]);
+        HealthPlan::factory()->create(['comparison_id' => $comparison->id, 'name' => 'Dear', 'premium_per_period' => 400, 'sort_order' => 1]);
+
+        $costs = $this->tool($user, 'health_plan_costs')['costs'];
+
+        $this->assertSame('Open enrollment', $costs['comparison']);
+        $this->assertSame(['Cheap', 'Dear'], array_column($costs['choices'], 'name'));
+        $this->assertTrue($costs['choices'][0]['low']['cheapest']);
+        $this->assertFalse($costs['choices'][1]['low']['cheapest']);
+        $this->assertNotNull($costs['verdict']);
+    }
+
+    public function test_explain_figure_narrates_the_payoff_order_and_holds_each_key_to_its_scope(): void
+    {
+        $user = User::factory()->create();
+        DebtAccount::factory()->for($user)->create(['name' => 'Visa', 'balance' => 3000, 'apr_pct' => 24, 'minimum_payment' => 90]);
+        DebtAccount::factory()->for($user)->create(['name' => 'Car', 'balance' => 8000, 'apr_pct' => 5, 'minimum_payment' => 250]);
+
+        $explanation = $this->tool($user, 'explain_figure', ['key' => 'debt.payoff-order'])['explanation'];
+        $this->assertSame('debt.payoff-order', $explanation['key']);
+        $this->assertNotSame('', $explanation['answer']);
+
+        // Nothing to explain yet: a figure the user has not given enough for.
+        $this->assertNull($this->tool($user, 'explain_figure', ['key' => 'retirement.health'])['explanation']);
+
+        // Listed under read:retirement alone, the debt key is still refused.
+        $retirementOnly = $this->mcpToken($user, ['read:retirement']);
+        $result = $this->rpc('tools/call', ['name' => 'explain_figure', 'arguments' => ['key' => 'debt.payoff-order']], $retirementOnly)->json('result');
+        $this->assertTrue($result['isError']);
+        $this->assertStringContainsString('read:debts', $result['content'][0]['text']);
+
+        // The Monte Carlo explainer runs the simulation, which this server never offers.
+        $this->assertStringContainsString('key', $this->toolError($user, 'explain_figure', ['key' => 'retirement.simulation']));
     }
 
     public function test_follow_ups_are_grouped_by_what_produced_them_and_done_ones_counted(): void

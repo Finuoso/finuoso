@@ -7,6 +7,7 @@ use App\Models\DebtPlanSetting;
 use App\Services\DebtPlanProjector;
 use App\Support\CurrentUser;
 use App\Support\Money;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -116,7 +117,7 @@ class DebtFigures
     }
 
     /** @return array<string, mixed> one course, shared by both tools' output schemas */
-    public static function courseSchema(\Illuminate\Contracts\JsonSchema\JsonSchema $schema): array
+    public static function courseSchema(JsonSchema $schema): array
     {
         return [
             'monthly_amount' => $schema->string(),

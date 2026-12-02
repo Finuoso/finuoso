@@ -8,7 +8,7 @@ use App\Models\RetirementPlan;
 use App\Services\RetirementProjector;
 use App\Services\RetirementStrategyApplier;
 use App\Support\Money;
-use App\Support\RetirementOutlook;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -116,7 +116,7 @@ class RetirementFigures
      *
      * @return array<string, mixed>
      */
-    public static function schema(\Illuminate\Contracts\JsonSchema\JsonSchema $schema): array
+    public static function schema(JsonSchema $schema): array
     {
         return [
             'retirement_year' => $schema->integer(),

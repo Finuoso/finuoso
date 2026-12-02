@@ -66,16 +66,29 @@ abstract class ReadTool extends Tool
 
         try {
             return Response::structured($this->answer($request));
-        } catch (UnknownName $e) {
+        } catch (UnknownName|ToolRefusal $e) {
             return Response::error($e->getMessage());
         }
+    }
+
+    /**
+     * The scopes any one of which lists the tool. One for every tool but
+     * `explain_figure`, whose keys span areas and which checks the key's own
+     * scope again when it is called.
+     *
+     * @return list<string>
+     */
+    public static function scopes(): array
+    {
+        return [static::SCOPE];
     }
 
     /** Why this connection may not use the tool, or null when it may. */
     protected function refusal(Request $request): ?string
     {
-        if (! $request->user()?->tokenCan(static::SCOPE)) {
-            return 'This connection was not granted the '.static::SCOPE.' scope.';
+        $user = $request->user();
+        if ($user === null || ! collect(static::scopes())->contains(fn (string $scope) => $user->tokenCan($scope))) {
+            return 'This connection was not granted the '.implode(' or ', static::scopes()).' scope.';
         }
         if (static::MODULE !== null && ! CurrentUser::moduleEnabled(static::MODULE)) {
             return 'The user has not turned this tool on in Finuoso.';

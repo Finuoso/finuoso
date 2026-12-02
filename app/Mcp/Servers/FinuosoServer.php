@@ -2,23 +2,27 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Tools\BudgetSummaryTool;
+use App\Mcp\Tools\CategoryDetailTool;
+use App\Mcp\Tools\DebtOverviewTool;
+use App\Mcp\Tools\DebtPayoffAtTool;
+use App\Mcp\Tools\ExplainFigureTool;
 use App\Mcp\Tools\FinancialSnapshot;
 use App\Mcp\Tools\FindTransactions;
 use App\Mcp\Tools\FollowUpsTool;
-use App\Mcp\Tools\NextStepsTool;
-use App\Mcp\Tools\SavingsGoalsTool;
-use App\Mcp\Tools\RetirementOutlookTool;
-use App\Mcp\Tools\RetirementOutlookAtTool;
-use App\Mcp\Tools\DebtOverviewTool;
-use App\Mcp\Tools\DebtPayoffAtTool;
-use App\Mcp\Tools\BudgetSummaryTool;
-use App\Mcp\Tools\WhereToFocusTool;
+use App\Mcp\Tools\GivingPlanTool;
+use App\Mcp\Tools\HealthPlanCostsTool;
+use App\Mcp\Tools\LifeInsuranceNeedTool;
 use App\Mcp\Tools\MonthInReviewTool;
-use App\Mcp\Tools\YearEndForecastTool;
-use App\Mcp\Tools\PlanAccuracyTool;
-use App\Mcp\Tools\SeasonalityTool;
+use App\Mcp\Tools\NextStepsTool;
 use App\Mcp\Tools\NextYearPlanTool;
-use App\Mcp\Tools\CategoryDetailTool;
+use App\Mcp\Tools\PlanAccuracyTool;
+use App\Mcp\Tools\RetirementOutlookAtTool;
+use App\Mcp\Tools\RetirementOutlookTool;
+use App\Mcp\Tools\SavingsGoalsTool;
+use App\Mcp\Tools\SeasonalityTool;
+use App\Mcp\Tools\WhereToFocusTool;
+use App\Mcp\Tools\YearEndForecastTool;
 use Laravel\Mcp\Server;
 
 /**
@@ -61,6 +65,10 @@ class FinuosoServer extends Server
         SeasonalityTool::class,
         NextYearPlanTool::class,
         CategoryDetailTool::class,
+        LifeInsuranceNeedTool::class,
+        HealthPlanCostsTool::class,
+        GivingPlanTool::class,
+        ExplainFigureTool::class,
     ];
 
     /**

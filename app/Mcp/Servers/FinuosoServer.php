@@ -11,6 +11,14 @@ use App\Mcp\Tools\RetirementOutlookTool;
 use App\Mcp\Tools\RetirementOutlookAtTool;
 use App\Mcp\Tools\DebtOverviewTool;
 use App\Mcp\Tools\DebtPayoffAtTool;
+use App\Mcp\Tools\BudgetSummaryTool;
+use App\Mcp\Tools\WhereToFocusTool;
+use App\Mcp\Tools\MonthInReviewTool;
+use App\Mcp\Tools\YearEndForecastTool;
+use App\Mcp\Tools\PlanAccuracyTool;
+use App\Mcp\Tools\SeasonalityTool;
+use App\Mcp\Tools\NextYearPlanTool;
+use App\Mcp\Tools\CategoryDetailTool;
 use Laravel\Mcp\Server;
 
 /**
@@ -45,7 +53,22 @@ class FinuosoServer extends Server
         RetirementOutlookAtTool::class,
         DebtOverviewTool::class,
         DebtPayoffAtTool::class,
+        BudgetSummaryTool::class,
+        WhereToFocusTool::class,
+        MonthInReviewTool::class,
+        YearEndForecastTool::class,
+        PlanAccuracyTool::class,
+        SeasonalityTool::class,
+        NextYearPlanTool::class,
+        CategoryDetailTool::class,
     ];
+
+    /**
+     * Every tool on one `tools/list` page. The package pages at 15, and past
+     * that a client that does not follow `nextCursor` would silently never see
+     * the later tools; the whole list is a few kilobytes.
+     */
+    public int $defaultPaginationLength = 50;
 
     protected array $resources = [];
 

@@ -2,12 +2,13 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
  * An account or category asked for by a name the user has none of, with the
  * names they do have, so the answer can say what would have matched.
- * Thrown by TransactionLookup.
+ * Thrown by TransactionLookup and the MCP tools that take a name.
  */
 final class UnknownName extends RuntimeException
 {
@@ -17,7 +18,8 @@ final class UnknownName extends RuntimeException
         public readonly string $name,
         public readonly array $known,
     ) {
-        $list = $known === [] ? "The user has no {$kind}s." : "The user's {$kind}s are: ".implode(', ', $known).'.';
+        $plural = Str::plural($kind);
+        $list = $known === [] ? "The user has no {$plural}." : "The user's {$plural} are: ".implode(', ', $known).'.';
 
         parent::__construct("No {$kind} is named \"{$name}\". {$list}");
     }

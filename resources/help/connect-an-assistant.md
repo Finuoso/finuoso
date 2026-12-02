@@ -40,6 +40,16 @@ Anything the assistant did not ask for, or you did not allow, is not offered to 
 neither is a tool you have turned off in **Settings → Tools**. If Finuoso later adds an area,
 an assistant you connected before sees it only after you disconnect and connect it again.
 
+## Guided sessions
+
+Some assistants also list a few ready-made sessions from Finuoso that you can start yourself:
+a **monthly review** of one tracked month, **planning next year's budget** from the budget
+reports, and a **debt check-in**, optionally weighing a monthly amount you name. Each one only
+asks the assistant to read Finuoso's figures in a sensible order; it adds nothing of its own. A
+session appears only if the assistant was allowed to see the areas it reads. Planning next
+year's budget saves nothing: it ends by pointing you to Finuoso's own planner, where you make
+the budget.
+
 ## What it cannot do
 
 It can only read. It cannot add, change or delete anything in Finuoso, and it cannot move money.

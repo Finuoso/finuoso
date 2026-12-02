@@ -216,6 +216,26 @@ contradicted here applies.
   module is off is refused rather than answered null. `retirement.simulation` runs the Monte Carlo
   and is never offered.
 
+- **Prompts are guided sessions the user starts, and add no figure** (tier C, 2026-12-02).
+  `monthly_review`, `plan_next_year` and `debt_check_in` (`app/Mcp/Prompts/`, on
+  `GuidedPrompt`) each walk tools this server already has, in the order Finuoso's own pages
+  answer that question: Month in Review then Where to Focus, as the review walk-through reads a
+  month; the Planner's reports read from the year before the one planned; the debt Overview's
+  course, then what the budget leaves, then an amount. A prompt is the **one text here that
+  addresses the model**, which the tool-description rule forbids everywhere else, and it may
+  because the user chose it from their assistant: it is their request in Finuoso's words, and
+  carries nothing a stranger wrote. Every one closes with the same paragraph: figures only from
+  the tools, a missing one said rather than estimated, and no products recommended.
+  **A prompt names only tools its connection can call.** It is listed only while the token
+  holds every scope in its `SCOPES`, and a step over a further area (the monthly review's
+  `next_steps` and `savings_goals`) is written in only while that scope is held too.
+  `McpPromptsTest` reads every tool name out of each prompt under several grants and checks it
+  against the same token's `tools/list`. The package's `prompts/get` resolves through the same
+  `shouldRegister()` filter, so an unlisted prompt answers "not found" rather than its text.
+  Arguments arrive as strings and are validated as the tools validate them, never clamped.
+  `plan_next_year` writes nothing and says so: it ends at the planning wizard's address,
+  because a budget is made in Finuoso, not in a chat.
+
 - **Connecting is one card on the Security tab**, shown while the switch is on: the address,
   the Claude Code command proven against the dev stack, and the help topic
   `connect-an-assistant`. It names no screen of any assistant's, the third-party rule in
@@ -227,7 +247,8 @@ contradicted here applies.
 - **Open before this ships to anyone** (ROADMAP has the full list):
   - The edge jails must tolerate the hosted assistants' egress ranges, and the app's own
     rule now writes no ban line for them. The jails' configuration is the hosting operator's.
-  - Nothing in tiers A and B: both are built (2026-12-01, 2026-12-02).
+  - Nothing in tiers A and B: both are built (2026-12-01, 2026-12-02). Tier C's prompts are
+    built too; its Apps UI waits until after 0.4.0 (ROADMAP).
   - A live connection from claude.ai through a tunnel. Claude Code's was made against the dev
     stack on 2026-11-29 (`claude mcp add --transport http finuoso-dev http://localhost:8000/mcp`),
     and the whole life of a connection held: a call after the access token expired refreshed on

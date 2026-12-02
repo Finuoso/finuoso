@@ -2,6 +2,9 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Prompts\DebtCheckInPrompt;
+use App\Mcp\Prompts\MonthlyReviewPrompt;
+use App\Mcp\Prompts\PlanNextYearPrompt;
 use App\Mcp\Tools\AnalyzeOfferTool;
 use App\Mcp\Tools\BudgetSummaryTool;
 use App\Mcp\Tools\CategoryDetailTool;
@@ -47,9 +50,9 @@ class FinuosoServer extends Server
         Finuoso is the user's own budgeting and financial-planning app. Its tools return
         figures Finuoso has already calculated from what the user entered or imported:
         budgets, savings goals, debts, retirement and insurance plans. Amounts are decimal
-        strings. The tools are read-only; Finuoso cannot move money. Which tools are
-        listed depends on what the user granted this connection and on the features they
-        have turned on in Finuoso. Projections are calculations from the user's own
+        strings. The tools are read-only; Finuoso cannot move money. Which tools and
+        prompts are listed depend on what the user granted this connection and on the
+        features they have turned on in Finuoso. Projections are calculations from the user's own
         figures and stated assumptions, not financial advice.
     MARKDOWN;
 
@@ -93,5 +96,13 @@ class FinuosoServer extends Server
         $this->version = (string) config('finuoso.about.version');
     }
 
-    protected array $prompts = [];
+    /**
+     * Guided sessions the user starts (GuidedPrompt), each listed only while
+     * the connection can call every tool it names.
+     */
+    protected array $prompts = [
+        MonthlyReviewPrompt::class,
+        PlanNextYearPrompt::class,
+        DebtCheckInPrompt::class,
+    ];
 }

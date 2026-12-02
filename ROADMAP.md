@@ -629,8 +629,9 @@ reported to ship read-only MCP servers that expose rows, and none advertises a p
     pastes in (`OfferAnalyzer`), and the question that **crosses features** — "pay $300/mo more on
     debt, what happens to retirement and the goals" — which composes those engines and which no
     single page does. The Monte Carlo and health simulations stay out (below).
-  - **C — host features, after v1:** MCP *prompts* for guided sessions ("monthly review", "plan
-    next year"), which the user invokes, so they carry no injection from our side; and MCP Apps UI
+  - **C — host features, after v1:** ~~MCP *prompts* for guided sessions~~ (built 2026-12-02:
+    `monthly_review`, `plan_next_year`, `debt_check_in`; the prompts rule in `docs/mcp-rules.md`),
+    which the user invokes, so they carry no injection from our side; and MCP Apps UI
     (`laravel/mcp`'s `#[RendersApp]`, rendered by Claude, ChatGPT unconfirmed) for the payment-axis
     curve or the retirement chart, once the CSP rule has been checked against an iframe host.
 - **Read-only first; writes only through a preview the model cannot skip.** Payees and memos
@@ -700,7 +701,13 @@ reported to ship read-only MCP servers that expose rows, and none advertises a p
   `payment_capacity` (and a `funding` block on `debt_payoff_at`), `analyze_offer` throttled to the
   page's own rate, and `explain_figure`'s three record keys by name. The cross-feature question
   deliberately got no tool: the two what-ifs answer it, and choosing where the money comes from is
-  the assistant's stated assumption rather than arithmetic Finuoso would invent. Next, tier C.
+  the assistant's stated assumption rather than arithmetic Finuoso would invent. (6) Tier C's
+  ~~prompts~~: done 2026-12-02, three guided sessions that only arrange existing tools. Apps UI
+  waits until after 0.4.0: only a hosted assistant draws it, so it cannot be checked before the
+  live claude.ai connection; the package's own helpers load Tailwind and the non-CSP Alpine from
+  public CDNs, which the CSP rule and the self-hosted promise both refuse, so a chart would be
+  hand-written SVG; and the payment-axis curve is the 64-simulation sweep tiers A and B kept
+  out. The retirement chart, affine and cheap, is the first candidate.
 
 ## Optional tools (follow-ups to the module rule shipped on master 2026-11-28)
 

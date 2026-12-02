@@ -127,6 +127,33 @@ class McpToolsTest extends TestCase
         }
     }
 
+    public function test_the_server_reports_the_version_it_is_running(): void
+    {
+        config(['finuoso.about.version' => '9.8.7']);
+        $token = $this->mcpToken(User::factory()->create());
+
+        $this->rpc('initialize', [
+            'protocolVersion' => '2025-06-18',
+            'capabilities' => (object) [],
+            'clientInfo' => ['name' => 'test', 'version' => '1'],
+        ], $token)->assertOk()->assertJsonPath('result.serverInfo.version', '9.8.7');
+    }
+
+    public function test_the_security_tab_shows_how_to_connect_only_while_the_server_is_on(): void
+    {
+        $this->signIn();
+
+        $this->get(route('settings.security'))->assertOk()
+            ->assertSee('Connect an AI assistant')
+            ->assertSee(url('/mcp'))
+            ->assertSee('Connected apps and devices');
+
+        config(['finuoso.mcp.enabled' => false, 'finuoso.api.enabled' => false]);
+        $this->get(route('settings.security'))->assertOk()
+            ->assertDontSee('Connect an AI assistant')
+            ->assertDontSee('Connected apps and devices');
+    }
+
     public function test_a_module_tool_is_hidden_while_the_user_has_that_module_off(): void
     {
         $user = User::factory()->coreOnly()->create();

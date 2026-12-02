@@ -225,7 +225,36 @@
              connected, so a token can always be taken back from the page that lists it.
              Named for apps *and* devices because a later MCP connection lands here
              beside the phone. --}}
-        @if (config('finuoso.api.enabled') || $connectedApps->isNotEmpty())
+        {{-- How to connect an assistant over MCP, while this install serves one. Only
+             the address and the way in: an assistant's own screens are not described,
+             since they change without us (the third-party rule in docs/help-rules.md). --}}
+        @if (config('finuoso.mcp.enabled'))
+            <div class="card mb-4" id="connect-assistant">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>Connect an AI assistant</span>
+                    <x-help-link key="connect-an-assistant" class="btn-sm p-0" />
+                </div>
+                <div class="card-body">
+                    <p class="mb-2">
+                        An assistant that supports remote MCP servers can read your Finuoso figures
+                        with your permission. Add this address as a custom connector or MCP server
+                        in the assistant's settings:
+                    </p>
+                    <input type="text" class="form-control font-monospace mb-3" readonly
+                           value="{{ url('/mcp') }}" aria-label="MCP server address">
+                    <p class="mb-2">For Claude Code, run:</p>
+                    <input type="text" class="form-control font-monospace mb-3" readonly
+                           value="claude mcp add --transport http finuoso {{ url('/mcp') }}" aria-label="Claude Code command">
+                    <p class="small text-body-secondary mb-0">
+                        You choose what it may see when you sign in from the assistant, and it can
+                        only read: it cannot change anything or move money. It appears under
+                        Connected apps and devices, where you can disconnect it at any time.
+                    </p>
+                </div>
+            </div>
+        @endif
+
+        @if (config('finuoso.api.enabled') || config('finuoso.mcp.enabled') || $connectedApps->isNotEmpty())
             <div class="card mb-4" id="connected-apps">
                 <div class="card-header">Connected apps and devices</div>
                 <div class="card-body">

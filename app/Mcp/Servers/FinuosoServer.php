@@ -38,13 +38,17 @@ class FinuosoServer extends Server
 {
     protected string $name = 'Finuoso';
 
-    protected string $version = '0.4.0-dev';
+    /** Replaced in boot() by the running version, so a client sees what it talks to. */
+    protected string $version = '0.0.0';
 
     protected string $instructions = <<<'MARKDOWN'
         Finuoso is the user's own budgeting and financial-planning app. Its tools return
         figures Finuoso has already calculated from what the user entered or imported:
         budgets, savings goals, debts, retirement and insurance plans. Amounts are decimal
-        strings. The tools are read-only; Finuoso cannot move money.
+        strings. The tools are read-only; Finuoso cannot move money. Which tools are
+        listed depends on what the user granted this connection and on the features they
+        have turned on in Finuoso. Projections are calculations from the user's own
+        figures and stated assumptions, not financial advice.
     MARKDOWN;
 
     protected array $tools = [
@@ -79,6 +83,11 @@ class FinuosoServer extends Server
     public int $defaultPaginationLength = 50;
 
     protected array $resources = [];
+
+    protected function boot(): void
+    {
+        $this->version = (string) config('finuoso.about.version');
+    }
 
     protected array $prompts = [];
 }

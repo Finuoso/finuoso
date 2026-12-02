@@ -116,7 +116,7 @@ class HelpRegistryTest extends TestCase
     {
         $this->assertSame('budget-planner', $this->registry()->forPage('budget.index')?->key);
         $this->assertSame('debt-advisor', $this->registry()->forPage('debt-advisor.analyzer')?->key);
-        $this->assertNull($this->registry()->forPage('settings.security'));
+        $this->assertNull($this->registry()->forPage('settings.appearance'));
         $this->assertNull($this->registry()->forPage('not.a.route'));
     }
 

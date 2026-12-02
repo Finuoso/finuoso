@@ -275,7 +275,7 @@ class HelpPageTest extends TestCase
         $this->get(route('help.for', 'budget.index'))->assertRedirect(route('help.show', 'budget-planner'));
         $this->get(route('help.for', 'health-insurance.care'))->assertRedirect(route('help.show', 'health-insurance-care-estimate'));
         // Nothing written about it yet, or not a page at all: the shelf of chapters.
-        $this->get(route('help.for', 'settings.security'))->assertRedirect(route('help.index'));
+        $this->get(route('help.for', 'settings.appearance'))->assertRedirect(route('help.index'));
         $this->get(route('help.for', 'no.such.page'))->assertRedirect(route('help.index'));
     }
 }

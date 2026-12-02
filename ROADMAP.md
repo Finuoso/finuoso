@@ -691,9 +691,14 @@ reported to ship read-only MCP servers that expose rows, and none advertises a p
   proved end to end in `McpTest` (register → consent → PKCE exchange → call → disconnect). A
   live connection from a local MCP client is still to do, and needs a person to press Allow.
   (2) ~~`docs/mcp-rules.md`~~: written. (3) ~~The strike policy for automated clients~~: done
-  2026-11-29. The edge jails' tolerance of vendor egress is the hosting operator's. (4) Tier A:
-  the transaction lookup is built (2026-11-29, `find_transactions`), and the budget reports
-  are next. Then tier B, then tier C.
+  2026-11-29. The edge jails' tolerance of vendor egress is the hosting operator's. (4) ~~Tier A~~:
+  done 2026-12-01, every tool in it behind a per-area scope (`read:budget`, `read:goals`,
+  `read:debts`, `read:retirement`, `read:insurance`, `read:giving`, plus `read:guidance`), with
+  the Security tab's connect card and the `connect-an-assistant` help topic. Tier B's two cheap
+  what-ifs came with it (`debt_payoff_at`, `retirement_outlook_at`, on unsaved copies). See the
+  tools rules in `docs/mcp-rules.md`. (5) The rest of tier B: payment capacity, the offer
+  analyzer, the cross-feature question, and `explain_figure`'s keys that take a record. Then
+  tier C.
 
 ## Optional tools (follow-ups to the module rule shipped on master 2026-11-28)
 

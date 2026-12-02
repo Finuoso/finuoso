@@ -101,7 +101,11 @@ before changing any of it.
   scope is a route every token reaches. Scopes are narrow on purpose even though the mobile app
   asks for all of them: an MCP connection will start read-only, and a read scope is only worth
   something if no write hides behind it. `/me` names none because a client that cannot ask whose
-  account it is holding cannot show anything at all.
+  account it is holding cannot show anything at all. Six of the read scopes (`read:budget`,
+  `read:goals`, `read:debts`, `read:retirement`, `read:insurance`, `read:giving`) are named by no
+  `/api/v1` route yet: they are the planning areas an MCP connection is offered, one per area so
+  a user can share the budget and withhold the debts, and they live here because the consent
+  screen and Passport read one vocabulary (`docs/mcp-rules.md`, the tools rule).
 
 - **The `api` group restates the web group's protections**, because a new group inherits none of
   them: `EnsureApiEnabled`, `auth:api`, `EnsureTokenAudience:api`, `EnsureNotSuspended`,

@@ -2,7 +2,8 @@
 
 How an assistant the user connects — Claude, ChatGPT, a coding agent, a local model — reads
 Finuoso over the Model Context Protocol. Built 2026-11-28 as the spike ROADMAP's "LLM access"
-section orders first: the authorization path end to end and one tool. Everything is off until
+section orders first, the authorization path end to end and one tool, and given its planning
+tools on 2026-12-01. Everything is off until
 `FINUOSO_MCP_ENABLED=true`, independently of the client API's switch. The position (why
 engines rather than rows, why beside the assistants' own bank links) is ROADMAP's; this file is
 what the code does and why.
@@ -10,9 +11,11 @@ what the code does and why.
 Code: `routes/ai.php` (loaded by laravel/mcp's provider), `app/Mcp/` (the server and its tools),
 `app/Http/Controllers/Mcp/`, `App\Http\Middleware\EnsureMcpEnabled`,
 `App\Http\Middleware\EnsureTokenAudience`, `App\Enums\ClientAudience` and its
-`oauth_clients.audience` column, `App\Support\GlanceSnapshot`, `App\Support\TransactionLookup`, the `mcp` middleware group in
+`oauth_clients.audience` column, `App\Support\GlanceSnapshot`, `App\Support\TransactionLookup`, `App\Support\NextSteps`,
+`app/Mcp/Figures/` (the planning tools' restaters), the `mcp` middleware group in
 `bootstrap/app.php`, the `mcp` block of `config/finuoso.php` and `config/mcp.php`. Tests:
-`McpTest`, the MCP case in `ApiGateTest`, the loopback case in `CspAllowancesTest`. It is a second
+`McpTest` (the door), `McpToolsTest` (the planning tools), the MCP case in `ApiGateTest`, the
+loopback case in `CspAllowancesTest`. It is a second
 client of the API's Passport, so read `docs/api-rules.md` first; every rule there that is not
 contradicted here applies.
 
@@ -128,11 +131,76 @@ contradicted here applies.
   door of theirs. The phone keeps the person's rule. `FINUOSO_ABUSE_SUSPEND=false` turns off
   both. `ThrottleStrikesTest` drives each case through the real per-token limiter.
 
+- **The planning tools, one area per scope** (2026-12-01). Tier A of ROADMAP's list and two
+  what-ifs, all on `App\Mcp\Tools\ReadTool`, which writes the gate once: a tool is listed only
+  while the token holds its `SCOPE` and, for an optional tool, while the user has its `MODULE`
+  on (a tool that is off does not exist, the `module:` 404's reasoning), and `handle()` asks
+  again. The four annotations are fixed there rather than as attributes, which the package reads
+  off the concrete class only. Services are resolved inside `answer()`, never a constructor,
+  because the package builds every tool on each `tools/list`.
+
+  | Scope | Tools |
+  |---|---|
+  | `read:dashboard` | `financial_snapshot` |
+  | `read:ledger` | `find_transactions` |
+  | `read:guidance` | `next_steps` (`App\Support\NextSteps`, shared with `/api/v1/guidance`), `follow_ups` |
+  | `read:budget` | `budget_summary`, `where_to_focus`, `month_in_review`, `year_end_forecast`, `plan_accuracy`, `seasonality`, `next_year_plan`, `category_detail` |
+  | `read:goals` | `savings_goals` |
+  | `read:debts` | `debt_overview`, `debt_payoff_at` |
+  | `read:retirement` | `retirement_outlook`, `retirement_outlook_at` |
+  | `read:insurance` | `life_insurance_need` (module `life-insurance`), `health_plan_costs` (module `health-insurance`) |
+  | `read:giving` | `giving_plan` (module `giving`) |
+  | either of the last two areas it covers | `explain_figure` |
+
+  No tool takes a `report` or `method` argument (both vendors refuse a catch-all), and every
+  record is asked for **by name**, an unknown one answering with the names that would match
+  (`App\Support\UnknownName`). A year is **validated, never clamped**: `YearParam::clamp()`
+  would answer a typo about this year, and `resolve()` would move the year the user's own pages
+  open on. `McpToolsTest`'s first test walks every `ReadTool` on the server and holds each to its
+  scope, its consent words, the four annotations, an output schema and a description that never
+  addresses the model. `FinuosoServer::$defaultPaginationLength` is 50 so every tool arrives on
+  one `tools/list` page: the package pages at 15, and a client that does not follow `nextCursor`
+  never sees the rest.
+
+- **A budget report is its own CSV export.** The eight budget tools read
+  `BudgetReportCsvService`, the Export modal's half of each report, back as `{title, sections}`
+  (`App\Mcp\Figures\ReportSections`). The export already restates every report from the same
+  service calls the page makes, with `Money::plain()` on each figure and blank for untracked, so a
+  second field list per report would only be eight more chances to disagree with the file the
+  user downloads. `McpToolsTest` compares each tool to its export cell for cell. The one
+  exception it takes is Category Detail's **Top payees**, dropped by heading, because a payee is
+  stranger-written text and only `find_transactions` hands one over. The summary report is read
+  in full-year amounts whatever the user's `report.amount_display`, and its title row says so.
+
+- **A what-if is computed on unsaved copies and is one engine call.** `debt_payoff_at` clones the
+  settings row and moves `monthly_pool` (the course's monthly amount; `extra_payment` is retired),
+  and the engine raises a figure under the minimums to them exactly as on the Overview.
+  `retirement_outlook_at` clones the plan and its accounts and spreads a contribution with
+  `RetirementStrategyApplier::spreadContribution()`, the Overview commit's own split. Neither
+  saves; `McpToolsTest` compares the tables before and after. That is why these two and no
+  others: `PaymentAxis`, `RetirementAxis` and `OfferAnalyzer` are chart-shaped sweeps of up to 64
+  simulations, and both Monte Carlo runners stay off this server altogether.
+
+- **`explain_figure` offers only the explainers that take no parameters**, and is the one tool
+  listed under more than one scope (`ReadTool::scopes()`): its retirement keys need
+  `read:retirement` and `debt.payoff-order` needs `read:debts`, checked again per key, a refusal
+  naming the keys this connection may ask for (`ToolRefusal`). The others identify their record by
+  id, which an assistant does not hold, and `retirement.simulation` runs the Monte Carlo.
+
+- **Connecting is one card on the Security tab**, shown while the switch is on: the address,
+  the Claude Code command proven against the dev stack, and the help topic
+  `connect-an-assistant`. It names no screen of any assistant's, the third-party rule in
+  `docs/help-rules.md`. *Connected apps and devices* now shows while either switch is on, so an
+  install running an assistant without the phone app still has its revoke list. A connection
+  made before a scope existed never holds it, so a new area reaches an existing assistant only
+  after a reconnect; the help topic says so.
+
 - **Open before this ships to anyone** (ROADMAP has the full list):
   - The edge jails must tolerate the hosted assistants' egress ranges, and the app's own
     rule now writes no ban line for them. The jails' configuration is the hosting operator's.
-  - Tier A's remaining tools. The transaction lookup was built on 2026-11-29, and the budget
-    reports are next.
+  - The keys of `explain_figure` that take a record, once there is a name lookup for them, and
+    tier B's remaining what-ifs (`PaymentCapacityService`, the offer analyzer, the cross-feature
+    question). Tier A is built (2026-12-01).
   - A live connection from claude.ai through a tunnel. Claude Code's was made against the dev
     stack on 2026-11-29 (`claude mcp add --transport http finuoso-dev http://localhost:8000/mcp`),
     and the whole life of a connection held: a call after the access token expired refreshed on
@@ -144,7 +212,7 @@ contradicted here applies.
     paste the failed `localhost:PORT/callback?code=…` address back into Claude Code. Copy the
     URL whole: a terminal-wrapped copy breaks `redirect_uri` and Passport answers
     `invalid_client`.
-  - `.env.selfhost.example` and `docs/upgrade-notes.md` gain the switch in the release commit
-    that turns it from a spike into a feature. `ReleaseObligationsTest` holds that commit to it:
+  - `.env.selfhost.example` carries the switch (2026-12-01); `docs/upgrade-notes.md` gains its
+    `## 0.4.0` section in the release commit that turns it from a spike into a feature. `ReleaseObligationsTest` holds that commit to it:
     once `about.version` reaches 0.4.0 it fails until the template carries `FINUOSO_MCP_ENABLED`
     and a `## 0.4.0` section of the upgrade notes mentions it.

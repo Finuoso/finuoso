@@ -4,6 +4,8 @@ namespace App\Mcp\Servers;
 
 use App\Mcp\Tools\FinancialSnapshot;
 use App\Mcp\Tools\FindTransactions;
+use App\Mcp\Tools\FollowUpsTool;
+use App\Mcp\Tools\NextStepsTool;
 use Laravel\Mcp\Server;
 
 /**
@@ -31,6 +33,8 @@ class FinuosoServer extends Server
     protected array $tools = [
         FinancialSnapshot::class,
         FindTransactions::class,
+        NextStepsTool::class,
+        FollowUpsTool::class,
     ];
 
     protected array $resources = [];

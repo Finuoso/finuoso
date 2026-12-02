@@ -60,7 +60,7 @@ class McpTest extends TestCase
             ->assertOk()
             ->assertJsonPath('resource', url('/mcp'))
             ->assertJsonPath('authorization_servers', [url('/')])
-            ->assertJsonPath('scopes_supported', ['read:dashboard', 'read:ledger']);
+            ->assertJsonPath('scopes_supported', config('finuoso.mcp.scopes'));
 
         $this->getJson('/.well-known/oauth-authorization-server')
             ->assertOk()
@@ -68,7 +68,7 @@ class McpTest extends TestCase
             ->assertJsonPath('token_endpoint', route('passport.token'))
             ->assertJsonPath('registration_endpoint', route('mcp.register'))
             ->assertJsonPath('code_challenge_methods_supported', ['S256'])
-            ->assertJsonPath('scopes_supported', ['read:dashboard', 'read:ledger']);
+            ->assertJsonPath('scopes_supported', config('finuoso.mcp.scopes'));
     }
 
     public function test_no_token_is_401_pointing_at_our_metadata(): void

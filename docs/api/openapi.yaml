@@ -392,8 +392,14 @@ components:
             read:dashboard: See the figures on your dashboard
             read:ledger: See your accounts, their transactions and your categories
             write:transactions: Add transactions, and change their category, memo or cleared status
-            read:guidance: See your suggested next steps
+            read:guidance: See your suggested next steps, and the follow-ups from plans you applied
             write:guidance: Dismiss or snooze a suggestion
+            read:budget: See your budgets and the budget reports
+            read:goals: See your savings goals
+            read:debts: See your debts and how they pay off
+            read:retirement: See your retirement outlook
+            read:insurance: See your life and health insurance figures
+            read:giving: See your giving plan
 
   parameters:
     AppVersion:

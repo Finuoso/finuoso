@@ -1218,8 +1218,17 @@ return [
             'read:dashboard' => 'See the figures on your dashboard',
             'read:ledger' => 'See your accounts, their transactions and your categories',
             'write:transactions' => 'Add transactions, and change their category, memo or cleared status',
-            'read:guidance' => 'See your suggested next steps',
+            'read:guidance' => 'See your suggested next steps, and the follow-ups from plans you applied',
             'write:guidance' => 'Dismiss or snooze a suggestion',
+            // The planning areas, one each so a user can share one and withhold
+            // another. Offered to an assistant over MCP (`mcp.scopes`); no
+            // /api/v1 route names them yet.
+            'read:budget' => 'See your budgets and the budget reports',
+            'read:goals' => 'See your savings goals',
+            'read:debts' => 'See your debts and how they pay off',
+            'read:retirement' => 'See your retirement outlook',
+            'read:insurance' => 'See your life and health insurance figures',
+            'read:giving' => 'See your giving plan',
         ],
     ],
 
@@ -1233,7 +1242,10 @@ return [
         // The scopes an assistant is offered, all read-only, a subset of `api.scopes`
         // so the consent screen reads the same words. Advertised in the discovery
         // documents; each tool names the one it needs.
-        'scopes' => ['read:dashboard', 'read:ledger'],
+        'scopes' => [
+            'read:dashboard', 'read:ledger', 'read:guidance', 'read:budget', 'read:goals',
+            'read:debts', 'read:retirement', 'read:insurance', 'read:giving',
+        ],
         // Self-registrations allowed per IP per hour (`/oauth/register`).
         'registrations_per_hour' => (int) env('FINUOSO_MCP_REGISTRATIONS', 10),
     ],

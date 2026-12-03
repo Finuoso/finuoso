@@ -26,6 +26,9 @@ class ReleaseObligationsTest extends TestCase
      */
     private const OBLIGATIONS = [
         'FINUOSO_MCP_ENABLED' => ['0.4.0', 'the MCP server is a spike until 0.4 (docs/mcp-rules.md)'],
+        'FINUOSO_PROMPTS_ENABLED' => ['0.4.0', 'sign-in prompts are new in 0.4 (docs/prompt-rules.md)'],
+        'FINUOSO_DIGEST_ENABLED' => ['0.4.0', 'the weekly digest is new in 0.4 (docs/prompt-rules.md)'],
+        'FINUOSO_MODULES' => ['0.4.0', 'optional tools are new in 0.4 (docs/module-rules.md)'],
     ];
 
     public function test_a_release_documents_every_switch_held_back_for_it(): void

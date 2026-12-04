@@ -104,6 +104,23 @@ never appears on `/guidance`. That doc carries the test for telling the two apar
   the TTL is far shorter than the shortest cadence. Note the memo dies with the container in
   production but **not in tests**, where one application serves many requests; `GuidancePageTest`
   calls `forgetInstance()` between them, or a cache test passes without consulting the cache.
+- **Re-arm rule** (added 2026-12-04): a cadence is a *clock*, and some answers should lapse on an
+  *event* instead. `high-apr-vs-savings` is `Annually`, so $300 of surplus dismissed in February
+  silenced $4,000 that appeared in June until January. `GuidanceRule::rearms(Nudge $now, array
+  $answered)` lets a rule say a standing answer is spent, and `GuidanceEvaluator::speaks()` releases
+  an answered row when **either** the cadence or `rearms()` says so. It needs no column. A dismissed
+  row's `context` still holds the firing that was dismissed, because `recordShown()` only ever
+  rewrites the rows of nudges it is about to *show*, and showing a re-armed nudge writes the new
+  context, so the next dismissal is measured from what it says then. Three things are
+  load-bearing. **Snoozes are never re-armed**: "Later" is a date the reader picked, and the
+  snooze check runs before the answer check. **Compare meaningful change, never equality**: a
+  different record, a different stage, a threshold crossed, a figure grown past a dollar floor
+  *and* a share (the `GoalTargetEstimator::meaningful()` pair). Equality would make a dismissal undo
+  itself whenever a balance moved by a cent. **A context written before a rule kept the field it
+  compares must read as "no reason"** (the `isset` guard each implementation opens with), or every
+  row on file re-arms the day the rule ships. Three rules use it: `high-apr-vs-savings`,
+  `emergency-cushion` and `debt-goal-deadline` (the emergency-fund ladder rule in
+  `docs/savings-goal-rules.md`).
 - **Guidance page rule**: `/guidance` (`GuidancePageController`) is the deep dive — the registry
   grouped by `App\Guidance\RuleState`, in the enum's **declaration order, which is display order**:
   *Showing now*, then *Dismissed* (applies, but snoozed or dismissed — with the date it comes back,
@@ -164,7 +181,7 @@ never appears on `/guidance`. That doc carries the test for telling the two apar
   name (`finuoso-help`). It is deliberately not the pop-out *button*, which moves the launching tab
   on and would discard the half-filled form.
   **Closing the loop** is `App\Guidance\FollowThrough::status()`, wrapped around the writer's own
-  flash in the four saves an arrival leads to (debt update, debt close-out, goal finish, scenario
+  flash in the five saves an arrival leads to (debt update, debt close-out, goal finish, goal update, scenario
   update). It forgets the snapshot and **re-asks that one rule** before saying anything. The rule
   goes quiet: "That suggestion is taken care of." It names a different record: "Another is waiting
   in your suggestions: …". It still names this one (an edit that set no charges): nothing, because
@@ -178,8 +195,10 @@ never appears on `/guidance`. That doc carries the test for telling the two apar
   change across forty-odd rules, and the tour would have to track the toolbar collapse, the ledger
   ladder and scroll-locked modals. **Adopting it** is one `Arrival::url()` in the rule, the focus
   in the page's whitelist, an `@if` on that row's trigger (on its own lines, never mid-line) and,
-  if the section is new, a `FOCUSES` entry. Five rules use it: `debt-charges-unmodelled`,
-  `debt-charges-drifted`, `debt-paid-off`, `goal-reached`, `insurance-no-insured`. A rule whose
+  if the section is new, a `FOCUSES` entry. Seven rules use it: `debt-charges-unmodelled`,
+  `debt-charges-drifted`, `debt-paid-off`, `goal-reached`, `insurance-no-insured`, and since
+  2026-12-04 `emergency-cushion` (savings: `cushion`, the goal's edit modal) and
+  `debt-goal-deadline` (savings: `finish`). A rule whose
   next step is a *page* rather than a modal (most of the retirement ones) has nothing to open, and
   stays a plain `route()`.
 - **Next Steps widget carousel**: the dashboard tile pages its open nudges one at a time through a

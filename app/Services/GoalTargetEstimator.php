@@ -165,7 +165,12 @@ class GoalTargetEstimator
 
         return GoalTargetRecommendation::of(
             source: GoalTargetSource::MonthsOfExpenses,
-            params: ['months' => $months] + ($chosen === [] ? [] : ['groups' => array_values($chosen)]),
+            // The ladder's two choices ride through untouched: they are not part
+            // of the arithmetic, but a recipe re-derived without them (retarget,
+            // a save) would silently forget the cushion the user set.
+            params: ['months' => $months]
+                + ($chosen === [] ? [] : ['groups' => array_values($chosen)])
+                + array_intersect_key($params, array_flip(['cushion', 'hold_month'])),
             amount: $basis * $months,
             basis: $basis,
             basisNoun: $chosen === []

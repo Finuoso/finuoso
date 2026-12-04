@@ -145,6 +145,33 @@ final class GoalTargetDerivation
         return is_array($groups) ? array_values(array_map('strval', $groups)) : [];
     }
 
+    /**
+     * The starter cushion the user chose to keep while expensive debt is paid
+     * down — Level 1 of the emergency-fund ladder. Null means *not decided*,
+     * never zero: the app does not invent the figure (the seed-never-invent
+     * rule), so a fund with no cushion is one the ladder cannot place yet.
+     * Only an emergency fund carries one. See the emergency-fund ladder rule
+     * in docs/savings-goal-rules.md.
+     */
+    public function cushion(): ?float
+    {
+        if ($this->source !== GoalTargetSource::MonthsOfExpenses || ! isset($this->params['cushion'])) {
+            return null;
+        }
+
+        return round((float) $this->params['cushion'], 2);
+    }
+
+    /**
+     * Level 2: whether the user chose to hold a month of these expenses, rather
+     * than only the cushion, while expensive debt is paid down. The month is
+     * the stored basis, so it is a month of whatever groups the fund counts.
+     */
+    public function holdsMonth(): bool
+    {
+        return $this->source === GoalTargetSource::MonthsOfExpenses && ($this->params['hold_month'] ?? false) === true;
+    }
+
     public function isDerived(): bool
     {
         return $this->source !== null;
@@ -192,6 +219,13 @@ final class GoalTargetDerivation
                 'groups' => is_array($params['groups'] ?? null)
                     ? array_values(array_map('strval', $params['groups']))
                     : null,
+                // The emergency-fund ladder's two choices. Absent is meaningful
+                // for the cushion — "not decided yet" — so a zero or a junk
+                // value drops out rather than being stored as a decision.
+                'cushion' => is_numeric($params['cushion'] ?? null) && (float) $params['cushion'] > 0
+                    ? round(min((float) $params['cushion'], 999999999.0), 2)
+                    : null,
+                'hold_month' => filter_var($params['hold_month'] ?? false, FILTER_VALIDATE_BOOLEAN) ? true : null,
             ], fn ($value) => $value !== null && $value !== []),
             GoalTargetSource::AnnualBudget => array_filter([
                 'category_id' => is_numeric($params['category_id'] ?? null)

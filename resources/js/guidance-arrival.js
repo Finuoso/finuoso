@@ -32,6 +32,7 @@ export const FOCUSES = {
     insured: { mark: '#scenarioInsured', focus: true },
     closeout: {},
     finish: {},
+    cushion: { mark: '#goalCushion', focus: true },
 };
 
 function isShowing(el) {

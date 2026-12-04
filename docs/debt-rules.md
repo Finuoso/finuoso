@@ -977,10 +977,20 @@ Read this before changing anything on those screens or in that service layer.
   split was for. It used to quote one figure and then hedge about all of it — *"keep enough back for
   emergencies"* is the right warning and a useless instruction, because it does not say how much
   *enough* is. `SavingsGoal::pastTargetAmount()` does, so the nudge names that figure as the part no
-  goal is counting on, and where nothing is past a target it says **that** instead and keeps the
-  hedge, which is the honest answer for someone whose savings are all still doing a job. This is the
+  goal is counting on. (It used to fire anyway where nothing was past a target, and say so; since
+  the emergency-fund ladder it fires on surplus only, and a reader whose savings are all still
+  doing a job hears nothing from it.) This is the
   rule finally able to say what it means without issuing the instruction it declines to issue; it
   changes no arithmetic on either side of the contact, only what each side can see.
+  **The second contact is now three rules sharing one reading, and still one contact.** Since
+  2026-12-04 `emergency-cushion` and `debt-goal-deadline` sit beside `HighAprVersusSavingsRule`,
+  and all three read both sides through `App\Support\EmergencyLadder` (or, for the deadline rule,
+  the `DebtBalances` pairing the reader configured) and say a sentence. None is a debt page and
+  none writes, so the shape is the same as before: guidance reading both sides. What moved is the
+  *line*: in the ladder's Payoff stage the emergency fund's money above its cushion is offered,
+  where before only money past a target was. The capacity service and `PaymentTier` deliberately
+  keep the old split, so the analyzer still never recommends a drawdown. See the emergency-fund
+  ladder rule in `docs/savings-goal-rules.md`.
   The **fourth** is the newest and runs the other way round: `App\Support\SavingsVersusDebt` reads
   `debt_accounts`' balance and rate columns to answer whether saving cash *beside* those debts loses
   money, and gates `GoalTargetSource::DebtBalances` on the answer. It is a **savings** surface

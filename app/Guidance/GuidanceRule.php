@@ -158,6 +158,31 @@ abstract class GuidanceRule
         return true;
     }
 
+    /**
+     * Whether a standing answer is spent because the situation it answered has
+     * moved on — the re-arm rule. `$answered` is the context of the firing the
+     * user dismissed or marked done (the row keeps it: only a *shown* nudge's
+     * row is rewritten, so a dismissed one still holds what it said); `$nudge`
+     * is what the rule would say now.
+     *
+     * Cadence is a clock and this is an event, and a rule may need both: a
+     * suggestion dismissed in February should come back in June if the
+     * amount it was about has grown, not wait for January. A snooze is not
+     * re-armed — "later" is a date the user picked.
+     *
+     * Defaults to false. Compare *meaningful* change (a different record, a
+     * different stage, a figure that has grown past a floor), never equality,
+     * or a dismissal undoes itself every time a balance moves by a dollar. A
+     * context written before the rule kept the field being compared must read
+     * as "no reason to re-arm".
+     *
+     * @param  array<string, mixed>  $answered
+     */
+    public function rearms(Nudge $nudge, array $answered): bool
+    {
+        return false;
+    }
+
     /** How long "not now" lasts, in days from today. See Cadence::defaultSnoozeDays(). */
     public function snoozeDays(): int
     {

@@ -1433,6 +1433,32 @@ with its reasons.
   make it slightly more pressing: a goal whose target the app maintains is one whose *funding* is
   now the only thing nobody is watching.
 
+**The emergency-fund ladder** (shipped 2026-12-04, the balanced approach: a starter cushion,
+then debts at 15% or more, then the full reserve; see the ladder rule in
+`docs/savings-goal-rules.md`). Agreed with the owner and deliberately left for later:
+
+- **The reader's own approach, as a setting.** Debt-first, balanced (today's only behaviour), or
+  saving-first. It would move the fund's protected line: down to nothing (or a token) for
+  debt-first, up to the full target for saving-first. `EmergencyLadder::floorOf()` is the one
+  place that line is drawn, so the setting is a change there plus a `user_settings` column, not
+  another rule. A column rather than a `ViewPreference` key, for the release-emails reason: it is
+  not how a page draws itself.
+- **The reader's own high-rate line.** `EmergencyLadder::HIGH_RATE` (15%) is shared by all three
+  ladder rules for exactly this. It stays separate from `SavingsVersusDebt`'s cash-rate threshold;
+  the cross-feature sources rule says why those two must not merge.
+- **A "what is modest for me?" calculator for the starter cushion.** A small guided flow beside
+  the cushion field. Its best seed is the reader's own **insurance deductibles**, read from the
+  health tool when it is on, plus a typed repair or travel figure. Any ranges it shows (the
+  owner's sketch: $500 to $2,000+ for a first cushion, about a month of essentials for a
+  stabilizing reserve, 3 to 6+ months for resilience) must be **bundled, dated and cited**, the
+  `MarketAssumptions` shape, never typed in as the app's own advice.
+- **A fund typed as a flat figure is invisible.** Only a `MonthsOfExpenses` goal is the emergency
+  fund. If readers keep flat-target buffers, the answer is a plain "this is my emergency fund"
+  flag on any goal, not guessing from the name.
+- **3.8 `thin-cash-buffer`**, the same question with no expensive debt in sight, is still unbuilt
+  (`docs/guidance-catalog.md`). It should read the ladder's fund rather than account types where
+  one exists.
+
 ## Life insurance (follow-ups to the link matrix shipped 2026-08-17)
 
 The coverage cliff shipped 2026-09-08: `summary` gained `first_gap_year`, `last_gap_year`,

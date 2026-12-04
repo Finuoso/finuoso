@@ -829,8 +829,10 @@ class SavingsGoalTest extends TestCase
         DebtAccount::factory()->for($this->user)->create([
             'name' => 'Store Card', 'balance' => 3000, 'apr_pct' => 22, 'minimum_payment' => 90,
         ]);
+        // Past its target, so there is something spare for the nudge to name:
+        // it fires on surplus since the emergency-fund ladder.
         SavingsGoal::factory()->for($this->user)->create([
-            'target_amount' => 6000, 'current_amount' => 5000,
+            'target_amount' => 6000, 'current_amount' => 7000,
         ]);
     }
 
@@ -841,7 +843,7 @@ class SavingsGoalTest extends TestCase
         $this->get('/savings-goals')
             ->assertOk()
             ->assertSee('data-guidance-nudge="high-apr-vs-savings"', false)
-            ->assertSee('Store Card costs');
+            ->assertSee('could come off Store Card');
     }
 
     public function test_a_dismissed_high_apr_nudge_stays_off_the_savings_page(): void

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\CashFlow;
 use App\Enums\GoalTargetSource;
 use App\Guidance\Arrival;
+use App\Guidance\FollowThrough;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\DebtAccount;
@@ -14,6 +15,7 @@ use App\Services\GoalTargetEstimator;
 use App\Services\GuidanceEvaluator;
 use App\Support\CloseoutPartners;
 use App\Support\CurrentUser;
+use App\Support\EmergencyFundFactors;
 use App\Support\GoalTargetRecommendation;
 use App\Support\NumericInput;
 use App\Support\SavingsVersusDebt;
@@ -64,7 +66,10 @@ class SavingsGoalController extends Controller
         return view('savings.index', [
             'debtNudge' => $evaluator->carried($request->user(), 'high-apr-vs-savings'),
             'staleNudge' => $evaluator->carried($request->user(), 'goal-balance-stale'),
-            'arrival' => Arrival::fromRequest($request, $evaluator, ['finish']),
+            // finish: goal-reached and debt-goal-deadline open the close-out;
+            // cushion: emergency-cushion opens the fund's edit modal on the
+            // starter-cushion field.
+            'arrival' => Arrival::fromRequest($request, $evaluator, ['finish', 'cushion']),
             'goals' => $goals,
             'finished' => $finished,
             // Manual, open goals a leftover could be moved into. Linked goals are
@@ -190,6 +195,14 @@ class SavingsGoalController extends Controller
                 // the reader check whether they are the same date.
                 'suggested_date_label' => $result->caution->promoEndsOnLabel(),
             ],
+            // The emergency fund's Level 2 question: what a month of these
+            // expenses is, and what in the reader's own figures argues for
+            // holding one. Facts beside the checkbox, never a ticked box. See
+            // App\Support\EmergencyFundFactors.
+            'ladder' => $source === GoalTargetSource::MonthsOfExpenses && $result->available() ? [
+                'month' => round($result->basis, 2),
+                'factors' => EmergencyFundFactors::for($result->basis),
+            ] : null,
         ]);
     }
 
@@ -205,7 +218,7 @@ class SavingsGoalController extends Controller
         return redirect()->route('savings-goals.index')->with('status', 'Goal created.');
     }
 
-    public function update(Request $request, SavingsGoal $goal): RedirectResponse
+    public function update(Request $request, SavingsGoal $goal, FollowThrough $followThrough): RedirectResponse
     {
         $this->authorizeGoal($goal);
         // The goal goes in so resolveStartedOn() can fall back to the stored
@@ -227,7 +240,10 @@ class SavingsGoalController extends Controller
             }
         });
 
-        return redirect()->route('savings-goals.index')->with('status', 'Goal updated.');
+        // Wrapped for the emergency-cushion arrival, which opens this modal on
+        // the cushion field: the arrival rule's closing of the loop.
+        return redirect()->route('savings-goals.index')
+            ->with('status', $followThrough->status($request, 'Goal updated.'));
     }
 
     public function destroy(SavingsGoal $goal): RedirectResponse
@@ -242,6 +258,13 @@ class SavingsGoalController extends Controller
     private function validated(Request $request, ?SavingsGoal $goal = null): array
     {
         $request->merge(NumericInput::sanitizeFields($request->all(), ['target_amount', 'current_amount']));
+
+        // The starter cushion is a money field too, nested under the recipe.
+        if (is_array($request->input('target_params'))) {
+            $request->merge(['target_params' => NumericInput::sanitizeFields(
+                $request->input('target_params'), ['cushion'],
+            )]);
+        }
 
         // Resolved *before* validation runs, so the comparison on target_date
         // below always has a real date on the other side. Laravel's date rules
@@ -287,6 +310,7 @@ class SavingsGoalController extends Controller
             'target_params.category_id' => 'budget line',
             'target_params.group_name' => 'budget group',
             'target_params.months' => 'number of months',
+            'target_params.cushion' => 'starter cushion',
             'target_params.scenario_id' => 'insurance scenario',
             'target_params.debt_ids' => 'debts',
         ]);

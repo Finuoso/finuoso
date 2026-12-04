@@ -116,8 +116,13 @@ class GuidanceEvaluator
      * v15 made the insurance rules answer to their module (docs/module-rules.md).
      * No key moved, but a warm entry predates the filter, and a toggle drops
      * only the toggling user's entry.
+     *
+     * v16 added the emergency-fund ladder: emergency-cushion and
+     * debt-goal-deadline are new keys (the v7 case), and high-apr-vs-savings
+     * changed what it counts as spare (the v6 case), so a warm v15 entry quotes
+     * a figure the savings page beside it no longer agrees with.
      */
-    private const CACHE_VERSION = 'v15';
+    private const CACHE_VERSION = 'v16';
 
     /** @var array<int, GuidanceSnapshot> */
     private array $memo = [];
@@ -304,7 +309,7 @@ class GuidanceEvaluator
             return new RuleOutcome($rule->key(), RuleState::Quiet);
         }
 
-        if ($this->speaks($rule, $row, $now)) {
+        if ($this->speaks($rule, $row, $now, $nudge)) {
             return new RuleOutcome($rule->key(), RuleState::Showing, $nudge);
         }
 
@@ -334,7 +339,7 @@ class GuidanceEvaluator
     }
 
     /** Whether a rule is free to speak, given what the user has already said back to it. */
-    private function speaks(GuidanceRule $rule, ?UserNudge $row, CarbonInterface $now): bool
+    private function speaks(GuidanceRule $rule, ?UserNudge $row, CarbonInterface $now, Nudge $nudge): bool
     {
         if ($row === null) {
             return true;
@@ -348,7 +353,12 @@ class GuidanceEvaluator
             return true;
         }
 
-        return $rule->cadence()->allowsAgainSince($row->updated_at, $now);
+        // Either releases the answer: the clock (cadence) or the event (the
+        // re-arm rule, GuidanceRule::rearms()). Showing it again goes through
+        // recordShown(), which puts the row back to open with the new context,
+        // so the next dismissal is measured from what it says now.
+        return $rule->cadence()->allowsAgainSince($row->updated_at, $now)
+            || $rule->rearms($nudge, is_array($row->context) ? $row->context : []);
     }
 
     /**

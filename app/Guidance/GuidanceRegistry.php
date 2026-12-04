@@ -64,6 +64,10 @@ class GuidanceRegistry
         // to say what it owes — the review reads owedBalance() and offers it.
         'debt-balances-stale' => Rules\DebtBalancesStaleRule::class,
         'high-apr-vs-savings' => Rules\HighAprVersusSavingsRule::class,
+        // The emergency-fund ladder's other two rungs (docs/savings-goal-rules.md):
+        // the cushion before the debt, and a goal racing its own debt's deadline.
+        'emergency-cushion' => Rules\EmergencyCushionRule::class,
+        'debt-goal-deadline' => Rules\DebtGoalDeadlineRule::class,
         // Retirement. Ordered as the user meets them rather than by priority:
         // the two structural gaps, then the assumptions that make a projection
         // wrong, then the things only a drawdown model can notice.

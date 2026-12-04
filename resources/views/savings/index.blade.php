@@ -166,6 +166,11 @@
                                     data-group-name="{{ $recipe->params['group_name'] ?? '' }}"
                                     data-debts="{{ implode(',', $recipe->params['debt_ids'] ?? []) }}"
                                     data-scenario="{{ $recipe->params['scenario_id'] ?? '' }}"
+                                    data-cushion="{{ $recipe->cushion() === null ? '' : \App\Support\Money::plain($recipe->cushion()) }}"
+                                    data-hold-month="{{ $recipe->holdsMonth() ? '1' : '' }}"
+                                @endif
+                                @if ($arrival?->opens($goal->id, 'cushion'))
+                                    data-guidance-arrival="cushion"
                                 @endif
                                 >Edit</button>
                         <form method="post" action="{{ route('savings-goals.destroy', $goal) }}"
@@ -306,6 +311,31 @@
                         <div class="form-text">Select nothing to count every expense group — the usual answer.
                             Pick a few to size the fund on essentials alone.</div>
                     @endif
+                    {{-- The emergency-fund ladder (docs/savings-goal-rules.md): what
+                         to keep back while a debt at 15% or more is paid down. Blank
+                         is "not decided", never zero, and the app offers no figure
+                         of its own. The factors list is filled from the estimate
+                         response and only ever states facts beside the checkbox. --}}
+                    <div class="border rounded p-2 mt-3" id="goalCushionSection">
+                        <div class="fw-bold mb-1">While paying off expensive debt</div>
+                        <label class="form-label mb-1" for="goalCushion">Starter cushion to keep</label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="text" inputmode="decimal" class="form-control money-input" id="goalCushion"
+                                   name="target_params[cushion]" placeholder="Your choice" disabled>
+                        </div>
+                        <div class="form-text">Enough for a surprise bill: a repair, or an insurance deductible.
+                            Money above it is suggested for any debt at 15% APR or more, and the fund is
+                            built back to its full target once that debt is gone.</div>
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" id="goalHoldMonth"
+                                   name="target_params[hold_month]" value="1" disabled>
+                            <label class="form-check-label" for="goalHoldMonth">
+                                Hold a month of these expenses instead<span id="goalMonthFigure"></span>
+                            </label>
+                        </div>
+                        <div class="small text-body-secondary mt-1 d-none" id="goalHoldFactors"></div>
+                    </div>
                 </div>
                 <div class="mb-3 d-none" data-goal-params="annual_budget">
                     <label class="form-label fw-bold" for="goalBudgetLine">Which budget line?</label>
@@ -469,6 +499,35 @@ const budgetCategoryField = document.getElementById('goalBudgetCategory');
 const budgetGroupField = document.getElementById('goalBudgetGroup');
 const monthsInput = document.getElementById('goalMonths');
 const groupsSelect = document.getElementById('goalGroups');
+const cushionInput = document.getElementById('goalCushion');
+const holdMonthInput = document.getElementById('goalHoldMonth');
+const monthFigure = document.getElementById('goalMonthFigure');
+const holdFactors = document.getElementById('goalHoldFactors');
+
+// Level 2's facts, from the estimate response. Listed under the checkbox and
+// never acted on: the choice is the reader's (App\Support\EmergencyFundFactors).
+function renderLadder(ladder) {
+    holdFactors.replaceChildren();
+    holdFactors.classList.add('d-none');
+    monthFigure.textContent = '';
+    if (!ladder) return;
+
+    monthFigure.textContent = ` (${ladder.month.toLocaleString(undefined, { style: 'currency', currency: 'USD' })})`;
+    if (ladder.factors.length) {
+        const intro = document.createElement('p');
+        intro.className = 'mb-1';
+        intro.textContent = 'From your own figures, things that point toward holding a month:';
+        const list = document.createElement('ul');
+        list.className = 'mb-0';
+        ladder.factors.forEach((text) => {
+            const item = document.createElement('li');
+            item.textContent = text;
+            list.append(item);
+        });
+        holdFactors.append(intro, list);
+        holdFactors.classList.remove('d-none');
+    }
+}
 const debtsSelect = document.getElementById('goalDebts');
 const scenarioSelect = document.getElementById('goalScenario');
 
@@ -559,6 +618,7 @@ async function refreshEstimate(writeAmount = true) {
     if (!chosen) {
         estimateBox.classList.add('d-none');
         clearCaution();
+        renderLadder(null);
         return;
     }
 
@@ -601,8 +661,11 @@ async function refreshEstimate(writeAmount = true) {
     if (!result.available) {
         estimateBox.textContent = result.reason;
         clearCaution();
+        renderLadder(null);
         return;
     }
+
+    renderLadder(result.ladder);
 
     const money = (value) => value.toLocaleString(undefined, { style: 'currency', currency: 'USD' });
     const note = result.source_note ? `, ${result.source_note}` : '';
@@ -688,6 +751,8 @@ document.getElementById('goalModal').addEventListener('show.bs.modal', (e) => {
     syncGoalDateFields();
     sourceSelect.value = isEdit ? (trigger.dataset.source || '') : '';
     monthsInput.value = isEdit ? (trigger.dataset.months || '6') : '6';
+    cushionInput.value = isEdit ? (trigger.dataset.cushion || '') : '';
+    holdMonthInput.checked = isEdit && trigger.dataset.holdMonth === '1';
     if (groupsSelect) {
         const chosen = (isEdit ? trigger.dataset.groups || '' : '').split('|').filter(Boolean);
         [...groupsSelect.options].forEach((option) => {

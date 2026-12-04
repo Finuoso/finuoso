@@ -297,3 +297,45 @@ Read this before changing a goal's status, ordering or progress bar.
   wrong is the *upward* nudge treating a grown balance as the world moving rather than as the plan
   failing — which is a `goal-behind`-shaped observation the catalog has not built yet, not a reason
   to silence this one.
+
+- **Emergency-fund ladder rule** (added 2026-12-04): the balanced approach to expensive debt, read
+  off the reader's own goals and debts by `App\Support\EmergencyLadder`. **A modest cushion first,
+  then the debt, then the full reserve.** The emergency fund is the goal whose `target_source` is
+  `MonthsOfExpenses`, the column made queryable for exactly this. The ladder places the reader in
+  one of five `App\Enums\LadderStage`s, derived on every read and never stored: *NoFund* (no such
+  goal), *Reserve* (no open debt whose **promo-aware** `currentApr()` is at or above
+  `EmergencyLadder::HIGH_RATE`, 15%), *Unsized* (a fund with no cushion chosen), *Cushion* (below
+  it) and *Payoff* (at or above it). Three rules read it, and they are disjoint by stage:
+  `emergency-cushion` speaks in NoFund, Unsized and Cushion, `high-apr-vs-savings` in Payoff (and,
+  for the money past other goals' targets, in NoFund and Unsized), and neither in Reserve.
+  **What it changes is one line, for one goal.** Before it, money inside a target was never offered
+  to a debt. In the Payoff stage the line protecting the *fund* moves down from its full target to
+  its **floor**, the cushion, so the money between the two becomes a suggestion; every other goal
+  keeps the past-target line. `PaymentTier` and the offer analyzer are deliberately **not** changed:
+  they still band that money as savings a goal is counting on, which stays true, and still never
+  recommend a drawdown. A dismissible nudge suggests and says the fund is rebuilt afterwards; the
+  analyzer recommends only what income funds. Unifying the two would put a drawdown into "best
+  affordable move", the thing the debt–savings contact rule withholds.
+  **The cushion is the reader's figure, never the app's** (seed-never-invent). It lives in the
+  fund's recipe, `target_derivation.params.cushion`, beside `months` and `groups`, because it is a
+  choice about this fund and retargeting must not lose it: `GoalTargetEstimator::monthsOfExpenses()`
+  carries it through untouched. Blank means *not decided* and places the reader in Unsized, whose
+  nudge opens that fund's edit modal on the field (the arrival focus `cushion`) and offers no
+  number. **Level 2 is `params.hold_month`**: hold a month of the fund's own basis instead, when
+  that is larger, never more than the target. The reader decides; the modal lists the facts from
+  their own figures that argue for it (`App\Support\EmergencyFundFactors`: income that has dipped
+  well below its average, expensive debt worth several months of these expenses, little cash
+  outside any goal), each absent when the data to say it is absent, and never ticks the box.
+  **It fires on surplus, not totals.** `high-apr-vs-savings` used to need savings at least equal to
+  the whole balance and then often said none of it was spare. Now it speaks once the spare reaches
+  $100, quotes `min(spare, balance)`, and is silent when nothing is spare. **And a dismissal
+  re-arms** (`GuidanceRule::rearms()`, the re-arm rule in `docs/guidance-framework.md`) on a new
+  debt, a new stage, or spare grown past both $250 and a quarter of what was dismissed.
+  **A goal saving to clear a debt has its own rung**: `debt-goal-deadline` watches a
+  `DebtBalances` goal as its debts' promotional rate comes within 60 days of ending, offers the
+  goal's Finish modal (the close-out) once the goal covers the balance, and names the shortfall
+  while it does not. It re-arms at 30, 14 and 7 days, and when a short goal becomes covered.
+  **Known limits, on purpose for now**: a fund typed as a flat figure is invisible and reads as
+  NoFund (whose nudge says how to mark one, rather than guessing from a name); the reader's
+  preferred approach (debt-first, balanced, saving-first) and their own high-rate line are not yet
+  settings; and there is no calculator for the cushion. All three are in `ROADMAP.md`.

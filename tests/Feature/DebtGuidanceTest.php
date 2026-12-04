@@ -213,8 +213,11 @@ class DebtGuidanceTest extends TestCase
         $this->assertStringContainsString('savings goal', $rule->dormantReason($this->user));
     }
 
-    public function test_high_apr_versus_savings_fires_when_savings_exceed_the_balance(): void
+    public function test_high_apr_versus_savings_is_quiet_when_every_dollar_is_still_funding_a_goal(): void
     {
+        // It fires on surplus now, not on totals: $10,000 saved beside an
+        // $8,400 card used to fire with a caveat that none of it was spare,
+        // which named a comparison and then told the reader not to act on it.
         DebtAccount::factory()->for($this->user)->create([
             'name' => 'Visa', 'balance' => 8400, 'apr_pct' => 22.9, 'minimum_payment' => 200,
         ]);
@@ -224,18 +227,7 @@ class DebtGuidanceTest extends TestCase
 
         $rule = $this->rule(HighAprVersusSavingsRule::class);
         $this->assertNull($rule->dormantReason($this->user));
-
-        $nudge = $rule->evaluate($this->user);
-        $this->assertNotNull($nudge);
-        $this->assertStringContainsString('Visa', $nudge->title);
-        $this->assertSame(10000.0, $nudge->context['saved']);
-        // It states the comparison but does not order the transfer: an
-        // emergency fund spent on debt comes straight back at the same rate.
-        // Every dollar here is still short of its target, so the rule says the
-        // caveat in its strongest form — there is no spare part to point at.
-        $this->assertSame(0.0, $nudge->context['spare']);
-        $this->assertStringContainsString('still funding a goal', $nudge->body);
-        $this->assertStringNotContainsString('past its goal target', $nudge->body);
+        $this->assertNull($rule->evaluate($this->user));
     }
 
     public function test_high_apr_versus_savings_names_the_part_no_goal_wants(): void
@@ -255,10 +247,12 @@ class DebtGuidanceTest extends TestCase
 
         $nudge = $this->rule(HighAprVersusSavingsRule::class)->evaluate($this->user);
 
+        // Neither goal is a months-of-expenses fund, so the ladder has no
+        // fund to read and only the money past a target is offered.
         $this->assertNotNull($nudge);
-        $this->assertSame(10000.0, $nudge->context['saved']);
         $this->assertSame(2500.0, $nudge->context['spare']);
-        $this->assertStringContainsString('$2,500.00 of what you have saved is past its goal target', $nudge->body);
+        $this->assertSame('$2,500.00 of your savings could come off Visa', $nudge->title);
+        $this->assertStringContainsString("\$2,500.00 is saved past other goals' targets", $nudge->body);
     }
 
     public function test_high_apr_versus_savings_stays_quiet_when_savings_are_smaller(): void

@@ -563,6 +563,25 @@ return [
         */
         'operator_name' => env('FINUOSO_OPERATOR_NAME', ''),
 
+        /*
+        | Two more facts about one instance that the terms cannot know, each
+        | rendering its own section of /terms and nothing at all while blank —
+        | silence being what the terms said about both before they existed.
+        |
+        | governing_law: the jurisdiction, written to follow "the laws of", e.g.
+        | "the State of Illinois".
+        |
+        | fees: which fixed paragraph the Fees section carries. `free` says the
+        | instance costs nothing and nothing is charged without agreement;
+        | `grandfathered` says it is free today, that paid plans may come, and
+        | that an account opened before they begin keeps a free plan. A fixed
+        | choice rather than free text, because a promise about money is wording
+        | that should be read once and then not drift between installs. Any
+        | other value renders nothing.
+        */
+        'governing_law' => env('FINUOSO_GOVERNING_LAW', ''),
+        'fees' => env('FINUOSO_TERMS_FEES', ''),
+
         'changelog' => [
             [
                 'version' => '0.3.4',

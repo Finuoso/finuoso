@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Support\Markdown;
+use Carbon\CarbonImmutable;
+use RuntimeException;
 use Illuminate\View\View;
 
 /**
@@ -38,17 +40,47 @@ class LegalController extends Controller
 
         abort_unless(is_file($path), 404);
 
+        [$updated, $markdown] = self::split($document, file_get_contents($path));
+
         return view('legal.show', [
             'title' => self::DOCUMENTS[$document],
             // The file's own `# Heading` is the page's heading, so the layout
             // must not print a second one above it.
-            'body' => Markdown::render($this->resolve(file_get_contents($path))),
-            'updated' => \Carbon\CarbonImmutable::createFromTimestamp(filemtime($path)),
+            'body' => Markdown::render($this->resolve($markdown)),
+            'updated' => $updated,
         ]);
     }
 
     /**
-     * Fill the two placeholders these documents carry.
+     * The document's own `updated:` date, and the Markdown after it.
+     *
+     * Stated in the file rather than read from its modification time, which is
+     * what this used to do: a fresh checkout or image build stamps every file
+     * with the moment it was copied, so each release told readers the policy
+     * had just changed, while the Changes sections promise that a change is
+     * never made quietly. **Change the date whenever the wording changes.** A
+     * file without it is refused outright rather than shown undated.
+     *
+     * @return array{0: CarbonImmutable, 1: string}
+     */
+    public static function split(string $document, string $raw): array
+    {
+        if (! preg_match('/\A---\R(.*?)\R---\R/s', $raw, $block)
+            || ! preg_match('/^updated:\s*(\d{4}-\d{2}-\d{2})\s*$/m', $block[1], $date)) {
+            throw new RuntimeException("resources/legal/{$document}.md must open with a --- block stating `updated: YYYY-MM-DD`.");
+        }
+
+        return [CarbonImmutable::createFromFormat('!Y-m-d', $date[1]), substr($raw, strlen($block[0]))];
+    }
+
+    /**
+     * Fill the placeholders these documents carry.
+     *
+     * `{{fees}}` and `{{governing_law}}` are whole sections of the terms, each
+     * rendered from one per-instance setting (`about.fees`,
+     * `about.governing_law`) and absent while it is blank. They are the
+     * operator's commitments rather than the software's, so the public text
+     * cannot make them on anybody's behalf.
      *
      * `{{operator}}` names who the reader's agreement is with. Both documents
      * say "the operator" throughout, which is right for a public tree that
@@ -87,6 +119,37 @@ class LegalController extends Controller
         return strtr($markdown, [
             '{{support}}' => $replacement,
             '{{operator}}' => $operatorLine,
+            '{{fees}}' => self::feesSection((string) config('finuoso.about.fees')),
+            '{{governing_law}}' => self::governingLawSection((string) config('finuoso.about.governing_law')),
         ]);
+    }
+
+    private static function feesSection(string $policy): string
+    {
+        $body = match ($policy) {
+            'free' => 'Using this instance of Finuoso costs nothing. If that ever changes, you '
+                .'will be told before any fee applies, and nothing will be charged without your '
+                .'agreement.',
+            'grandfathered' => "Finuoso is free to use today. Paid plans may be introduced in the "
+                ."future. If they are, you will be told before any of them begins, and **an account "
+                ."opened before paid plans begin keeps a free plan**: you can stay on it, or choose "
+                ."to upgrade then or at any later time. Nothing will be charged without your "
+                ."agreement.",
+            default => null,
+        };
+
+        return $body === null ? '' : "## Fees\n\n{$body}";
+    }
+
+    private static function governingLawSection(string $jurisdiction): string
+    {
+        if (trim($jurisdiction) === '') {
+            return '';
+        }
+
+        return "## Governing law\n\nThese terms are governed by the laws of {$jurisdiction}, "
+            ."without regard to its rules on conflicts of law. Any dispute about them will be "
+            ."heard in the courts located in {$jurisdiction}, and you and the operator both agree "
+            ."to those courts' jurisdiction.";
     }
 }

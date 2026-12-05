@@ -44,7 +44,33 @@
                            name="password_confirmation" required autocomplete="new-password">
                 </div>
 
-                <button type="submit" class="btn btn-primary w-100">Create account</button>
+                {{-- The agreement, said where it is made: beside the one button that
+                     makes it, and above the Google option below, which creates the
+                     account just as surely. Each name links only when the instance
+                     publishes that document — the footer's filter, read by label as
+                     AccountSuspension reads Support. --}}
+                @php
+                    $legal = collect(config('finuoso.about.links', []))
+                        ->filter(fn ($link) => ($link['url'] ?? '') !== '')
+                        ->pluck('url', 'label');
+                @endphp
+                <p class="small text-body-secondary" id="invite-agreement">
+                    By creating an account, with a password or with Google, you agree to the
+                    @if ($legal->has('Terms of service'))
+                        <a href="{{ $legal['Terms of service'] }}" target="_blank" rel="noopener">Terms of service</a>
+                    @else
+                        Terms of service
+                    @endif
+                    and confirm that you are at least 18 years old. The
+                    @if ($legal->has('Privacy policy'))
+                        <a href="{{ $legal['Privacy policy'] }}" target="_blank" rel="noopener">Privacy policy</a>
+                    @else
+                        Privacy policy
+                    @endif
+                    says what is kept and who can see it.
+                </p>
+
+                <button type="submit" class="btn btn-primary w-100" aria-describedby="invite-agreement">Create account</button>
             </form>
 
             @if (config('services.google.client_id'))

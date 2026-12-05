@@ -120,4 +120,29 @@ class LegalDocumentTest extends TestCase
             ->assertSee('No support address has been configured')
             ->assertDontSee('{{support}}', false);
     }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('documents')]
+    public function test_each_document_names_the_operator_once_configured(string $path, string $heading): void
+    {
+        config()->set('finuoso.about.operator_name', 'Example Holdings, LLC');
+
+        $this->get($path)
+            ->assertOk()
+            ->assertSee($heading)
+            ->assertSee('This instance of Finuoso is run by')
+            ->assertSee('Example Holdings, LLC')
+            ->assertDontSee('{{operator}}', false);
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('documents')]
+    public function test_an_unnamed_operator_is_said_rather_than_left_blank(string $path, string $heading): void
+    {
+        config()->set('finuoso.about.operator_name', '');
+
+        $this->get($path)
+            ->assertOk()
+            ->assertSee($heading)
+            ->assertSee('No operator has been named for this instance')
+            ->assertDontSee('{{operator}}', false);
+    }
 }

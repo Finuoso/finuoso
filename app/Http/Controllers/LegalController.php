@@ -48,7 +48,12 @@ class LegalController extends Controller
     }
 
     /**
-     * Fill the one placeholder these documents carry.
+     * Fill the two placeholders these documents carry.
+     *
+     * `{{operator}}` names who the reader's agreement is with. Both documents
+     * say "the operator" throughout, which is right for a public tree that
+     * every self-hoster ships, and wrong for any one instance until something
+     * says who that is. Unconfigured, it says plainly that nobody has.
      *
      * `{{support}}` exists because the privacy policy makes a promise the app
      * cannot otherwise keep. Every data right it names is routed to
@@ -72,6 +77,16 @@ class LegalController extends Controller
             : '_No support address has been configured for this instance. If you were invited '
                 .'here, reply to the invitation email — it comes from the person who runs it._';
 
-        return str_replace('{{support}}', $replacement, $markdown);
+        $operator = config('finuoso.about.operator_name');
+
+        $operatorLine = $operator
+            ? "This instance of Finuoso is run by **{$operator}**, called \"the operator\" below."
+            : '_No operator has been named for this instance. "The operator" below means whoever '
+                .'runs it: if you were invited here, the person who sent the invitation._';
+
+        return strtr($markdown, [
+            '{{support}}' => $replacement,
+            '{{operator}}' => $operatorLine,
+        ]);
     }
 }

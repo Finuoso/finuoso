@@ -3,6 +3,8 @@
 Finuoso holds a complete picture of your finances. This page says plainly what
 it keeps, who else can see it, and how to get it all back or have it deleted.
 
+{{operator}}
+
 ## What is kept
 
 **What you type in.** Budgets, tracked months, accounts and transactions, savings

@@ -157,6 +157,8 @@ from `.env.example`, not the self-host template) and run `docker compose up --bu
 
 ## License and security
 
+Copyright © 2026 Finuoso Labs, LLC.
+
 Finuoso is free software under the [GNU Affero General Public License v3.0](LICENSE)
 (`AGPL-3.0-only`). If you run a modified version as a network service, the AGPL requires you to
 offer its users the corresponding source.

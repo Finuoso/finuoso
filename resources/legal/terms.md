@@ -3,6 +3,8 @@
 We've tried to keep this as simple as possible. Read the second section especially:
 Finuoso is a tool, not a financial advisor.
 
+{{operator}}
+
 ## What Finuoso is
 
 A personal-finance application: budget planning, expense tracking, savings goals, a

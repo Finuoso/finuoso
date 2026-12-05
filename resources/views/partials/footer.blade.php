@@ -33,6 +33,10 @@
                 @endforeach
             </ul>
         @endif
-        <p class="mb-0">&copy; {{ now()->year }} Finuoso. All rights reserved.</p>
+        {{-- The software's copyright holder, the same on every install — not who
+             runs this one, which the legal pages name (about.operator_name).
+             Free software rather than "All rights reserved": under the AGPL
+             most of those rights are given away, and the line said otherwise. --}}
+        <p class="mb-0">&copy; {{ now()->year }} Finuoso Labs, LLC. Free software under the GNU AGPL.</p>
     </div>
 </footer>

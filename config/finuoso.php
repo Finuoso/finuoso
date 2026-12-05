@@ -550,6 +550,19 @@ return [
         */
         'support_contact' => env('FINUOSO_SUPPORT_CONTACT', ''),
 
+        /*
+        | Who runs this instance — a person or a company — named once at the
+        | top of the privacy policy and the terms, which call them "the
+        | operator" everywhere after that.
+        |
+        | Deliberately not the software's copyright holder, which the footer
+        | names and which is the same on every install: a self-hoster runs
+        | Finuoso without becoming Finuoso Labs, LLC, and their readers'
+        | agreement is with them. Blank by default for the support_contact
+        | reason, and the documents say so rather than leave the party unnamed.
+        */
+        'operator_name' => env('FINUOSO_OPERATOR_NAME', ''),
+
         'changelog' => [
             [
                 'version' => '0.3.4',

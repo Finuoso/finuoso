@@ -367,7 +367,9 @@ Everything below this line is cross-cutting: it applies wherever you are working
   same `1rem` so every page opens at the same height. Only the dashboard's `<h1>` ever carried the
   product name; it does not now.
 - **Footer rule**: both layouts close with `partials/footer.blade.php` — one muted centered line,
-  `© <year> Finuoso. All rights reserved.`, over the configured `about.links`. It exists as
+  `© <year> Finuoso Labs, LLC. Free software under the GNU AGPL.`, over the configured `about.links`.
+  That line names the *software's* copyright holder, the same on every install; who runs *this*
+  instance is `about.operator_name` (`FINUOSO_OPERATOR_NAME`), which the legal pages name instead. It exists as
   *spacing*: every page used to end flush against the bottom of the viewport, which reads as a page
   cut off rather than a page finished, and `.app-footer`'s `padding: 3rem 0 1.5rem` is that missing
   air spent on something that also says something. Deliberately **not** a margin on `<main>` — the

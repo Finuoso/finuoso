@@ -29,4 +29,18 @@ class FooterTest extends TestCase
         $response->assertSee('https://example.test/terms', false);
         $response->assertDontSee('Privacy policy');
     }
+
+    public function test_it_names_the_copyright_holder_on_both_layouts(): void
+    {
+        // The guest layout first, signed out: the sign-in page.
+        $this->get('/login')->assertOk()
+            ->assertSee('Finuoso Labs, LLC')
+            ->assertDontSee('All rights reserved');
+
+        $this->signIn();
+
+        $this->get('/dashboard')->assertOk()
+            ->assertSee('Finuoso Labs, LLC')
+            ->assertDontSee('All rights reserved');
+    }
 }

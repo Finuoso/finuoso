@@ -5,6 +5,11 @@
     "description": "A self-hostable personal-finance app: budgeting, tracking, savings goals, retirement, debt, and insurance planning.",
     "keywords": ["finance", "budget", "laravel", "self-hosted"],
     "license": "AGPL-3.0-only",
+    "authors": [
+        {
+            "name": "Finuoso Labs, LLC"
+        }
+    ],
     "require": {
         "php": "^8.4",
         "laravel/fortify": "^1.36",

@@ -39,10 +39,11 @@ Finuoso asks the service for balances and transactions and nothing else.
 **A record of sign-ins.** The date, the outcome, and the IP address of each
 attempt, kept so that an attack on your account can be noticed. Active sessions
 record an IP address and a browser description so you can recognize and end them.
-The time of your last sign-in is kept on your account, so that the weekly digest
-email, where this server sends one, reaches only someone who has not signed in for a
-week. It can be turned off under Settings → General, and it carries the same
-suggestions the app would show you, which can name figures from your budget.
+The time of your last sign-in is kept on your account, so that the digest email,
+where this server sends one, reaches only someone who has not signed in for several
+weeks, and no more than once a week. It can be turned off under Settings → General,
+and it carries the same suggestions the app would show you, which can name figures
+from your budget.
 
 **Nothing about how you browse.** There are no analytics, no advertising and no
 tracking pixels. Nobody is measuring which pages you visit. The one third-party
@@ -91,6 +92,9 @@ server uses — SimpleFIN Bridge, or Teller. It already holds your bank data, si
 is what fetches it from your bank, and it is how Finuoso receives that data. It
 learns that this site is reading it, and nothing you have entered into Finuoso.
 
+If you connect an AI assistant, the company that runs it receives whatever it reads
+from your account. See "AI assistants, if you connect one" below.
+
 If you sign in with Google, Google knows you signed in to this site. Finuoso
 receives your email address, your name and an identifier; it receives nothing else
 from your Google account and can do nothing else with it.
@@ -113,12 +117,45 @@ on the Accounts page — Finuoso deletes the credential and, for Teller, revokes
 at Teller as well — and with SimpleFIN Bridge also revoke Finuoso's access on the
 Bridge's site, which cannot be done from here.
 
+## AI assistants, if you connect one
+
+Where this server offers it, you can connect an AI assistant to your account, so
+that it can answer your questions with your Finuoso figures. That may be an assistant
+a company runs for you, such as Claude or ChatGPT, or one you run on your own
+computer. Nothing is shared with an assistant unless you connect one.
+
+**What it can see.** When an assistant connects, Finuoso shows you a sign-in screen
+listing the areas it is asking to see, such as your budgets, your debts, or your
+accounts and their transactions, and it reaches only the areas you allow there. The
+connection is read-only: an assistant cannot add, change or delete anything in
+Finuoso, and it cannot move money.
+
+**Where it goes.** What the assistant reads is sent to it, and so to the company that
+runs it. From there it is handled under that company's own terms and privacy policy,
+not this one: whether it keeps your figures, for how long, and what it uses them for
+are that company's to say, and Finuoso can neither see nor change what happens to
+them after that. An assistant running entirely on your own computer sends what it
+reads nowhere else.
+
+**What this server keeps about it.** The assistant's registration, under the name it
+gave itself; the access you granted it; and its sign-in tokens, with the time it last
+checked in. Those are what Settings → Security lists under **Connected apps and
+devices**. Connecting is also recorded in the sign-in log, like any other sign-in.
+
+**Ending it.** Disconnect the assistant under Settings → Security → **Connected apps
+and devices**. Its access ends at once, and it can only come back by signing in again
+with your approval. Finuoso may also disconnect an assistant on its own if it keeps
+sending requests too fast. Disconnecting stops anything more being sent; what the
+assistant's company has already received stays under its terms, so ask that company
+if you want it removed.
+
 ## How long it is kept
 
 Your records are kept until you delete them or close your account. Disconnecting a
 bank deletes its access credential at once; the accounts and transactions it
 already sent are kept, like everything else you hold here, until you delete them or
-close your account. Sign-in logs
+close your account. Disconnecting an AI assistant ends its access at once, and its
+tokens and registration are deleted automatically within a few days. Sign-in logs
 are kept for about 90 days. Encrypted backups are kept on a rolling schedule and
 age out; a deleted account's data disappears from backups as those rotate.
 

@@ -134,17 +134,8 @@ class ConnectedApps
      */
     public function pruneAbandonedAssistants(Carbon $before): int
     {
-        $now = now();
-
-        $ids = DB::table('oauth_clients as c')
-            ->where('c.audience', ClientAudience::Mcp->value)
+        $ids = self::unclaimedAssistants(now())
             ->where('c.created_at', '<', $before)
-            ->whereNotExists(fn ($q) => self::live($q->from('oauth_access_tokens as t'), $now)
-                ->whereColumn('t.client_id', 'c.id'))
-            ->whereNotExists(fn ($q) => $q->from('oauth_auth_codes as a')
-                ->whereColumn('a.client_id', 'c.id')
-                ->where('a.revoked', false)
-                ->where('a.expires_at', '>', $now))
             ->pluck('c.id');
 
         if ($ids->isEmpty()) {
@@ -157,6 +148,37 @@ class ConnectedApps
         DB::table('oauth_auth_codes')->whereIn('client_id', $ids)->delete();
 
         return DB::table('oauth_clients')->whereIn('id', $ids)->delete();
+    }
+
+    /**
+     * How many self-registered assistant clients hold no connection right now,
+     * of any age: the rows the prune will take once they are old enough, and
+     * the sign-ins still in progress. Registration is refused while this
+     * reaches `finuoso.mcp.unclaimed_clients` (ClientRegistrationController),
+     * which is the bound on what an anonymous script can add to oauth_clients.
+     * A completed connection holds a live token and so never counts.
+     */
+    public function unclaimedAssistantCount(): int
+    {
+        return self::unclaimedAssistants(now())->count();
+    }
+
+    /**
+     * `mcp` clients with no live token and no code still waiting to be
+     * exchanged. The one statement of "unclaimed", shared by the prune and the
+     * registration ceiling so the two can never disagree about which rows a
+     * stranger's registrations are.
+     */
+    private static function unclaimedAssistants(Carbon $now): Builder
+    {
+        return DB::table('oauth_clients as c')
+            ->where('c.audience', ClientAudience::Mcp->value)
+            ->whereNotExists(fn ($q) => self::live($q->from('oauth_access_tokens as t'), $now)
+                ->whereColumn('t.client_id', 'c.id'))
+            ->whereNotExists(fn ($q) => $q->from('oauth_auth_codes as a')
+                ->whereColumn('a.client_id', 'c.id')
+                ->where('a.revoked', false)
+                ->where('a.expires_at', '>', $now));
     }
 
     /**

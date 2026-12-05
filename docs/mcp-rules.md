@@ -15,7 +15,7 @@ Code: `routes/ai.php` (loaded by laravel/mcp's provider), `app/Mcp/` (the server
 `app/Mcp/Figures/` (the planning tools' restaters), the `mcp` middleware group in
 `bootstrap/app.php`, the `mcp` block of `config/finuoso.php` and `config/mcp.php`. Tests:
 `McpTest` (the door), `McpToolsTest` (the planning tools), the MCP case in `ApiGateTest`, the
-loopback case in `CspAllowancesTest`. It is a second
+loopback case in `CspAllowancesTest`, `OAuthTokenLimitTest` (the token endpoint's limiter). It is a second
 client of the API's Passport, so read `docs/api-rules.md` first; every rule there that is not
 contradicted here applies.
 
@@ -47,16 +47,56 @@ contradicted here applies.
   First, redirects must match `config/mcp.php`'s list. The package's default is `*`, and an
   anonymous client named "Claude" with a redirect anywhere is the phishing case. The list
   defaults to the hosted assistants' origins plus loopback, and a self-hoster extends it with
-  `FINUOSO_MCP_REDIRECT_DOMAINS`. Second, the route is throttled per IP (`mcp-register`). Third, the
+  `FINUOSO_MCP_REDIRECT_DOMAINS`. Second, registration is bounded (next rule). Third, the
   client gets no secret and no tokens. Consent, shown on every sign-in, names the client and its
   scopes, and is the step between a registration and an account. A registration is made per
   *sign-in attempt*, not per assistant (Claude Code registers again each time it starts one), so
   an abandoned attempt leaves a client nothing can reach. `finuoso:prune-assistant-clients` runs
-  daily and deletes `mcp` clients over a day old that hold no live token and no pending code,
+  hourly and deletes `mcp` clients over an hour old that hold no live token and no pending code,
   judging "live" by the same test as the *Connected apps* card
-  (`ConnectedApps::pruneAbandonedAssistants()`), so nothing the card lists is touched. Client ID Metadata Documents,
-  which the spec and ChatGPT prefer, are not served. Both Claude and ChatGPT fall back to
-  registration, so it is a later addition rather than a gap.
+  (`ConnectedApps::pruneAbandonedAssistants()`), so nothing the card lists is touched.
+
+- **Registration is bounded by the rows it leaves, not by one address's rate** (2026-12-05). A
+  hosted assistant registers server-side, for every one of its users, from its vendor's published
+  egress range (Anthropic's is `160.79.104.0/21`): a handful of addresses carry every user's
+  sign-in at once. At the original 10 an hour per address, the eleventh person to connect through
+  one vendor address in an hour was refused, and on any instance with more than a few users that
+  is an assistant nobody can connect. Nothing in the request but the address is the caller's to
+  vouch for, so a per-address limit tight enough to stop a script is tight enough to refuse a
+  vendor. Three things together:
+  - **`mcp-register` stays per address, sized for a vendor**: `FINUOSO_MCP_REGISTRATIONS`,
+    default 120 an hour.
+  - **A ceiling on unclaimed clients** (`FINUOSO_MCP_UNCLAIMED_CLIENTS`, default 500, 0 for none).
+    `ClientRegistrationController` refuses while that many `mcp` clients hold no live token and
+    no pending code, counted by `ConnectedApps::unclaimedAssistantCount()`, the prune's own
+    query, so the two cannot disagree about which rows are a stranger's. That is the harm the
+    limit was standing in for — a script filling `oauth_clients` — bounded where it is, and a
+    sign-in that finishes frees its place by holding a token. It is the row-quota rule's
+    reasoning (`docs/architecture.md`): a rate bounds nothing over a day. The refusal is **503**
+    with `Retry-After` and `temporarily_unavailable`, not 429, since it says nothing about this
+    caller's rate and an edge jail counting 429s per address would collect it against a vendor's.
+    It writes one `auth.log` warning an hour at most, with no address.
+  - **The hourly prune at an hour's grace** is what keeps one address from filling the ceiling on
+    its own: at a day's grace and a daily run, 120 an hour would reach 500 in about four hours and
+    shut everyone out until the next morning; at an hour it holds at most two hours' worth. A
+    code lives ten minutes, so an unclaimed client an hour old is dead.
+  Keying by the redirect origin was considered and refused: every listed origin already receives
+  its codes only where it should, so the origin says nothing about risk, and a bucket per origin
+  would put all of claude.ai on one counter a script could spend. Client ID Metadata Documents,
+  which the spec and ChatGPT prefer, would remove the per-user registration for a vendor using
+  them, and are not served. Both Claude and ChatGPT fall back to registration, so they are a
+  later addition rather than a gap (ROADMAP), and three things come with them: fetching a URL the
+  client names (the SSRF discipline of `docs/bank-sync-rules.md`), a client repository in front
+  of Passport's, whose ids are UUID rows, and a new key for the token limiter below, since one
+  `client_id` would then be a whole vendor's users.
+
+- **`/oauth/token` is limited per client per address** (2026-12-05), for the same egress reason.
+  Every sign-in's code exchange and every hourly refresh reach it with nobody signed in, and
+  Passport's bare `throttle` keyed it by address alone, so one runaway connection refused every
+  other user of that vendor. A self-registered client is one connection, so the `oauth-token`
+  limiter's per-client bucket is in effect per connection here. The rule, and why it is keyed
+  by client *and* address rather than client alone, is the token-endpoint rule in
+  `docs/api-rules.md`.
 
 - **Loopback redirects are admitted to the consent page's `form-action`.** A coding agent on the
   user's machine receives its code at `http://localhost:PORT/callback` (RFC 8252 §7.3), and
@@ -247,6 +287,9 @@ contradicted here applies.
 - **Open before this ships to anyone** (ROADMAP has the full list):
   - The edge jails must tolerate the hosted assistants' egress ranges, and the app's own
     rule now writes no ban line for them. The jails' configuration is the hosting operator's.
+    `/oauth/token` and `/oauth/register` no longer refuse an address for its neighbours' traffic
+    (the two rules above), so a 429 there is one caller's and registration's ceiling answers 503;
+    a jail still counting 429s on `/oauth/` per address is counting a vendor.
   - Nothing in tiers A and B: both are built (2026-12-01, 2026-12-02). Tier C's prompts are
     built too; its Apps UI waits until after 0.4.0 (ROADMAP).
   - A live connection from claude.ai through a tunnel. Claude Code's was made against the dev

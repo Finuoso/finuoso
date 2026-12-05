@@ -38,6 +38,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
@@ -439,11 +440,41 @@ class AppServiceProvider extends ServiceProvider
 
         // MCP's dynamic client registration is anonymous — an assistant
         // registers before anyone signs in — so it is the one OAuth write keyed
-        // by IP. Generous for a person connecting a few assistants, tight for a
-        // script filling oauth_clients.
+        // by IP, and nothing else in the request is the caller's to vouch for.
+        // A hosted assistant registers server-side for every one of its users
+        // from its vendor's few shared addresses, so this is sized for that,
+        // not for a script: what bounds a script is the ceiling on unclaimed
+        // clients (ClientRegistrationController) and the hourly prune.
         RateLimiter::for('mcp-register', fn (Request $request) => Limit::perHour(
             (int) config('finuoso.mcp.registrations_per_hour')
         )->by($request->ip()));
+
+        // `/oauth/token`: every sign-in's code exchange and every hourly refresh,
+        // with nobody signed in. Passport gives the route the bare `throttle`,
+        // 60 a minute per address, which adds up every user behind one address —
+        // a hosted assistant's shared egress, a carrier's CGNAT — so one runaway
+        // connection refused all its neighbours and an edge jail counting 429s
+        // could then ban the address. Guessing is not what this guards: a code
+        // is PKCE-bound and both it and a refresh token are long and random.
+        // It bounds cost (a signature and database writes per request) and
+        // keeps one caller's loop its own.
+        //
+        // Keyed by client *and* address, not client alone: a self-registered
+        // assistant is its own client per connection, but the phone app is one
+        // client for every phone, and keyed by client alone one phone in a
+        // loop would refuse every phone on the instance. The address backstop
+        // is for a flood that varies the client_id it sends. client_id is in
+        // the body for a public client; the Basic user is the confidential
+        // spelling, accepted so the key never depends on which a client uses.
+        // Anything but a string (`client_id[]=…`) keys as no client, which only
+        // the address backstop then limits; casting an array would throw.
+        RateLimiter::for('oauth-token', fn (Request $request) => [
+            Limit::perMinute((int) config('finuoso.api.token_requests_per_minute'))
+                ->by('client:'.(is_string($id = $request->input('client_id')) ? $id : (string) $request->getUser()).'|'.$request->ip()),
+            Limit::perMinute((int) config('finuoso.api.token_requests_per_ip_per_minute'))
+                ->by('ip:'.$request->ip()),
+        ]);
+        $this->throttlePassportTokenRoute();
 
         // Point an MCP client's 401 at this app's own protected-resource
         // document, not laravel/mcp's, which would advertise only its `mcp:use`
@@ -453,6 +484,29 @@ class AppServiceProvider extends ServiceProvider
         );
 
         $this->configurePassport();
+    }
+
+    /**
+     * Swap the bare `throttle` Passport puts on `/oauth/token` for the
+     * `oauth-token` limiter above (its comment says why).
+     *
+     * Passport has no hook for one route's middleware — `passport.middleware`
+     * is added to the whole group — and the global alias must not be rebound.
+     * `withoutMiddleware('throttle')` looks like the answer and is not: the
+     * router excludes by class, so it would strip the named throttle added
+     * beside it and leave the route with none. So the action's middleware is
+     * replaced outright. Passport registers its routes in its own boot(), and
+     * package providers boot before this one, so the route exists here; it is
+     * absent when both doors are off (ignoreRoutes) and when the routes are
+     * cached — and the cache, built after boot, already holds the swap.
+     * OAuthTokenLimitTest pins the route's middleware, so a Passport upgrade
+     * that renames it fails there rather than falling back to the bare limit.
+     */
+    private function throttlePassportTokenRoute(): void
+    {
+        $route = Route::getRoutes()->getByName('passport.token');
+
+        $route?->setAction(['middleware' => ['throttle:oauth-token']] + $route->getAction());
     }
 
     /**

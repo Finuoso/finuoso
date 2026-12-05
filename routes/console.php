@@ -85,11 +85,14 @@ if (config('finuoso.api.enabled') || config('finuoso.mcp.enabled')) {
 }
 
 // The MCP server (docs/mcp-rules.md): every sign-in attempt registers a client,
-// so one that was abandoned leaves a row behind. After the purge, so a client
-// whose last token it just dropped goes the same morning.
+// so one that was abandoned leaves a row behind. Hourly, because those rows are
+// what the registration ceiling counts (`mcp.unclaimed_clients`), so how fast
+// they go is how fast a ceiling a stranger filled empties again. At :55, clear
+// of the purge at :50, which it does not depend on: a revoked token is already
+// no connection by ConnectedApps' own test.
 if (config('finuoso.mcp.enabled')) {
     Schedule::command('finuoso:prune-assistant-clients')
-        ->dailyAt('09:55')
+        ->hourlyAt(55)
         ->description('Delete self-registered assistant clients that hold no connection');
 }
 

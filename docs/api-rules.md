@@ -13,7 +13,8 @@ Code: `routes/api.php`, `app/Http/Controllers/Api/`, `app/Http/Resources/`,
 `resources/views/auth/oauth-authorize.blade.php`, the `api` block of `config/finuoso.php`, the `api`
 middleware group in `bootstrap/app.php`, the `oauth_*` tables, `App\Support\ApiErrorEnvelope`,
 `App\Exceptions\CodedHttpException`, `App\Http\Middleware\EnsureSupportedAppVersion`. Tests:
-`ApiAuthTest`, `ApiTest`, `ApiGateTest`, `ApiContractTest`, `ConnectedAppsTest`. The published
+`ApiAuthTest`, `ApiTest`, `ApiGateTest`, `ApiContractTest`, `ConnectedAppsTest`,
+`OAuthTokenLimitTest`. The published
 contract — an OpenAPI description and generated example responses — is `docs/api/`. Read this
 before changing any of it.
 
@@ -121,12 +122,47 @@ before changing any of it.
 - **Per-token limiter.** `throttle:api` (`finuoso.api.requests_per_minute`, 120) is keyed by the
   **access token**, not the user: a phone and a later MCP connection on one account are separate
   callers, and an agent retrying in a loop must spend its own allowance rather than the phone's.
-  Each refresh issues a new access token and so a fresh bucket; nothing can refresh faster than
-  its refresh token allows, so that buys a caller nothing. The strike recorder wraps it — the
+  Each refresh issues a new access token and so a fresh bucket; a refresh is itself a request to
+  `/oauth/token`, which is limited too (next rule), so that buys a caller nothing. The strike recorder wraps it — the
   priority list already keeps the two in order — so a 429 here counts toward the throttle-strike
   rule like any other. An MCP connection's 429s do **not**: they go to the automated-client policy
   (`docs/mcp-rules.md`), which counts them against the connection and disconnects it instead of
   suspending its owner. Nothing changes for the phone, whose 429s are a person's.
+
+- **The token endpoint is limited per client per address** (2026-12-05). `POST /oauth/token` is
+  where every sign-in's code is exchanged and every hourly refresh is made, with nobody signed in.
+  Passport registers it with the bare `throttle`, which here is the framework's 60 a minute keyed
+  by address, and one address can carry many callers: a hosted assistant's whole user base from
+  its vendor's shared egress (`docs/mcp-rules.md`), a carrier's phones behind one CGNAT address.
+  Sixty a minute is thousands of hourly refreshes, so the cap itself was far off; the failure was
+  the shared bucket, where one connection in a loop refused every neighbour, and then the edge
+  jails, which count a 429 on `/oauth/` per address, could ban the address for all of them.
+  The `oauth-token` limiter (`AppServiceProvider`) replaces it with two limits:
+  - **per client per address**, `client_id|ip`, `FINUOSO_API_TOKEN_LIMIT` (60 a minute, the old
+    figure on a narrower key). `client_id` is in the body for a public client; the Basic user is
+    read too, and anything but a string keys as no client rather than throwing. **Not client
+    alone**: a self-registered assistant is its own client per connection, but the phone app is
+    one client for every phone, so keyed by client alone one phone in a loop would refuse every
+    phone on the instance.
+  - **per address**, `FINUOSO_API_TOKEN_IP_LIMIT` (600 a minute), a backstop for a flood that
+    varies the `client_id` it sends.
+  What it guards is **cost and isolation, not guessing**: a code is PKCE-bound and single-use,
+  and both it and a refresh token are long, random and encrypted, so no rate is what keeps them
+  safe. A request costs a decryption, database writes and a signature, and a loop should spend
+  only its own allowance. The strike recorder does not wrap this route (there is no user to
+  strike) and that is unchanged.
+
+  **How the route is changed.** Passport has no hook for one route's middleware
+  (`passport.middleware` is added to its whole group), and the global `throttle` alias is not
+  ours to rebind. `withoutMiddleware('throttle')` looks right and is not: the router excludes by
+  class, so it also strips the named throttle added beside it and leaves the route with no limit.
+  So `AppServiceProvider::throttlePassportTokenRoute()` replaces the `passport.token` route's
+  action middleware outright, in `boot()` — Passport registers its routes in its own `boot()`,
+  and package providers boot first. The route is absent when both doors are off and when routes
+  are cached, and the cache, built after boot, already holds the swap. `OAuthTokenLimitTest`
+  pins the route's middleware, so a Passport upgrade that renames the route fails there rather
+  than falling back to the bare limit, and drives one address serving seventy clients, one client
+  hammering, the same client at two addresses and the backstop.
 
 - **Revocation rule.** Passport's tables hang off nothing: no `user_id` has a foreign key, and a
   refresh token reaches its access token by a bare id. So nothing cascades from `users`, and
@@ -190,7 +226,9 @@ before changing any of it.
   hourly) and 403s (a missing scope) through Caddy, whose `caddy-abuse` and `caddy-probe` jails
   count those statuses — `caddy-probe` bans for a day on three 403s, and on a carrier's CGNAT that
   is every phone behind the address. Both filters carry an `ignoreregex` for `/api/v1/` and
-  `/oauth/` (a 429 there is still counted). The app itself must never retry a 401: refresh once,
+  `/oauth/` (a 429 there is still counted). Since the token-endpoint rule above, a 429 on
+  `/oauth/token` is one client's rather than the address's, so a jail counting it per address
+  bans the neighbours of the one caller the app already refused. The app itself must never retry a 401: refresh once,
   then send the user to sign in.
 
 - **One envelope.** Every successful `/api/v1` body is `{data: …}` — a resource collection, a

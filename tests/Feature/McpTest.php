@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\ConnectedApps;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
@@ -89,18 +90,7 @@ class McpTest extends TestCase
     public function test_the_prune_removes_only_assistant_clients_that_hold_no_connection(): void
     {
         $user = User::factory()->create();
-        $client = function (string $name, string $audience = 'mcp', int $hoursOld = 48) {
-            $id = (string) Str::uuid();
-            DB::table('oauth_clients')->insert([
-                'id' => $id, 'name' => $name, 'secret' => null, 'provider' => null,
-                'redirect_uris' => '["http://localhost:1/callback"]',
-                'grant_types' => '["authorization_code","refresh_token"]',
-                'revoked' => false, 'audience' => $audience,
-                'created_at' => now()->subHours($hoursOld), 'updated_at' => now()->subHours($hoursOld),
-            ]);
-
-            return $id;
-        };
+        $client = fn (string $name, string $audience = 'mcp', int $minutesOld = 120) => $this->insertClient($name, $audience, $minutesOld);
         $token = function (string $clientId, bool $revoked = false, int $expiresInMinutes = 60, ?int $refreshDays = null) use ($user) {
             $id = Str::random(80);
             DB::table('oauth_access_tokens')->insert([
@@ -130,7 +120,8 @@ class McpTest extends TestCase
             'id' => Str::random(80), 'user_id' => $user->id, 'client_id' => $signingIn,
             'scopes' => '["read:dashboard"]', 'revoked' => false, 'expires_at' => now()->addMinutes(10),
         ]);
-        $fresh = $client('fresh', hoursOld: 1);
+        // Still inside the hour's grace: a sign-in may yet reach consent.
+        $fresh = $client('fresh', minutesOld: 20);
         $phone = $client('phone', audience: 'api');
 
         $this->artisan('finuoso:prune-assistant-clients')
@@ -144,6 +135,77 @@ class McpTest extends TestCase
         $this->assertSame(0, DB::table('oauth_access_tokens')->where('client_id', $disconnected)->count());
         $this->assertSame(1, DB::table('oauth_refresh_tokens')->count(), 'only the idle connection\'s refresh row is left');
         $this->assertCount(2, app(ConnectedApps::class)->forUser($user));
+    }
+
+    private function insertClient(string $name, string $audience = 'mcp', int $minutesOld = 120): string
+    {
+        $id = (string) Str::uuid();
+        DB::table('oauth_clients')->insert([
+            'id' => $id, 'name' => $name, 'secret' => null, 'provider' => null,
+            'redirect_uris' => '["http://localhost:1/callback"]',
+            'grant_types' => '["authorization_code","refresh_token"]',
+            'revoked' => false, 'audience' => $audience,
+            'created_at' => now()->subMinutes($minutesOld), 'updated_at' => now()->subMinutes($minutesOld),
+        ]);
+
+        return $id;
+    }
+
+    private function register(string $ip = '160.79.104.10'): TestResponse
+    {
+        return $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->postJson('/oauth/register', ['redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']]);
+    }
+
+    public function test_registration_is_refused_while_the_unclaimed_ceiling_is_full(): void
+    {
+        config(['finuoso.mcp.unclaimed_clients' => 3]);
+        Log::shouldReceive('channel')->with('auth')->once()->andReturnSelf();
+        Log::shouldReceive('warning')->once()
+            ->with('Assistant registration refused: unclaimed client ceiling reached', ['ceiling' => 3]);
+
+        // A phone's client and a finished assistant sign-in hold a place in
+        // nothing: only rows a stranger's registrations could be are counted.
+        $this->insertClient('phone', audience: 'api');
+        $connected = $this->insertClient('connected');
+        DB::table('oauth_access_tokens')->insert([
+            'id' => Str::random(80), 'user_id' => User::factory()->create()->id, 'client_id' => $connected,
+            'name' => null, 'scopes' => '["read:dashboard"]', 'revoked' => false,
+            'created_at' => now(), 'updated_at' => now(), 'expires_at' => now()->addHour(),
+        ]);
+
+        $this->register()->assertCreated();
+        $this->register()->assertCreated();
+        $this->register()->assertCreated();
+
+        // From any address: the ceiling is the table's, not the caller's. A
+        // second refusal inside the hour writes no second log line.
+        $this->register('198.51.100.7')
+            ->assertStatus(503)
+            ->assertHeader('Retry-After', '3600')
+            ->assertJsonPath('error', 'temporarily_unavailable');
+        $this->register()->assertStatus(503);
+        $this->assertSame(5, DB::table('oauth_clients')->count());
+    }
+
+    public function test_the_prune_reopens_a_full_ceiling(): void
+    {
+        config(['finuoso.mcp.unclaimed_clients' => 2]);
+        $this->insertClient('abandoned', minutesOld: 90);
+        $this->insertClient('abandoned too', minutesOld: 90);
+
+        $this->register()->assertStatus(503);
+        $this->artisan('finuoso:prune-assistant-clients')->assertSuccessful();
+        $this->register()->assertCreated();
+    }
+
+    public function test_one_vendor_address_registers_for_many_users_within_its_hour(): void
+    {
+        // The regression: at the old default of 10 an hour per address, the
+        // eleventh person connecting through one hosted assistant was refused.
+        foreach (range(1, 25) as $n) {
+            $this->register()->assertCreated();
+        }
     }
 
     public function test_registration_creates_a_public_client_stamped_for_mcp(): void

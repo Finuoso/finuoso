@@ -1206,6 +1206,13 @@ return [
     'api' => [
         'enabled' => (bool) env('FINUOSO_API_ENABLED', false),
         'requests_per_minute' => (int) env('FINUOSO_API_LIMIT', 120),
+        // `/oauth/token`, which every sign-in's code exchange and every hourly
+        // refresh reach with no user signed in (the `oauth-token` limiter in
+        // AppServiceProvider). Per client per address, then per address, so one
+        // runaway connection cannot spend what a vendor's shared address or a
+        // carrier's CGNAT address carries for everyone else.
+        'token_requests_per_minute' => (int) env('FINUOSO_API_TOKEN_LIMIT', 60),
+        'token_requests_per_ip_per_minute' => (int) env('FINUOSO_API_TOKEN_IP_LIMIT', 600),
         'access_token_minutes' => (int) env('FINUOSO_API_ACCESS_MINUTES', 60),
         'refresh_token_days' => (int) env('FINUOSO_API_REFRESH_DAYS', 30),
         // The oldest app build still served; older ones get 426 upgrade_required
@@ -1246,8 +1253,16 @@ return [
             'read:dashboard', 'read:ledger', 'read:guidance', 'read:budget', 'read:goals',
             'read:debts', 'read:retirement', 'read:insurance', 'read:giving',
         ],
-        // Self-registrations allowed per IP per hour (`/oauth/register`).
-        'registrations_per_hour' => (int) env('FINUOSO_MCP_REGISTRATIONS', 10),
+        // Self-registrations allowed per IP per hour (`/oauth/register`). Sized
+        // for a hosted assistant, which registers from its vendor's few shared
+        // addresses on behalf of every user connecting from it, so this is the
+        // ceiling on how many sign-in attempts one vendor address can carry.
+        'registrations_per_hour' => (int) env('FINUOSO_MCP_REGISTRATIONS', 120),
+        // Registration is refused (503) while this many assistant clients hold no
+        // connection: the bound on what anonymous registrations can add to
+        // oauth_clients between hourly prunes. A finished sign-in never counts;
+        // 0 turns the ceiling off.
+        'unclaimed_clients' => (int) env('FINUOSO_MCP_UNCLAIMED_CLIENTS', 500),
     ],
 
 ];

@@ -48,7 +48,7 @@ php artisan finuoso:honey-account        # create the decoy user whose sign-in m
 php artisan finuoso:bank-connect <email>  # claim a bank sync setup token and link its accounts (BANK_SYNC_ENABLED)
 php artisan finuoso:bank-sync             # queue due bank connections (--connection=<id> --now runs one inline)
 php artisan finuoso:api-client "<name>" --redirect=<uri>  # register a public OAuth client for the client API (FINUOSO_API_ENABLED)
-php artisan finuoso:prune-assistant-clients  # delete self-registered MCP clients holding no connection (scheduled daily, FINUOSO_MCP_ENABLED)
+php artisan finuoso:prune-assistant-clients  # delete self-registered MCP clients holding no connection (scheduled hourly, FINUOSO_MCP_ENABLED)
 php artisan finuoso:build-merchant-model <csv>  # dev-only: regenerate the bundled merchant table (committed)
 ```
 

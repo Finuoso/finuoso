@@ -120,4 +120,44 @@ class LegalDocumentTest extends TestCase
             ->assertSee('No support address has been configured')
             ->assertDontSee('{{support}}', false);
     }
+
+    /** The policy as a reader sees it: tags, entities and line wrapping gone. */
+    private function privacyText(): string
+    {
+        $html = $this->get('/privacy')->assertOk()->getContent();
+
+        return preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES));
+    }
+
+    public function test_the_privacy_policy_describes_the_digest_as_the_code_sends_it(): void
+    {
+        // finuoso:send-digest waits `digest.quiet_days` (22) and runs weekly.
+        // The policy said "has not signed in for a week" for the release the
+        // digest shipped in, which was true of neither half. It states no
+        // number, so the config can move without making it false again.
+        $this->assertGreaterThanOrEqual(14, config('finuoso.digest.quiet_days'), '"several weeks" stops being true');
+
+        $text = $this->privacyText();
+        $this->assertStringContainsString('has not signed in for several weeks, and no more than once a week', $text);
+        $this->assertStringNotContainsString('has not signed in for a week', $text);
+    }
+
+    public function test_the_privacy_policy_says_what_connecting_an_assistant_shares_and_keeps(): void
+    {
+        // The MCP server (docs/mcp-rules.md). Each sentence pinned here is a
+        // fact about the code: read-only scopes on a consent screen, the
+        // vendor's terms rather than ours past that, the rows ConnectedApps
+        // lists, and the card that ends it.
+        $text = $this->privacyText();
+
+        foreach ([
+            'AI assistants, if you connect one',
+            'The connection is read-only',
+            "handled under that company's own terms and privacy policy, not this one",
+            'its sign-in tokens, with the time it last checked in',
+            'Disconnect the assistant under Settings → Security → Connected apps and devices',
+        ] as $sentence) {
+            $this->assertStringContainsString($sentence, $text);
+        }
+    }
 }

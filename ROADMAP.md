@@ -660,8 +660,9 @@ reported to ship read-only MCP servers that expose rows, and none advertises a p
   Finuoso serves its own discovery documents, because the package's advertise a single `mcp:use`
   scope. (2) `oauth_clients.audience` records which door a client's tokens open, since Passport's
   `aud` is the client id, and each door refuses the other's token. (3) Self-registration stays,
-  narrowed by a redirect allowlist and a per-IP throttle, and Client ID Metadata Documents are a
-  later addition. (4) The package requires no Passport version, so the pin stands. The gate is
+  narrowed by a redirect allowlist, a per-address throttle sized for a vendor and a ceiling on
+  unclaimed clients (2026-12-05), and Client ID Metadata Documents are a later addition. (4) The
+  package requires no Passport version, so the pin stands. The gate is
   `FINUOSO_MCP_ENABLED`, and either it or the API's switch registers `/oauth`.
 - **What it must not get for free by accident.** The `web`-group protections (suspension,
   throttle strikes, recent-auth) do not cover a new route group; reuse the API group's set
@@ -708,6 +709,14 @@ reported to ship read-only MCP servers that expose rows, and none advertises a p
   public CDNs, which the CSP rule and the self-hosted promise both refuse, so a chart would be
   hand-written SVG; and the payment-axis curve is the 64-simulation sweep tiers A and B kept
   out. The retirement chart, affine and cheap, is the first candidate.
+- **Client ID Metadata Documents** (after 0.4.0). The MCP spec's preferred alternative to dynamic
+  registration: the `client_id` is an https URL the server fetches for the client's name and
+  redirects, so a vendor using one stops leaving a client row per sign-in attempt and the
+  registration ceiling stops being the thing that bounds a busy vendor. Not 0.4.0 work, since
+  Claude and ChatGPT both fall back to registration. It needs a fetch of a URL a stranger names
+  (bank sync's SSRF discipline), a client repository in front of Passport's UUID rows, and a new
+  key for the `oauth-token` limiter, whose per-client bucket would otherwise hold a whole vendor's
+  users. `docs/mcp-rules.md`'s registration rules say why each.
 
 ## Optional tools (follow-ups to the module rule shipped on master 2026-11-28)
 

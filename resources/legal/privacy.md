@@ -1,3 +1,6 @@
+---
+updated: 2026-12-05
+---
 # Privacy policy
 
 Finuoso holds a complete picture of your finances. This page says plainly what
@@ -42,8 +45,13 @@ Finuoso asks the service for balances and transactions and nothing else.
 attempt, kept so that an attack on your account can be noticed. Active sessions
 record an IP address and a browser description so you can recognize and end them.
 
-**Nothing about how you browse.** There are no analytics, no advertising and no
-tracking pixels. Nobody is measuring which pages you visit. The one third-party
+**Request logs.** Like any web server, this one records each request it answers:
+the address it came from, the page asked for, the time, and the description your
+browser gives of itself. The operator reads them to keep the service running and to
+block attacks, and they are deleted on a rolling basis.
+
+**No analytics or tracking.** There are no analytics, no advertising and no
+tracking pixels, and the request logs are not used to measure which pages you visit. The one third-party
 script anywhere in Finuoso is Teller's own bank sign-in window, on the Accounts
 page, on servers that connect banks through Teller. It loads only when you choose
 **Connect a bank** or **Reconnect**, and no other page is allowed to load it.
@@ -61,14 +69,26 @@ connection is brokered by a third-party service: you sign in to your bank on tha
 service's own site or window, and Finuoso receives only the access credential
 described above.
 
-## Cookies
+## Cookies and browser storage
 
-One cookie keeps you signed in for the length of a session. A second is set only
-if you tick "remember me". Both are set by this site alone; there are no
-third-party cookies, and none of them follows you anywhere else.
+This site sets up to three cookies of its own, and none of them follows you anywhere
+else:
 
-Your appearance and display preferences are stored on your account rather than in
-the browser, so that they follow you between devices.
+- a **session cookie**, which keeps you signed in for the length of a session;
+- a **security cookie**, which stops another site from submitting a form here in
+  your name, for the same length of time;
+- a **remember-me cookie**, set only if you tick "Remember me".
+
+Your appearance and display preferences are stored on your account, so that they
+follow you between devices. A few things that describe the screen in front of you
+rather than you are kept in your browser's own storage instead: a copy of your color
+mode, so a page does not flash the wrong colors while it loads; how far a grid is
+zoomed; and which part of a report you were last reading. Two short-lived notes,
+such as which help page a pop-out window was showing, last only until you close the
+tab. None of it is sent anywhere.
+
+If you open Teller's bank sign-in window, that window is Teller's own page, and
+anything it stores is covered by Teller's privacy policy.
 
 ## Who else can see it
 
@@ -88,6 +108,11 @@ If you connect a bank, a fourth is involved: **the bank connection service** thi
 server uses — SimpleFIN Bridge, or Teller. It already holds your bank data, since it
 is what fetches it from your bank, and it is how Finuoso receives that data. It
 learns that this site is reading it, and nothing you have entered into Finuoso.
+
+**Feedback you send.** The feedback form emails your message to the operator,
+together with your account's name and email address, another name and address you
+give, or neither if you send it anonymously. The email provider delivers it, and it
+is not stored in Finuoso.
 
 If you sign in with Google, Google knows you signed in to this site. Finuoso
 receives your email address, your name and an identifier; it receives nothing else
@@ -117,7 +142,7 @@ Your records are kept until you delete them or close your account. Disconnecting
 bank deletes its access credential at once; the accounts and transactions it
 already sent are kept, like everything else you hold here, until you delete them or
 close your account. Sign-in logs
-are kept for about 90 days. Encrypted backups are kept on a rolling schedule and
+are kept for about 90 days, and request logs are deleted on a rolling basis. Encrypted backups are kept on a rolling schedule and
 age out; a deleted account's data disappears from backups as those rotate.
 
 ## Getting it back, or having it removed
@@ -156,4 +181,5 @@ connection can be ended from the Accounts page whenever you like.
 ## Changes
 
 If this policy changes in a way that affects what is kept or who can see it, the
-change will be described in the release notes rather than made quietly.
+change will be described in the release notes rather than made quietly, and the date
+at the foot of this page will change with it.

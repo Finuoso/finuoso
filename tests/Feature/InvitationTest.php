@@ -79,6 +79,34 @@ class InvitationTest extends TestCase
             ->assertSee('new@example.com');
     }
 
+    public function test_the_invite_page_says_what_creating_the_account_agrees_to(): void
+    {
+        // Beside the button that makes the agreement, covering the Google
+        // route too, and naming the age the terms require.
+        [, $token] = Invitation::issue('new@example.com');
+
+        $this->get("/invite/{$token}")
+            ->assertOk()
+            ->assertSeeInOrder(['By creating an account', 'Terms of service', 'at least 18 years old', 'Create account'])
+            ->assertSee('href="/terms"', false)
+            ->assertSee('href="/privacy"', false);
+    }
+
+    public function test_an_unpublished_document_is_named_without_a_dead_link(): void
+    {
+        config()->set('finuoso.about.links', [
+            ['label' => 'Privacy policy', 'url' => '/privacy'],
+            ['label' => 'Terms of service', 'url' => ''],
+        ]);
+        [, $token] = Invitation::issue('new@example.com');
+
+        $this->get("/invite/{$token}")
+            ->assertOk()
+            ->assertSee('Terms of service')
+            ->assertDontSee('href=""', false)
+            ->assertSee('href="/privacy"', false);
+    }
+
     public function test_expired_used_or_bogus_invites_404(): void
     {
         [$expired, $expiredToken] = Invitation::issue('old@example.com');

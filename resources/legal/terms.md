@@ -1,3 +1,6 @@
+---
+updated: 2026-12-05
+---
 # Terms of service
 
 We've tried to keep this as simple as possible. Read the second section especially:
@@ -30,6 +33,11 @@ Projections are not predictions. Markets do not deliver an average return every
 year, and a figure with a confidence band around it is still a model rather than a
 forecast.
 
+## Who may use it
+
+You must be at least 18 years old to open an account or to use Finuoso. By using it
+you confirm that you are.
+
 ## Your account
 
 You are responsible for keeping your credentials to yourself and for what is done
@@ -39,6 +47,8 @@ two-factor authentication or a passkey.
 
 Do not use the service to store somebody else's financial records without their
 knowledge, or to do anything unlawful.
+
+{{fees}}
 
 ## Your data is yours
 
@@ -73,7 +83,15 @@ deletes your records permanently. An account may be closed by the operator for
 misuse of the service, in which case you will be told and given a chance to export
 your data first where that is possible.
 
+{{governing_law}}
+
 ## Changes
 
-Material changes to these terms will be described in the release notes rather than
-made quietly.
+These terms may change. When they do, the date at the foot of this page changes with
+them, and any change to what you or the operator may do, or owe, is described in the
+release notes for the version that makes it, rather than made quietly.
+
+A change applies from the moment that version is running. **If you keep using
+Finuoso after a change applies, you are agreeing to the revised terms.** If you do
+not agree, stop using it: you can export your data and close your account from
+**Settings → Your data** at any time.

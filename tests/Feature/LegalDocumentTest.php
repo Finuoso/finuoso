@@ -145,4 +145,113 @@ class LegalDocumentTest extends TestCase
             ->assertSee('No operator has been named for this instance')
             ->assertDontSee('{{operator}}', false);
     }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('documents')]
+    public function test_the_date_is_the_documents_own_not_the_files(string $path, string $heading): void
+    {
+        // A build stamps every file with the moment it was copied, so a date read
+        // from the file system announced a new policy with every release.
+        $file = resource_path('legal/'.ltrim($path, '/').'.md');
+        touch($file, now()->addYear()->getTimestamp());
+
+        [$stated] = \App\Http\Controllers\LegalController::split(ltrim($path, '/'), file_get_contents($file));
+
+        $this->get($path)
+            ->assertOk()
+            ->assertSee('Last updated '.$stated->format('j F Y').'.')
+            ->assertDontSee('<p>updated:', false);
+    }
+
+    public function test_a_document_without_its_date_is_refused(): void
+    {
+        $this->expectException(\RuntimeException::class);
+
+        \App\Http\Controllers\LegalController::split('terms', "# Terms of service\n\nNo date here.\n");
+    }
+
+    public function test_the_terms_require_an_adult(): void
+    {
+        $this->get('/terms')->assertOk()->assertSee('at least 18 years old');
+    }
+
+    public function test_fees_and_governing_law_are_absent_until_the_instance_states_them(): void
+    {
+        config()->set('finuoso.about.fees', '');
+        config()->set('finuoso.about.governing_law', '');
+
+        $this->get('/terms')
+            ->assertOk()
+            ->assertDontSee('<h2>Fees</h2>', false)
+            ->assertDontSee('Governing law')
+            ->assertDontSee('{{', false);
+    }
+
+    public function test_an_unrecognized_fees_value_renders_nothing_rather_than_a_guess(): void
+    {
+        config()->set('finuoso.about.fees', 'freee');
+
+        $this->get('/terms')->assertOk()->assertDontSee('<h2>Fees</h2>', false);
+    }
+
+    public function test_a_grandfathered_instance_promises_early_accounts_a_free_plan(): void
+    {
+        config()->set('finuoso.about.fees', 'grandfathered');
+
+        $this->get('/terms')
+            ->assertOk()
+            ->assertSee('<h2>Fees</h2>', false)
+            ->assertSee('Finuoso is free to use today')
+            ->assertSee('keeps a free plan')
+            ->assertSee('Nothing will be charged without your agreement');
+    }
+
+    public function test_a_free_instance_says_so(): void
+    {
+        config()->set('finuoso.about.fees', 'free');
+
+        $this->get('/terms')
+            ->assertOk()
+            ->assertSee('Using this instance of Finuoso costs nothing')
+            ->assertDontSee('Paid plans');
+    }
+
+    public function test_the_governing_law_names_the_configured_jurisdiction(): void
+    {
+        config()->set('finuoso.about.governing_law', 'the State of Illinois');
+
+        $this->get('/terms')
+            ->assertOk()
+            ->assertSee('Governing law')
+            ->assertSee('governed by the laws of the State of Illinois')
+            ->assertSee('courts located in the State of Illinois');
+    }
+
+    public function test_continued_use_after_a_change_is_stated_as_acceptance(): void
+    {
+        // Read as a reader sees it: the sentence wraps in the Markdown source.
+        $text = preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($this->get('/terms')->assertOk()->getContent()), ENT_QUOTES));
+
+        $this->assertStringContainsString(
+            'If you keep using Finuoso after a change applies, you are agreeing to the revised terms.',
+            $text,
+        );
+    }
+
+    public function test_the_privacy_policy_names_every_cookie_and_what_the_browser_keeps(): void
+    {
+        $this->get('/privacy')
+            ->assertOk()
+            ->assertSee('session cookie')
+            ->assertSee('security cookie')
+            ->assertSee('remember-me cookie')
+            ->assertSee("browser's own storage", false);
+    }
+
+    public function test_the_privacy_policy_covers_feedback_and_request_logs(): void
+    {
+        $this->get('/privacy')
+            ->assertOk()
+            ->assertSee('Feedback you send')
+            ->assertSee('Request logs');
+    }
 }

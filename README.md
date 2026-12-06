@@ -9,15 +9,22 @@ planner, a health-insurance plan comparison, and a dashboard that summarizes all
 You need a machine with Docker and Docker Compose v2. Nothing else: no PHP, no Node and no
 database server, because the application runs from published images.
 
+Clone the newest release, which is the one marked "Latest" on the repository's Releases page,
+in place of `v1.0.0`:
+
 ```bash
-git clone <this repository> finuoso && cd finuoso
+git clone --branch v1.0.0 <this repository> finuoso && cd finuoso
 cp .env.selfhost.example .env
 ```
 
+git answers with a long warning that you are in "detached HEAD" state. That is expected: the
+checkout sits on the release itself rather than on a branch, which is where an install is meant
+to stay. Do not run `master`; it carries the next version while that is being written.
+
 Then fill in four lines of `.env`:
 
-- **`IMAGE_TAG`**: the release to run, for example `v1.0.0`. Releases are listed on the
-  repository's Releases page.
+- **`IMAGE_TAG`**: the release you cloned, for example `v1.0.0`. After this first time,
+  `docker/deploy.sh` writes this line for you.
 - **`APP_KEY`**: generate it once, and keep it safe:
   ```bash
   docker run --rm --entrypoint php ghcr.io/finuoso/finuoso-app:<IMAGE_TAG> artisan key:generate --show
@@ -136,16 +143,28 @@ cannot be read in full. How the backup works, and why, is in `docs/backup-rules.
 ## Upgrading
 
 ```bash
-git pull
+git fetch --tags
+git checkout v1.2.0
 docker/deploy.sh v1.2.0
 ```
 
-The script checks that the release's images exist, pulls them, runs its migrations, waits until
-it is healthy, and records the new tag in `.env`. If an image cannot be pulled it says why
-(the tag isn't built yet, or the registry login has expired) and changes nothing.
+The checkout comes first because the compose files and `deploy.sh` itself live in it, and a
+release can change them. git's "detached HEAD" warning is expected here too. Then the script
+checks that the release's images exist, pulls them, runs its migrations, waits until it is
+healthy, and records the new tag in `.env`. If an image cannot be pulled it says why (the tag
+isn't built yet, or the registry login has expired) and changes nothing.
 `docker/deploy.sh --check v1.2.0` runs only that check. If the deploy fails after that, it
-prints the command that puts the previous release back.
-Before skipping several releases at once, read `docs/upgrade-notes.md`.
+prints the commands that put the previous release back: the same checkout and deploy, with
+the older tag.
+
+Before it changes anything, the script compares this checkout's host files (the compose files
+in `COMPOSE_FILE`, `docker/deploy.sh` and `deploy/caddy/Caddyfile`) with the release being
+deployed. If they differ, because the checkout is still on another release, on `master`, or
+holds an edit of your own, it stops, names the files and prints the checkout that fixes it.
+A change of your own to a compose file belongs in a separate file added to `COMPOSE_FILE`.
+If you changed a host file on purpose, add `--allow-local-changes` to deploy it as it is.
+An install cloned before 0.3.5 sits on `master`, and `docs/upgrade-notes.md` (0.3.5) says how
+to move it. Before skipping several releases at once, read that file too.
 
 ## Developing
 

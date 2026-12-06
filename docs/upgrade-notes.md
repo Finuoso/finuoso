@@ -35,6 +35,43 @@ A section is added in the release commit whenever the release changes a host-sid
 compose files, `docker/deploy.sh`, `deploy/caddy/Caddyfile`) or adds an `.env` key that has to
 be set. It lists the exact files to refresh and the keys to add, with a way to confirm each.
 
+## 0.3.5 (unreleased)
+
+**Files to refresh:** none.
+
+**Your privacy policy and terms change.** Both documents in `resources/legal/` were revised and
+now carry their own date:
+- the privacy policy names all three cookies, the browser's local storage, the web server's
+  request logs and the feedback form;
+- the terms add an 18-or-older section, and say that a change applies once its version is running
+  and that continued use means agreement.
+
+The invitation page now says, beside **Create account**, that creating the account agrees to the
+terms. Read both documents before you deploy. If `FINUOSO_PRIVACY_URL` or `FINUOSO_TERMS_URL`
+points at a document you host yourself, that document is unchanged, and the invitation page links
+to it.
+
+**New `.env` keys, all optional.** They say who runs your install and what you promise, so no
+default could be right for you. `.env.selfhost.example` has all three under "Who runs this
+install".
+
+- `FINUOSO_OPERATOR_NAME` — you, a person or a company. Both documents open by naming you and
+  call you "the operator" after that. **Unset, they say that no operator has been named**, which
+  your users will read, so set it before you deploy. Quote a value with spaces or a comma.
+- `FINUOSO_GOVERNING_LAW` — the jurisdiction, worded to follow "the laws of", such as
+  `"the State of Illinois"`. It adds a Governing law section to the terms. Unset, there is none.
+- `FINUOSO_TERMS_FEES` — `free` or `grandfathered`. It adds a Fees section to the terms, and the
+  wording of each is in `app/Http/Controllers/LegalController.php`. Unset, there is none.
+
+Set them before `docker/deploy.sh v0.3.5`, which recreates the containers; a key changed later
+takes `docker compose up -d app`. Setting them early is harmless, since 0.3.4 ignores them. Confirm with
+`curl -s <your address>/terms | grep -oE 'run by <strong>[^<]*|<h2>(Fees|Governing law)</h2>'`,
+which prints your name, then each section you set.
+
+The footer now reads "© <year> Finuoso Labs, LLC. Free software under the GNU AGPL." That line
+names the software's copyright holder and is the same on every install. Who runs yours is
+`FINUOSO_OPERATOR_NAME`.
+
 ## 0.3.0
 
 **Files to refresh:** `docker/deploy.sh`, `compose.yaml` and, if you use it, `compose.mysql.yaml`

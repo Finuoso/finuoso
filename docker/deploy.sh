@@ -6,11 +6,31 @@
 #   ./deploy.sh v1.4.0             # deploy a release tag
 #   ./deploy.sh sha-<previous>     # roll back
 #   ./deploy.sh --check v1.4.0     # only ask whether it could deploy; changes nothing
+#   ./deploy.sh --allow-local-changes v1.4.0   # deploy despite host files that differ from the tag
 #   ./deploy.sh --self-test        # exercise the pure helpers; needs no Docker
 #
 # Run it from the environment's own directory — the one holding .env and the
 # compose files (e.g. /opt/finuoso, or a self-hosted checkout's root).
 # Images are built in CI and only pulled here; nothing is built on this host.
+#
+# A self-hosted install is a checkout of a release tag, never of a branch, and an
+# upgrade or a rollback moves the checkout to the tag before deploying it:
+#
+#   git fetch --tags
+#   git checkout v1.4.0            # git warns of a 'detached HEAD': that is expected
+#   docker/deploy.sh v1.4.0
+#
+# THE HOST-FILE GUARD. A deploy runs with this directory's compose files and this
+# script, not the image's, so a checkout on master (or on an older tag) would start
+# a release under a stack definition that is not that release's. Inside a git
+# checkout, a release tag is therefore refused unless it is a tag here and every
+# host file — each COMPOSE_FILE entry, docker/deploy.sh, deploy/caddy/Caddyfile —
+# is identical to that tag's, uncommitted edits included. It compares files, not
+# commits: master with the same host files deploys, and so does a branch of your
+# own that touches none of them. An untracked layer file of your own is in neither
+# the tag nor git's index and compares equal. --allow-local-changes turns the
+# refusal into a note, for a host file changed deliberately. A sha- tag, and a
+# directory that is not the top of a checkout (files copied up, an archive), skip it.
 #
 # Which compose files make up the stack is COMPOSE_FILE's business, read from
 # the environment or .env exactly as `docker compose` itself reads it — so this
@@ -234,6 +254,135 @@ write_image_tag() {
     fi
 }
 
+# indent PREFIX TEXT — TEXT with PREFIX before each of its lines.
+indent() {
+    local line
+    while IFS= read -r line; do printf '%s%s\n' "$1" "$line"; done <<< "$2"
+}
+
+# in_checkout — 0 when the current directory is the top of a git work tree, which
+# is what a self-hosted install is. Only the top counts: an install that merely
+# sits somewhere inside an unrelated repository (a dotfiles repo in $HOME, say)
+# has no release tags to compare with, and must not be refused for it.
+in_checkout() {
+    local top
+    command -v git >/dev/null 2>&1 || return 1
+    top=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
+    [ "$top" = "$(pwd -P)" ]
+}
+
+# host_files ROOT COMPOSE_FILE — the files a deploy runs with, one per line,
+# each once: every COMPOSE_FILE entry, this script and the edge Caddyfile, as
+# paths relative to ROOT. An entry outside the checkout is the operator's own
+# file and cannot be a release's, so it is left out rather than handed to git,
+# which would refuse it.
+host_files() {
+    local root=$1 f
+    local -a list
+    IFS=: read -ra list <<< "$2"
+    for f in "${list[@]}" docker/deploy.sh deploy/caddy/Caddyfile; do
+        f=${f#"$root"/}
+        f=${f#./}
+        case "$f" in ''|/*|..|../*|*/../*) continue ;; esac
+        echo "$f"
+    done | awk '!seen[$0]++'
+}
+
+# check_host_files TAG FILE... — run inside a checkout: compare FILEs in the
+# working tree, uncommitted edits included, with TAG. Returns 0 when they match;
+# 1 when TAG is not a tag here; 2 when they differ, printing the differing paths
+# one per line; 3 when git could not compare them, printing its own words. A path
+# in neither TAG nor git's index (an untracked layer file) compares equal.
+check_host_files() {
+    local tag=$1 rc=0 out
+    shift
+    git rev-parse -q --verify "refs/tags/${tag}^{commit}" >/dev/null || return 1
+    out=$(git diff --quiet "$tag" -- "$@" 2>&1) || rc=$?
+    case "$rc" in
+        0) return 0 ;;
+        1) git diff --name-only "$tag" -- "$@"; return 2 ;;
+        *) echo "$out"; return 3 ;;
+    esac
+}
+
+# guard_host_files TAG ALLOW DEPLOY_CMD FILE... — the host-file guard's verdict,
+# printed for the operator. Returns 0 to proceed and 1 to refuse. ALLOW is 1 for
+# --allow-local-changes, which turns a difference into a note but cannot stand in
+# for a missing tag, since then there is nothing to compare against. DEPLOY_CMD
+# is the command to run again once the checkout has moved.
+guard_host_files() {
+    local tag=$1 allow=$2 cmd=$3 rc=0 out
+    shift 3
+    out=$(check_host_files "$tag" "$@") || rc=$?
+    case "$rc" in
+        0) return 0 ;;
+        1)
+            echo "error: ${tag} is not a tag in this checkout, so its host files cannot be"
+            echo "       compared with these. Fetch it and move the checkout to it:"
+            echo ""
+            echo "         git fetch --tags && git checkout ${tag}"
+            echo "         ${cmd} ${tag}"
+            echo ""
+            echo "       git calls the result a 'detached HEAD'; that is expected for a deployment."
+            [ "$allow" -eq 1 ] && echo "       --allow-local-changes cannot skip this: there is nothing to compare with."
+            echo "       Nothing has been changed."
+            return 1
+            ;;
+        2)
+            if [ "$allow" -eq 1 ]; then
+                echo "==> note: --allow-local-changes: these host files differ from ${tag}'s, and"
+                echo "    are deployed as they are:"
+                indent '        ' "$out"
+                return 0
+            fi
+            echo "error: these host files differ from ${tag}'s:"
+            indent '           ' "$out"
+            echo "       A deploy runs with this checkout's files, so ${tag} would start under"
+            echo "       a stack that is not ${tag}'s. Move the checkout to the tag:"
+            echo ""
+            echo "         git fetch --tags && git checkout ${tag}"
+            echo "         ${cmd} ${tag}"
+            echo ""
+            echo "       git calls the result a 'detached HEAD'; that is expected for a deployment."
+            echo "       If a difference is an edit of your own ('git diff -- <file>' shows it),"
+            echo "       move it into a layer file of its own named in COMPOSE_FILE, then drop it"
+            echo "       with 'git checkout -- <file>' (docs/upgrade-notes.md, 0.3.5); or add"
+            echo "       --allow-local-changes to deploy it as it is. Nothing has been changed."
+            return 1
+            ;;
+        *)
+            if [ "$allow" -eq 1 ]; then
+                echo "==> note: --allow-local-changes: git could not compare the host files with ${tag}:"
+                indent '    ' "$out"
+                return 0
+            fi
+            echo "error: git could not compare the host files with ${tag}:"
+            indent '           ' "$out"
+            echo "       Add --allow-local-changes to deploy them unchecked. Nothing has been changed."
+            return 1
+            ;;
+    esac
+}
+
+# rollback_command TARGET IN_CHECKOUT ALLOW — the command that puts TARGET back.
+# In a checkout a release tag is checked out first, or the guard would refuse the
+# rollback for running the newer release's host files against the older images.
+rollback_command() {
+    local target=$1 in_checkout=$2 allow=$3 script flag=''
+    [ "$allow" -eq 1 ] && flag=' --allow-local-changes'
+    if [ "$in_checkout" -eq 1 ]; then
+        script=docker/deploy.sh
+    else
+        script=$(basename "$0")
+    fi
+    if [ "$in_checkout" -eq 1 ] && [ "$(tag_kind "$target")" = release ]; then
+        echo "git checkout ${target} && ${script}${flag} ${target}"
+        echo "       (git calls the result a 'detached HEAD'; that is expected.)"
+    else
+        echo "${script}${flag} ${target}"
+    fi
+}
+
 # ---------------------------------------------------------------------------
 # --self-test: every pure helper above, against fixtures. Real registry
 # wording comes from docker manifest inspect and compose pull against GHCR.
@@ -336,6 +485,92 @@ self_test() {
     expect "env append" "IMAGE_TAG=v0.3.0" "$(tail -1 "$tmp/env2")"
     expect "env append backup" "APP_KEY=x" "$(cat "$tmp/env2.bak")"
 
+    # host_files
+    expect "host files default" "compose.yaml|docker/deploy.sh|deploy/caddy/Caddyfile" \
+        "$(host_files /srv/f compose.yaml | paste -sd'|')"
+    expect "host files layered" "compose.yaml|compose.mysql.yaml|compose.local.yaml|docker/deploy.sh|deploy/caddy/Caddyfile" \
+        "$(host_files /srv/f compose.yaml:./compose.mysql.yaml:/srv/f/compose.local.yaml | paste -sd'|')"
+    expect "host files outside the checkout" "compose.yaml|docker/deploy.sh|deploy/caddy/Caddyfile" \
+        "$(host_files /srv/f compose.yaml:/etc/finuoso/extra.yaml:../extra.yaml:compose.yaml | paste -sd'|')"
+
+    # rollback_command
+    expect "rollback cmd no checkout" "$(basename "$0") v0.3.4" "$(rollback_command v0.3.4 0 0)"
+    got=$(rollback_command v0.3.4 1 0)
+    expect "rollback cmd checkout" "git checkout v0.3.4 && docker/deploy.sh v0.3.4" "$(head -1 <<< "$got")"
+    expect_match "rollback cmd detached" "detached HEAD" "$got"
+    expect "rollback cmd checkout sha" "docker/deploy.sh sha-ea9a6d3" "$(rollback_command sha-ea9a6d3 1 0)"
+    expect "rollback cmd override" "git checkout v0.3.4 && docker/deploy.sh --allow-local-changes v0.3.4" \
+        "$(rollback_command v0.3.4 1 1 | head -1)"
+
+    # The host-file guard, against a throwaway repository. HOME and XDG point
+    # into it so the operator's own git config (signing, hooks) stays out; git
+    # here predates GIT_CONFIG_GLOBAL. The subshell keeps that and its cd to
+    # itself, and hands its failures back as its exit status.
+    # shellcheck disable=SC2030,SC2031
+    (
+        export HOME=$tmp XDG_CONFIG_HOME=$tmp/xdg GIT_CONFIG_NOSYSTEM=1
+        export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid
+        export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
+        fails=0
+        local files=(compose.yaml compose.local.yaml docker/deploy.sh deploy/caddy/Caddyfile) rc
+        mkdir -p "$tmp/repo/docker" "$tmp/repo/deploy/caddy" "$tmp/not-top" && cd "$tmp/repo" || exit 1
+        git init -q .
+        echo 'services: {}' > compose.yaml
+        echo '#!/bin/sh' > docker/deploy.sh
+        chmod +x docker/deploy.sh
+        echo ':80' > deploy/caddy/Caddyfile
+        echo 'docs' > README.md
+        git add -A && git commit -qm one && git tag v1.0.0
+
+        rc=0; in_checkout || rc=$?
+        expect "in checkout at top" 0 "$rc"
+        rc=0; (cd docker && in_checkout) || rc=$?
+        expect "in checkout below top" 1 "$rc"
+        rc=0; (cd "$tmp/not-top" && in_checkout) || rc=$?
+        expect "in checkout outside a repo" 1 "$rc"
+
+        rc=0; got=$(guard_host_files v1.0.0 0 docker/deploy.sh "${files[@]}") || rc=$?
+        expect "guard files equal" "0|" "$rc|$got"
+
+        rc=0; got=$(guard_host_files v2.0.0 0 docker/deploy.sh "${files[@]}") || rc=$?
+        expect "guard tag missing refuses" 1 "$rc"
+        expect_match "guard tag missing fetch" "git fetch --tags && git checkout v2.0.0" "$got"
+        expect_match "guard tag missing deploy" "docker/deploy.sh v2.0.0" "$got"
+        rc=0; got=$(guard_host_files v2.0.0 1 docker/deploy.sh "${files[@]}") || rc=$?
+        expect "guard tag missing overridden still refuses" 1 "$rc"
+        expect_match "guard tag missing override says why" "cannot skip this" "$got"
+
+        echo 'services: {app: {}}' > compose.yaml
+        rc=0; got=$(guard_host_files v1.0.0 0 'docker/deploy.sh --check' "${files[@]}") || rc=$?
+        expect "guard uncommitted edit refuses" 1 "$rc"
+        expect_match "guard names the file" "compose.yaml" "$got"
+        expect_match "guard prints the checkout" "git fetch --tags && git checkout v1.0.0" "$got"
+        expect_match "guard prints the same command" "docker/deploy.sh --check v1.0.0" "$got"
+        expect_match "guard says detached is expected" "detached HEAD" "$got"
+        rc=0; got=$(guard_host_files v1.0.0 1 docker/deploy.sh "${files[@]}") || rc=$?
+        expect "guard override proceeds" 0 "$rc"
+        expect_match "guard override names the file" "compose.yaml" "$got"
+        expect_match "guard override is a note" "note: --allow-local-changes" "$got"
+
+        git commit -qam two
+        rc=0; got=$(guard_host_files v1.0.0 0 docker/deploy.sh "${files[@]}") || rc=$?
+        expect "guard committed change refuses" 1 "$rc"
+        git checkout -q v1.0.0 -- compose.yaml && git commit -qm three
+
+        touch compose.yaml docker/deploy.sh
+        echo 'services: {mine: {}}' > compose.local.yaml
+        echo 'more docs' > README.md && git commit -qam four
+        rc=0; got=$(guard_host_files v1.0.0 0 docker/deploy.sh "${files[@]}") || rc=$?
+        expect "guard ignores untracked layer, other commits, mtimes" "0|" "$rc|$got"
+
+        chmod -x docker/deploy.sh
+        rc=0; got=$(guard_host_files v1.0.0 0 docker/deploy.sh "${files[@]}") || rc=$?
+        expect "guard mode change refuses" 1 "$rc"
+        expect_match "guard mode change names the script" "docker/deploy.sh" "$got"
+        chmod +x docker/deploy.sh
+        exit "$fails"
+    ) || fails=$((fails + $?))
+
     rm -rf "$tmp"
 
     if [ "$fails" -gt 0 ]; then
@@ -350,12 +585,22 @@ self_test() {
 # ---------------------------------------------------------------------------
 
 CHECK_ONLY=0
-case "${1:-}" in
-    --self-test) [ $# -eq 1 ] || die "usage: $(basename "$0") --self-test"; self_test; exit $? ;;
-    --check) CHECK_ONLY=1; shift ;;
-esac
+ALLOW_LOCAL=0
+USAGE="usage: $(basename "$0") [--check] [--allow-local-changes] <image-tag>"
+if [ "${1:-}" = --self-test ]; then
+    [ $# -eq 1 ] || die "usage: $(basename "$0") --self-test"
+    self_test; exit $?
+fi
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --check) CHECK_ONLY=1; shift ;;
+        --allow-local-changes) ALLOW_LOCAL=1; shift ;;
+        -*) die "unknown option '$1'. $USAGE" ;;
+        *) break ;;
+    esac
+done
 
-[ $# -eq 1 ] || die "usage: $(basename "$0") [--check] <image-tag>"
+[ $# -eq 1 ] || die "$USAGE"
 TAG=$1
 
 if ! why=$(lint_tag "$TAG"); then
@@ -382,6 +627,25 @@ IFS=: read -ra compose_files <<< "$COMPOSE_FILE"
 for f in "${compose_files[@]}"; do
     [ -f "$f" ] || die "no $f here (COMPOSE_FILE=$COMPOSE_FILE). Run this from the environment directory."
 done
+
+# The host-file guard (see the top of this file). It runs before anything is
+# pulled or written, the lock file included, so a refusal leaves .env and the
+# deploy history exactly as they were — for --check as much as for a deploy.
+IN_CHECKOUT=0
+in_checkout && IN_CHECKOUT=1
+if [ "$IN_CHECKOUT" -eq 1 ] && [ "$(tag_kind "$TAG")" = release ]; then
+    deploy_cmd=docker/deploy.sh
+    [ "$CHECK_ONLY" -eq 1 ] && deploy_cmd+=" --check"
+    [ "$ALLOW_LOCAL" -eq 1 ] && deploy_cmd+=" --allow-local-changes"
+    mapfile -t guarded < <(host_files "$PWD" "$COMPOSE_FILE")
+    guard_host_files "$TAG" "$ALLOW_LOCAL" "$deploy_cmd" "${guarded[@]}" >&2 || exit 1
+elif [ "$IN_CHECKOUT" -eq 0 ] && [ -e .git ] && command -v git >/dev/null 2>&1; then
+    # A checkout git will not read — most often one owned by another user, which
+    # git refuses as 'dubious ownership' — would otherwise skip the guard silently.
+    echo "==> note: this looks like a git checkout, but git could not read it, so the host" >&2
+    echo "    files were not compared with ${TAG}. git says:" >&2
+    git rev-parse --show-toplevel 2>&1 >/dev/null | sed 's/^/        /' >&2 || true
+fi
 
 PREVIOUS=$(grep -E '^IMAGE_TAG=' "$ENV_FILE" | head -1 | cut -d= -f2- || true)
 [ -n "$PREVIOUS" ] || PREVIOUS='(none)'
@@ -413,7 +677,7 @@ rollback_hint() {
     local target
     target=$(rollback_target "$HISTORY_FILE" "$TAG")
     [ -n "$target" ] || target=$PREVIOUS
-    echo "$(basename "$0") $target"
+    rollback_command "$target" "$IN_CHECKOUT" "$ALLOW_LOCAL"
 }
 
 echo "==> $PREVIOUS -> $TAG"

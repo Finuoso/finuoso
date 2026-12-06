@@ -6,7 +6,8 @@ Finuoso stores people's complete financial picture, so reports are taken serious
 
 Please **do not open a public issue** for a security problem. Use GitHub's private
 vulnerability reporting ("Security" tab → "Report a vulnerability") on this repository.
-If that is unavailable, email the maintainer at the address on the maintainer's GitHub profile.
+If that is unavailable, open a public issue that asks only for a private way to reach the
+maintainer, and include no details of the problem. You will be given one.
 
 Include what you found, the version (Settings → About), and steps to reproduce. You will get
 an acknowledgement within a few days. Please allow reasonable time for a fix before any

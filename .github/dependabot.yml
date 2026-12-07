@@ -42,6 +42,10 @@ updates:
     groups:
       js-dependencies:
         patterns: ["*"]
+        # The browser half of laravel/passkeys, held back with the PHP half
+        # above: the two are one package split across ecosystems, and a group
+        # bump here alone put the JS at 0.4 against a PHP side pinned ^0.2.
+        exclude-patterns: ["@laravel/passkeys"]
         update-types: [minor, patch]
 
   - package-ecosystem: github-actions
@@ -53,7 +57,7 @@ updates:
       actions:
         patterns: ["*"]
 
-  # Base images are pinned (php:8.4.27-fpm, mysql:8.4, nginx:alpine, node:20-alpine,
+  # Base images are pinned (php:8.4.27-fpm, mysql:8.4, nginx:alpine, node:24-alpine,
   # caddy:2-alpine) and otherwise go stale silently — nothing else in this repo
   # notices when a base image stops receiving patches.
   #

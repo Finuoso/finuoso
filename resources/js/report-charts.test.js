@@ -161,7 +161,7 @@ test('hiding one category shrinks its group\'s total and the year total', () => 
     renderStackedYears(el, spec());
 
     const totalBefore = document.querySelector('.viz-end-label').textContent;
-    expect(totalBefore).toBe('$150.0'); // Housing 100 + Food 50
+    expect(totalBefore).toBe('$150'); // Housing 100 + Food 50; no '.0' padding, as V8 has dropped it since Node 20
 
     const rows = [...document.querySelectorAll('.viz-legend-row')];
     rows.find((r) => r.textContent.includes('Housing')).querySelector('.viz-legend-expand').click();
@@ -171,7 +171,7 @@ test('hiding one category shrinks its group\'s total and the year total', () => 
     findUtilities().click(); // hide the 40-value category
 
     expect(el.querySelectorAll('.viz-bar')).toHaveLength(2); // Rent, Food — Utilities gone
-    expect(document.querySelector('.viz-end-label').textContent).toBe('$110.0'); // 150 - 40
+    expect(document.querySelector('.viz-end-label').textContent).toBe('$110'); // 150 - 40
     // The legend is rebuilt on every redraw, so the clicked button itself is
     // gone; re-find it to see the fade the redraw applied.
     expect(findUtilities().classList.contains('viz-off')).toBe(true);
@@ -179,7 +179,7 @@ test('hiding one category shrinks its group\'s total and the year total', () => 
     // Collapsing the group now shows its *reduced* total, not the original 100.
     rows.find((r) => r.textContent.includes('Housing')).querySelector('.viz-legend-expand').click();
     expect(el.querySelectorAll('.viz-bar')).toHaveLength(2); // Housing (60), Food (50)
-    expect(document.querySelector('.viz-end-label').textContent).toBe('$110.0');
+    expect(document.querySelector('.viz-end-label').textContent).toBe('$110');
 });
 
 // The year-bars chart is slot-based since Category by Year learned to compare

@@ -50,6 +50,10 @@
                     <button type="submit" class="btn btn-primary">
                         {{ auth()->user()->password === null ? 'Set password' : 'Change password' }}
                     </button>
+                    <div class="form-text">
+                        Saving a password signs you out everywhere else and disconnects your apps.
+                        You stay signed in here.
+                    </div>
                 </form>
             </div>
         </div>
@@ -306,29 +310,16 @@
                     </ul>
                 @endif
 
-                @error('password')
-                    <div class="alert alert-danger">{{ $message }}</div>
-                @enderror
-
-                @if (auth()->user()->password === null)
-                    <p class="small text-body-secondary mb-0">
-                        Set a password above to be able to sign out other sessions.
-                    </p>
-                @else
-                    <form method="post" action="{{ route('settings.security.other-sessions') }}"
-                          class="row g-2 align-items-end">
-                        @csrf
-                        @method('DELETE')
-                        <div class="col-auto">
-                            <label for="other_sessions_password" class="form-label">Confirm password</label>
-                            <input type="password" name="password" id="other_sessions_password"
-                                   class="form-control" required autocomplete="current-password">
-                        </div>
-                        <div class="col-auto">
-                            <button type="submit" class="btn btn-outline-danger">Sign out other sessions</button>
-                        </div>
-                    </form>
-                @endif
+                <form method="post" action="{{ route('settings.security.other-sessions') }}"
+                      data-confirm="{{ $signOutConfirm }}">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-outline-danger">Sign out everywhere else</button>
+                    <div class="form-text">
+                        Ends every other session and "remember me" sign-in{{ $connectedApps->isNotEmpty() ? ', and disconnects your connected apps, which then have to be signed in again on each device' : '' }}.
+                        You stay signed in here.
+                    </div>
+                </form>
             </div>
         </div>
     </x-settings-layout>

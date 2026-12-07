@@ -6,7 +6,6 @@ use App\Models\User;
 use App\Support\AdminRoster;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 
 /**
  * Closes and reopens an account's doors, on the operator's say-so.
@@ -138,27 +137,12 @@ class UserSuspender
     }
 
     /**
-     * Sign an account out everywhere, without its password.
-     *
-     * SecuritySettingsController::destroyOtherSessions is the same act done by
-     * the account's own owner, and it reaches the remember token through
-     * Auth::logoutOtherDevices($password) — which an operator acting on somebody
-     * else cannot call. Hence the token is cycled directly here.
-     *
-     * All three halves are needed and none is redundant. Deleting the session rows
-     * ends what is open; cycling the token is what stops a remember-me cookie
-     * quietly minting a new one, since that cookie is validated against the
-     * column and never against a session row; and an app signed in through the
-     * client API holds neither, only a token (ConnectedApps).
+     * Sign an account out everywhere, without its password: every session, the
+     * remember token and every connected app — the three halves SessionRevoker
+     * explains. Returns how many sessions were ended.
      */
     public function revokeSessions(User $user): int
     {
-        $count = DB::table('sessions')->where('user_id', $user->id)->delete();
-
-        $user->forceFill(['remember_token' => Str::random(60)])->save();
-
-        app(ConnectedApps::class)->revokeAll($user);
-
-        return $count;
+        return app(SessionRevoker::class)->revoke($user)['sessions'];
     }
 }

@@ -203,8 +203,10 @@ Everything below this line is cross-cutting: it applies wherever you are working
   password and Google paths check for themselves on top, so the reader is told the truth
   rather than signed in and then thrown out — and the password check runs **after**
   `Hash::check` succeeds, or `/login` becomes an oracle for which addresses are suspended.
-  Revoking is always two halves: the `sessions` rows *and* `remember_token`, since a
-  remember-me cookie is validated against the column and never against a session row.
+  Revoking is always three halves: the `sessions` rows, `remember_token` (a remember-me
+  cookie is validated against the column and never against a session row) and the client
+  API's tokens, written only by `App\Services\SessionRevoker` — which a password change, a
+  password reset and the owner's *Sign out everywhere else* call too.
   There is one writer that is not the operator — `suspendAutomatically()`, called by the
   throttle-strike rule below — and it refuses administrators outright; its reason goes to
   `auth.log`, not a column, for the reason the suspension migration records.

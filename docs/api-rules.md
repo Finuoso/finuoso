@@ -167,11 +167,16 @@ before changing any of it.
 - **Revocation rule.** Passport's tables hang off nothing: no `user_id` has a foreign key, and a
   refresh token reaches its access token by a bare id. So nothing cascades from `users`, and
   `ConnectedApps` is the one place a user's oauth rows are revoked or deleted. Signing an account
-  out everywhere is now **three** halves — `UserSuspender::revokeSessions` deletes the session rows,
-  cycles `remember_token`, and revokes every token — and the suspensions that call it inherit the
-  third. `UserAccountDeleter` purges the rows outright. The owner's own "Sign out other sessions"
-  stays browsers-only: the card beside it disconnects apps one at a time, and lumping the two
-  together would sign out the phone every time a browser session is cleared. Tokens are
+  out everywhere is **three** halves — the session rows, `remember_token`, and every token — and
+  `App\Services\SessionRevoker` is their one writer, so no caller can do two of the three.
+  `UserAccountDeleter` purges the rows outright. Its callers are the operator's suspension, a
+  password reset, a password change and the owner's **Sign out everywhere else** (the last two
+  keep the session making the request, and re-issue that browser's remember-me cookie). That
+  button was browsers-only until 2026-12, on the reasoning that it would otherwise sign the phone
+  out every time a browser session was cleared; the 0.3.x security review reversed it, because
+  every one of these is the move an owner makes after a compromise, and a stolen token survived
+  all of them. Its confirm names each app it will disconnect, and the per-app Disconnect on the
+  card above is still how one phone is signed out alone. Tokens are
   credentials, not records, so they are absent from `UserDataManifest` for the reason `sessions`
   is.
 

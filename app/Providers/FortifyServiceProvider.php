@@ -4,11 +4,13 @@ namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
+use App\Listeners\AlertOnAuthAnomaly;
 use App\Models\User;
 use App\Support\AccountSuspension;
 use App\Support\ThrottleKey;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -117,16 +119,39 @@ class FortifyServiceProvider extends ServiceProvider
         // bounded — someone who knows an address can hold its *password*
         // sign-in shut for up to an hour — while Google, passkeys and a
         // password reset all go round it.
+        //
+        // The third limit is also the only one that tells anyone. A trip on it
+        // is one account being guessed from many addresses, which neither the
+        // 429s at the edge nor AlertOnAuthAnomaly's per-address count can see.
+        // Its response callback schedules the alert and then throws exactly the
+        // exception ThrottleRequests builds when there is no callback, with the
+        // headers it computed, so the 429 is byte-for-byte the default one.
+        // The alert is deferred past the response (always: true, since deferred
+        // work skips a 4xx otherwise), so whether the address belongs to an
+        // account cannot show in the answer or in how long it took. Not
+        // Lockout: that would fire on every throttled request, of all three.
         RateLimiter::for('login', function (Request $request) {
-            $email = Str::transliterate(Str::lower((string) $request->input(Fortify::username())));
+            $submitted = (string) $request->input(Fortify::username());
+            $email = Str::transliterate(Str::lower($submitted));
             $ip = ThrottleKey::ip($request);
+            $perAccount = (int) config('finuoso.limits.login_per_account_per_hour');
 
             return [
                 Limit::perMinute(5)->by($email.'|'.$ip),
                 // Well above a household sharing one NAT address and mistyping a
                 // password, and far below a spray worth running.
                 Limit::perMinute(20)->by('login-ip:'.$ip),
-                Limit::perHour((int) config('finuoso.limits.login_per_account_per_hour'))->by('login-email:'.$email),
+                Limit::perHour($perAccount)->by('login-email:'.$email)
+                    ->response(function (Request $request, array $headers) use ($submitted, $email, $perAccount) {
+                        $address = (string) $request->ip();
+
+                        defer(
+                            fn () => app(AlertOnAuthAnomaly::class)->accountCapReached($email, $submitted, $address, $perAccount),
+                            always: true,
+                        );
+
+                        throw new ThrottleRequestsException('Too Many Attempts.', null, $headers);
+                    }),
             ];
         });
 

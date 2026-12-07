@@ -12,7 +12,7 @@
 # entirely. Those are the ones that matter; everything below is hygiene. Both
 # they and this file see the default branch only, so a patch line is watched by
 # .github/workflows/audit.yml instead, which runs `composer audit` and
-# `npm audit --omit=dev` weekly over master and every maintained `N.M.x` line.
+# `npm audit` weekly over master and every maintained `N.M.x` line.
 # A `target-branch` entry here would not do it: it applies to version updates
 # only, and would open upgrade PRs against the patch line with no security ones.
 #

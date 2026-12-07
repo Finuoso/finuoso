@@ -58,6 +58,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: composer audit --locked --no-interaction
 
+      # Every package, dev ones included. In this repo nearly all of them are
+      # devDependencies (12 of 14), Bootstrap and Alpine among them, which Vite
+      # bundles into the JavaScript the browser runs. And `npm ci` installs the
+      # whole tree, install scripts and all, in CI and in the image's build
+      # stage, which is where a malicious package does its damage.
+      # `--omit=dev` would have audited two packages.
       - name: npm audit
         if: ${{ !cancelled() }}
-        run: npm audit --omit=dev --package-lock-only
+        run: npm audit --package-lock-only

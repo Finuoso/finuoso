@@ -1,5 +1,5 @@
 # ---- assets: compile CSS/JS with Vite ----
-FROM node:20-alpine AS assets
+FROM node:25-alpine AS assets
 WORKDIR /app
 COPY . .
 RUN npm ci && npm run build
@@ -113,7 +113,7 @@ RUN set -eux; \
 # the same major version that serves it, and this image already carries curl,
 # gzip, find, GNU date, df and sha256sum — everything backup.sh needs but the two
 # binaries above.
-FROM mysql:8.4 AS backup
+FROM mysql:26.10 AS backup
 # sqlite3 for SQLite mode (compose.yaml's default install): the online `.backup`,
 # the integrity check and restore.sh. About 3 MB, from the base image's own
 # repositories, so it is pinned by the base image rather than by hand.

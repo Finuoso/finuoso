@@ -1055,6 +1055,10 @@ return [
     */
 
     'limits' => [
+        // Password sign-in attempts on one account an hour, from every address
+        // together (FortifyServiceProvider's login limiter). The per-address
+        // limits beside it cannot see a guesser spread across many addresses.
+        'login_per_account_per_hour' => (int) env('FINUOSO_LOGIN_ACCOUNT_LIMIT', 30),
         'expensive_page_per_minute' => (int) env('FINUOSO_EXPENSIVE_PAGE_LIMIT', 20),
         'simulation_per_minute' => (int) env('FINUOSO_SIMULATION_LIMIT', 6),
 

@@ -63,6 +63,49 @@ class AuthThrottleTest extends TestCase
         ])->assertStatus(429);
     }
 
+    public function test_one_account_guessed_from_many_addresses_is_throttled_per_account(): void
+    {
+        // The attack both per-address limits are blind to: every attempt from a
+        // fresh address, all of them on one account.
+        config()->set('finuoso.limits.login_per_account_per_hour', 30);
+
+        for ($i = 0; $i < 30; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.'.($i + 1)])
+                ->post('/login', ['email' => 'Victim@example.test', 'password' => "guess-{$i}"])
+                ->assertStatus(302);
+        }
+
+        // Case-folded like the other keys, so a capital letter is no fresh bucket.
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])
+            ->post('/login', ['email' => 'victim@example.test', 'password' => 'guess-final'])
+            ->assertStatus(429);
+
+        // Another account from the same address is untouched.
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])
+            ->post('/login', ['email' => 'someone-else@example.test', 'password' => 'x'])
+            ->assertStatus(302);
+    }
+
+    public function test_rotating_addresses_inside_one_ipv6_64_is_one_address(): void
+    {
+        // One subscriber may use any address in its /64, so the per-address
+        // limit counts the block: the 21st attempt is refused however the
+        // low 64 bits move.
+        for ($i = 0; $i < 20; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => sprintf('2001:db8:1:2::%x', $i + 1)])
+                ->post('/login', ['email' => "victim{$i}@example.test", 'password' => 'p'])
+                ->assertStatus(302);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:2:ffff:ffff:ffff:ffff'])
+            ->post('/login', ['email' => 'victim-final@example.test', 'password' => 'p'])
+            ->assertStatus(429);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:3::1'])
+            ->post('/login', ['email' => 'victim-final@example.test', 'password' => 'p'])
+            ->assertStatus(302);
+    }
+
     public function test_a_real_sign_in_still_works(): void
     {
         // The limits are worthless if they are tight enough to catch a person.

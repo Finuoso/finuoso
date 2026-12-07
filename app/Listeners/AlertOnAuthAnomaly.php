@@ -3,6 +3,7 @@
 namespace App\Listeners;
 
 use App\Mail\AuthAnomalyMail;
+use App\Support\ThrottleKey;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Cache;
@@ -63,7 +64,8 @@ class AlertOnAuthAnomaly
 
         // RateLimiter rather than a hand-rolled counter: it already owns the
         // expiring-window semantics, and it is the same store the throttles use.
-        $attempts = RateLimiter::hit('auth-anomaly:'.$ip, $window * 60);
+        // Counted per /64 for IPv6, as the login limiter is (ThrottleKey).
+        $attempts = RateLimiter::hit('auth-anomaly:'.ThrottleKey::forAddress($ip), $window * 60);
 
         if ($reason === 'failed' && $attempts < $threshold) {
             return;

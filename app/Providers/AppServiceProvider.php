@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\DeletePasskeyWithLockoutGuard;
 use App\Guidance\GuidanceRegistry;
+use App\Events\SignedOutElsewhere;
 use App\Help\HelpParser;
 use App\Help\HelpRegistry;
 use App\Http\Controllers\Auth\OAuthAuthorizationController;
@@ -24,7 +25,6 @@ use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
-use Illuminate\Auth\Events\OtherDeviceLogout;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\PasswordResetLinkSent;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -269,7 +269,7 @@ class AppServiceProvider extends ServiceProvider
             Failed::class,
             Lockout::class,
             PasswordReset::class,
-            OtherDeviceLogout::class,
+            SignedOutElsewhere::class,
             TwoFactorAuthenticationConfirmed::class,
             TwoFactorAuthenticationDisabled::class,
             TwoFactorAuthenticationFailed::class,

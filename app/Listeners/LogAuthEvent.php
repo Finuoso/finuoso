@@ -2,12 +2,12 @@
 
 namespace App\Listeners;
 
+use App\Events\SignedOutElsewhere;
 use App\Services\ConnectedApps;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
-use Illuminate\Auth\Events\OtherDeviceLogout;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -38,7 +38,13 @@ class LogAuthEvent
             $event instanceof Failed => ['warning', 'Failed login', ['email' => self::scrub($event->credentials['email'] ?? null)]],
             $event instanceof Lockout => ['warning', 'Login throttled', ['email' => self::scrub($event->request->input('email'))]],
             $event instanceof PasswordReset => ['info', 'Password reset', $this->userContext($event->user)],
-            $event instanceof OtherDeviceLogout => ['info', 'Other sessions signed out', $this->userContext($event->user)],
+            // INFO, and never worded like the three WARNING lines the ban jails
+            // match: its ip is often the owner's own, recovering the account.
+            $event instanceof SignedOutElsewhere => ['info', 'Signed out elsewhere', $this->userContext($event->user) + [
+                'reason' => $event->reason->value,
+                'sessions' => $event->sessions,
+                'apps' => $event->apps,
+            ]],
             $event instanceof TwoFactorAuthenticationConfirmed => ['info', '2FA enabled', $this->userContext($event->user)],
             $event instanceof TwoFactorAuthenticationDisabled => ['info', '2FA disabled', $this->userContext($event->user)],
             $event instanceof TwoFactorAuthenticationFailed => ['warning', '2FA challenge failed', $this->userContext($event->user)],

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\AuthEventKind;
+use App\Enums\RevocationReason;
 use App\Models\User;
 use App\Services\ConnectedApps;
 use App\Services\UserAccountDeleter;
@@ -221,7 +222,7 @@ class ApiAuthTest extends TestCase
         [$verifier, $challenge] = $this->pkce();
         $tokens = $this->exchange($client, $this->authorize($user, $client, $challenge), $verifier)->json();
 
-        app(UserSuspender::class)->revokeSessions($user);
+        app(UserSuspender::class)->revokeSessions($user, RevocationReason::Operator);
 
         $this->bearer($tokens['access_token'])->assertUnauthorized();
         $this->postJson('/oauth/token', [

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\ConnectedApps;
+use App\Enums\RevocationReason;
 use App\Services\SessionRevoker;
 use App\Support\RecentAuthentication;
 use Illuminate\Contracts\View\View;
@@ -94,7 +95,7 @@ class SecuritySettingsController extends Controller
      */
     public function destroyOtherSessions(Request $request, SessionRevoker $revoker): RedirectResponse
     {
-        ['sessions' => $sessions, 'apps' => $apps] = $revoker->revoke($request->user(), $request->session()->getId());
+        ['sessions' => $sessions, 'apps' => $apps] = $revoker->revoke($request->user(), RevocationReason::Owner, $request->session()->getId());
 
         $status = 'Signed out everywhere else';
         $parts = array_filter([

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Fortify;
 
+use App\Enums\RevocationReason;
 use App\Models\User;
 use App\Services\SessionRevoker;
 use Illuminate\Support\Facades\Hash;
@@ -33,6 +34,6 @@ class ResetUserPassword implements ResetsUserPasswords
         // A reset is how an owner takes back an account someone else is in, so
         // it ends every session, remember-me cookie and connected app. The
         // reader is a guest proving their mailbox: there is no session to keep.
-        app(SessionRevoker::class)->revoke($user);
+        app(SessionRevoker::class)->revoke($user, RevocationReason::PasswordReset);
     }
 }

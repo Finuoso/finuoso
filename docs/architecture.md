@@ -199,7 +199,14 @@ Everything below this line is cross-cutting: it applies wherever you are working
   Revoking is always three halves: the `sessions` rows, `remember_token` (a remember-me
   cookie is validated against the column and never against a session row) and the client
   API's tokens, written only by `App\Services\SessionRevoker` — which a password change, a
-  password reset and the owner's *Sign out everywhere else* call too.
+  password reset and the owner's *Sign out everywhere else* call too. Each of those, and the
+  operator's own *sign out everywhere*, writes one INFO `Signed out elsewhere` line to `auth.log`
+  (`reason` owner, password_change, password_reset or operator, with the sessions and apps
+  counts), through `App\Events\SignedOutElsewhere` and `LogAuthEvent`. A suspension writes none,
+  since `Account suspended` already records the act. The line replaced the framework's
+  `OtherDeviceLogout`, which only `logoutOtherDevices()` fires. It is never worded like the three
+  WARNING messages the ban jails match, because its address is usually the owner's own
+  (`RevocationLogTest`).
   There is one writer that is not the operator — `suspendAutomatically()`, called by the
   throttle-strike rule below — and it refuses administrators outright; its reason goes to
   `auth.log`, not a column, for the reason the suspension migration records.

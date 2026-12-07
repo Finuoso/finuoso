@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\RevocationReason;
 use App\Models\User;
 use App\Services\UserSuspender;
 use App\Support\AdminUserRow;
@@ -59,7 +60,7 @@ class UserAdminController extends Controller
 
     public function revokeSessions(Request $request, User $user): RedirectResponse
     {
-        $count = $this->suspender->revokeSessions($user);
+        $count = $this->suspender->revokeSessions($user, RevocationReason::Operator);
 
         return redirect()->route('settings.users')->with(
             'status',

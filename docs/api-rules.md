@@ -169,7 +169,9 @@ before changing any of it.
   out every time a browser session was cleared; the 0.3.x security review reversed it, because
   every one of these is the move an owner makes after a compromise, and a stolen token survived
   all of them. Its confirm names each app it will disconnect, and the per-app Disconnect on the
-  card above is still how one phone is signed out alone. Tokens are
+  card above is still how one phone is signed out alone. Every revocation but a suspension is
+  logged as `Signed out elsewhere` with its reason (the suspension rule in `docs/architecture.md`).
+  Tokens are
   credentials, not records, so they are absent from `UserDataManifest` for the reason `sessions`
   is.
 

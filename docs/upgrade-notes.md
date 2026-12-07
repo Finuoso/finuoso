@@ -52,7 +52,7 @@ A section is added in the release commit whenever the release changes a host-sid
 compose files, `docker/deploy.sh`, `deploy/caddy/Caddyfile`) or adds an `.env` key that has to
 be set. It lists the exact files to refresh and the keys to add, with a way to confirm each.
 
-## 0.3.5 (unreleased)
+## 0.3.5
 
 **Files to refresh:** `docker/deploy.sh`, which checking out `v0.3.5` does.
 

@@ -823,8 +823,7 @@ the over-budget nudge's destination for a single line. What is left is follow-up
   (the page is tiles and tables today); a savings-goal figure on *Where it could go* that follows
   goal status rather than a bare sum of shortfalls.
 - **History-report follow-ups** — Plan Accuracy has no chart (a typical-miss-by-year line is the
-  candidate) and treats an estimated year like any other beyond naming it; Seasonality's shading
-  is a style attribute and does not print unless the browser prints backgrounds; Month in Review
+  candidate) and treats an estimated year like any other beyond naming it; Month in Review
   has no top payees for the month (the Where to Focus follow-up below, at a month's grain) and
   its year arrows do not carry the month across.
 - ~~**Where to Focus follow-ups** — top payees inside a category when Accounts is on~~ — built on

@@ -4685,7 +4685,7 @@ th[aria-sort='descending'] .sort-btn::after {
 // background (each cell's share of the line's heaviest month); the underline
 // is the worksheet's warn/alert judgment, a separate channel so the two never
 // compete for one color. Printed with its backgrounds, since the shading is
-// the content — the Seasonality grid's known gap, not repeated here.
+// the content — as .season-table's grid is.
 .category-months {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -4815,9 +4815,14 @@ th[aria-sort='descending'] .sort-btn::after {
 
 // Seasonality: twelve month columns want every pixel, so the grid runs a size
 // smaller than the other report tables, and the month bars line their labels
-// and amounts up in fixed columns either side of the bar.
+// and amounts up in fixed columns either side of the bar. The cells' shading is
+// an inline background and is the content, so it is printed with its
+// backgrounds stated here as well as by the print block's body rule — the
+// .category-months treatment, so neither grid depends on the other's block.
 .season-table {
     font-size: 0.8125rem;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
 }
 
 .season-bars {

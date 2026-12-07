@@ -329,10 +329,10 @@ formats — it is the repeat cost.
 - ~~**`guessMapping()` does not know YNAB's words**~~ — **done 2026-10-24** on `0.2.x`:
   `outflow`/`inflow` joined the debit/credit lists, pinned by a test over YNAB's register header
   row. That row was taken from YNAB's documented export, **not yet from a real file**, so the
-  caveat below still applies to the first real one that arrives. Still open beside it: the
-  category guess takes the first header containing "category", which in that row is the combined
-  `Category Group/Category` rather than the bare `Category` column that would match a user's own
-  names. The original entry (verified 2026-09-04): The alias lists are
+  caveat below still applies to the first real one that arrives. The category half followed
+  **2026-12-06** on `0.3.x`: the guess took the first header *containing* "category", which in that
+  row is the combined `Category Group/Category`, and now a header that is exactly `Category` wins.
+  The original entry (verified 2026-09-04): The alias lists are
   `'debit' => ['debit', 'withdrawal']` and `'credit' => ['credit', 'deposit']`; YNAB's register
   export names those two columns **Outflow** and **Inflow**. The Debit/Credit *machinery* already
   handles the shape correctly (see the sign-convention rule in `docs/csv-import-rules.md`), so the

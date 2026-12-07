@@ -26,14 +26,16 @@ use InvalidArgumentException;
  * A connection made through a provider later switched off must still resolve
  * its adapter — to revoke, to say what it is — so has()/get() stay complete and
  * only the two questions filter. Never remove a key from TYPES to hide a
- * provider.
+ * provider. A provider that no longer exists at all is the one exception, and
+ * its removal disconnects its connections in a migration first, since only a
+ * disconnected row is never asked for its adapter — Teller's, 2026-12, is the
+ * precedent (2026_12_07_000001_disconnect_teller_connections).
  */
 class ProviderRegistry
 {
     /** @var array<string, class-string<BankDataProvider>> */
     private const TYPES = [
         'simplefin' => Providers\SimpleFin\SimpleFinProvider::class,
-        'teller' => Providers\Teller\TellerProvider::class,
     ];
 
     /** @var array<string, BankDataProvider> */

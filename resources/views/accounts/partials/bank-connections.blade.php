@@ -1,8 +1,8 @@
 {{-- The Bank connections card. Everything it decides is ConnectionsPanel's (which
      ledgers each feed may take, whether a connection is draining, when it may sync
      again), so this only prints, and offers nothing the server would refuse. Both
-     flows are drawn: a Paste flow opens bankConnectModal, a Widget flow (Teller
-     Connect) is a button bank-widget.js opens the provider's own script from, with
+     flows are drawn: a Paste flow opens bankConnectModal, a Widget flow (none
+     today; SimpleFIN is a Paste flow) is a button bank-widget.js opens the provider's own script from, with
      options ConnectionsPanel filled in — nonce included — and whose answer posts
      through bankWidgetForm. AccountController admits the widget's origins to this
      page's CSP alone. See docs/bank-sync-rules.md.

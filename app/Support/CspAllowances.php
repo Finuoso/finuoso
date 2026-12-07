@@ -7,7 +7,7 @@ use InvalidArgumentException;
 /**
  * Sources one response's Content-Security-Policy admits on top of the
  * app-wide policy — the per-page extension point a provider widget needs
- * (Teller Connect's script and frame), and nothing else uses.
+ * (its script and frame), and nothing else uses.
  *
  * Bound `scoped` like CspNonce, so an allowance lives for one request: the
  * controller that renders the widget asks for it, SecurityHeaders reads it

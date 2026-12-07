@@ -49,8 +49,8 @@ interface BankDataProvider
     /**
      * How a user obtains the input claim() takes. `$repairing` is the stored
      * secret of a connection being reconnected — empty for a new one — so a
-     * widget that repairs in place (Teller's update mode, keyed on the
-     * enrollment) can say which; it may surface an identifier, never a
+     * widget that repairs in place (an update mode keyed on the provider's
+     * own enrollment or item id) can say which; it may surface an identifier, never a
      * credential, since the flow is rendered into a page.
      *
      * @param  array<string, mixed>  $repairing
@@ -73,8 +73,8 @@ interface BankDataProvider
     /**
      * Exchange what the user brought — a pasted setup token, or whatever a
      * provider widget handed back — for a long-lived credential. An array
-     * because a widget's answer is a structure (Teller's carries a token, an
-     * enrollment id and an institution); connectFlow() says which keys.
+     * because a widget's answer is a structure (typically a token, the
+     * provider's id for the enrollment and an institution); connectFlow() says which keys.
      *
      * @param  array<string, mixed>  $input
      *

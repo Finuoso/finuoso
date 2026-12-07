@@ -70,8 +70,8 @@ class BankConnector
         }
         $grant = $adapter->claim($input);
 
-        // The label is provider text — Teller's names the institution from the
-        // widget's payload — so it is cleaned like any synced name.
+        // The label is provider text — a widget provider may name the
+        // institution from its payload — so it is cleaned like any synced name.
         $connection = new BankConnection(['provider' => $provider, 'label' => BankSyncer::clean($grant->label, 120) ?: null]);
         $connection->credentials = $grant->secret;
         $connection->forceFill(['user_id' => $user->id])->save();

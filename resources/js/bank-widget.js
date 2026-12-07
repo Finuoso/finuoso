@@ -1,5 +1,7 @@
 /**
- * A provider's connect widget on the Bank connections card (Teller Connect).
+ * A provider's connect widget on the Bank connections card. No provider in the
+ * tree uses one today (SimpleFIN is a pasted token); this is the seam a widget
+ * provider plugs into, kept covered by its tests.
  *
  * The button carries everything the server worked out — the provider, its
  * script, the setup options with this page's nonce already in them, and where
@@ -17,13 +19,10 @@
 /**
  * How each provider's widget is opened — the one provider-specific line, since
  * every vendor names its setup call differently. Each takes the server's
- * options and the two callbacks, and opens the widget.
+ * options and the two callbacks, and opens the widget. Empty today: a widget
+ * provider adds its one line here, keyed as its adapter's key().
  */
-export const widgets = {
-    teller: (options, { onSuccess, onExit }) => {
-        window.TellerConnect.setup({ ...options, onSuccess, onExit }).open();
-    },
-};
+export const widgets = {};
 
 const loading = new Map();
 

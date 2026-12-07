@@ -418,7 +418,7 @@ formats — it is the repeat cost.
   Of the four costs this entry used to list, two are settled: the scheduler exists (the status
   snapshot added one) and the first outbound integration was taken on deliberately, as
   **SimpleFIN Bridge** (with **Teller** added since as the hosted instance's second provider, which
-  is what proved the contract portable) — the user buys their own access and pastes a setup token, so neither the
+  proved the contract portable before the service shut down and the adapter was removed) — the user buys their own access and pastes a setup token, so neither the
   operator nor a self-hoster needs a developer account and the CSP is untouched. Built so far: the
   shared import core (`app/Import/`), the provider contract and registry, the staging tables, the
   sync engine and its queued job and schedule, the SimpleFIN adapter, `finuoso:bank-connect` /
@@ -426,45 +426,21 @@ formats — it is the repeat cost.
   line, the `bank-connection-attention` nudge, a status-page count and a help topic), and the pivot
   machinery — one provider offered per
   environment, the rest drained, ledgers handed over without losing days (the offered-and-served
-  and handover rules in `docs/bank-sync-rules.md`). Since 2026-10-25 also: **Teller Connect on the
-  card** (the widget rule — a per-page CSP allowance, a session nonce, and Teller's Ed25519
-  signature checked before anything is claimed; Reconnect opens update mode on the stored
-  enrollment), the hosted instance's **mTLS mount** in the hosting operator's compose layer with the operator's
-  turn-it-on and pivot steps in the 0.3.0 release notes, the **privacy disclosure**
+  and handover rules in `docs/bank-sync-rules.md`). Since 2026-10-25 also: **a widget connect flow
+  on the card** (the widget rule — a per-page CSP allowance, a session nonce, and the provider's
+  own proof checked before anything is claimed; built for Teller, kept provider-neutral), the
+  **privacy disclosure**
   (`resources/legal/privacy.md`, "Who can read a bank credential"), and **`finuoso:rotate-key`**
   with the status page's **key check** (the hosting operator's hardening checklist). Still to build, roughly in order:
-  - **Teller: deferred, not in 0.3.0.** Decided 2026-11-14: 0.3.0 offers **SimpleFIN on the
-    hosted instance too**, because Teller cannot be reached. `cdn.teller.io` (the Connect script,
-    the URL Teller's docs still give) is a CNAME to a CloudFront distribution whose name AWS's own
-    nameserver answers with no record — true on 2026-10-25 and still true on 2026-11-14, with the
-    Wayback Machine's last good capture on 2026-09-22. On 2026-11-14 `api.teller.io` also accepted
-    no connection on 443 (from the dev host only — one vantage point) and `status.teller.io`
-    resolved to nothing. The card handles a dead script (the button comes back with "could not be
-    opened"), but nothing can connect. The adapter stays in the tree, switched off; if Teller
-    returns, the pivot machinery moves hosted users over. **When Teller is reachable again**, in
-    this order: confirm `api.teller.io:443` answers from the hosted box and the script URL loads
-    (if Teller has moved it, change `connectFlow()`'s `script` and its `script-src` together);
-    get a free application id (and the dashboard's token signing key) on **test**, per the
-    deferred Teller steps in the 0.3.0 upgrade notes; make one sandbox enrollment through the
-    card; then settle, each in the code that names it as unverified:
-    - **the sign of money out** — `TellerProvider::inflowPositive()`, assumed already
-      inflow-positive; correct `tests/Fixtures/teller/` to what the sandbox sends either way;
-    - **the widget's frame origin** — `connectFlow()`'s `frame-src` is `https://teller.io`
-      alone, read off the archived script (its iframe `host` defaults to that); confirm it in the
-      browser (a blocked frame reaches `/csp-report`, so the report log says), and add any
-      `connect-src` the script itself turns out to need;
-    - **the signature's digest** — `verifyConnect()` accepts the message signed as it stands *or*
-      its SHA-256 because Teller's docs say "ED25519 with a SHA-256 digest"; keep whichever the
-      sandbox's signatures verify under and delete the other branch and its test half;
-    - **update mode** — whether Reconnect's `onSuccess` carries `signatures` as a new
-      enrollment's does (if not, the repair is refused at verification; decide whether a repair
-      needs one) — the *detection* half is settled from Teller's error docs: a disconnected
-      enrollment is a 404 with an `enrollment.disconnected.*` code, which `check()` reads as a
-      refused credential, so confirm the sandbox's disconnect sends exactly that;
-    - **popups** — whether Connect opens a window for an OAuth bank; if it does,
-      `Cross-Origin-Opener-Policy: same-origin` severs it, and the Accounts page alone would need
-      `same-origin-allow-popups` (the allowance mechanism's shape, not a global change).
-    Then steps 2–5 of the upgrade notes on the hosted instance.
+  - **Teller: removed, 2026-12.** Never offered — unreachable from 2026-11-14 (a dangling CNAME
+    for its script, no answer from its API) and since confirmed shut down. The adapter left the
+    tree; its lessons for the next widget provider are the Teller note in `docs/bank-sync-rules.md`.
+  - **A next widget provider: Plaid is under evaluation, not committed.** It would reuse the widget
+    seam (the Widget connect flow, `CspAllowances`, `WidgetNonces`, `verifyConnect()`,
+    `bank-widget.js`) and the pivot machinery. Plaid Link's answer is a short-lived public token
+    exchanged server-side, so the exchange, not a signature, would be its `verifyConnect()` proof;
+    and it brings an app half (client id and secret) and per-item billing, which is what an
+    evaluation has to price.
   - ~~A review inbox for Held rows~~ — **built 2026-11-14** as `/bank-review` (the held-review
     rule): the same one / a different one / dismiss, per row or per ledger. A Dismiss can be
     restored from the page's Dismissed list (2026-11-16), and a pairing from its Paired list
@@ -598,7 +574,7 @@ reported to ship read-only MCP servers that expose rows, and none advertises a p
   ranks it first". *Instead of* the bank link, it is the answer for whoever will not hand bank
   credentials to an AI vendor: anyone outside the US or on a plan the vendor feature skips, or a
   user in a coding agent (Claude's feature is unavailable in Claude Code). The ledger there is fed
-  by CSV, SimpleFIN or Teller.
+  by CSV or SimpleFIN.
 - **Tools wrap engines first; ledger rows only when a question needs them.** The explain rule
   (`docs/explain-rules.md`), moved one step out: an explainer narrates a computed value object and
   never recalculates, and a tool hands the model that same value object for the same reason.

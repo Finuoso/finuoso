@@ -2,11 +2,11 @@
 
 Transactions pulled from an aggregator instead of uploaded as a file — 0.3.0's headline, built on
 master from 2026-10-21 while the `0.2.x` line ships (see "A patch line that carries features" in
-the hosting operator's runbook). Two adapters, **one offered at a time**: **SimpleFIN Bridge**, the default
-and the only one a self-hoster needs nothing to offer, and **Teller**, built for the hosted instance and **not offered in 0.3.0**
-(the Teller notes say why — both environments ship on SimpleFIN); an
+the hosting operator's runbook). One adapter today, **SimpleFIN Bridge**, the one a self-hoster
+needs nothing to offer; the engine is built for several, **one offered at a time**: an
 environment offers exactly one (`BANK_SYNC_PROVIDER`), and on a pivot the other is **drained**
-rather than cut off. Everything is off until `BANK_SYNC_ENABLED=true`. Connections are made,
+rather than cut off. A second adapter, Teller, was built for the hosted instance and removed
+when the service shut down (the Teller note below). Everything is off until `BANK_SYNC_ENABLED=true`. Connections are made,
 repaired, linked and disconnected on the Accounts page's **Bank connections** card
 (`BankConnectionController`, drawn from `App\BankSync\ConnectionsPanel`) or with
 `finuoso:bank-connect`, both over `App\BankSync\BankConnector`, and synced by the scheduler,
@@ -41,8 +41,8 @@ CSV importer), `App\Jobs\SyncBankConnection`, the `bank_connections` / `remote_a
   re-checks — ids unique per account, every row on a reported account, pending exactly when there
   is no posted date, cents, ISO currencies, only the adapter's own hosts, and the status codes onto
   the three exceptions with no secret in any message. Its first run caught SimpleFIN retrying a 401.
-  A new adapter that passes it, plus its own mapping tests, needs nothing from the engine —
-  `TellerSyncTest` is the proof that it doesn't.
+  A new adapter that passes it, plus its own mapping tests, needs nothing from the engine — the
+  Teller adapter was the proof that it doesn't, until it was removed with the service.
 - **Offered-and-served rule.** Two questions, and the registry answers them separately.
   **Served** (`ProviderRegistry::served()`): every provider whose switch
   (`finuoso.bank_sync.providers.<key>.enabled`) is on and whose `isConfigured()` holds — its
@@ -50,27 +50,28 @@ CSV importer), `App\Jobs\SyncBankConnection`, the `bank_connections` / `remote_a
   provider a new connection is made through, named by `finuoso.bank_sync.provider`
   (`BANK_SYNC_PROVIDER`, default `simplefin`), or null, with one logged warning saying why. Exactly
   one, decided 2026-10-21: two at once would need a provider picker, two sets of failure modes to
-  support, two categorization behaviors (Teller sends categories, SimpleFIN does not) and mixed
+  support, two categorization behaviors (one provider sends categories, SimpleFIN does not) and mixed
   billing on the hosted instance, for a choice no user is equipped to make. The hosted instance and
   a self-hoster may offer different ones. A **pivot** renames the offered provider and leaves the old
   one switched on: its connections keep syncing (**the drain**) while each owner moves their
   ledgers over (the handover rule), and switching it off ends the drain. `connect()` names the
   provider whose flow collected its input and is refused unless that is the offered one, so a form
-  rendered before a pivot cannot hand a SimpleFIN token to Teller; `reconnect()` asks `served()`, so
+  rendered before a pivot cannot hand a SimpleFIN token to the new provider; `reconnect()` asks `served()`, so
   a draining connection stays repairable. The sync skip guard asks `served()` too — it asked
   "offered" for a day, which under this rule would have stopped every user's sync at the moment of
   a pivot.
 - **Per-user credential rule.** There are two kinds of secret and they never share a home. A
-  *user's* credential is whatever `claim()` returned — a SimpleFIN Access URL's basic-auth pair, a
-  Teller access token — stored encrypted on **that user's connection row** and handed back to the
-  adapter verbatim. An *application's* credential — Teller's application id and mTLS certificate —
-  is the operator's, lives only in env/config (`finuoso.bank_sync.providers.<key>`), is read by the
+  *user's* credential is whatever `claim()` returned — a SimpleFIN Access URL's basic-auth pair, or
+  a widget provider's access token — stored encrypted on **that user's connection row** and handed back to the
+  adapter verbatim. An *application's* credential — a provider's application id, client secret or mTLS
+  certificate — is the operator's, lives only in env/config (`finuoso.bank_sync.providers.<key>`), is read by the
   adapter itself, and is never written to a row. `isConfigured()` is the app half's switch: an
   enabled provider whose application credentials are missing is neither offered nor served, the way Google
   sign-in disappears without a client id. SimpleFIN has no app half at all, which is the whole
-  reason it is the self-hosters' provider; a self-hoster can offer Teller only by bringing a Teller
-  account of their own. One user may hold several connections — a Bridge token already spans many
-  banks, a Teller enrollment is one bank — capped at ten (`limits.rows`), and the cap is asked
+  reason it is the self-hosters' provider; a provider with an app half can be offered by a
+  self-hoster only by bringing an account of their own with it. One user may hold several
+  connections — a Bridge token already spans many banks, a widget enrollment is usually one bank —
+  capped at ten (`limits.rows`), and the cap is asked
   **before** a claim, because a SimpleFIN setup token works once and refusing after claiming it
   would spend it on nothing. The cap counts **live** connections only
   (`BankConnection::quotaQuery()`): a disconnected row is kept for its identities and makes no
@@ -80,8 +81,8 @@ CSV importer), `App\Jobs\SyncBankConnection`, the `bank_connections` / `remote_a
   in the operator's.
 - **Connect-flow rule.** How a user obtains `claim()`'s input is the adapter's to state, in
   `connectFlow()` (`App\BankSync\ConnectFlow`): **Paste** (SimpleFIN — a token from the provider's
-  own site) or **Widget** (Teller Connect — the provider's script runs in our page and hands back a
-  structure, which is why `claim()` takes an array). A widget's `cspSources` are the provider's
+  own site) or **Widget** (a vendor's link widget, such as Plaid Link — the provider's script runs in our
+  page and hands back a structure, which is why `claim()` takes an array). A widget's `cspSources` are the provider's
   declaration of what the Content-Security-Policy must allow, and only on the page that hosts it.
   A Paste flow also states its **steps** (`ConnectFlow::$steps`, and `$repairSteps` for a
   Reconnect): what to do at the provider before there is anything to paste. The modal was one
@@ -99,7 +100,8 @@ CSV importer), `App\Jobs\SyncBankConnection`, the `bank_connections` / `remote_a
   The console renders any flow from its `consoleField` / `consolePrompt` — so a new provider needs
   nothing in `finuoso:bank-connect`, and the Accounts page renders the same object.
   `connectFlow($repairing)` is handed the stored secret of a connection being reconnected, so a
-  widget that repairs in place can say which (Teller's update mode, `enrollmentId`); what it adds
+  widget that repairs in place can say which (an update mode keyed on the provider's enrollment
+  id); what it adds
   is rendered into the page, so it may be an identifier and never a credential.
 - **Widget rule.** A widget's answer travels through the browser, so on its own it proves nothing:
   anything the page can post, a hand-made request can post too. Three pieces close that.
@@ -114,8 +116,9 @@ CSV importer), `App\Jobs\SyncBankConnection`, the `bank_connections` / `remote_a
   option the flow names (`ConnectFlow::$nonceOption`), keeps the last five in the session (two
   tabs must not refuse each other) and spends it on the post, before the provider is asked
   anything. **The provider proves the rest**: `BankDataProvider::verifyConnect()` checks its own
-  signature over that nonce and the answer — Teller's Ed25519 over
-  `nonce.accessToken.userId.enrollmentId.environment`, by the dashboard's token signing key — and
+  signature over that nonce and the answer (Teller's was Ed25519 over the nonce, token, user,
+  enrollment and environment, by a key from its dashboard) — or, for a provider whose answer is
+  a short-lived public token, the server-side exchange of that token is the proof — and
   `BankConnector::connect()`/`reconnect()` call it whenever they are handed a nonce. The page always
   hands one; the console never does, since its operator pastes a credential by hand and is the
   trusted party. The answer itself posts as JSON through a plain hidden form (`#bankWidgetForm`,
@@ -253,8 +256,8 @@ CSV importer), `App\Jobs\SyncBankConnection`, the `bank_connections` / `remote_a
   only what the card draws.** `store` reads exactly the offered flow's input — a pasted field, or a
   widget answer with a nonce this session issued — and `update` 404s anything
   `ConnectionsPanel::reconnectable()` withholds (anything not NeedsAttention on a served provider).
-  For a while a hand-made POST could connect Teller from a page that offered no way to, and until
-  the widget rule it was refused outright. **Sync now runs inline** (the console's `--now`), because the
+  For a while a hand-made POST could connect a widget provider from a page that offered no way
+  to, and until the widget rule it was refused outright. **Sync now runs inline** (the console's `--now`), because the
   reader is looking at the page that shows the result; it waits out the provider's
   `minIntervalMinutes` — the Bridge refreshes from banks about daily, so asking sooner spends the
   user's request quota on nothing new — and sits behind the `bank-sync-now` limiter
@@ -630,38 +633,28 @@ CSV importer), `App\Jobs\SyncBankConnection`, the `bank_connections` / `remote_a
   in bank sync goes into `App\Support\EncryptedColumns` or it is lost at retirement.
   Revoking is best-effort and after the commit, from both `LedgerDataPurger` and
   `UserAccountDeleter`; SimpleFIN has no revoke endpoint, so the user revokes at the Bridge.
-- **Teller notes.** The data half needed nothing new: accounts, balances, and transactions filtered
-  by inclusive `start_date`/`end_date` and paged backwards by `from_id`; `details.counterparty.name`
-  as payee with the raw `description` as memo (the Bridge's own split); Teller's `details.category`
-  as the category hint, which the name tier resolves like a CSV category column; ids stable, with a
-  pending row that changes on posting re-issued under a new id — exactly what vanish-plus-new
-  expects; `DELETE /accounts` a real revoke. Two statuses are Teller's own (its errors page, read
-  2026-10-25): a **disconnected enrollment is a 404** whose code starts `enrollment.disconnected`,
-  mapped to `ProviderAuthFailed` with the sub-code's reason in the owner's words — read as a bare
-  404 it was "unavailable", retried for ever, and the card never offered Reconnect — and **410 Gone
-  is an account closed since it was listed**, skipped with a warning so one closed card does not
-  fail every sync. Its base URL is a constant, so no user input chooses
-  where we connect. `last_four` is never read; the contract has nowhere to put it. **Not offered in 0.3.0, because Teller
-  cannot be reached** (checked 2026-11-14): `cdn.teller.io` is still a CNAME to a CloudFront name
-  that AWS's own nameserver answers with no record, as it was on 2026-10-25 — the Wayback Machine
-  last captured the script on 2026-09-22 — and `api.teller.io` resolves but accepted no connection
-  on 443, while `status.teller.io` resolves to nothing. Teller's docs still give the same script
-  URL, so there is nothing of ours to change. 0.3.0 therefore offers SimpleFIN on the hosted
-  instance too; the adapter stays in the tree switched off, and the offered-and-served rule is how
-  hosted users move if Teller returns. **Unverified until a sandbox run** (fixtures are built from
-  the docs): which sign means money out — assumed negative, isolated in
-  `TellerProvider::inflowPositive()`; and the signature's digest — Teller's docs say "ED25519 with
-  a SHA-256 digest", which reads two ways, so `verifyConnect()` accepts the message signed as it
-  stands or its SHA-256 until the sandbox says which and the other is removed. The widget's frame
-  origin is **read off the script rather than guessed**: that last archived copy injects an iframe
-  whose `host` option defaults to `https://teller.io`, which we never override, so `frame-src` is
-  that one origin (it was `*.teller.io` too until then); a sandbox run should still confirm it,
-  since a blocked frame reaches `/csp-report`. Two smaller things to look at
-  in the same run: whether Connect opens a popup for an OAuth bank (`Cross-Origin-Opener-Policy:
-  same-origin` would sever it), and whether update mode's `onSuccess` carries `signatures` as a new
-  enrollment's does. Outside the sandbox `isConfigured()` demands the mTLS pair *and* the signing
-  key (`TELLER_SIGNING_KEY`, bare base64 or PEM); mTLS files must be mounted into the app container
-  before the hosted instance turns it on (the hosting operator's compose layer, `docs/upgrade-notes.md`).
+- **Teller (removed 2026-12: the service shut down).** Built for the hosted instance in 2026-10,
+  never offered: by 2026-11-14 `cdn.teller.io` was a CNAME to a CloudFront name that no longer
+  existed and `api.teller.io` accepted no connection, and Teller has since been confirmed shut
+  down. The adapter, its tests, fixtures, config and env keys left the tree together; the widget
+  seam stayed (ConnectFlow's Widget kind, `CspAllowances`, `WidgetNonces`, `verifyConnect()`,
+  `bank-widget.js`), covered by `FakeBankProvider` and `BankConnectionPageTest`.
+  `2026_12_07_000001_disconnect_teller_connections` disconnects any connection still naming it,
+  since only a disconnected row is never asked for its adapter — the one exception to "never
+  remove a key from `ProviderRegistry::TYPES`". What it taught a next widget provider:
+  - **Check the script host before it goes into a CSP allowance**, and again before switching the
+    provider on. An allowance for a host whose DNS points at nothing anyone controls admits
+    whoever claims it next, on the page where bank credentials are entered.
+  - **Read the frame origin off the script**, never guess a wildcard; a blocked frame reaches
+    `/csp-report`.
+  - In the first sandbox run, settle: which sign means money out; what the signature is computed
+    over; whether an OAuth bank opens a popup (`Cross-Origin-Opener-Policy: same-origin` would
+    sever it); whether a repair's answer carries the same proof a new connection's does.
+  - Map the provider's own "this enrollment is gone" status to `ProviderAuthFailed` (read as a
+    bare 404 it was retried for ever and the card never offered Reconnect), and an account closed
+    since it was listed to a skipped account with a warning, so one closed card does not fail
+    every sync.
+  - Never read an account-number field (`last_four` was not); the contract has nowhere to put it.
 - **SSRF rule (SimpleFIN).** A setup token is a base64 URL the server **POSTs to**, chosen by
   whoever pastes it. The claim URL and the Access URL it returns must be https on a host in
   `finuoso.bank_sync.providers.simplefin.hosts`, redirects are not followed, and the Access URL's

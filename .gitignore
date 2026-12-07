@@ -32,9 +32,6 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 
-# A Teller mTLS key mounted beside the .env on a deploy host; never let a copy be committed.
-/teller/
-
 # Python bytecode.
 __pycache__/
 

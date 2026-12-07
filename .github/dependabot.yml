@@ -7,14 +7,19 @@
 # security alerts. Hence monthly version updates, a low PR cap, and grouping so
 # a month's patches arrive as one PR per ecosystem rather than a dozen.
 #
-# Note what this file does NOT control: GitHub's *security* updates are enabled
-# in repo settings and ignore `schedule` entirely. Those are the ones that
-# matter; everything below is hygiene.
+# Note what this file does NOT control: GitHub's *security* updates are a repo
+# setting (Dependabot alerts, then security updates) and ignore `schedule`
+# entirely. Those are the ones that matter; everything below is hygiene. Both
+# they and this file see the default branch only, so a patch line is watched by
+# .github/workflows/audit.yml instead, which runs `composer audit` and
+# `npm audit --omit=dev` weekly over master and every maintained `N.M.x` line.
+# A `target-branch` entry here would not do it: it applies to version updates
+# only, and would open upgrade PRs against the patch line with no security ones.
 #
 # If even this proves noisy, the honest fallback is to delete the version-update
-# entries and keep only security updates plus a weekly workflow running
-# `composer audit` and `npm audit --omit=dev`. That trade was considered, not
-# overlooked — grouped monthly PRs were judged the cheaper of the two to ignore.
+# entries and keep only security updates plus that audit workflow. That trade
+# was considered, not overlooked — grouped monthly PRs were judged the cheaper
+# of the two to ignore.
 
 version: 2
 

@@ -1,0 +1,63 @@
+name: Audit
+
+# Known-vulnerability check of the locked PHP and JS dependencies, on every
+# maintained line, not only the default branch.
+#
+# Why this exists beside Dependabot: GitHub's security updates and tests.yml's
+# scheduled run both see only the default branch (master). A patch line such as
+# 0.3.x stays in production while master is the next minor, and nothing else
+# would tell anyone that its composer.lock carries an advisory. Dependabot's
+# `target-branch` cannot fill that gap: it applies to version updates only, so
+# pointing it at the patch line would open monthly upgrade PRs there and still
+# no security ones. dependabot.yml names this workflow as the fallback.
+#
+# Reads the lock files alone (no install), so a leg costs seconds. Add the
+# current patch line to `matrix.ref` when one is cut, and drop the old one once
+# no install is meant to run it.
+
+on:
+  schedule:
+    # Mondays, after the weekly test run's Sunday midnight.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [master, 0.3.x]
+
+    name: audit (${{ matrix.ref }})
+
+    steps:
+      - name: Checkout ${{ matrix.ref }}
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.4
+          coverage: none
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+
+      # Both steps run whatever the other answers, so one red leg names every
+      # advisory on that line rather than only the first ecosystem's.
+      - name: composer audit
+        if: ${{ !cancelled() }}
+        run: composer audit --locked --no-interaction
+
+      - name: npm audit
+        if: ${{ !cancelled() }}
+        run: npm audit --omit=dev --package-lock-only

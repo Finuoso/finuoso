@@ -22,8 +22,8 @@ use Illuminate\Validation\ValidationException;
  * provider's connectFlow() words them, so a new provider needs nothing here.
  *
  * Claiming spends a setup token, so it is asked for as a secret and never
- * echoed. A widget provider (Teller) has no token to paste in real use; for a
- * sandbox run, paste the access token its widget returned.
+ * echoed. A widget provider has no token to paste in real use; for a sandbox
+ * run, paste what its widget returned.
  */
 class BankConnect extends Command
 {

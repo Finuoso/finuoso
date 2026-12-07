@@ -1133,21 +1133,6 @@ return [
                 'enabled' => (bool) env('BANK_SYNC_SIMPLEFIN', true),
                 'hosts' => explode(',', (string) env('BANK_SYNC_SIMPLEFIN_HOSTS', 'bridge.simplefin.org,beta-bridge.simplefin.org')),
             ],
-            // Needs the *operator's* credentials beside each user's: an
-            // application id, and outside the sandbox an mTLS certificate and
-            // key issued in the Teller dashboard (paths readable by the app
-            // container). Off by default and meant for the hosted instance —
-            // a self-hoster would need a Teller account of their own.
-            'teller' => [
-                'enabled' => (bool) env('BANK_SYNC_TELLER', false),
-                'application_id' => (string) env('TELLER_APPLICATION_ID', ''),
-                'environment' => (string) env('TELLER_ENVIRONMENT', 'sandbox'),
-                'cert' => (string) env('TELLER_CERT_PATH', ''),
-                'key' => (string) env('TELLER_KEY_PATH', ''),
-                // The dashboard's token signing public key, which proves a Teller
-                // Connect answer is Teller's. Required outside the sandbox.
-                'signing_key' => (string) env('TELLER_SIGNING_KEY', ''),
-            ],
         ],
     ],
 

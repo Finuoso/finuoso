@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 # Privacy policy
 
@@ -31,8 +31,7 @@ form.
 you choose it. When you do, Finuoso keeps:
 
 - the **access credential** the bank connection service issues — a SimpleFIN Bridge
-  access link, or a Teller access token for one bank — encrypted (see "Who can read
-  a bank credential" below);
+  access link — encrypted (see "Who can read a bank credential" below);
 - the **accounts** the service reports, under the names your bank gives them, with
   their balances;
 - **every transaction** the service sends, including ones you chose not to write
@@ -51,10 +50,8 @@ browser gives of itself. The operator reads them to keep the service running and
 block attacks, and they are deleted on a rolling basis.
 
 **No analytics or tracking.** There are no analytics, no advertising and no
-tracking pixels, and the request logs are not used to measure which pages you visit. The one third-party
-script anywhere in Finuoso is Teller's own bank sign-in window, on the Accounts
-page, on servers that connect banks through Teller. It loads only when you choose
-**Connect a bank** or **Reconnect**, and no other page is allowed to load it.
+tracking pixels, and the request logs are not used to measure which pages you visit. No
+third-party script runs anywhere in Finuoso.
 
 ## What is deliberately not kept
 
@@ -87,9 +84,6 @@ zoomed; and which part of a report you were last reading. Two short-lived notes,
 such as which help page a pop-out window was showing, last only until you close the
 tab. None of it is sent anywhere.
 
-If you open Teller's bank sign-in window, that window is Teller's own page, and
-anything it stores is covered by Teller's privacy policy.
-
 ## Who else can see it
 
 Finuoso does not sell, rent or share your data, and there is no advertising of any
@@ -105,7 +99,7 @@ to do its job:
   has no access to the data within.
 
 If you connect a bank, a fourth is involved: **the bank connection service** this
-server uses — SimpleFIN Bridge, or Teller. It already holds your bank data, since it
+server uses — SimpleFIN Bridge. It already holds your bank data, since it
 is what fetches it from your bank, and it is how Finuoso receives that data. It
 learns that this site is reading it, and nothing you have entered into Finuoso.
 
@@ -129,12 +123,11 @@ a copied database, but the application has to decrypt it to sync, so whoever hol
 that key — the operator of this instance — can decrypt it too. Decrypted, a
 credential is read access to the accounts behind it: their balances and
 transactions, as the service reports them. With SimpleFIN Bridge that is every bank
-connected to your Bridge account, not only the ones you link to a ledger; with
-Teller it is the one bank that connection was made for. Neither lets anyone move
-money or sign in to your bank. To end it at any time, **Disconnect** the connection
-on the Accounts page — Finuoso deletes the credential and, for Teller, revokes it
-at Teller as well — and with SimpleFIN Bridge also revoke Finuoso's access on the
-Bridge's site, which cannot be done from here.
+connected to your Bridge account, not only the ones you link to a ledger. It does
+not let anyone move money or sign in to your bank. To end it at any time,
+**Disconnect** the connection on the Accounts page — Finuoso deletes the
+credential — and also revoke Finuoso's access on the Bridge's site, which cannot be
+done from here.
 
 ## How long it is kept
 

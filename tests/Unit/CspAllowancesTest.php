@@ -17,23 +17,23 @@ class CspAllowancesTest extends TestCase
     public function test_allowed_origins_join_their_directive_and_an_unstated_one_keeps_self(): void
     {
         $allow = new CspAllowances;
-        $allow->allow(['script-src' => ['https://cdn.teller.io'], 'frame-src' => ['https://*.teller.io']]);
-        $allow->allow(['script-src' => ['https://cdn.teller.io']]);
+        $allow->allow(['script-src' => ['https://cdn.widget.example'], 'frame-src' => ['https://*.widget.example']]);
+        $allow->allow(['script-src' => ['https://cdn.widget.example']]);
 
         $policy = ContentSecurityPolicy::for('abc', $allow->pull());
 
         // Membership, not adjacency: in dev the Vite server's origin sits in script-src too.
         $directives = collect(explode(';', $policy))->mapWithKeys(fn ($d) => [strtok(trim($d), ' ') => explode(' ', trim($d))]);
-        $this->assertContains('https://cdn.teller.io', $directives['script-src']);
+        $this->assertContains('https://cdn.widget.example', $directives['script-src']);
         $this->assertContains("'nonce-abc'", $directives['script-src']);
-        $this->assertSame(['frame-src', "'self'", 'https://*.teller.io'], $directives['frame-src']);
-        $this->assertSame(1, substr_count($policy, 'https://cdn.teller.io'), 'a repeated allowance is admitted once');
+        $this->assertSame(['frame-src', "'self'", 'https://*.widget.example'], $directives['frame-src']);
+        $this->assertSame(1, substr_count($policy, 'https://cdn.widget.example'), 'a repeated allowance is admitted once');
     }
 
     public function test_reading_the_allowances_spends_them(): void
     {
         $allow = new CspAllowances;
-        $allow->allow(['script-src' => ['https://cdn.teller.io']]);
+        $allow->allow(['script-src' => ['https://cdn.widget.example']]);
 
         $this->assertNotSame([], $allow->pull());
         $this->assertSame([], $allow->pull(), 'the next response in the same process is not widened');

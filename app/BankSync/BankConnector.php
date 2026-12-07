@@ -505,7 +505,7 @@ class BankConnector
         return match (true) {
             $handover !== null => [$handover, 'handover'],
             $remote->sync_from !== null => [CarbonImmutable::instance($remote->sync_from), 'current'],
-            $account === null => [$remote->connection->availableFrom(), 'everything'],
+            $account === null => [$remote->availableFrom(), 'everything'],
             default => $this->ownHistoryStart($remote, $account),
         };
     }
@@ -526,7 +526,7 @@ class BankConnector
      */
     private function ownHistoryStart(RemoteAccount $remote, Account $account): array
     {
-        $floor = $remote->connection->availableFrom();
+        $floor = $remote->availableFrom();
         $newest = Transaction::query()
             ->where('account_id', $account->id)
             ->where('source', '!=', TransactionSource::Sync)
@@ -592,16 +592,26 @@ class BankConnector
     /**
      * Stop a connection for good: it stops syncing, its ledger links are
      * released for a replacement to take, its credential is wiped here and
-     * revoked at the provider where the provider allows it. The connection
-     * and its staged rows stay as the record of what it brought in. They do
-     * not guard a new connection to the same accounts, whose staging identity
-     * is its own; the handover start is what bounds a rewrite there.
+     * revoked at the provider where the provider allows it.
+     *
+     * The connection, its bank accounts and its **written** rows stay, as the
+     * record of what it brought in. Every row it never wrote — staged, pending,
+     * held, dismissed, vanished — is deleted: a disconnected connection is
+     * never reconnected, so nothing could ever promote, review or restore one,
+     * and keeping them kept a copy of the bank's transactions (an unlinked
+     * account's included) with no purpose left. The written rows do not guard
+     * a new connection to the same accounts either, whose staging identity is
+     * its own; the handover start is what bounds a rewrite there.
      */
     public function disconnect(BankConnection $connection): void
     {
         $secret = $connection->credentials ?? [];
 
         DB::transaction(function () use ($connection) {
+            RemoteTransaction::query()
+                ->whereIn('remote_account_id', $connection->remoteAccounts()->select('id'))
+                ->where('state', '!=', RemoteTransactionState::Written)
+                ->delete();
             $connection->remoteAccounts()->update(['account_id' => null]);
             $connection->credentials = [];
             $connection->forceFill(['status' => BankConnectionStatus::Disconnected])->save();

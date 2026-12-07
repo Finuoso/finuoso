@@ -1100,6 +1100,11 @@ return [
         'enabled' => (bool) env('BANK_SYNC_ENABLED', false),
         'overlap_days' => (int) env('BANK_SYNC_OVERLAP_DAYS', 10),
         'initial_history_days' => (int) env('BANK_SYNC_INITIAL_HISTORY_DAYS', 90),
+        // How much of a bank account that has never fed a ledger staging keeps:
+        // the provider's own history depth, so linking it later loses nothing a
+        // fresh connection could fetch. The unlinked-retention rule in
+        // docs/bank-sync-rules.md.
+        'unlinked_retention_days' => (int) env('BANK_SYNC_UNLINKED_RETENTION_DAYS', 90),
         // Sync now presses per user per hour, beside the provider's own minimum
         // interval — which a failed sync does not reset. Kept here rather than
         // in `limits` so this feature's edits stay inside its own block.

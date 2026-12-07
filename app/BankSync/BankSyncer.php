@@ -134,6 +134,8 @@ class BankSyncer
             return $this->refusedByQuota($connection, $e, $now);
         }
 
+        $this->pruneUnlinked($connection, $now);
+
         // How far back the provider has now answered: the floor of every feed's
         // "Import from". Recorded before promotion, which can refuse while the
         // rows it would have written are already staged.
@@ -490,6 +492,42 @@ class BankSyncer
         }
 
         return [$remote->values()->all(), $this->vanish($remote->values()->all(), $seen, $from, $to)];
+    }
+
+    /**
+     * The unlinked-retention rule. A provider reports every account behind a
+     * credential — with SimpleFIN, every bank on the user's Bridge, a
+     * spouse's or a business account they chose never to link — and staging
+     * kept all of it for as long as the connection lived. For a bank account
+     * that has never fed a ledger, keep only the last
+     * `unlinked_retention_days` of what it has not written: by default the
+     * provider's own history depth, so staging holds no more than a first sync
+     * would fetch, and linking it later loses nothing a fresh connection could
+     * have had. Pending, staged and vanished rows only — nothing such an
+     * account holds is Held, Dismissed or Written.
+     */
+    private function pruneUnlinked(BankConnection $connection, CarbonImmutable $now): void
+    {
+        $neverFed = $connection->remoteAccounts()
+            ->whereNull('account_id')
+            ->whereDoesntHave('remoteTransactions', fn ($q) => $q->where('state', RemoteTransactionState::Written))
+            ->pluck('id');
+
+        if ($neverFed->isEmpty()) {
+            return;
+        }
+
+        RemoteTransaction::query()
+            ->whereIn('remote_account_id', $neverFed)
+            ->whereIn('state', [RemoteTransactionState::Pending, RemoteTransactionState::Staged, RemoteTransactionState::Vanished])
+            ->whereDate('transacted_on', '<', self::unlinkedRetentionFloor($now)->toDateString())
+            ->delete();
+    }
+
+    /** The oldest day staging keeps for a bank account that has never fed a ledger. */
+    public static function unlinkedRetentionFloor(CarbonImmutable $now): CarbonImmutable
+    {
+        return $now->subDays(max(1, (int) config('finuoso.bank_sync.unlinked_retention_days')))->startOfDay();
     }
 
     /**

@@ -13,6 +13,8 @@ use App\Models\BankConnection;
 use App\Models\RemoteAccount;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Enums\RemoteTransactionState;
+use App\Models\RemoteTransaction;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -255,5 +257,26 @@ class BankConnectorTest extends TestCase
         $this->assertSame([], $connection->credentials);
         $this->assertNull(RemoteAccount::query()->sole()->account_id);
         $this->assertSame([['token' => 'tok']], $this->fake->revoked);
+    }
+
+    public function test_disconnect_deletes_every_row_it_never_wrote_and_keeps_the_written_ones(): void
+    {
+        $connection = $this->connectAndDiscover();
+        $remote = $connection->remoteAccounts()->sole();
+        foreach (RemoteTransactionState::cases() as $i => $state) {
+            RemoteTransaction::query()->forceCreate([
+                'user_id' => $this->user->id, 'remote_account_id' => $remote->id, 'external_id' => "T{$i}",
+                'posted_on' => '2026-03-01', 'transacted_on' => '2026-03-01', 'amount' => -1, 'payee' => 'Shop',
+                'state' => $state, 'last_seen_at' => now(),
+            ]);
+        }
+
+        $this->connector->disconnect($connection);
+
+        $this->assertSame(
+            [RemoteTransactionState::Written],
+            RemoteTransaction::query()->pluck('state')->unique()->values()->all(),
+        );
+        $this->assertSame(1, RemoteAccount::query()->count(), 'the bank accounts stay as the record');
     }
 }

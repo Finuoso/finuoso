@@ -65,7 +65,8 @@ before that date stays out of the ledger. Finuoso picks it for you and says whic
 Where there is a choice, the alternatives are everything available, only new transactions from
 today, or another date. Nothing older than the oldest day the bank has sent is
 offered. A new connection receives as much history as the bank keeps (90 days), so that is
-the limit.
+the limit. For an account you have never linked, Finuoso keeps only the last 90 days, so linking
+one months later starts no further back than that.
 
 Saving writes the transactions Finuoso has already received from the bank, right away. It does not
 ask the bank again, so you do not have to wait for **Sync now** to become available.
@@ -184,7 +185,8 @@ a ledger that has gone quiet is easy to miss. You can turn that off under **Sett
 ## Disconnecting
 
 **Disconnect** stops the connection for good. Its ledgers are released and its access is
-deleted from Finuoso. Transactions it already wrote stay in your ledgers. SimpleFIN Bridge offers
+deleted from Finuoso. Transactions it already wrote stay in your ledgers; everything else it
+received — held, dismissed or never linked — is deleted. SimpleFIN Bridge offers
 no way for Finuoso to revoke access for you, so revoke it on the Bridge's site as well.
 
 ## When the server changes services

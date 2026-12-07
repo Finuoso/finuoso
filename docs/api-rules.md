@@ -140,7 +140,12 @@ before changing any of it.
   lives — that is a phone left in a drawer for an afternoon, and it must stay on the list it can be
   disconnected from. "Last checked in" is the row's issue time, near enough to last use without a
   write per request. `passport:purge` runs daily (scheduler, only while the API is on) to drop
-  revoked and long-expired rows, which otherwise grow by one per phone per hour.
+  revoked and long-expired rows, which otherwise grow by one per phone per hour. Its grace is the
+  refresh lifetime plus a week, not Passport's one-week default: the row *is* the connection, so
+  at the default an app left alone for eight days dropped off the card while its refresh token
+  still worked, and could no longer be disconnected — nor reached by signing out everywhere, since
+  `ConnectedApps` finds a refresh token through its access token's row. The
+  `2026_12_06_000001` migration revoked the refresh tokens that default had already orphaned.
 
 - **Logged and counted once per connection.** Passport fires `AccessTokenCreated` for a refresh as
   well as for a sign-in. `ConnectedApps::isNewConnection()` reads the grant type, and only an

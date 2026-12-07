@@ -112,8 +112,13 @@ class GuidanceEvaluator
      * v13 added goal-balance-stale, the same case again.
      *
      * v14 added ledger-review-overdue, the same case again.
+     *
+     * v15 is the v6 case for high-apr-vs-savings, which now reads a debt's
+     * current rate rather than its stored one: a warm v14 entry would go on
+     * quoting a promotional card at its post-promo APR, or say nothing where
+     * a paid-down card had hidden another expensive one.
      */
-    private const CACHE_VERSION = 'v14';
+    private const CACHE_VERSION = 'v15';
 
     /** @var array<int, GuidanceSnapshot> */
     private array $memo = [];

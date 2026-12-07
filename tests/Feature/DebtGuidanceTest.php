@@ -261,6 +261,63 @@ class DebtGuidanceTest extends TestCase
         $this->assertStringContainsString('$2,500.00 of what you have saved is past its goal target', $nudge->body);
     }
 
+    public function test_high_apr_versus_savings_quotes_the_rate_charged_today(): void
+    {
+        // A card on a running 0% promotion costs nothing yet, whatever its
+        // stored rate: it is not the expensive debt, the 19.9% one is.
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Promo Card', 'balance' => 5000, 'apr_pct' => 24.99, 'minimum_payment' => 100,
+            'promo_apr_pct' => 0, 'promo_ends_on' => now()->addMonths(8)->toDateString(),
+        ]);
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Store Card', 'balance' => 3000, 'apr_pct' => 19.9, 'minimum_payment' => 90,
+        ]);
+        SavingsGoal::factory()->for($this->user)->create([
+            'target_amount' => 12000, 'current_amount' => 10000,
+        ]);
+
+        $nudge = $this->rule(HighAprVersusSavingsRule::class)->evaluate($this->user);
+
+        $this->assertNotNull($nudge);
+        $this->assertStringContainsString('Store Card', $nudge->title);
+        $this->assertStringContainsString('at 19.9%', $nudge->title);
+        $this->assertStringNotContainsString('24.99', $nudge->body);
+    }
+
+    public function test_high_apr_versus_savings_is_silent_while_every_expensive_rate_is_a_running_promo(): void
+    {
+        DebtAccount::factory()->for($this->user)->create([
+            'balance' => 5000, 'apr_pct' => 24.99, 'minimum_payment' => 100,
+            'promo_apr_pct' => 0, 'promo_ends_on' => now()->addMonths(8)->toDateString(),
+        ]);
+        SavingsGoal::factory()->for($this->user)->create([
+            'target_amount' => 12000, 'current_amount' => 10000,
+        ]);
+
+        $this->assertNull($this->rule(HighAprVersusSavingsRule::class)->evaluate($this->user));
+    }
+
+    public function test_high_apr_versus_savings_looks_past_a_paid_down_card(): void
+    {
+        // The dearest rate belongs to a card with nothing owed; the rule used
+        // to pick it, find no balance and say nothing about the other one.
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Cleared Card', 'balance' => 0, 'apr_pct' => 29.99, 'minimum_payment' => 0,
+        ]);
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Visa', 'balance' => 8400, 'apr_pct' => 22.9, 'minimum_payment' => 200,
+        ]);
+        SavingsGoal::factory()->for($this->user)->create([
+            'target_amount' => 12000, 'current_amount' => 10000,
+        ]);
+
+        $nudge = $this->rule(HighAprVersusSavingsRule::class)->evaluate($this->user);
+
+        $this->assertNotNull($nudge);
+        $this->assertStringContainsString('Visa', $nudge->title);
+        $this->assertStringContainsString('at 22.9%', $nudge->title);
+    }
+
     public function test_high_apr_versus_savings_stays_quiet_when_savings_are_smaller(): void
     {
         DebtAccount::factory()->for($this->user)->create([

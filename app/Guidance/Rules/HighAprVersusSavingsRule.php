@@ -97,9 +97,19 @@ class HighAprVersusSavingsRule extends GuidanceRule
 
     public function evaluate(User $user): ?Nudge
     {
+        // The rate is the one the debt charges *today*: a card on a 0% promotion
+        // costs nothing yet whatever its stored APR says, and quoting 24.99% for
+        // it would be wrong on screen (DebtAccount::currentApr()). A debt with
+        // nothing owed is skipped rather than chosen and then abandoned, which
+        // used to silence the rule whenever the dearest rate belonged to a card
+        // already paid down while another expensive one still carried a balance.
+        $today = now()->startOfDay();
         $debt = DebtAccount::forUser()->open()
             ->where('apr_pct', '>=', self::APR_THRESHOLD)
-            ->orderByDesc('apr_pct')
+            ->get()
+            ->filter(fn (DebtAccount $debt) => (float) $debt->balance > 0
+                && $debt->currentApr($today) >= self::APR_THRESHOLD)
+            ->sortByDesc(fn (DebtAccount $debt) => $debt->currentApr($today))
             ->first();
 
         if ($debt === null) {
@@ -119,8 +129,9 @@ class HighAprVersusSavingsRule extends GuidanceRule
             return null;
         }
 
-        $rate = rtrim(rtrim((string) $debt->apr_pct, '0'), '.');
-        $yearlyCost = round($balance * (float) $debt->apr_pct / 100, 2);
+        $apr = $debt->currentApr($today);
+        $rate = rtrim(rtrim(number_format($apr, 2, '.', ''), '0'), '.');
+        $yearlyCost = round($balance * $apr / 100, 2);
 
         return new Nudge(
             key: $this->key(),

@@ -98,6 +98,19 @@ class CsvImportService
             }
         }
 
+        // A column named exactly "Category" beats one that merely contains the
+        // word. YNAB's register export carries "Category Group/Category" before
+        // its bare "Category", and the combined one ("Bills: Rent") never
+        // matches a name the user actually has, so the first-containing guess
+        // was the wrong column on every row. Scoped to this field: elsewhere
+        // the needles' order is the preference and an exact match is not.
+        foreach ($headers as $index => $header) {
+            if (mb_strtolower(trim($header)) === 'category') {
+                $mapping['category'] = $index;
+                break;
+            }
+        }
+
         // A lone "amount" column wins over debit/credit guesses hitting the same column
         if (isset($mapping['amount'])) {
             foreach (['debit', 'credit'] as $field) {

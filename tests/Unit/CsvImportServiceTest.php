@@ -84,9 +84,11 @@ class CsvImportServiceTest extends TestCase
 
     public function test_guess_mapping_reads_ynabs_outflow_and_inflow_as_the_debit_credit_pair(): void
     {
-        // YNAB's register export header row.
+        // YNAB's register export header row. The category is the bare
+        // "Category" (6), not "Category Group/Category" (4), whose combined
+        // "Group: Name" values match nothing the user has.
         $this->assertSame(
-            ['date' => 2, 'payee' => 3, 'category' => 4, 'memo' => 7, 'debit' => 8, 'credit' => 9],
+            ['date' => 2, 'payee' => 3, 'category' => 6, 'memo' => 7, 'debit' => 8, 'credit' => 9],
             $this->service->guessMapping([
                 'Account', 'Flag', 'Date', 'Payee', 'Category Group/Category', 'Category Group',
                 'Category', 'Memo', 'Outflow', 'Inflow', 'Cleared',

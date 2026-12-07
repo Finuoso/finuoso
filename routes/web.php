@@ -222,9 +222,10 @@ Route::middleware('auth')->group(function () {
     // dev team and redirects back to wherever it was opened from. Throttled on its
     // own rather than leaning on the global 300/min: every post queues a mail
     // through the operator's own Resend account, so an authenticated user could
-    // otherwise spend its quota and its sending reputation.
+    // otherwise spend its quota and its sending reputation. Per minute and per
+    // day: the `feedback` limiter in AppServiceProvider.
     Route::post('/feedback', [FeedbackController::class, 'store'])
-        ->middleware('throttle:5,1')
+        ->middleware('throttle:feedback')
         ->name('feedback.store');
 
     Route::get('/settings/security', [SecuritySettingsController::class, 'index'])->name('settings.security');

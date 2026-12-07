@@ -130,6 +130,24 @@ class AuthAlertTest extends TestCase
         Mail::assertQueuedCount(2);
     }
 
+    public function test_rotating_addresses_cannot_flood_the_operator_inbox(): void
+    {
+        // The per-address cooldown alone sent one email per address; the hourly
+        // cap holds the total, while every anomaly is still logged.
+        config(['finuoso.alerts.auth.max_mails_per_hour' => 3]);
+
+        for ($source = 1; $source <= 5; $source++) {
+            $this->app->instance('request', Request::create('/login', 'POST', server: [
+                'REMOTE_ADDR' => "203.0.113.{$source}",
+            ]));
+            for ($i = 0; $i < 5; $i++) {
+                $this->failedLogin();
+            }
+        }
+
+        Mail::assertQueuedCount(3);
+    }
+
     public function test_the_alert_never_carries_the_submitted_password(): void
     {
         // This mail goes to a mailbox outside the application. A near-miss password

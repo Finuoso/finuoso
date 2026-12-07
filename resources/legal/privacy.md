@@ -60,8 +60,11 @@ third-party script runs anywhere in Finuoso.
 **Bank account numbers.** Finuoso offers no field for one anywhere and stores
 none. An account is identified by a name you choose. A bank connection does not
 change that: Finuoso does not read an account number from the service it connects
-through. The name your bank gives an account sometimes ends in its last few
-digits, and that name is kept as the bank sent it.
+through. Two things it does keep can still carry part of one, exactly as the bank
+sent them: the name your bank gives an account, which sometimes ends in its last
+few digits, and a transaction's description, which can include part of an account
+number on a transfer, or the name, phone number or email address of the person on
+the other side of a payment. The same holds for anything in a file you import.
 
 **Your bank password.** Finuoso never asks for it and has no way to use it. A bank
 connection is brokered by a third-party service: you sign in to your bank on that
@@ -165,9 +168,9 @@ alerted on. Two-factor authentication and passkeys are both available and are wo
 turning on.
 
 No service can promise it will never be breached. What this one can say is that a
-stolen backup is not a readable one, that nobody here is holding your bank account
-numbers or your bank password, because it never asked for them, and that a bank
-connection can be ended from the Accounts page whenever you like.
+stolen backup is not a readable one, that it never asks for your bank password or
+an account number and stores neither as such, and that a bank connection can be
+ended from the Accounts page whenever you like.
 
 ## Getting in touch
 

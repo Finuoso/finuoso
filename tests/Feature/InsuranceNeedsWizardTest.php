@@ -177,6 +177,30 @@ class InsuranceNeedsWizardTest extends TestCase
         $this->assertSame($debt->id, $item->linked_id);
     }
 
+    public function test_a_link_to_another_users_debt_is_dropped_and_the_row_kept(): void
+    {
+        $user = $this->signIn();
+        $scenario = $this->scenario($user);
+        $theirs = DebtAccount::factory()->create(['user_id' => User::factory()->create()->id]);
+
+        $this->post(route('insurance.wizard.save', $scenario->id), [
+            'rows' => [[
+                'name' => 'Not my mortgage',
+                'kind' => 'liability',
+                'amount' => '1000',
+                'link' => 'debt_account',
+                'link_id' => (string) $theirs->id,
+                'checked' => '1',
+            ]],
+        ])->assertRedirect();
+
+        $item = $scenario->lineItems()->sole();
+
+        $this->assertNull($item->linked_type);
+        $this->assertNull($item->linked_id);
+        $this->assertSame('Not my mortgage', $item->name);
+    }
+
     public function test_a_link_the_kind_cannot_serve_is_dropped_rather_than_stored_broken(): void
     {
         $user = $this->signIn();

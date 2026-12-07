@@ -827,6 +827,9 @@ return [
             'failed_threshold' => (int) env('AUTH_ALERT_THRESHOLD', 10),
             'window_minutes' => (int) env('AUTH_ALERT_WINDOW', 15),
             'cooldown_minutes' => (int) env('AUTH_ALERT_COOLDOWN', 60),
+            // Alert emails an hour from every address together. The cooldown
+            // above is per address, which rotating addresses walks around.
+            'max_mails_per_hour' => (int) env('AUTH_ALERT_MAX_PER_HOUR', 6),
         ],
         'honey_emails' => array_values(array_filter(array_map(
             fn (string $address) => strtolower(trim($address)),

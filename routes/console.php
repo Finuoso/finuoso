@@ -54,6 +54,13 @@ Schedule::command('queue:prune-failed --hours=720')
     ->weeklyOn(0, '09:40')
     ->description('Drop failed jobs older than 30 days');
 
+// Parked CSV uploads (a bank statement export each) between upload and
+// confirm. The upload flow only sweeps the uploader's own folder on their next
+// upload, so this catches everyone who never came back. Hourly at :35.
+Schedule::command('finuoso:prune-uploads')
+    ->hourlyAt(35)
+    ->description('Delete parked import uploads older than a day');
+
 // Bank sync (docs/bank-sync-rules.md). Registered only while the feature is
 // on, so an install that never enabled it has nothing in schedule:list to
 // wonder about. Every six hours at :25 — off the hour and clear of the 09:10

@@ -205,14 +205,22 @@ class DebtPlanTest extends TestCase
             ],
         ])->assertSessionHasErrors('params.goto_apr_pct');
 
-        $this->post("/debt-plans/{$plan->id}/actions", [
+        $valid = [
             'type' => 'balance_transfer',
             'params' => [
                 'from_debt_id' => $debt->id, 'name' => 'New card', 'fee_pct' => 5,
                 'promo_months' => 12, 'promo_apr_pct' => 0, 'goto_apr_pct' => 24.99,
                 'minimum_payment' => 150,
             ],
-        ])->assertRedirect();
+        ];
+
+        // The note is held to the modal's own maxlength, and must be text.
+        $this->post("/debt-plans/{$plan->id}/actions", $valid + ['note' => str_repeat('x', 256)])
+            ->assertSessionHasErrors('note');
+        $this->post("/debt-plans/{$plan->id}/actions", $valid + ['note' => ['x']])
+            ->assertSessionHasErrors('note');
+
+        $this->post("/debt-plans/{$plan->id}/actions", $valid)->assertRedirect();
 
         $action = DebtPlanAction::firstOrFail();
         $this->assertSame('balance_transfer', $action->type);

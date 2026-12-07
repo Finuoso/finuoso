@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -135,6 +136,27 @@ class AuthThrottleTest extends TestCase
 
         $this->post('/forgot-password', ['email' => 'probe-final@example.test'])
             ->assertStatus(429);
+    }
+
+    public function test_forgot_password_answers_the_same_for_an_unknown_address(): void
+    {
+        // It used to say "We can't find a user with that email address", which
+        // told anyone with a list which addresses have an account here.
+        Notification::fake();
+        $user = User::factory()->create(['email' => 'real@example.test']);
+
+        $known = $this->from('/forgot-password')->post('/forgot-password', ['email' => 'real@example.test']);
+        $unknown = $this->from('/forgot-password')->post('/forgot-password', ['email' => 'nobody@example.test']);
+        // A second ask for the real one meets the broker's own throttle, which
+        // only an existing address can trip.
+        $again = $this->from('/forgot-password')->post('/forgot-password', ['email' => 'real@example.test']);
+
+        foreach ([$known, $unknown, $again] as $response) {
+            $response->assertRedirect('/forgot-password')
+                ->assertSessionHasNoErrors()
+                ->assertSessionHas('status', trans('passwords.sent'));
+        }
+        Notification::assertSentToTimes($user, ResetPasswordNotification::class, 1);
     }
 
     public function test_reset_password_shares_the_forgot_password_budget(): void

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\FeedbackMail;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -122,5 +123,25 @@ class FeedbackTest extends TestCase
     public function test_guest_cannot_send_feedback(): void
     {
         $this->post('/feedback', ['contact_mode' => 'account', 'message' => 'Hello'])->assertRedirect('/login');
+    }
+
+    public function test_feedback_is_capped_per_day_not_only_per_minute(): void
+    {
+        // Five a minute alone allowed 7,200 mails a day from one account.
+        Mail::fake();
+        config(['finuoso.feedback.email' => 'devs@example.com']);
+        $this->signIn();
+        $this->travelTo(CarbonImmutable::parse('2026-03-20 08:00:00'));
+
+        for ($i = 0; $i < 20; $i++) {
+            if ($i > 0 && $i % 5 === 0) {
+                $this->travel(2)->minutes();
+            }
+            $this->post('/feedback', ['contact_mode' => 'account', 'message' => "Note {$i}"])->assertRedirect();
+        }
+
+        $this->travel(2)->minutes();
+        $this->post('/feedback', ['contact_mode' => 'account', 'message' => 'One more'])->assertStatus(429);
+        Mail::assertQueuedCount(20);
     }
 }

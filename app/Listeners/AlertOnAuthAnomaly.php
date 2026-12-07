@@ -41,7 +41,11 @@ class AlertOnAuthAnomaly
     {
         [$reason, $email] = match (true) {
             // A lockout is already the throttle's considered opinion that this is
-            // an attack, so it needs no counting of our own.
+            // an attack, so it needs no counting of our own. Dormant while
+            // config('fortify.limiters.login') names a limiter, as it does here:
+            // Fortify then throttles with the route middleware and skips
+            // EnsureLoginIsNotThrottled, the only thing that fires Lockout. Kept
+            // so that taking the named limiter out does not also lose the alert.
             $event instanceof Lockout => ['lockout', $event->request->input('email')],
             $event instanceof Failed => ['failed', $event->credentials['email'] ?? null],
             default => [null, null],
@@ -103,6 +107,14 @@ class AlertOnAuthAnomaly
         $to = config('finuoso.alerts.email');
 
         if (blank($to)) {
+            return;
+        }
+
+        // The cooldown is per address, so an attacker rotating addresses earned
+        // one email per ten failures — a flood in the operator's inbox, drawn on
+        // the same sending quota password resets and invitations need. Every
+        // anomaly is still logged above; past this many an hour, only logged.
+        if (! RateLimiter::attempt('auth-anomaly-mail', max(1, (int) config('finuoso.alerts.auth.max_mails_per_hour')), fn () => true, 3600)) {
             return;
         }
 

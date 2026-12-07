@@ -368,6 +368,16 @@ class AppServiceProvider extends ServiceProvider
                 'message' => 'That is as fast as this can be worked out — give it a moment and try again.',
             ], 429)));
 
+        // The navbar's Feedback modal: every post queues a mail through the
+        // operator's sending account. Five a minute bounded the rate but not
+        // the total — 7,200 a day from one account, a sending quota and a
+        // reputation spent by anyone with a sign-up. Twenty a day is more than
+        // a person has to say.
+        RateLimiter::for('feedback', fn (Request $request) => [
+            Limit::perMinute(5)->by('feedback-min:'.($request->user()?->id ?: $request->ip())),
+            Limit::perDay(20)->by('feedback-day:'.($request->user()?->id ?: $request->ip())),
+        ]);
+
         // Sync now on the Accounts page: a button whose answer costs a request
         // against the user's own provider quota. ConnectionsPanel::nextSync()
         // spaces successful syncs; this catches the presses it cannot see.

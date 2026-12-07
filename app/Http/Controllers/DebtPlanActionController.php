@@ -28,6 +28,16 @@ class DebtPlanActionController extends Controller
         'minimum_floor', 'balance', 'apr_pct', 'fee',
     ];
 
+    /**
+     * The note, as the modal's field allows it (maxlength 255). It was written
+     * unvalidated: the column is `text`, so one account could store megabytes a
+     * row, and an array posted as `note` was a 500.
+     */
+    private function validatedNote(Request $request): ?string
+    {
+        return $request->validate(['note' => ['nullable', 'string', 'max:255']])['note'] ?? null;
+    }
+
     /** The list-shaped params, whose rows each carry a money field of their own. */
     private const NUMERIC_LISTS = ['sources', 'targets'];
 
@@ -46,7 +56,7 @@ class DebtPlanActionController extends Controller
             'type' => $type,
             'sort_order' => (int) $plan->actions()->max('sort_order') + 1,
             'params' => $params,
-            'note' => $request->input('note'),
+            'note' => $this->validatedNote($request),
         ]);
 
         return redirect()->back()->with('status', 'Action added.');
@@ -58,7 +68,7 @@ class DebtPlanActionController extends Controller
 
         $action->update([
             'params' => $this->validatedParams($request, $registry, $action->type),
-            'note' => $request->input('note'),
+            'note' => $this->validatedNote($request),
         ]);
 
         return redirect()->back()->with('status', 'Action updated.');

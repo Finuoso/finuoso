@@ -47,7 +47,10 @@ right) → **Security settings**:
 - **Linked accounts** — link a Google account once `GOOGLE_CLIENT_ID`/`SECRET`
   are set in `.env` (same `localhost` constraint as passkeys). Console setup,
   the environment variables and every failure mode: `docs/google-sign-in.md`
-- **Sessions** — see active sessions and sign the others out
+- **Sessions** — see active sessions and **sign out everywhere else**: every other
+  session, every remember-me cookie on another device and every connected app, with
+  no password asked and a confirm that names the apps. Changing or resetting the
+  password does the same (`App\Services\SessionRevoker`)
 
 If you forget the password later: the `/forgot-password` flow works, but in
 dev the reset email lands in `storage/logs/laravel.log` (mail driver is

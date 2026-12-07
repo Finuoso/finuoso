@@ -3,6 +3,7 @@
 namespace App\Actions\Fortify;
 
 use App\Models\User;
+use App\Services\SessionRevoker;
 use App\Support\RecentAuthentication;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -48,5 +49,11 @@ class UpdateUserPassword implements UpdatesUserPasswords
         $user->forceFill([
             'password' => Hash::make($input['password']),
         ])->save();
+
+        // A new password is most often a response to a suspected compromise, so
+        // it ends every other session, remember-me cookie and connected app, and
+        // keeps the one making the change (the Security page says so beside the
+        // form). The same act as "Sign out other sessions", SessionRevoker.
+        app(SessionRevoker::class)->revoke($user, request()->hasSession() ? request()->session()->getId() : null);
     }
 }

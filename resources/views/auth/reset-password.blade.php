@@ -37,6 +37,9 @@
                 </div>
 
                 <button type="submit" class="btn btn-primary w-100">Reset password</button>
+                <div class="form-text text-center">
+                    Resetting signs you out everywhere and disconnects your apps.
+                </div>
             </form>
         </div>
     </div>

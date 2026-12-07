@@ -50,7 +50,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
 
       # Both steps run whatever the other answers, so one red leg names every
       # advisory on that line rather than only the first ecosystem's.

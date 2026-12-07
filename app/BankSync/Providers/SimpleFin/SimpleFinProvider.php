@@ -327,7 +327,7 @@ class SimpleFinProvider implements BankDataProvider
      * stays open, since the protocol lets a server choose its own and the hosts
      * list is the operator's to widen.
      */
-    private function assertAllowed(string $url): void
+    private function assertAllowed(#[\SensitiveParameter] string $url): void
     {
         $parts = parse_url($url);
         $host = strtolower((string) ($parts['host'] ?? ''));

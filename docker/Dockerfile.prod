@@ -33,6 +33,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY docker/php/conf.d/opcache-prod.ini /usr/local/etc/php/conf.d/opcache-prod.ini
+# No stack-trace arguments (a secret passed down a call chain) and no
+# X-Powered-By — the two development defaults of an image with no php.ini.
+COPY docker/php/conf.d/zz-prod.ini /usr/local/etc/php/conf.d/zz-prod.ini
 # Pins pm.max_children so docker-compose.prod.yml's mem_limit on `app` is
 # arithmetic rather than a guess — see the file's own comment.
 COPY docker/php/pool.d/zz-prod.conf /usr/local/etc/php-fpm.d/zz-prod.conf

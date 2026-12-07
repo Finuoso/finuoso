@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Enums\InsuranceLineItemKind;
 use App\Enums\InsuranceLineItemLink;
 use App\Insurance\NeedsWizard;
+use App\Models\Account;
+use App\Models\DebtAccount;
 use App\Models\InsuranceScenario;
 use App\Services\InsuranceNeedsStarter;
 use App\Support\CurrentUser;
@@ -201,6 +203,7 @@ class InsuranceNeedsWizardController extends Controller
         }
 
         $rows = [];
+        $owned = [];
 
         foreach ($posted as $row) {
             if (! is_array($row)) {
@@ -227,6 +230,18 @@ class InsuranceNeedsWizardController extends Controller
                 $link = null;
             }
 
+            // The id is the signed-in user's own debt or account, as the
+            // modal's exists rule holds it. Unchecked, a hand-posted id stored
+            // a link to another user's row: the projector reads it within the
+            // owner's scope and finds nothing, but the link itself was a
+            // foreign key into someone else's data. An id that is not theirs
+            // drops the link, and the row survives as a plain typed one.
+            $linkId = $link?->requiresId() ? (int) ($row['link_id'] ?? 0) : null;
+            if ($linkId !== null && ! in_array($linkId, $owned[$link->value] ??= $this->ownedIds($link), true)) {
+                $link = null;
+                $linkId = null;
+            }
+
             $rows[] = [
                 'name' => mb_substr(trim((string) ($row['name'] ?? '')), 0, 60),
                 'kind' => $kind,
@@ -235,7 +250,7 @@ class InsuranceNeedsWizardController extends Controller
                 // save, the same rule the modal's writes go through.
                 'growth_pct' => $this->number($row['growth_pct'] ?? null) ?? 0.0,
                 'link' => $link,
-                'link_id' => $link?->requiresId() ? (int) ($row['link_id'] ?? 0) : null,
+                'link_id' => $linkId,
                 'source' => is_string($row['source'] ?? null) ? $row['source'] : null,
                 'prompt' => is_string($row['prompt'] ?? null) ? $row['prompt'] : null,
                 'checked' => (bool) ($row['checked'] ?? false),
@@ -243,6 +258,14 @@ class InsuranceNeedsWizardController extends Controller
         }
 
         return $rows;
+    }
+
+    /** @return list<int> the signed-in user's own ids a link of this type may name */
+    private function ownedIds(InsuranceLineItemLink $link): array
+    {
+        $query = $link === InsuranceLineItemLink::DebtAccount ? DebtAccount::forUser() : Account::forUser();
+
+        return $query->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 
     /**

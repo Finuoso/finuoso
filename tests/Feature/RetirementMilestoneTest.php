@@ -137,6 +137,20 @@ class RetirementMilestoneTest extends TestCase
      * it the rules. The DebtPlanTest precedent, and the assertion is on a key
      * that appears in no controller.
      */
+    public function test_the_note_is_bounded_and_must_be_text(): void
+    {
+        $milestone = [
+            'type' => 'income_stream', 'anchor' => 'age', 'anchor_offset' => 67,
+            'params' => ['monthly_amount' => '2800', 'growth_pct' => '2.5'],
+        ];
+
+        $this->post(route('retirement.milestones.store'), $milestone + ['note' => str_repeat('x', 2001)])
+            ->assertSessionHasErrors('note');
+        $this->post(route('retirement.milestones.store'), $milestone + ['note' => ['x']])
+            ->assertSessionHasErrors('note');
+        $this->assertSame(0, RetirementMilestone::count());
+    }
+
     public function test_a_kind_is_validated_by_its_own_handler(): void
     {
         $this->post(route('retirement.milestones.store'), [

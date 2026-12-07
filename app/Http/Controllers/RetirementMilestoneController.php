@@ -68,7 +68,7 @@ class RetirementMilestoneController extends Controller
         // why the modal's Kind picker is disabled in edit mode.
         $milestone->update($this->validatedTiming($request) + [
             'params' => $this->validatedParams($request, $registry, (string) $milestone->type),
-            'note' => $request->input('note'),
+            'note' => $this->validatedNote($request),
         ]);
 
         return redirect()->back()->with('status', 'Milestone updated.');
@@ -80,6 +80,16 @@ class RetirementMilestoneController extends Controller
         $milestone->delete();
 
         return redirect()->back()->with('status', 'Milestone removed.');
+    }
+
+    /**
+     * The note, as the modal's field allows it (maxlength 2000). It was written
+     * unvalidated: the column is `text`, so one account could store megabytes a
+     * row, and an array posted as `note` was a 500.
+     */
+    private function validatedNote(Request $request): ?string
+    {
+        return $request->validate(['note' => ['nullable', 'string', 'max:2000']])['note'] ?? null;
     }
 
     private function create(
@@ -98,7 +108,7 @@ class RetirementMilestoneController extends Controller
             'type' => $type,
             'sort_order' => $this->nextSortOrder($strategy),
             'params' => $this->validatedParams($request, $registry, $type),
-            'note' => $request->input('note'),
+            'note' => $this->validatedNote($request),
         ]);
 
         return redirect()->back()->with('status', 'Milestone added.');

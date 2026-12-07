@@ -74,6 +74,23 @@ class InsuranceNeedsWizardTest extends TestCase
             ->assertSee('285000');
     }
 
+    public function test_enter_goes_forward_because_a_nameless_submit_precedes_back(): void
+    {
+        $user = $this->signIn();
+        $scenario = $this->scenario($user);
+
+        $action = route('insurance.wizard.step', $scenario->id);
+        $html = $this->post($action, ['step' => 1])->assertOk()->getContent();
+        $form = substr($html, strpos($html, 'action="'.$action.'"'));
+
+        // Enter clicks the form's first submit button. It must be the nameless
+        // one, which posts only the hidden "next" step, and never Back.
+        preg_match_all('/<button type="submit"[^>]*>/', $form, $buttons);
+        $this->assertNotEmpty($buttons[0]);
+        $this->assertStringContainsString('visually-hidden', $buttons[0][0]);
+        $this->assertStringNotContainsString('name=', $buttons[0][0]);
+    }
+
     public function test_going_back_keeps_what_was_typed(): void
     {
         $user = $this->signIn();

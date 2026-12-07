@@ -85,15 +85,12 @@ the hosting operator's hardening checklist holds the full pre-public checklist; 
   instead of seeding `owner@finuoso.local`. What remains is general — nothing in the UI changes an
   email, so a user whose address changes can no longer receive a password reset. Settings →
   Security is the place; it needs re-verification of the new address before it is trusted.
-- **The self-host template's blank passkey secret** (found 2026-10-25, during the key-rotation
-  work). A blank `PASSKEYS_USER_HANDLE_SECRET=` does not fall back to `APP_KEY`: `env()` reads an
-  empty value as `''`, not as unset, so the user handles are HMAC'd under an **empty key**
-  (verified with `tinker`) — stable across an `APP_KEY` rotation, but not opaque. **The template
-  half is done 2026-11-13** (on `0.2.x`, carried forward): both env templates now say so, and the
-  README's install steps generate the secret beside `APP_KEY`; `config/passkeys.php` is
-  deliberately unchanged. What remains is whether the key check (`KeyHealth`) should flag an empty
-  secret too — and it can only *advise*: a self-hoster who already registered passkeys under `''`
-  must keep it, so changing the value is a migration and not a default.
+- ~~**The self-host template's blank passkey secret**~~ — **done 2026-12-06** on `0.3.x`. A
+  blank `PASSKEYS_USER_HANDLE_SECRET=` does not fall back to `APP_KEY`: `env()` reads it as `''`,
+  so the handles are HMAC'd under an empty key — stable, but not opaque. The templates and README
+  said so from 2026-11-13; the key check now says so too (`KeyHealth::$passkeyHandleSecretBlank`,
+  a Watch on the status page and in `finuoso:status`). It only *advises*: a self-hoster who already
+  registered passkeys under `''` must keep it, so `config/passkeys.php` is deliberately unchanged.
 - **mkcert LAN HTTPS** (agreed 2026-07-13) — Google sign-in and passkeys only work
   from a browser on the Docker host (`localhost` is a secure context / allowed OAuth
   redirect; plain-http LAN IPs are not). mkcert CA + nginx TLS + LAN hostname +

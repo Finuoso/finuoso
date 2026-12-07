@@ -27,10 +27,19 @@
          a submit button's own name/value is appended *after* this field, and
          PHP takes the last of a repeated key. That ordering is load-bearing and
          is why this field is here rather than the buttons carrying the only
-         answer — pressing Enter in a text field submits with no button value at
-         all, and without this the step would read as 0 and throw the reader back
-         to the intro. --}}
+         answer.
+
+         The nameless button is what Enter presses. Enter in a text field does
+         not submit "with no button", as this comment used to assume: the
+         browser clicks the form's default button, the first submit button in
+         it, and below that is Back — so Enter in a figure box went backwards.
+         This one comes first, carries no name, and so submits only the hidden
+         field above it: forward. Visually hidden rather than display:none,
+         since an unrendered default button is not reliably clicked, and out of
+         the tab order and the accessibility tree, since it duplicates the
+         visible Next. Keep it before every other button in the form. --}}
     <input type="hidden" name="step" value="{{ $step->next()->index }}">
+    <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">{{ $step->nextLabel() }}</button>
     @include('insurance.wizard._carry', ['skip' => $kind])
 
     <div class="card mb-4">

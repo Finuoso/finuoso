@@ -242,6 +242,26 @@ Everything below this line is cross-cutting: it applies wherever you are working
   `finuoso.limits.rows`), asked from `BelongsToUser`'s creating hook and refused as a
   `ValidationException`, and a 10/min, 20-file ceiling on parked CSV uploads counted
   inside `StagesCsvUploads` because the preview routes are also re-posted without a file.
+  The **login limiter** (`FortifyServiceProvider`) returns three limits: email+address and
+  address per minute, both already visible as 429s at any edge, and
+  `finuoso.limits.login_per_account_per_hour` (default 30), the only defence against one account
+  guessed from many addresses. That third limit is also the only one that **tells anyone**, since
+  `AlertOnAuthAnomaly` counts per address and cannot see that attack. Its `->response()` callback
+  defers `AlertOnAuthAnomaly::accountCapReached()` and then throws the same
+  `ThrottleRequestsException`, with the same headers, that `ThrottleRequests` builds when a limit
+  has no callback. So the reader, the 429 page's *Try again in*, `RecordThrottleStrikes` and the
+  JSON path all see the ordinary 429 (`LoginCapAlertTest` compares them byte for byte). Returning
+  a response instead would have lost the exception, and with it the page's wait. The alert runs
+  after the response is sent (`defer(..., always: true)`; deferred work skips a 4xx without
+  `always`). It writes at most once per account per hour (`Cache::add` on a hash of the
+  normalized address), and only when the address belongs to a user, so neither the existence
+  lookup nor the work reaches the answer or its timing. An unknown address writes nothing, or a
+  spray of invented ones becomes a log flood. It writes a WARNING `Account login cap reached`
+  (email scrubbed, the ip that crossed the cap, the limit). That message is deliberately unlike
+  the three the ban jails match, because the address may be the owner's. The mail goes through
+  the path every anomaly mail takes, so it shares `AUTH_ALERT_MAX_PER_HOUR`. It skips the
+  per-address cooldown, which is keyed on the wrong thing. It is **not** `Lockout`: that event
+  belongs to every limit, so reviving it would alert on every throttled request.
 - **Page-expired rule**: a form's CSRF token is a snapshot of the session that rendered it, so a
   page left open past `SESSION_LIFETIME` (120m) posts a token nothing matches. The stock 419 page
   is a dead end — no link back, everything typed gone — so `bootstrap/app.php` turns it into a

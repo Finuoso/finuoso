@@ -804,6 +804,8 @@ return [
     | `window_minutes`. The cooldown is what makes this survivable during an
     | actual attack: without it a sustained run would send one email per attempt.
     | It is per source address, so a second attacker is still heard immediately.
+    | One account reaching `limits.login_per_account_per_hour` also alerts, once
+    | an hour per account, and its mail shares `max_mails_per_hour`.
     |
     | fail2ban bans these addresses at the firewall (the hosting operator's fail2ban jails); this
     | is the half that tells a human it happened. Set the threshold below the
@@ -989,6 +991,8 @@ return [
         // Password sign-in attempts on one account an hour, from every address
         // together (FortifyServiceProvider's login limiter). The per-address
         // limits beside it cannot see a guesser spread across many addresses.
+        // Reaching it logs "Account login cap reached" and mails alerts.email,
+        // once an hour per existing account (AlertOnAuthAnomaly::accountCapReached).
         'login_per_account_per_hour' => (int) env('FINUOSO_LOGIN_ACCOUNT_LIMIT', 30),
         'expensive_page_per_minute' => (int) env('FINUOSO_EXPENSIVE_PAGE_LIMIT', 20),
         'simulation_per_minute' => (int) env('FINUOSO_SIMULATION_LIMIT', 6),

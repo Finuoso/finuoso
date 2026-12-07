@@ -73,11 +73,12 @@ class LogAuthEvent
      * can be buried under invented lines, or an innocent one framed for a ban.
      * So control characters come out before the value is logged.
      *
-     * Only the *value* is touched. The three message strings above are matched
+     * Public because AlertOnAuthAnomaly writes the login-cap line with the
+     * same scrubbed address. Only the *value* is touched. The three message strings above are matched
      * by the hosting operator's fail2ban jails, and changing one disables
      * that jail silently.
      */
-    private static function scrub(?string $value): ?string
+    public static function scrub(?string $value): ?string
     {
         if ($value === null) {
             return null;

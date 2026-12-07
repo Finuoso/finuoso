@@ -36,9 +36,11 @@ class AuthAnomalyMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        $summary = $this->reason === 'lockout'
-            ? 'sign-in locked out'
-            : 'repeated failed sign-ins';
+        $summary = match ($this->reason) {
+            'lockout' => 'sign-in locked out',
+            'account_cap' => 'one account reached its sign-in cap',
+            default => 'repeated failed sign-ins',
+        };
 
         return new Envelope(
             subject: "[{$this->appName}] Security: {$summary} from {$this->ip}",

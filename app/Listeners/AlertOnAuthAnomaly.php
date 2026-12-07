@@ -3,6 +3,7 @@
 namespace App\Listeners;
 
 use App\Mail\AuthAnomalyMail;
+use App\Models\User;
 use App\Support\ThrottleKey;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
@@ -46,6 +47,8 @@ class AlertOnAuthAnomaly
             // Fortify then throttles with the route middleware and skips
             // EnsureLoginIsNotThrottled, the only thing that fires Lockout. Kept
             // so that taking the named limiter out does not also lose the alert.
+            // The per-account cap reports through accountCapReached() rather
+            // than reviving this: Lockout would fire on every throttled request.
             $event instanceof Lockout => ['lockout', $event->request->input('email')],
             $event instanceof Failed => ['failed', $event->credentials['email'] ?? null],
             default => [null, null],
@@ -104,6 +107,77 @@ class AlertOnAuthAnomaly
             'window_minutes' => $window,
         ]);
 
+        $this->mailOperator(new AuthAnomalyMail(
+            appName: config('app.name'),
+            reason: $reason,
+            ip: $ip,
+            email: $email === null ? null : Str::limit($email, self::EMAIL_LIMIT),
+            attempts: $attempts,
+            windowMinutes: $window,
+            cooldownMinutes: $cooldown,
+            occurredAt: now()->toDayDateTimeString(),
+        ));
+    }
+
+    /**
+     * The login limiter's per-account cap tripped: one account guessed from
+     * more addresses than handle() counts per address, so it is the one attack
+     * this class cannot see for itself. Called from that Limit's response
+     * callback (FortifyServiceProvider), deferred until after the 429 is sent,
+     * so nothing below can reach the response or its timing.
+     *
+     * At most once per account per hour, and only for an address that belongs
+     * to an account: the gate comes first, so a trip costs a lookup at most
+     * hourly per address, and an unknown address writes nothing, or a spray of
+     * invented addresses would become a log flood. Not the per-address
+     * cooldown report() uses, which is keyed on the wrong thing here; the mail
+     * still shares the hourly cap every anomaly mail does.
+     *
+     * @param  string  $email  the address as the limiter keyed it (lower-cased, transliterated)
+     * @param  string  $submitted  the address as typed, which is what sign-in looks up
+     */
+    public function accountCapReached(string $email, string $submitted, string $ip, int $limit): void
+    {
+        if (! Cache::add('login-cap-alert:'.hash('sha256', $email), true, 3600)) {
+            return;
+        }
+
+        $exists = User::query()
+            ->where('email', $submitted)
+            ->orWhereRaw('lower(email) = ?', [$email])
+            ->exists();
+
+        if (! $exists) {
+            return;
+        }
+
+        // A WARNING, but never worded like the three the ban jails match: the
+        // address that crossed the cap may well be the account owner's own.
+        Log::channel('auth')->warning('Account login cap reached', [
+            'email' => LogAuthEvent::scrub($email),
+            'ip' => $ip,
+            'limit' => $limit,
+        ]);
+
+        $this->mailOperator(new AuthAnomalyMail(
+            appName: config('app.name'),
+            reason: 'account_cap',
+            ip: $ip,
+            email: Str::limit($email, self::EMAIL_LIMIT),
+            attempts: $limit,
+            windowMinutes: 60,
+            cooldownMinutes: 60,
+            occurredAt: now()->toDayDateTimeString(),
+        ));
+    }
+
+    /**
+     * Every anomaly mail goes through here, so they share one hourly cap.
+     * Callers log first: the log is the record and must not depend on the
+     * mailer working.
+     */
+    private function mailOperator(AuthAnomalyMail $mail): void
+    {
         $to = config('finuoso.alerts.email');
 
         if (blank($to)) {
@@ -113,28 +187,19 @@ class AlertOnAuthAnomaly
         // The cooldown is per address, so an attacker rotating addresses earned
         // one email per ten failures — a flood in the operator's inbox, drawn on
         // the same sending quota password resets and invitations need. Every
-        // anomaly is still logged above; past this many an hour, only logged.
+        // anomaly is still logged; past this many an hour, only logged.
         if (! RateLimiter::attempt('auth-anomaly-mail', max(1, (int) config('finuoso.alerts.auth.max_mails_per_hour')), fn () => true, 3600)) {
             return;
         }
 
         try {
-            Mail::to($to)->send(new AuthAnomalyMail(
-                appName: config('app.name'),
-                reason: $reason,
-                ip: $ip,
-                email: $email === null ? null : Str::limit($email, self::EMAIL_LIMIT),
-                attempts: $attempts,
-                windowMinutes: $window,
-                cooldownMinutes: $cooldown,
-                occurredAt: now()->toDayDateTimeString(),
-            ));
+            Mail::to($to)->send($mail);
         } catch (Throwable $e) {
             // Never rethrow. This runs inside the login request, and an exception
             // here would turn a failed sign-in into a 500 — handing an attacker a
             // way to break the login page for everyone by attacking it.
             Log::error('Could not send the authentication anomaly alert', [
-                'ip' => $ip,
+                'ip' => $mail->ip,
                 'exception' => $e::class,
                 'message' => $e->getMessage(),
             ]);

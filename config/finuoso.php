@@ -1166,6 +1166,13 @@ return [
     'api' => [
         'enabled' => (bool) env('FINUOSO_API_ENABLED', false),
         'requests_per_minute' => (int) env('FINUOSO_API_LIMIT', 120),
+        // `/oauth/token`, which every sign-in's code exchange and every hourly
+        // refresh reach with no user signed in (the `oauth-token` limiter in
+        // AppServiceProvider). Per client per address, then per address, so one
+        // runaway connection cannot spend what a carrier's CGNAT address
+        // carries for everyone else.
+        'token_requests_per_minute' => (int) env('FINUOSO_API_TOKEN_LIMIT', 60),
+        'token_requests_per_ip_per_minute' => (int) env('FINUOSO_API_TOKEN_IP_LIMIT', 600),
         'access_token_minutes' => (int) env('FINUOSO_API_ACCESS_MINUTES', 60),
         'refresh_token_days' => (int) env('FINUOSO_API_REFRESH_DAYS', 30),
         // The oldest app build still served; older ones get 426 upgrade_required

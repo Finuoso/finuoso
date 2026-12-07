@@ -175,6 +175,28 @@ class RotateKeyTest extends TestCase
         $this->artisan('finuoso:rotate-key')->expectsOutputToContain('PASSKEYS_USER_HANDLE_SECRET is unset')->assertSuccessful();
     }
 
+    public function test_a_blank_passkey_secret_is_flagged_as_advice(): void
+    {
+        config()->set('passkeys.user_handle_secret', '');
+
+        $health = app(KeyRingAudit::class)->inspect(25);
+
+        $this->assertTrue($health->passkeyHandleSecretBlank);
+        $this->assertFalse($health->passkeyHandleFollowsAppKey);
+        $this->assertSame([LimitState::Watch, 'The passkey handle secret is blank.'], [$health->state(), $health->headline()]);
+        $this->assertStringContainsString('leave it blank', (string) $health->advice());
+    }
+
+    public function test_a_set_passkey_secret_is_not_flagged(): void
+    {
+        config()->set('passkeys.user_handle_secret', 'a-long-random-secret');
+
+        $health = app(KeyRingAudit::class)->inspect(25);
+
+        $this->assertFalse($health->passkeyHandleSecretBlank);
+        $this->assertFalse($health->passkeyHandleFollowsAppKey);
+    }
+
     public function test_the_status_page_raises_a_banner_for_an_unreadable_secret(): void
     {
         $this->signInAsAdmin();

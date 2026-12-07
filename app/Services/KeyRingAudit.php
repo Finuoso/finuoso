@@ -50,6 +50,7 @@ class KeyRingAudit
             previousKeys: count($previous),
             malformedPreviousKeys: $malformed,
             passkeyHandleFollowsAppKey: (string) config('passkeys.user_handle_secret') === (string) config('app.key'),
+            passkeyHandleSecretBlank: trim((string) config('passkeys.user_handle_secret')) === '' && (string) config('app.key') !== '',
         );
     }
 

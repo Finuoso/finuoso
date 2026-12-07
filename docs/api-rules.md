@@ -14,7 +14,7 @@ Code: `routes/api.php`, `app/Http/Controllers/Api/`, `app/Http/Resources/`,
 middleware group in `bootstrap/app.php`, the `oauth_*` tables, `App\Support\ApiErrorEnvelope`,
 `App\Exceptions\CodedHttpException`, `App\Http\Middleware\EnsureSupportedAppVersion`. Tests:
 `ApiAuthTest`, `ApiTest`, `ApiGateTest`, `ApiContractTest`, `ConnectedAppsTest`,
-`OAuthTokenLimitTest`. The published
+`OAuthTokenLimitTest`, `OAuthPurgeTest`. The published
 contract — an OpenAPI description and generated example responses — is `docs/api/`. Read this
 before changing any of it.
 
@@ -184,7 +184,9 @@ before changing any of it.
   on) to drop revoked and long-expired rows, which otherwise grow by one per phone per hour. Its
   grace is the refresh lifetime plus a week, not Passport's one-week default: the row *is* the
   connection, so at the default an app left alone for eight days dropped off the card while its
-  refresh token still worked, and could no longer be disconnected.
+  refresh token still worked, and could no longer be disconnected — nor reached by signing out
+  everywhere, since `ConnectedApps` finds a refresh token through its access token's row. The
+  `2026_12_06_000001` migration revoked the refresh tokens that default had already orphaned.
 
 - **Logged and counted once per connection.** Passport fires `AccessTokenCreated` for a refresh as
   well as for a sign-in. `ConnectedApps::isNewConnection()` reads the grant type, and only an

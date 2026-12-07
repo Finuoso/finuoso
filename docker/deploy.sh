@@ -346,8 +346,9 @@ guard_host_files() {
             echo "       git calls the result a 'detached HEAD'; that is expected for a deployment."
             echo "       If a difference is an edit of your own ('git diff -- <file>' shows it),"
             echo "       move it into a layer file of its own named in COMPOSE_FILE, then drop it"
-            echo "       with 'git checkout -- <file>' (docs/upgrade-notes.md, 0.3.5); or add"
-            echo "       --allow-local-changes to deploy it as it is. Nothing has been changed."
+            echo "       with 'git checkout -- <file>' (docs/upgrade-notes.md, 'Keeping your own"
+            echo "       compose changes'); or add --allow-local-changes to deploy it as it is."
+            echo "       Nothing has been changed."
             return 1
             ;;
         *)

@@ -163,8 +163,7 @@ deployed. If they differ, because the checkout is still on another release, on `
 holds an edit of your own, it stops, names the files and prints the checkout that fixes it.
 A change of your own to a compose file belongs in a separate file added to `COMPOSE_FILE`.
 If you changed a host file on purpose, add `--allow-local-changes` to deploy it as it is.
-An install cloned before 0.3.5 sits on `master`, and `docs/upgrade-notes.md` (0.3.5) says how
-to move it. Before skipping several releases at once, read that file too.
+Before skipping several releases at once, read `docs/upgrade-notes.md`.
 
 ## Developing
 

@@ -512,7 +512,7 @@ return [
     ],
 
     'about' => [
-        'version' => env('APP_VERSION', '0.3.4'),
+        'version' => env('APP_VERSION', '0.3.5'),
         'prerelease' => true,
 
         // The first two default to the documents this app serves itself
@@ -583,6 +583,17 @@ return [
         'fees' => env('FINUOSO_TERMS_FEES', ''),
 
         'changelog' => [
+            [
+                'version' => '0.3.5',
+                'notes' => [
+                    'The privacy policy and terms have been updated, and creating an account now asks you to agree to them.',
+                    'An app you haven\'t opened in a while now stays on Connected apps, so you can still disconnect it.',
+                    'The suggestion about expensive debt beside savings now quotes the rate a card charges today, even during a 0% promotion.',
+                    'Pressing Enter in the life-insurance Needs Analysis setup now moves forward a step instead of back.',
+                    'Importing a YNAB file now picks its Category column rather than the combined group and category one.',
+                    'Fixes and polish: the life-insurance coverage chart shrinks to fit narrow screens and paper instead of being cut off, the Seasonality report keeps its shading when printed, and app sign-ins are fairer to phones sharing a mobile network.',
+                ],
+            ],
             [
                 'version' => '0.3.4',
                 'notes' => [

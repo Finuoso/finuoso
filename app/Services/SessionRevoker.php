@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\RevocationReason;
+use App\Events\SignedOutElsewhere;
 use App\Models\User;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Support\Facades\Auth;
@@ -26,6 +28,11 @@ use Illuminate\Support\Str;
  * guest proving the mailbox, keeps nothing), UpdateUserPassword and
  * SecuritySettingsController::destroyOtherSessions (the owner, keeps the
  * session they are using).
+ *
+ * Every revocation but a suspension is written to auth.log as "Signed out
+ * elsewhere", with its reason and counts (SignedOutElsewhere → LogAuthEvent).
+ * Required rather than defaulted, so a new caller has to say why. Suspension
+ * writes nothing here because UserSuspender already logs the act.
  */
 class SessionRevoker
 {
@@ -35,7 +42,7 @@ class SessionRevoker
      * @param  string|null  $keepSessionId  the session the owner is using, left open
      * @return array{sessions: int, apps: int}
      */
-    public function revoke(User $user, ?string $keepSessionId = null): array
+    public function revoke(User $user, RevocationReason $reason, ?string $keepSessionId = null): array
     {
         $sessions = DB::table('sessions')
             ->where('user_id', $user->id)
@@ -48,6 +55,10 @@ class SessionRevoker
 
         if ($keepSessionId !== null) {
             $this->keepThisDeviceRemembered($user);
+        }
+
+        if ($reason->logged()) {
+            event(new SignedOutElsewhere($user, $reason, $sessions, $apps));
         }
 
         return ['sessions' => $sessions, 'apps' => $apps];

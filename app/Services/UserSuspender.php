@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\RevocationReason;
 use App\Models\User;
 use App\Support\AdminRoster;
 use Illuminate\Support\Facades\DB;
@@ -65,7 +66,7 @@ class UserSuspender
             // arriving in a request should be able to set or clear it.
             $user->forceFill(['suspended_at' => now()])->save();
 
-            $this->revokeSessions($user);
+            $this->revokeSessions($user, RevocationReason::Suspension);
         });
 
         // Outside the transaction, and a *new* message string. The three strings
@@ -105,7 +106,7 @@ class UserSuspender
         DB::transaction(function () use ($user) {
             $user->forceFill(['suspended_at' => now()])->save();
 
-            $this->revokeSessions($user);
+            $this->revokeSessions($user, RevocationReason::Suspension);
         });
 
         Log::channel('auth')->warning('Account suspended', [
@@ -140,9 +141,13 @@ class UserSuspender
      * Sign an account out everywhere, without its password: every session, the
      * remember token and every connected app — the three halves SessionRevoker
      * explains. Returns how many sessions were ended.
+     *
+     * The operator's own "sign out everywhere" passes Operator and is logged
+     * as "Signed out elsewhere"; a suspension passes Suspension and is not,
+     * since suspend() writes "Account suspended" for the whole act.
      */
-    public function revokeSessions(User $user): int
+    public function revokeSessions(User $user, RevocationReason $reason): int
     {
-        return app(SessionRevoker::class)->revoke($user)['sessions'];
+        return app(SessionRevoker::class)->revoke($user, $reason)['sessions'];
     }
 }

@@ -1,8 +1,7 @@
 # Backup rules
 
 Why the backup path is shaped the way it is. The operator runbook — the B2 account, the keys,
-the restore commands — is the hosting operator's runbook, and the one-time upgrade steps are the 0.2.0
-section of `docs/upgrade-notes.md`; the stack's own reasoning is
+the restore commands, and the one-time setup — is the hosting operator's runbook; the stack's own reasoning is
 the hosting operator's deployment notes; open items are the hosting operator's hardening checklist.
 
 Read this before changing `docker/backup/`, the `backup` service in `compose.yaml`,
@@ -157,7 +156,7 @@ retention date, whatever key asks. It is not used today. The cost to weigh is th
 retention from a rule you can edit into a date nobody can shorten, including you. It is tracked
 in the hosting operator's hardening checklist.
 
-This is also why the acceptance test in `docs/upgrade-notes.md` tries the delete with
+This is also why the acceptance test in the hosting operator's runbook tries the delete with
 `--b2-hard-delete`. A plain `deletefile` succeeds with a correctly scoped key and proves nothing.
 
 ## The empty-dump rule

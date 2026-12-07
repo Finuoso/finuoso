@@ -6,6 +6,7 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Models\User;
 use App\Support\AccountSuspension;
+use App\Support\ThrottleKey;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -95,14 +96,25 @@ class FortifyServiceProvider extends ServiceProvider
         // since every attempt lands in a fresh bucket. The per-IP key is what
         // catches that, and it is why the pair has to be returned together —
         // ThrottleRequests applies every limit a limiter returns.
+        //
+        // Both key on ThrottleKey::ip(), an IPv6 address cut to its /64, since
+        // one connection may use any address in its /64. And both are blind to
+        // a guesser spreading attempts on one account across many addresses,
+        // which is what the third limit is for: per account and nothing else,
+        // set where a person never reaches it. Its cost is deliberate and
+        // bounded — someone who knows an address can hold its *password*
+        // sign-in shut for up to an hour — while Google, passkeys and a
+        // password reset all go round it.
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $email = Str::transliterate(Str::lower((string) $request->input(Fortify::username())));
+            $ip = ThrottleKey::ip($request);
 
             return [
-                Limit::perMinute(5)->by($throttleKey),
+                Limit::perMinute(5)->by($email.'|'.$ip),
                 // Well above a household sharing one NAT address and mistyping a
                 // password, and far below a spray worth running.
-                Limit::perMinute(20)->by('login-ip:'.$request->ip()),
+                Limit::perMinute(20)->by('login-ip:'.$ip),
+                Limit::perHour((int) config('finuoso.limits.login_per_account_per_hour'))->by('login-email:'.$email),
             ];
         });
 
@@ -119,10 +131,10 @@ class FortifyServiceProvider extends ServiceProvider
             // about one attacker walking a list. /reset-password is included
             // because it is where a token would be brute-forced.
             if ($request->routeIs('password.email', 'password.update')) {
-                return Limit::perMinute(5)->by('pw:'.$request->ip());
+                return Limit::perMinute(5)->by('pw:'.ThrottleKey::ip($request));
             }
 
-            return Limit::perMinute(30)->by($request->user()?->id ?: $request->ip());
+            return Limit::perMinute(30)->by($request->user()?->id ?: ThrottleKey::ip($request));
         });
 
         RateLimiter::for('two-factor', function (Request $request) {

@@ -9,6 +9,7 @@ use App\Http\Middleware\RedirectAsJson;
 use App\Http\Middleware\RequiresRecentAuthentication;
 use App\Http\Middleware\SecurityHeaders;
 use App\Support\ApiErrorEnvelope;
+use App\Support\ProxyTrust;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -120,12 +121,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.confirm' => RequiresRecentAuthentication::class.':two-factor',
         ]);
 
-        // Behind a public reverse proxy / load balancer, trust the forwarding
-        // headers only from the proxies named in TRUSTED_PROXIES (comma list, or
-        // "*" for a single-hop private network). Left unset in local dev, where
-        // nginx talks to php-fpm directly and there is nothing to trust.
+        // Behind a reverse proxy, trust its forwarding headers: "*" for this
+        // stack's own nginx, which has already decided the client address, or
+        // a comma list of proxies it cannot vouch for. Which headers each means
+        // is App\Support\ProxyTrust's, including why X-Forwarded-For is not one
+        // of them under "*". Left unset in local dev: nothing to trust.
         if ($proxies = env('TRUSTED_PROXIES')) {
-            $middleware->trustProxies(at: $proxies === '*' ? '*' : explode(',', $proxies));
+            $middleware->trustProxies(at: ProxyTrust::at($proxies), headers: ProxyTrust::headers($proxies));
         }
     })
     ->withExceptions(function (Exceptions $exceptions): void {

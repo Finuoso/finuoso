@@ -59,9 +59,10 @@ function draw(el, { years, series, legend = null, yTitle = null }) {
     el.replaceChildren();
 
     // The floor is a guard against a zero-width measurement (a hidden tab), not a design
-    // minimum — the <svg> gets a literal width attribute and no viewBox, so a floor above
-    // the container's real width overflows the card and scrolls the whole page sideways.
-    // .insurance-chart svg is capped at max-width:100% in app.scss as a second net.
+    // minimum. The <svg> is drawn at a literal width, and .viz-chart svg's max-width:100%
+    // in app.scss is the net for a floor above the container's real width — which scales
+    // the drawing down, rather than clipping its right-hand years, only because the svg
+    // carries a viewBox (the report-charts.js reasoning; paper is the narrow case).
     const width = Math.max(el.clientWidth || 640, 280);
     const { height: HEIGHT, margin: MARGIN, endLabels } = geometry(width);
     const n = years.length;
@@ -83,7 +84,7 @@ function draw(el, { years, series, legend = null, yTitle = null }) {
     // A titled chart on a phone gives up type rather than plot, as the
     // break-even chart does: the rotated title and the ticks share 52px.
     const narrow = yTitle && width < NARROW;
-    const svg = svgEl('svg', { width, height: HEIGHT, role: 'img', class: narrow ? 'viz-narrow' : '' });
+    const svg = svgEl('svg', { width, height: HEIGHT, viewBox: `0 0 ${width} ${HEIGHT}`, role: 'img', class: narrow ? 'viz-narrow' : '' });
     svg.setAttribute('aria-label', data.map((s) => s.label).join(' and ') + ' by year');
     el.appendChild(svg);
 

@@ -1007,7 +1007,7 @@ what replaced them and why the reasoning behind each reversed.
 Two front-end details, each recording a measured failure:
 
 - **The root `<svg>` carries a `viewBox`.** Without one, `.viz-chart svg { max-width: 100% }` clips
-  rather than scales — the bug ROADMAP records at `insurance-chart.js:82`.
+  rather than scales — the bug `insurance-chart.js` carried until 2026-12-06.
 - **The vertical spend slider's track states a definite height.** A range input stood up with
   `writing-mode` has a very large intrinsic block size in Chromium, so a stretched flex row let the
   *slider* decide the row's height: 1000px beside a plot a few hundred pixels tall. The fix has a

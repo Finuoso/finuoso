@@ -623,7 +623,7 @@ report-specific — plus `resources/js/report-print.js`. Five things there are l
   were measured against, and `.viz-chart svg { max-width: 100% }` was the existing safety net —
   but without a viewBox that cap *clips* rather than scales, since CSS resizes the element box
   while the drawing keeps its coordinates. On screen the viewBox is 1:1 and changes nothing; paper
-  is the case that needed it. `insurance-chart.js` still has the same latent bug (ROADMAP).
+  is the case that needed it. `insurance-chart.js` had the same latent bug until 2026-12-06 and carries one too.
 - **`#yearDetail` is forced open** and `.zoomable-grid` is reset to `zoom: 1`. A document that
   silently omits a section reads as missing data rather than as a respected preference, and a grid
   read at 60% would otherwise print at 60% on paper that has its own scaling.

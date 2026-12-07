@@ -254,8 +254,12 @@ class BankConnectionController extends Controller
                 foreach ($picked as $remoteId => $choice) {
                     $remote = $remotes[$remoteId];
                     $ledger = $choice === 'new' ? null : $ledgers[(int) $choice];
+                    // Never before what this bank account still holds: the page
+                    // offers no older day (RemoteAccount::availableFrom()), and
+                    // the connection-wide floor validated above can be older
+                    // than an account's under the unlinked-retention rule.
                     $from = isset($starts[$remoteId])
-                        ? CarbonImmutable::parse($starts[$remoteId])
+                        ? CarbonImmutable::parse($starts[$remoteId])->max($remote->availableFrom())
                         : $this->connector->suggestedStart($remote, $ledger)[0];
                     $ledger ??= $this->connector->createLedgerFor($remote, $from);
                     $this->connector->link($remote, $ledger, $from);
@@ -330,7 +334,7 @@ class BankConnectionController extends Controller
      */
     private function linkInput(Request $request, RemoteAccount $remote): array
     {
-        $floor = $remote->connection->availableFrom()->toDateString();
+        $floor = $remote->availableFrom()->toDateString();
         $data = $request->validate([
             // A ledger's id, or the word "new" for one made from this bank account.
             'account_id' => ['nullable', 'regex:/^(new|\d+)$/'],

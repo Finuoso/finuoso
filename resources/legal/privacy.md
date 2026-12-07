@@ -34,9 +34,11 @@ you choose it. When you do, Finuoso keeps:
   access link — encrypted (see "Who can read a bank credential" below);
 - the **accounts** the service reports, under the names your bank gives them, with
   their balances;
-- **every transaction** the service sends, including ones you chose not to write
+- the **transactions** the service sends, including ones you chose not to write
   into a ledger, so that a transaction you deleted is not brought back by the next
-  sync.
+  sync. For a bank account you have never linked to a ledger, only the last 90
+  days are kept. When you disconnect, every transaction that was never written
+  into a ledger is deleted.
 
 Finuoso asks the service for balances and transactions and nothing else.
 

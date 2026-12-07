@@ -14,9 +14,10 @@ use Illuminate\Support\Facades\DB;
  * — but a self-hosted install that tried it in its sandbox may hold one.
  *
  * This is BankConnector::disconnect() minus the provider revoke, which is
- * impossible now: links released, credential wiped, status Disconnected. A
- * disconnected row is never drawn or synced, so no path asks for the adapter
- * again, and the rows stay as the record of what the connection brought in.
+ * impossible now: unwritten rows deleted, links released, credential wiped,
+ * status Disconnected. A disconnected row is never drawn or synced, so no path
+ * asks for the adapter again, and the written rows stay as the record of what
+ * the connection brought in.
  */
 return new class extends Migration
 {
@@ -28,7 +29,10 @@ return new class extends Migration
             return;
         }
 
-        DB::table('remote_accounts')->whereIn('bank_connection_id', $ids)->update(['account_id' => null]);
+        $remotes = DB::table('remote_accounts')->whereIn('bank_connection_id', $ids)->pluck('id');
+        // Only the written rows stay, as disconnect() keeps them.
+        DB::table('remote_transactions')->whereIn('remote_account_id', $remotes)->where('state', '!=', 'written')->delete();
+        DB::table('remote_accounts')->whereIn('id', $remotes)->update(['account_id' => null]);
 
         DB::table('bank_connections')->whereIn('id', $ids)->update([
             // The column is an encrypted:array cast and NOT NULL; this is what

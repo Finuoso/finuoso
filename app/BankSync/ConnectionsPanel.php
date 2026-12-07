@@ -285,7 +285,7 @@ class ConnectionsPanel
 
         // Each ledger's own rows (typed or imported) inside the oldest window
         // any of these feeds can supply: what a start date would overlap.
-        $floors = $remotes->map(fn (RemoteAccount $remote) => $remote->connection->availableFrom());
+        $floors = $remotes->map(fn (RemoteAccount $remote) => $remote->availableFrom());
         $own = $floors->isEmpty() || $ledgers->isEmpty() ? collect() : Transaction::query()
             ->whereIn('account_id', $ledgers->pluck('id'))
             ->where('source', '!=', TransactionSource::Sync)
@@ -296,7 +296,7 @@ class ConnectionsPanel
 
         $starts = [];
         foreach ($remotes as $remote) {
-            $floor = $remote->connection->availableFrom();
+            $floor = $remote->availableFrom();
             $waiting = $staged->get($remote->id, collect());
             $choices = ['none' => ['default' => [], 'options' => [], 'ask' => false]];
             foreach ([...$ledgers->all(), null] as $ledger) {

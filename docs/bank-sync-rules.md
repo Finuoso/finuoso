@@ -136,8 +136,11 @@ CSV importer), `App\Jobs\SyncBankConnection`, the `bank_connections` / `remote_a
   offered one — the drain, which lets a user move one ledger at a time while the old connection
   keeps syncing the rest. A draining connection left with nothing linked is skipped rather than
   synced, since it would only spend its owner's provider quota. `disconnect()` releases the links, wipes the credential, revokes it
-  where the provider allows, and **keeps the rows**, as the record of what the connection brought
-  in. They do **not** keep a deleted synced row deleted once the same accounts come back on a
+  where the provider allows, and **keeps the written rows**, as the record of what the connection
+  brought in; every row it never wrote (staged, pending, held, dismissed, vanished) is deleted,
+  since a connection that can never be reconnected can never promote, review or restore one, and
+  keeping them kept a copy of the bank's history with no purpose left (2026-12, the 0.3.x security
+  review). The written rows do **not** keep a deleted synced row deleted once the same accounts come back on a
   *new* connection: staging identity is per connection (`bank_connection_id` + `external_id`), so
   the new one stages the bank's rows afresh, and what bounds a rewrite is the handover start
   (`BankConnector::handoverFrom()`, the near-match window back from the last synced row), not
@@ -282,6 +285,18 @@ CSV importer), `App\Jobs\SyncBankConnection`, the `bank_connections` / `remote_a
   (every row it has ever sent). The ledger is written only by the promotion step after it. Staging
   is the provider-agnostic seam — a second provider fills the same tables — and it is the memory
   the ledger cannot be: a remote row outlives the ledger row it produced.
+- **Unlinked-retention rule.** A provider reports every account behind a credential — with
+  SimpleFIN, every bank on the user's Bridge, including a spouse's or a business account they
+  never mean to link — and staging used to keep all of it for the life of the connection. A bank
+  account that has **never fed a ledger** (not linked, nothing of it Written) keeps only its last
+  `bank_sync.unlinked_retention_days` (90) of pending, staged and vanished rows;
+  `BankSyncer::pruneUnlinked()` runs on every sync rather than on the scheduler. 90 is the
+  provider's own history depth, so staging holds no more than a first sync would fetch and
+  linking it later loses nothing a fresh connection could have had. "Import from" follows it:
+  `RemoteAccount::availableFrom()` is the connection's floor, raised to the window for such an
+  account, and every per-account caller asks it rather than the connection. An account that has
+  fed a ledger and been unlinked keeps its rows, since a relink writes them from the handover
+  start.
 - **External-id identity rule.** A provider's own id is a transaction's identity, and it is **only
   unique within one account** — keyed on the id alone, SimpleFIN's demo data (whose ids are
   timestamps shared by two accounts) silently replaced one account's rows with another's. Staging

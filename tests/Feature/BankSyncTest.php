@@ -221,6 +221,49 @@ class BankSyncTest extends TestCase
         $this->assertSame(2, RemoteAccount::query()->count());
     }
 
+    public function test_an_account_that_never_fed_a_ledger_keeps_only_the_retention_window(): void
+    {
+        // The unlinked-retention rule: a Bridge reports every bank behind it,
+        // including the ones its owner chose never to link.
+        config()->set('finuoso.bank_sync.unlinked_retention_days', 30);
+        $this->link('2026-01-01');
+        $this->fake->account('ACT-2', 'Spouse checking');
+        $this->fake->posted('OLD-LINKED', 'ACT-1', '2026-01-15', -5.00, 'Linked, old');
+        $this->fake->posted('OLD', 'ACT-2', '2026-02-01', -10.00, 'Unlinked, old');
+        $this->fake->pending('OLD-PENDING', 'ACT-2', '2026-02-02', -11.00, 'Unlinked, old, pending');
+        $this->fake->posted('NEW', 'ACT-2', '2026-03-10', -20.00, 'Unlinked, recent');
+
+        $this->sync();
+
+        $this->assertFalse(RemoteTransaction::query()->where('external_id', 'OLD')->exists());
+        $this->assertFalse(RemoteTransaction::query()->where('external_id', 'OLD-PENDING')->exists());
+        $this->assertSame(RemoteTransactionState::Staged, $this->state('NEW'));
+        $this->assertTrue(RemoteTransaction::query()->where('external_id', 'OLD-LINKED')->exists(), 'a linked feed is never pruned');
+
+        $unlinked = RemoteAccount::query()->where('external_id', 'ACT-2')->sole();
+        $this->assertSame('2026-02-18', $unlinked->availableFrom()->toDateString(), 'Import from never offers what was pruned');
+    }
+
+    public function test_an_unlinked_account_that_once_fed_a_ledger_keeps_its_rows(): void
+    {
+        // Its staged history is what a relink writes from the handover start,
+        // so the window holds it to nothing.
+        config()->set('finuoso.bank_sync.unlinked_retention_days', 30);
+        $remote = $this->link('2026-03-01');
+        $this->fake->posted('WRITTEN', 'ACT-1', '2026-03-10', -5.00, 'Written');
+        $this->fake->posted('BEFORE', 'ACT-1', '2026-02-15', -6.00, 'Before its start date');
+        $this->sync();
+        $this->assertSame(RemoteTransactionState::Written, $this->state('WRITTEN'));
+        $this->assertSame(RemoteTransactionState::Staged, $this->state('BEFORE'));
+
+        $remote->forceFill(['account_id' => null])->save();
+        $this->travelTo(CarbonImmutable::parse('2026-05-01 12:00:00'));
+        $this->sync();
+
+        $this->assertSame(RemoteTransactionState::Staged, $this->state('BEFORE'));
+        $this->assertFalse($remote->fresh()->neverFed());
+    }
+
     public function test_synced_rows_take_the_users_rules_and_a_provider_category_name(): void
     {
         $this->link();

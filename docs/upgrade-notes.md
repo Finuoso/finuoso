@@ -119,6 +119,17 @@ The footer now reads "© <year> Finuoso Labs, LLC. Free software under the GNU A
 names the software's copyright holder and is the same on every install. Who runs yours is
 `FINUOSO_OPERATOR_NAME`.
 
+**If the client API is on (`FINUOSO_API_ENABLED`).** Nothing to do, but two things change:
+
+- A migration revokes refresh tokens whose app had dropped off Settings → Security's *Connected
+  apps* card while its token still worked (an app left idle for more than about eight days).
+  Those apps sign in again. The daily `passport:purge` now keeps a token row for the refresh
+  lifetime plus a week, so it does not happen again.
+- `/oauth/token` is limited per app per address, not per address alone, so many phones behind
+  one carrier address no longer share one allowance. Two optional keys,
+  `FINUOSO_API_TOKEN_LIMIT` (60 a minute) and `FINUOSO_API_TOKEN_IP_LIMIT` (600), are listed in
+  `.env.selfhost.example`; most installs never set them.
+
 ## 0.3.0
 
 **Files to refresh:** `docker/deploy.sh`, `compose.yaml` and, if you use it, `compose.mysql.yaml`

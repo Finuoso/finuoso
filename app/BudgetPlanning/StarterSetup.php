@@ -9,6 +9,8 @@ use App\Models\Account;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\User;
+use App\Modules\Module;
+use App\Modules\ModuleRegistry;
 use App\Services\CategorySetInstaller;
 use App\Support\BudgetRemaining;
 use App\Support\CurrentUser;
@@ -33,6 +35,11 @@ use Illuminate\Support\Facades\DB;
  * config('finuoso.sample_categories'), since nothing exists in the database to
  * point at until the end. The Accounts step is in the sequence only while
  * Accounts is on (the accounts-off rule).
+ *
+ * The Tools step offers the optional tools this instance offers, every box
+ * unticked: a new account still starts with the core only (docs/module-rules.md),
+ * and a tool is on only because the reader ticked it and pressed Create. The step
+ * is out of the sequence when there is nothing to offer.
  */
 class StarterSetup
 {
@@ -47,31 +54,49 @@ class StarterSetup
 
     public readonly WizardSequence $steps;
 
+    /**
+     * The optional tools the Tools step offers: what this instance offers, less
+     * any the reader has already turned on (from Settings → Tools, before
+     * finishing setup), keyed by module key.
+     *
+     * @var array<string, Module>
+     */
+    public readonly array $modules;
+
     public function __construct(
         private CategorySetInstaller $installer,
+        ModuleRegistry $registry,
         public readonly int $year,
     ) {
         $this->categories = config('finuoso.sample_categories');
+        $this->modules = array_diff_key($registry->offered(), $registry->enabledFor(CurrentUser::get()));
         $this->steps = WizardSequence::of(array_values(array_map(
             fn (StarterStep $step) => ['payload' => $step, 'label' => $step->label()],
-            array_filter(StarterStep::cases(), fn (StarterStep $step) => $step !== StarterStep::Accounts || CurrentUser::accountsEnabled()),
+            array_filter(StarterStep::cases(), fn (StarterStep $step) => match ($step) {
+                StarterStep::Accounts => CurrentUser::accountsEnabled(),
+                StarterStep::Tools => $this->modules !== [],
+                default => true,
+            }),
         )));
     }
 
     /**
      * What the reader has chosen so far, read tolerantly (docs/wizard-rules.md):
-     * a category with no posted state is kept, an unknown account type reads as
-     * Checking, and an unparseable figure reads as blank.
+     * a category with no posted state is kept, a tool with none is not, an
+     * unknown account type reads as Checking, and an unparseable figure reads
+     * as blank. A posted tool this step does not offer is dropped, not refused.
      *
-     * @return array{keep: array<int, bool>, accounts: list<array{name: string, type: AccountType, balance: ?float}>, amounts: array<int, ?float>}
+     * @return array{keep: array<int, bool>, accounts: list<array{name: string, type: AccountType, balance: ?float}>, amounts: array<int, ?float>, tools: array<string, bool>}
      */
     public function state(?Request $request = null): array
     {
         $keep = (array) ($request?->input('keep') ?? []);
         $accounts = (array) ($request?->input('accounts') ?? []);
         $amounts = (array) ($request?->input('amounts') ?? []);
+        $tools = (array) ($request?->input('tools') ?? []);
 
         return [
+            'tools' => array_map(fn (Module $module) => ($tools[$module->key()] ?? '0') === '1', $this->modules),
             'keep' => array_map(fn (int $index) => ($keep[$index] ?? '1') !== '0', array_combine(array_keys($this->categories), array_keys($this->categories))),
             'accounts' => array_map(fn (int $row) => [
                 'name' => trim((string) ($accounts[$row]['name'] ?? '')),
@@ -91,6 +116,17 @@ class StarterSetup
     public function kept(array $state): array
     {
         return array_filter($this->categories, fn (int $index) => $state['keep'][$index], ARRAY_FILTER_USE_KEY);
+    }
+
+    /**
+     * The tools the reader ticked, in the registry's order, keyed by module key.
+     *
+     * @param  array{tools: array<string, bool>}  $state
+     * @return array<string, Module>
+     */
+    public function tools(array $state): array
+    {
+        return array_filter($this->modules, fn (Module $module) => $state['tools'][$module->key()] ?? false);
     }
 
     /**
@@ -201,6 +237,13 @@ class StarterSetup
                     'show_in_menu' => true,
                 ]);
             }
+
+            // The ModuleController write, once per ticked tool. Its callers
+            // also drop the guidance snapshot, since that filters on modules.
+            foreach ($this->tools($state) as $key => $module) {
+                $user->modules()->firstOrCreate(['module' => $key], ['enabled_at' => now()]);
+            }
+            $user->unsetRelation('modules');
 
             return true;
         });

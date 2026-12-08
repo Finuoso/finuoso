@@ -12,7 +12,7 @@ Four flows use it today:
 |---|---|---|
 | Needs analysis setup (`InsuranceNeedsWizardController`, `App\Insurance\NeedsWizard`) | `InsuranceLineItemKind::cases()` | `docs/help-rules.md`, seed-never-invent and the two writers |
 | Next-year budget (`BudgetPlanWizardController`, `App\BudgetPlanning\NextYearPlan`) | the cash-flow sections the user has lines in | the next-year wizard rule in `docs/budget-planner-rules.md` |
-| First-run setup (`StarterSetupController`, `App\BudgetPlanning\StarterSetup`) | `StarterStep::cases()`, less Accounts while Accounts is off | the first-run setup rule in `docs/budget-planner-rules.md` |
+| First-run setup (`StarterSetupController`, `App\BudgetPlanning\StarterSetup`) | `StarterStep::cases()`, less Accounts while Accounts is off, and less Tools when no tool is left to offer | the first-run setup rule in `docs/budget-planner-rules.md` |
 | Budget review walk-through (`BudgetWalkthroughController`, `App\BudgetPlanning\BudgetWalkthrough`) | `ReviewStop::cases()`, less Where to Focus for an unbudgeted year | the walk-through rule in `docs/budget-planner-rules.md` |
 
 `/backfill`'s estimate → review is **not** one of them, and is not a candidate. It is a

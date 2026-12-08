@@ -500,7 +500,7 @@ three yardsticks. Four decisions:
 `StarterSetupController`, on the wizard engine. Categories, accounts and a first budget for an
 account with **no categories yet**, in one sitting, with one transactional write at Create.
 Reached from the Set up categories modal's first option and the `welcome` sign-in prompt, whose
-link points here while the account is empty. Five decisions:
+link points here while the account is empty. Six decisions:
 
 - **It is the modal's sample set, asked about rather than installed blind.** Every sample
   category starts ticked and the reader unticks what does not apply. Nothing exists until
@@ -521,6 +521,15 @@ link points here while the account is empty. Five decisions:
   intermediate screens are tolerant, and this is the one thing the review can show in advance.
   The Accounts step is out of the sequence while Accounts is off, and Create ignores posted rows.
 - **It writes the current year**, which the Manage Budgets rule allows for the reason it gives.
+- **The optional tools are offered last, every box unticked** (added 2026-12-07). A new account
+  starts with the core only (`docs/module-rules.md`), and nothing told it the tools existed until
+  it found Settings → Tools; this step is where it hears. It does not reverse that default: a tool
+  is on only because the reader ticked it and pressed Create, a missing box reads as *off* (the
+  opposite of a category's default), and the write is `ModuleController`'s own `firstOrCreate`,
+  with the guidance snapshot dropped after it. It lists what the instance offers less what the
+  account already has on, and is out of the sequence when that leaves nothing. A posted tool the
+  step does not offer is dropped silently rather than refused, the tolerant-middle rule. It comes
+  after the budget because the money questions are the setup's point and these are extras.
 
 ## The budget review walk-through rule
 

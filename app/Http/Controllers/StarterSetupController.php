@@ -6,7 +6,9 @@ use App\BudgetPlanning\StarterSetup;
 use App\BudgetPlanning\StarterStep;
 use App\Enums\AccountType;
 use App\Models\Category;
+use App\Modules\ModuleRegistry;
 use App\Services\CategorySetInstaller;
+use App\Services\GuidanceEvaluator;
 use App\Wizards\Carry;
 use App\Wizards\WizardStep;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +27,10 @@ use Illuminate\View\View;
  */
 class StarterSetupController extends Controller
 {
-    public function __construct(private readonly CategorySetInstaller $installer) {}
+    public function __construct(
+        private readonly CategorySetInstaller $installer,
+        private readonly ModuleRegistry $modules,
+    ) {}
 
     public function start(): View|RedirectResponse
     {
@@ -49,7 +54,7 @@ class StarterSetupController extends Controller
         return $this->render($setup, $setup->steps->fromRequest($request), $setup->state($request));
     }
 
-    public function save(Request $request): RedirectResponse
+    public function save(Request $request, GuidanceEvaluator $guidance): RedirectResponse
     {
         if ($refused = $this->guard()) {
             return $refused;
@@ -62,6 +67,10 @@ class StarterSetupController extends Controller
             return redirect()->route('budget.setup.start')
                 ->with('status', 'Choose at least one category to start with.');
         }
+
+        // The snapshot was built before the tools were on, and every registry
+        // filters on them (the ModuleController write does the same).
+        $guidance->forget($request->user());
 
         return redirect()->route('budget.index', $setup->year)
             ->with('status', "You're set up. These are your categories and your {$setup->year} budget; change anything here.");
@@ -76,11 +85,11 @@ class StarterSetupController extends Controller
 
     private function setup(): StarterSetup
     {
-        return new StarterSetup($this->installer, (int) now()->year);
+        return new StarterSetup($this->installer, $this->modules, (int) now()->year);
     }
 
     /**
-     * @param  array{keep: array<int, bool>, accounts: list<array{name: string, type: AccountType, balance: ?float}>, amounts: array<int, ?float>}  $state
+     * @param  array{keep: array<int, bool>, accounts: list<array{name: string, type: AccountType, balance: ?float}>, amounts: array<int, ?float>, tools: array<string, bool>}  $state
      */
     private function render(StarterSetup $setup, WizardStep $step, array $state): View
     {
@@ -100,6 +109,9 @@ class StarterSetupController extends Controller
         if ($on !== StarterStep::Budget) {
             $carry += Carry::fields('amounts', $state['amounts']);
         }
+        if ($on !== StarterStep::Tools) {
+            $carry += Carry::fields('tools', array_map(fn (bool $on) => $on ? '1' : '0', $state['tools']));
+        }
 
         return view(match (true) {
             $step->isIntro() => 'budget.setup.intro',
@@ -111,6 +123,7 @@ class StarterSetupController extends Controller
             'state' => $state,
             'kept' => $setup->kept($state),
             'accounts' => $step->isReview() ? $setup->accounts($state) : [],
+            'tools' => $setup->tools($state),
             'summary' => $step->isReview() || $on === StarterStep::Budget ? $setup->summary($state) : null,
             'carry' => $carry,
         ]);

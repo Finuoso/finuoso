@@ -720,9 +720,11 @@ the operator chooses what is offered, and a new account starts with the core.
 - **Delete a tool's stored data**: the `LedgerDataPurger` counterpart for a tool that is off.
   It is deferred because visibility-only is the safe default, and the account-wide delete on
   Your data already covers "make it forget everything".
-- **Discoverability**: a new account sees no insurance tools until it visits Settings → Tools.
-  If that turns out to hide them too well, a first-run step or a guidance rule is the next
-  thing to try. Do not reverse the default.
+- ~~**Discoverability**~~ — **a first-run step built 2026-12-07**: the first-run setup's last
+  screen offers every offered tool, unticked (the first-run setup rule in
+  `docs/budget-planner-rules.md`). An account that skips the setup, or predates it, still only
+  finds them in Settings → Tools; if that proves too hidden, a guidance rule is the next thing to
+  try. Do not reverse the default.
 
 ## Categories
 

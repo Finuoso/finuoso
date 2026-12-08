@@ -168,6 +168,105 @@ class StarterSetupTest extends TestCase
         $this->get(route('dashboard'))->assertSee('Welcome to Finuoso')->assertSee(route('budget.setup.start'), false);
     }
 
+    /** A new account as sign-up leaves it: no optional tool on (docs/module-rules.md). */
+    private function signInCoreOnly(): User
+    {
+        return $this->user = $this->signIn(User::factory()->coreOnly()->create());
+    }
+
+    public function test_a_core_only_account_is_offered_every_tool_unticked_after_the_budget(): void
+    {
+        $this->signInCoreOnly();
+
+        $this->get(route('budget.setup.start'))->assertOk()
+            ->assertSee('Step 1 of 6')
+            ->assertSee('Planning tools');
+
+        $this->post(route('budget.setup.step'), ['step' => 3])->assertOk()
+            ->assertSee('Next: your planning tools');
+
+        $tools = $this->post(route('budget.setup.step'), ['step' => 4])->assertOk()
+            ->assertSee('Your planning tools')
+            ->assertSee('Life Insurance')->assertSee('Health Insurance')->assertSee('Giving')
+            ->assertSee('name="tools[giving]" value="1"', false)
+            ->assertSee('btn btn-primary">Review</button>', false);
+        foreach (['life-insurance', 'health-insurance', 'giving'] as $key) {
+            $tools->assertDontSee('id="tool-'.$key.'" checked', false);
+        }
+    }
+
+    public function test_create_turns_on_only_the_ticked_tools(): void
+    {
+        $user = $this->signInCoreOnly();
+
+        $this->post(route('budget.setup.save'), [
+            'keep' => $this->everyKept(),
+            'tools' => ['giving' => '1', 'life-insurance' => '0'],
+        ])->assertRedirect(route('budget.index', 2026));
+
+        $this->assertSame(['giving'], $user->fresh()->enabledModuleKeys());
+        $this->get(route('budget.index', 2026))->assertSee(route('giving.index'), false);
+    }
+
+    public function test_no_tool_ticked_leaves_the_core_only(): void
+    {
+        $user = $this->signInCoreOnly();
+
+        $this->post(route('budget.setup.save'), ['keep' => $this->everyKept()])->assertRedirect();
+
+        $this->assertSame([], $user->fresh()->enabledModuleKeys());
+    }
+
+    public function test_a_tool_the_instance_does_not_offer_is_dropped_rather_than_refused(): void
+    {
+        config(['finuoso.modules.offered' => ['giving']]);
+        $user = $this->signInCoreOnly();
+
+        $this->post(route('budget.setup.step'), ['step' => 4])->assertOk()
+            ->assertSee('Giving')->assertDontSee('Life Insurance');
+
+        $this->post(route('budget.setup.save'), [
+            'keep' => $this->everyKept(),
+            'tools' => ['life-insurance' => '1', 'giving' => '1'],
+        ])->assertRedirect(route('budget.index', 2026));
+
+        $this->assertSame(['giving'], $user->fresh()->enabledModuleKeys());
+    }
+
+    public function test_the_tools_screen_is_skipped_when_there_is_nothing_to_offer(): void
+    {
+        config(['finuoso.modules.offered' => []]);
+        $this->signInCoreOnly();
+
+        $this->get(route('budget.setup.start'))->assertOk()
+            ->assertSee('Step 1 of 5')
+            ->assertDontSee('Planning tools');
+    }
+
+    public function test_a_tool_already_on_is_not_offered_again(): void
+    {
+        $user = $this->signInCoreOnly();
+        $user->modules()->create(['module' => 'giving', 'enabled_at' => now()]);
+
+        $this->post(route('budget.setup.step'), ['step' => 4])->assertOk()
+            ->assertSee('Life Insurance')
+            ->assertDontSee('name="tools[giving]"', false);
+    }
+
+    public function test_the_review_names_the_tools_and_back_keeps_them_ticked(): void
+    {
+        $this->signInCoreOnly();
+        $state = ['keep' => $this->everyKept(), 'tools' => ['health-insurance' => '1']];
+
+        $this->post(route('budget.setup.step'), $state + ['step' => 5])->assertOk()
+            ->assertSee('Turn on Health Insurance')
+            ->assertSee('name="tools[health-insurance]" value="1"', false);
+
+        $this->post(route('budget.setup.step'), $state + ['step' => 4])->assertOk()
+            ->assertSee('id="tool-health-insurance" checked', false)
+            ->assertDontSee('id="tool-giving" checked', false);
+    }
+
     public function test_another_users_categories_do_not_block_or_leak(): void
     {
         Category::factory()->for(User::factory()->create())->create(['name' => 'Theirs']);

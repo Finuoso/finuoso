@@ -3,7 +3,7 @@ title: Optional tools
 summary: Which planning tools are always here, which you can turn on, and what turning one off does.
 category: getting-started
 order: 3
-related: [getting-started, life-insurance, health-insurance]
+related: [getting-started, life-insurance, health-insurance, giving]
 cta: Choose your tools
 cta_route: settings.tools
 pages: [settings.tools]
@@ -20,8 +20,10 @@ Some planning tools are optional, because not every household needs them. You tu
   and compares that with the policies you hold.
 - **Health Insurance** compares health plans by what each would really cost you in a light,
   typical or heavy year of care.
+- **Giving** decides how much to give in a year, then splits it across the causes you support.
 
-A new account starts with none of them turned on. Turn on a tool and it appears under
+A new account starts with none of them turned on. The step-by-step setup offers them on its
+last screen, unticked, so you can turn on any you want there. Turn on a tool and it appears under
 **Financial Planning** in the menu.
 
 ## Turning a tool off

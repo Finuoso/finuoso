@@ -29,9 +29,9 @@ categories grouped into Food, Housing, Transportation and so on — rename what 
 delete what you do not use, and add your own.
 
 **Set up step by step** in the same place takes the first two steps here in one sitting: untick
-the categories that do not apply, name the accounts you want a ledger for, and give each
-category a typical month. Nothing is created until its last screen, and it is offered only to
-an account with no categories yet.
+the categories that do not apply, name the accounts you want a ledger for, give each
+category a typical month, and turn on any of the [optional tools](/help/tools) you want. Nothing
+is created until its last screen, and it is offered only to an account with no categories yet.
 
 ## 2. Plan a year
 

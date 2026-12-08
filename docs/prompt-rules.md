@@ -71,7 +71,8 @@ back at all.
 ## Shipped prompts
 
 - **`welcome`**: an account younger than `finuoso.prompts.welcome_days` (14) is greeted once and
-  pointed at Getting started, or at the first-run setup while the account has no categories. The
+  pointed at Getting started, or at the first-run setup while the account has no categories (whose
+  last step offers the optional tools, which is why the body names them). The
   age limit is what keeps an account that predates the feature
   from being greeted as a stranger. It does not replace `set-up-categories`, which is guidance
   and is not dismissible.

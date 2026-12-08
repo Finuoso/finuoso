@@ -22,6 +22,10 @@
             @endif
             <li><strong>A first budget</strong>: what a typical month looks like for each category.
                 Leave any you are unsure of blank.</li>
+            @if (in_array(App\BudgetPlanning\StarterStep::Tools, $setup->steps->payloads(), true))
+                <li><strong>Planning tools</strong>: optional extras such as
+                    {{ collect($setup->modules)->map->label()->join(', ', ' and ') }}. Turn on any you want, or none.</li>
+            @endif
         </ol>
         <p>Then a review, and nothing is created until you press Create there. Everything can be renamed
             or changed afterwards on the planner.</p>

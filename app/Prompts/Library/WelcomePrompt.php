@@ -40,7 +40,7 @@ class WelcomePrompt extends Prompt
         if (Category::forUser()->doesntExist()) {
             return new PromptMessage(
                 title: 'Welcome to Finuoso',
-                body: 'Underneath is a budget and a tracker; on top sit the planning tools, which read those figures rather than asking for them again. Setting up takes a few screens: your categories, your accounts and a first budget.',
+                body: 'Underneath is a budget and a tracker; on top sit the planning tools, which read those figures rather than asking for them again. Setting up takes a few screens: your categories, your accounts, a first budget and which planning tools to turn on.',
                 ctaLabel: 'Set up step by step',
                 ctaUrl: route('budget.setup.start'),
             );

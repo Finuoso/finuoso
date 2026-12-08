@@ -67,11 +67,21 @@
                     @endif
                 </li>
             @endif
+            @if (in_array(App\BudgetPlanning\StarterStep::Tools, $setup->steps->payloads(), true))
+                <li class="list-group-item">
+                    @if ($tools === [])
+                        <span class="fw-semibold">No planning tools</span>
+                        <span class="text-body-secondary">— turn them on any time from Settings → Tools.</span>
+                    @else
+                        <span class="fw-semibold">Turn on {{ collect($tools)->map->label()->join(', ', ' and ') }}</span>
+                    @endif
+                </li>
+            @endif
         </ul>
     </div>
 
-    <p class="small text-body-secondary">Everything here can be changed afterwards on the planner and the
-        Accounts page.</p>
+    <p class="small text-body-secondary">Everything here can be changed afterwards on the planner, the
+        Accounts page and Settings → Tools.</p>
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         @include('wizards._back', ['formaction' => route('budget.setup.step')])

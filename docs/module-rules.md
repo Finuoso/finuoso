@@ -47,7 +47,9 @@ is why "not offered" never deletes `user_modules` rows.
 
 ## Who starts with what
 
-A **new** account starts with the core only. Every account that existed when the
+A **new** account starts with the core only. The first-run setup's last step offers the tools,
+every box unticked, so a new account hears they exist without any being turned on for it (the
+first-run setup rule in `docs/budget-planner-rules.md`). Every account that existed when the
 `create_user_modules` migration ran was given both insurance tools, so the upgrade changed
 nothing for anybody already signed up. The migration names its keys literally rather than
 reading the registry, because a migration has to mean the same thing forever.

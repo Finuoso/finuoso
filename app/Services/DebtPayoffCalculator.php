@@ -596,6 +596,25 @@ class DebtPayoffCalculator
     }
 
     /**
+     * What this debt costs each month as simulate() would commit it today:
+     * `max(minimum, required)` from payByRequirement(), clamped at the balance
+     * the way DebtAccount::effectiveMinimumPayment() clamps a stale minimum.
+     *
+     * The one answer to "what is this debt costing?" for anything that moves
+     * the debt elsewhere — a balance transfer's fallback payment and the
+     * placeholders that preview it — so a source on a pay-by deadline is
+     * carried at the payment its deadline needs rather than at its bare
+     * minimum. Query-free, like the rest of this class.
+     */
+    public function committedPayment(DebtAccount $debt, ?Carbon $today = null): float
+    {
+        return round(min(
+            $this->payByRequirement($debt, $today)['committed'],
+            max(0.0, (float) $debt->balance),
+        ), 2);
+    }
+
+    /**
      * Constant monthly payment that brings the balance down to the target by
      * the pay-by date, accounting for the promo-to-regular rate change.
      * Solves B·Π(1+rᵢ) − P·Σₖ Πⱼ₌ₖ₊₁(1+rⱼ) = target for P.

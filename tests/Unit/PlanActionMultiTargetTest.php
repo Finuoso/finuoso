@@ -191,6 +191,45 @@ class PlanActionMultiTargetTest extends TestCase
         $this->assertSame(105.0, (float) $result->last()->minimum_payment);
     }
 
+    /**
+     * The regression pin for the ROADMAP entry this closed: a source on a
+     * pay-by deadline costs the payment the deadline needs, not its bare
+     * minimum, and moving it onto a 0% card must not quietly propose paying
+     * less than it was costing. Read *before* the move — a full move leaves
+     * the source at zero, and a requirement solved on zero is zero.
+     */
+    public function test_a_blank_payment_carries_a_sources_pay_by_requirement(): void
+    {
+        $calculator = new DebtPayoffCalculator;
+        $a = $this->debt([
+            'balance' => 3000, 'apr_pct' => 20, 'minimum_payment' => 75,
+            'pay_by_date' => $this->today->copy()->addMonths(12),
+        ]);
+        $b = $this->debt(['balance' => 1000, 'apr_pct' => 25, 'minimum_payment' => 30]);
+
+        $required = $calculator->payByRequirement($a, $this->today)['committed'];
+        $this->assertGreaterThan(75.0, $required, 'the deadline must ask for more than the minimum');
+
+        $params = $this->transferParams([
+            'sources' => [['debt_id' => $a->id, 'amount' => null], ['debt_id' => $b->id, 'amount' => null]],
+        ]);
+        $result = $this->registry->get('balance_transfer')->apply(collect([$a, $b]), $params, $this->context());
+
+        $this->assertSame(0.0, (float) $a->balance, 'the move was a full one');
+        $this->assertSame(round($required + 30, 2), (float) $result->last()->minimum_payment);
+    }
+
+    public function test_a_stale_minimum_above_the_balance_is_clamped_in_the_fallback(): void
+    {
+        $a = $this->debt(['balance' => 40, 'apr_pct' => 20, 'minimum_payment' => 75]);
+        $params = $this->transferParams(['sources' => [['debt_id' => $a->id, 'amount' => null]]]);
+
+        $result = $this->registry->get('balance_transfer')->apply(collect([$a]), $params, $this->context());
+
+        // Matches the placeholder, which has always rendered the clamped figure.
+        $this->assertSame(40.0, (float) $result->last()->minimum_payment);
+    }
+
     // --- lump sum ----------------------------------------------------------
 
     public function test_a_lump_sum_splits_across_several_debts(): void

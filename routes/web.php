@@ -350,6 +350,11 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('year')->name('tracking.index');
     Route::put('/tracking/{year}/{category}/{month}', [TrackingController::class, 'upsertCell'])
         ->whereNumber('year')->whereNumber('month')->name('tracking.cell');
+    // The ledger popover's list; reads the ledger, so behind accounts-enabled.
+    Route::get('/tracking/{year}/{category}/{month}/transactions', [TrackingController::class, 'cellTransactions'])
+        ->whereNumber('year')->whereNumber('month')
+        ->middleware('accounts-enabled')
+        ->name('tracking.cell.transactions');
     // The month actions' destructive half. Deliberately *not* behind
     // accounts-enabled: removing your own worksheet figures has nothing to do
     // with the ledger. Its companion — filling those months from the ledger —

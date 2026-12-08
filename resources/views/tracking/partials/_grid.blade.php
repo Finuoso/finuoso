@@ -130,10 +130,9 @@
                             @php($isGhost = $entry === null && $actual !== null)
                             @php($isVariance = $entry !== null && $actual !== null && $stored !== $actual)
                             @php($budget = $variance[$category->id.'_'.$month] ?? null)
-                            @php($ledgerHint = $isVariance ? "Tracked: {$stored} · Transactions: {$actual}" : null)
-                            {{-- One title from both hint sources; the JS recomposes it the same
-                                 way after a save, from the two data- attributes below. --}}
-                            @php($title = implode("\n", array_filter([$budget['hint'] ?? null, $ledgerHint])))
+                            {{-- The title carries the budget hint only. What the ledger says
+                                 lives behind .cell-ledger-btn below, as a list, not a sum. --}}
+                            @php($title = $budget['hint'] ?? '')
                             <td class="position-relative" data-month="{{ $month }}">
                                 <input type="text" inputmode="decimal"
                                        @class(['form-control', 'currency-input', 'has-ghost' => $isGhost, 'variance' => $isVariance,
@@ -144,7 +143,6 @@
                                        @if ($actual !== null) data-actual="{{ $actual }}" @endif
                                        @if ($isGhost) placeholder="{{ $actual }}" @endif
                                        @if ($budget) data-budget-hint="{{ $budget['hint'] }}" @endif
-                                       @if ($ledgerHint) data-ledger-hint="{{ $ledgerHint }}" @endif
                                        @if ($title !== '') title="{{ $title }}" @endif
                                        value="{{ $stored ?? '' }}"
                                        aria-label="{{ $category->name }} month {{ $month }}">
@@ -152,6 +150,15 @@
                                     <button type="button" @class(['ghost-accept', 'd-none' => ! $isGhost])
                                             title="Accept {{ $actual }} from transactions"
                                             aria-label="Accept {{ $actual }} from transactions for {{ $category->name }} month {{ $month }}">✓</button>
+                                    {{-- The transactions behind $actual, in a popover
+                                         (resources/js/ledger-cell-popover.js). Only where there is
+                                         a ledger figure, so never with accounts off: $actuals is
+                                         empty then, and the route is behind accounts-enabled. --}}
+                                    <button type="button" class="cell-ledger-btn"
+                                            data-ledger-popover
+                                            data-url="{{ route('tracking.cell.transactions', [$year, $category->id, $month]) }}"
+                                            aria-expanded="false"
+                                            aria-label="Show the transactions for {{ $category->name }} month {{ $month }}"><x-icon-list /></button>
                                 @endif
                                 {{-- A note can only be attached once the cell holds a tracked
                                      amount — clearing the amount deletes the row, note and all

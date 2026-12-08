@@ -226,6 +226,19 @@ one without reading its paragraph first.
   `.memo-preview` at `≥xl` (see the ledger columns rule), both of which already show the note, so a
   popover revealing the same text would only add a step — clicking either goes straight to its
   editor.
+- **Ledger popover rule**: the tracking grid's `.cell-ledger-btn` (`resources/js/ledger-cell-popover.js`,
+  wired once from `app.js`) lists the transactions behind a cell's ledger figure, each linking to
+  its row in its own account's ledger (`?highlight=` + `#txn-`). It follows the note popover rule
+  in everything that rule makes load-bearing — manual trigger, `container: 'body'`, `textContent`
+  only, one open at a time, the same four dismissals, `aria-label` and never `title` — with three
+  differences, each for a reason. It listens in the **bubble** phase, since no page handler sits
+  closer to this button. Its content arrives **later**, so it shows "Loading…" and swaps in the list
+  with `setContent()`, and drops the answer if the reader has closed or moved on by then. The list
+  is **cached per page** (failures are not), since the ledger cannot change under the worksheet; the
+  header — what the ledger totals and, if different, what the reader tracked — is rebuilt at every
+  open from the cell's input, which *can*. And because the note popover claims its click in the
+  capture phase and stops it, "one open at a time" across the two kinds is kept by closing on any
+  other popover's `show.bs.popover`, which still reaches the document.
 - **Account-number rule**: the app offers **no field for an account number anywhere**, and that is a
   policy rather than an omission — bank sync brokers the connection through a third party and
   still stores none (`docs/bank-sync-rules.md`, the Teller note). `resources/js/account-number-hint.js` is the guardrail for the

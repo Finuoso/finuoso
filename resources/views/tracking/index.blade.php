@@ -259,7 +259,6 @@ function updateDraftState(input, stored) {
         acceptBtn?.classList.toggle('d-none', !isEmpty);
         const differs = !isEmpty && parseFloat(stored) !== parseFloat(actual);
         input.classList.toggle('variance', differs);
-        input.dataset.ledgerHint = differs ? `Tracked: ${stored} · Transactions: ${actual}` : '';
     }
     // Runs even for cells with no ledger activity — they still carry a budget hint.
     refreshTitle(input);
@@ -303,11 +302,11 @@ function applyVariance(row, variance) {
     }
 }
 
-// The budget and ledger hints share one tooltip, so neither may write `title`
-// directly — both stash their text and this composes the result.
-// TODO: upgrade this title to a Bootstrap popover with a per-transaction breakdown
+// The title is the budget hint alone. The ledger's figure used to share it as
+// "Tracked: X · Transactions: Y"; that is now the ledger popover's header, with
+// the transactions themselves under it (resources/js/ledger-cell-popover.js).
 function refreshTitle(input) {
-    input.title = [input.dataset.budgetHint, input.dataset.ledgerHint].filter(Boolean).join('\n');
+    input.title = input.dataset.budgetHint ?? '';
 }
 
 // "18 of 24 entered", recounted from the DOM after every save. Counted the way

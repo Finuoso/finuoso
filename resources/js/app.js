@@ -22,6 +22,7 @@ import { initSortableTables } from './sortable-table';
 import { initModalForms, applyFormErrors, clearFormErrors } from './modal-form';
 import { initModalScrollLock, releaseModalScrollLock } from './modal-scroll-lock';
 import { initNotePopovers } from './note-popover';
+import { initLedgerCellPopovers } from './ledger-cell-popover';
 import { initAccountNumberHints } from './account-number-hint';
 import { initViewPrefs } from './view-prefs';
 import { initGuidance } from './guidance';
@@ -80,6 +81,8 @@ initModalScrollLock();
 // Delegated from document as well, but on the *capture* phase rather than the
 // bubble one — see the note popover rule for why it is the exception.
 initNotePopovers();
+// The tracking grid's ledger buttons; bubble phase, delegated from document.
+initLedgerCellPopovers();
 // Delegated from document too. Note this one covers every text field in the app
 // by *default* — fields opt out rather than in, so a free-text field added later
 // inherits the guard instead of quietly missing it.

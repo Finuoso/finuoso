@@ -842,8 +842,9 @@ the over-budget nudge's destination for a single line. What is left is follow-up
   pair and its impact class is `TrackingClearImpact`'s shape.
 
 - **Per-cell variance popover** — the tint's `title` tooltip carries month target, percent and YTD.
-  Upgrading it to a Bootstrap popover would let it share the breakdown with the ledger ghost hint
-  that has the same TODO.
+  The ledger half of that tooltip became its own popover on 2026-12-08 (0.3.7: `.cell-ledger-btn`,
+  the transactions behind the figure); the budget half is still a hover-only `title`, and could
+  join the same popover as a header line.
 
 ## Debt advisor
 

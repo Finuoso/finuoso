@@ -398,8 +398,15 @@
                                         — <x-money :amount="$result['held_balance']" /> still owed
                                     @endif</p>
                                 <p class="mb-3">Total interest: <strong><x-money :amount="$result['total_interest']" /></strong></p>
-                                <ol class="mb-0">
-                                    @foreach ($result['payoffs'] as $payoff)
+                                {{-- In the order the extra goes, not the order the
+                                     debts finish: the sentence above tells the
+                                     reader to pay the top one first, and on
+                                     minimums alone a small low-rate loan can
+                                     clear before the card the extra is going to.
+                                     Each line still carries its own date, so the
+                                     dates need not run in order. --}}
+                                <ol class="mb-0" data-payoff-order>
+                                    @foreach (\App\Services\DebtPayoffCalculator::ranked($result) as $payoff)
                                         <li>{{ $payoff['name'] }} — pay <strong><x-money :amount="$payoff['monthly_payment']" /></strong>/mo —
                                             @if ($payoff['target'] > 0)
                                                 reaches its <x-money :amount="$payoff['target']" /> target
@@ -412,11 +419,15 @@
                                 <p class="small text-muted mt-2 mb-0">
                                     @if ($courseRollover)
                                         Payments shown are this month's plan; when a debt is finished, its payment rolls
-                                        into the next one on the list, so the total monthly commitment stays the same
-                                        until everything is paid off.
+                                        into the highest one on the list that is still open, so the total monthly
+                                        commitment stays the same until everything is paid off.
                                     @else
                                         Payments shown are this month's plan; when a debt is finished, its payment leaves
                                         the plan and your monthly outlay drops.
+                                    @endif
+                                    @if ($result === $a && $debts->contains(fn ($d) => $d->hasPromo() && ! $d->promoExpired()))
+                                        The order is this month's too: when a promotional rate ends, that debt moves
+                                        up to wherever its new rate places it.
                                     @endif
                                 </p>
                             </div>

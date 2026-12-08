@@ -86,11 +86,11 @@ class DebtPlanProjectorTest extends TestCase
     }
 
     /**
-     * The Overview's one-line pointer names the top of the payoff order from
-     * the course's own `payoffs`, while the Debts tab renders the avalanche
-     * run of strategies(). The two are only the same list because project()
-     * runs avalanche with the same settings; this pins that, so the Overview
-     * and the Debts tab cannot come to name different debts.
+     * The Overview's one-line pointer reads the course's own projection, while
+     * the Debts tab renders the avalanche run of strategies(). The two are only
+     * the same run because project() runs avalanche with the same settings;
+     * this pins that, so the Overview and the Debts tab cannot come to name
+     * different debts.
      */
     public function test_the_course_payoff_order_is_the_debts_tab_payoff_order(): void
     {
@@ -127,6 +127,42 @@ class DebtPlanProjectorTest extends TestCase
 
         $this->assertSame('Car', $course['payoffs'][0]['name']);
         $this->assertSame(['Visa', 'Car'], $course['focus']);
+    }
+
+    /**
+     * The Debts tab's list and the payoff-order explainer both say "pay the top
+     * one first", so both read `ranked()`: the finishing list re-sorted into
+     * `focus` order, each debt keeping its own clearing date. Checked on both
+     * strategies, since snowball's fixed smallest-balance order disagrees with
+     * its finishing order the same way — a $1,200 loan at $600/mo clears in
+     * two months, ahead of the $1,000 card the extra is going to.
+     */
+    public function test_ranked_lists_payoffs_in_the_order_the_extra_goes(): void
+    {
+        $debts = collect([
+            $this->debt(['name' => 'Car', 'balance' => 7400, 'apr_pct' => 6, 'minimum_payment' => 250]),
+            $this->debt(['name' => 'Visa', 'balance' => 2600, 'apr_pct' => 22, 'minimum_payment' => 90]),
+        ]);
+        $settings = $this->settings(['extra_payment' => 0, 'min_cascade_apr' => 0]);
+
+        $avalanche = $this->projector->strategies(null, $debts, $settings, $this->today)['avalanche'];
+        $ranked = DebtPayoffCalculator::ranked($avalanche);
+
+        $this->assertSame(['Visa', 'Car'], array_column($ranked, 'name'));
+        // Re-sorted, not rebuilt: every payoff keeps its own date and payment.
+        $byName = array_column($avalanche['payoffs'], null, 'name');
+        foreach ($ranked as $payoff) {
+            $this->assertSame($byName[$payoff['name']], $payoff);
+        }
+
+        $debts = collect([
+            $this->debt(['name' => 'Loan', 'balance' => 1200, 'apr_pct' => 5, 'minimum_payment' => 600]),
+            $this->debt(['name' => 'Store', 'balance' => 1000, 'apr_pct' => 10, 'minimum_payment' => 25]),
+        ]);
+        $snowball = $this->projector->strategies(null, $debts, $settings, $this->today)['snowball'];
+
+        $this->assertSame('Loan', $snowball['payoffs'][0]['name']);
+        $this->assertSame(['Store', 'Loan'], array_column(DebtPayoffCalculator::ranked($snowball), 'name'));
     }
 
     public function test_projecting_a_plan_leaves_the_real_debts_untouched(): void

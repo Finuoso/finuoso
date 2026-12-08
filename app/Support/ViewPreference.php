@@ -6,6 +6,7 @@ use App\Enums\BudgetAmountDisplay;
 use App\Enums\HealthCurveScale;
 use App\Enums\ReportCashGaugeView;
 use App\Enums\ReportGaugeView;
+use App\Enums\RetirementChartSpan;
 use BackedEnum;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
@@ -107,6 +108,14 @@ final class ViewPreference
         // deliberately not a key: that records where the reader was looking,
         // and its stops are each comparison's own.
         'health.curve_scale' => HealthCurveScale::Log,
+        // How much of the retirement Overview's balance axis to draw: the
+        // saving years, the whole plan, or Auto, which the browser resolves
+        // from the life stage the payload carries. Every figure on the page —
+        // the course table, the readout, the "makes it last" ticks — still
+        // reads the whole horizon; only the drawing is clipped, so the page's
+        // own script redraws and no reload follows. See the stage rule in
+        // docs/retirement-rules.md.
+        'retirement.chart_span' => RetirementChartSpan::Auto,
         'guidance.enabled' => true,
     ];
 

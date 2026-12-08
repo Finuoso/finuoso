@@ -253,6 +253,11 @@ export function initRetirementChart(curve) {
         // button and the request, and hands the result over the event contract
         // like everything else on this page.
         fan: null,
+        // How much of the axis to draw (the retirement.chart_span preference),
+        // read off the server-rendered picker. Absent picker, absent choice:
+        // visibleEnd() then resolves 'auto' from the stage, which is the same
+        // answer the picker would have given.
+        span: document.getElementById('retirementChartSpan')?.value ?? 'auto',
     };
 
     buildLegend(legend, curve);
@@ -389,8 +394,41 @@ export function initRetirementChart(curve) {
         draw(el, curve, state);
     });
 
+    // The span picker zooms the drawing and nothing else. view-prefs.js saves
+    // it on the same change event; this only redraws. draw() rather than
+    // apply() for the fan's reason above: the handles have not moved, and an
+    // echoed retirement:change would clear a simulation the reader just ran.
+    document.getElementById('retirementChartSpan')?.addEventListener('change', (event) => {
+        state.span = event.target.value;
+        draw(el, curve, state);
+    });
+
     apply();
     updateReadout(readout, curve, state);
+}
+
+/**
+ * The last year index to draw for a span.
+ *
+ * 'whole_plan' is the whole horizon, to life expectancy. 'saving_years' runs
+ * to the latest retirement across the drawn courses plus five years — enough
+ * to show the bend and the first of the drawdown, which is where a plan visibly
+ * holds or does not — with a ten-year floor so a plan a year from retiring
+ * still gets a chart rather than a sliver. 'auto' is the saving years until
+ * the stage says retired, when there are none left to zoom to; a retired
+ * plan's offset is zero, so it is always the whole plan whatever was stored.
+ *
+ * Exported because it is the one decision in the zoom that is not drawing,
+ * and the drawing is what jsdom cannot see.
+ */
+export function visibleEnd(curve, span = 'auto') {
+    const last = Math.max(0, (curve.years?.length ?? 1) - 1);
+
+    if (span === 'whole_plan' || curve.stage === 'retired') return last;
+
+    const retiresBy = Math.max(0, ...(curve.series ?? []).map((s) => Number(s.retirement_offset) || 0));
+
+    return Math.min(last, Math.max(Math.ceil(retiresBy) + 5, 10));
 }
 
 function bindSlider(slider, axis, onIndex) {
@@ -475,12 +513,17 @@ function draw(el, curve, state) {
     // curve at the exact moment the reader pressed a button to look at it. So
     // the fan is clipped to the plot instead, and running one never moves the
     // line underneath it.
-    const peaks = composed.map((c) => Math.max(...c.balances));
+    //
+    // And it follows only the lines *on screen*: with the saving years in view,
+    // a course still growing after retirement (spend below what the pot
+    // supports) would otherwise set the top from a year that is not drawn and
+    // flatten the years that are.
+    const end = visibleEnd(curve, state.span);
+    const peaks = composed.map((c) => Math.max(...c.balances.slice(0, end + 1)));
 
     const { top: yMax, ticks } = niceScale(Math.max(1000, ...peaks, curve.target_amount || 0, curve.required_pot || 0));
 
-    const lastYear = curve.years.length - 1;
-    const x = (index) => margin.left + (index / Math.max(1, lastYear)) * plotW;
+    const x = (index) => margin.left + (index / Math.max(1, end)) * plotW;
     const y = (value) => margin.top + plotH - (value / yMax) * plotH;
 
     const svg = svgEl('svg', {
@@ -491,7 +534,7 @@ function draw(el, curve, state) {
         // its right-hand columns in a narrow container; do not repeat that here.
         viewBox: `0 0 ${width} ${height}`,
         role: 'img',
-        'aria-label': describe(curve, composed, contribution, annualSpend),
+        'aria-label': describe(curve, composed, contribution, annualSpend, end),
     });
 
     // A clip over the plot rectangle, so a band edge running off the top stops
@@ -562,7 +605,7 @@ function draw(el, curve, state) {
         y1: margin.top + plotH, y2: margin.top + plotH,
     }));
 
-    for (const index of yearTicks(curve.years)) {
+    for (const index of yearTicks(curve.years.slice(0, end + 1))) {
         const year = curve.years[index];
 
         const label = svgEl('text', {
@@ -591,7 +634,7 @@ function draw(el, curve, state) {
         // milestone actually falls, the same way the retirement marker does,
         // while the year in the title is the one the axis labels.
         const offset = milestone.offset ?? (milestone.year - curve.years[0]);
-        if (offset < 0 || offset > lastYear) continue;
+        if (offset < 0 || offset > end) continue;
 
         const cx = x(offset);
         const base = margin.top + plotH;
@@ -615,7 +658,7 @@ function draw(el, curve, state) {
     // 3. Retirement lines, one per *distinct* date. Usually that is one; a
     //    strategy that moves the age gets its own, because the kink in its
     //    curve is somewhere else and an unlabelled second bend reads as noise.
-    retirementMarkers(composed).forEach((marker, i) => {
+    retirementMarkers(composed).filter((marker) => marker.offset <= end).forEach((marker, i) => {
         svg.appendChild(svgEl('line', {
             class: 'viz-marker', x1: x(marker.offset), x2: x(marker.offset),
             y1: margin.top, y2: margin.top + plotH,
@@ -643,7 +686,7 @@ function draw(el, curve, state) {
     if (state.fan) {
         const target = composed.find(({ series }) => series.key === state.fan.course);
         const color = `var(--viz-s${target?.series.slot ?? 1})`;
-        const { p10, p50, p90 } = state.fan;
+        const [p10, p50, p90] = ['p10', 'p50', 'p90'].map((k) => state.fan[k].slice(0, end + 1));
 
         let d = '';
 
@@ -675,7 +718,7 @@ function draw(el, curve, state) {
         const color = `var(--viz-s${series.slot ?? i + 1})`;
         let d = '';
 
-        balances.forEach((value, k) => {
+        balances.slice(0, end + 1).forEach((value, k) => {
             d += `${k === 0 ? 'M' : 'L'}${x(k).toFixed(1)} ${y(value).toFixed(1)}`;
         });
 
@@ -685,7 +728,7 @@ function draw(el, curve, state) {
 
         // Where the money runs out, marked on the line rather than only in the
         // table — it is the single most consequential thing this chart can say.
-        if (depleted !== null) {
+        if (depleted !== null && depleted <= end) {
             svg.appendChild(svgEl('circle', {
                 class: 'viz-dot viz-dot-empty', cx: x(depleted), cy: y(0), r: 4, fill: color,
             }));
@@ -946,7 +989,7 @@ function updateReadout(el, curve, state) {
         + `${wholeMoney.format(balances[index] ?? 0)} by ${curve.retirement_year} ${lasts}.`;
 }
 
-function describe(curve, composed, contribution, annualSpend) {
+function describe(curve, composed, contribution, annualSpend, end = curve.years.length - 1) {
     const parts = composed.map(({ series, balances, depleted }) => {
         const index = Math.min(Math.round(series.retirement_offset), balances.length - 1);
         const end = depleted === null
@@ -956,7 +999,9 @@ function describe(curve, composed, contribution, annualSpend) {
         return `${series.label} reaches ${wholeMoney.format(balances[index] ?? 0)}, ${end}`;
     });
 
-    return `Projected retirement balance from ${curve.years[0]} to ${curve.years[curve.years.length - 1]}, `
+    // The span drawn, but each course's own fate over the whole horizon: a zoom
+    // must not stop a screen reader hearing that the money runs out at 84.
+    return `Projected retirement balance from ${curve.years[0]} to ${curve.years[end]}, `
         + `paying in ${wholeMoney.format(contribution)} a month and spending `
         + `${wholeMoney.format(annualSpend / 12)} a month in today's money. ${parts.join('. ')}.`;
 }

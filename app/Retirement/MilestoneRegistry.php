@@ -24,6 +24,7 @@ class MilestoneRegistry
         'one_off' => Milestones\OneOff::class,
         'income_stream' => Milestones\IncomeStream::class,
         'spend_change' => Milestones\SpendChange::class,
+        'contribution_change' => Milestones\ContributionChange::class,
     ];
 
     /** @var array<string, Milestone> */

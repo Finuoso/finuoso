@@ -339,6 +339,17 @@ class RetirementDrawdownTest extends TestCase
                 MilestoneAnchor::Age, 75, id: 8),
             $this->milestone('spend_change', ['mode' => 'amount', 'amount_monthly' => 600],
                 MilestoneAnchor::Age, 82, id: 9),
+
+            // A raise, then a stop: the factor scales b's accrual and the match
+            // follows the stop, and the identity has to survive both.
+            $this->milestone('contribution_change', ['percent' => 150],
+                MilestoneAnchor::Age, 50, id: 10),
+            $this->milestone('contribution_change', ['percent' => 0],
+                MilestoneAnchor::Age, 60, id: 11),
+            // After the 2038 inheritance's age (52) and before the stop, so a
+            // one-off lands while the factor is raised.
+            $this->milestone('contribution_change', ['percent' => 40],
+                MilestoneAnchor::Age, 56, id: 12),
         ]);
 
         $basis = $this->projector->basis($accounts, $assumptions, $timeline);

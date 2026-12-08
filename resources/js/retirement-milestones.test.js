@@ -39,6 +39,8 @@ function form() {
         </select>
         <div data-milestone-spend="share"><input id="scShare"></div>
         <div data-milestone-spend="amount" class="d-none"><input id="scAmount"></div>
+
+        <input id="ccPercent">
     `;
     return el;
 }
@@ -128,5 +130,15 @@ describe('fillMilestoneFields', () => {
         expect(el.querySelector('#scShare').disabled).toBe(false);
         expect(el.querySelector('#scShare').value).toBe('85');
         expect(el.querySelector('#scAmount').disabled).toBe(true);
+    });
+
+    // A stop is a stored 0, and 0 is the value most likely to be lost to a
+    // falsy check on the way back into the form.
+    it('puts a contribution change back, including a stop', () => {
+        fillMilestoneFields(el, 'contribution_change', { percent: 150 });
+        expect(el.querySelector('#ccPercent').value).toBe('150');
+
+        fillMilestoneFields(el, 'contribution_change', { percent: 0 });
+        expect(el.querySelector('#ccPercent').value).toBe('0');
     });
 });

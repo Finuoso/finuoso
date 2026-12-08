@@ -202,6 +202,28 @@ class RetirementMilestoneTest extends TestCase
         ])->assertSessionHasErrors('params.amount_monthly');
     }
 
+    public function test_a_contribution_change_carries_a_bounded_share(): void
+    {
+        foreach ([[], ['percent' => -10], ['percent' => 600]] as $params) {
+            $this->post(route('retirement.milestones.store'), [
+                'type' => 'contribution_change',
+                'anchor' => 'age',
+                'anchor_offset' => 50,
+                'params' => $params,
+            ])->assertSessionHasErrors('params.percent');
+        }
+
+        // A stop is a real answer, not a blank one.
+        $this->post(route('retirement.milestones.store'), [
+            'type' => 'contribution_change',
+            'anchor' => 'age',
+            'anchor_offset' => 60,
+            'params' => ['percent' => 0],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('retirement_milestones', ['type' => 'contribution_change']);
+    }
+
     // ------------------------------------------------------------------- edits
 
     public function test_an_edit_cannot_change_the_kind(): void

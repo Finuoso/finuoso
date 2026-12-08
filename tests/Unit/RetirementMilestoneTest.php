@@ -380,6 +380,83 @@ class RetirementMilestoneTest extends TestCase
         $this->assertEqualsWithDelta(1.0, $state->spendFactor, 1e-12);
     }
 
+    // -------------------------------------------------- contribution change
+
+    public function test_stacked_contribution_changes_are_absolute_not_cumulative(): void
+    {
+        $state = $this->state($this->accounts([['balance' => 1000]]));
+        $handler = $this->registry->get('contribution_change');
+
+        $handler->apply($state, ['percent' => 150], $this->context());
+        $this->assertEqualsWithDelta(1.5, $state->contributionFactor, 1e-12);
+        $this->assertEqualsWithDelta(1.0, $state->matchFactor(), 1e-12, 'a raise does not raise the match');
+
+        $handler->apply($state, ['percent' => 0], $this->context());
+        $this->assertEqualsWithDelta(0.0, $state->contributionFactor, 1e-12);
+        $this->assertEqualsWithDelta(0.0, $state->matchFactor(), 1e-12, 'a stop stops the match');
+    }
+
+    /**
+     * The knob scales what each month adds, never the weights: credit() splits
+     * an unnamed one-off by those weights, and a stop that zeroed them would
+     * make a later inheritance vanish.
+     */
+    public function test_a_stop_leaves_an_unnamed_one_off_its_split(): void
+    {
+        $accounts = $this->accounts([['balance' => 0], ['balance' => 0]]);
+        $state = ProjectionState::seed($accounts, $this->assumptions(), [0.75, 0.25]);
+
+        $this->registry->get('contribution_change')->apply($state, ['percent' => 0], $this->context());
+        $this->registry->get('one_off')->apply($state, ['amount' => 40000], $this->context());
+
+        $this->assertEqualsWithDelta(30000.0, $state->a[0], 0.001);
+        $this->assertEqualsWithDelta(10000.0, $state->a[1], 0.001);
+    }
+
+    public function test_a_stop_flattens_the_contribution_coefficient_from_that_month(): void
+    {
+        $accounts = $this->accounts([['balance' => 0, 'monthly_contribution' => 500, 'expected_return_pct' => 0]]);
+        $assumptions = $this->assumptions();
+
+        // 45 is month 60; nothing more goes in after it, at 0% growth.
+        $timeline = $this->timeline([
+            $this->milestone('contribution_change', ['percent' => 0], MilestoneAnchor::Age, 45),
+        ], $assumptions);
+
+        $plain = $this->projector->basis($accounts, $assumptions);
+        $stopped = $this->projector->basis($accounts, $assumptions, $timeline);
+
+        // Year 5 is month 60, the month it fires: the timeline runs at the top
+        // of the month, so the five years before it are the only ones counted.
+        $this->assertEqualsWithDelta(59.0, $stopped['b'][5], 1e-9);
+        $this->assertEqualsWithDelta($stopped['b'][5], $stopped['b'][10], 1e-9);
+        $this->assertGreaterThan($stopped['b'][10], $plain['b'][10]);
+    }
+
+    public function test_a_contribution_change_after_retirement_says_it_changes_nothing(): void
+    {
+        $handler = $this->registry->get('contribution_change');
+        $accounts = $this->accounts([['balance' => 1000]]);
+
+        $this->assertNotEmpty($handler->notices($accounts, ['percent' => 0], $this->context(month: 300)));
+        $this->assertSame([], $handler->notices($accounts, ['percent' => 0], $this->context(month: 120)));
+    }
+
+    public function test_a_contribution_change_names_the_match_only_when_there_is_one(): void
+    {
+        $handler = $this->registry->get('contribution_change');
+
+        $this->assertSame('Stop contributing.', $handler->summary($this->accounts([['balance' => 0]]), ['percent' => 0]));
+        $this->assertSame(
+            'Stop contributing; the employer match stops too.',
+            $handler->summary($this->accounts([['employer_match_monthly' => 200]]), ['percent' => 0]),
+        );
+        $this->assertSame(
+            'Contribute 150% of the monthly contribution.',
+            $handler->summary($this->accounts([['employer_match_monthly' => 200]]), ['percent' => 150]),
+        );
+    }
+
     // ---------------------------------------------------------------- anchors
 
     public function test_each_anchor_resolves_to_the_month_it_names(): void

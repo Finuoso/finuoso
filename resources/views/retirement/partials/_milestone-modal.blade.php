@@ -232,6 +232,23 @@
                     </div>
                 </fieldset>
 
+                {{-- Change contributions --------------------------------------- --}}
+                <fieldset data-milestone-fields="contribution_change" disabled class="d-none">
+                    <div class="mb-0">
+                        <label for="ccPercent" class="form-label">Contribute</label>
+                        <div class="input-group">
+                            <input type="text" inputmode="decimal" class="form-control money-input"
+                                   id="ccPercent" name="params[percent]" required>
+                            <span class="input-group-text">% of the monthly contribution</span>
+                        </div>
+                        <div class="form-text">
+                            A share of whatever the contribution slider says, so it moves with the slider:
+                            0% to stop, 150% to put in half as much again. Absolute, not compounding. A cut
+                            reduces any employer match with it; a raise does not raise the match.
+                        </div>
+                    </div>
+                </fieldset>
+
                 <div class="mt-3">
                     <label for="milestoneNote" class="form-label">Note <span class="text-body-secondary">(optional)</span></label>
                     <textarea class="form-control" id="milestoneNote" name="note" rows="2" maxlength="2000"></textarea>

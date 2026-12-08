@@ -118,7 +118,45 @@ class DebtAdvisorTest extends TestCase
 
         $this->get('/debt-advisor')
             ->assertOk()
-            ->assertSee('outpace the interest');
+            ->assertSee('outpace the interest')
+            // The balance is still stated when the course never converges, but
+            // there is no payoff order to point at: "Fix this" is the next step.
+            ->assertSee('data-total-owed', false)
+            ->assertSee('$10,000.00')
+            ->assertDontSee('data-next-step', false);
+    }
+
+    public function test_the_overview_states_what_is_owed_and_names_the_top_of_the_payoff_order(): void
+    {
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Car Loan', 'balance' => 8000, 'apr_pct' => 6, 'minimum_payment' => 250,
+        ]);
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Visa', 'balance' => 3000, 'apr_pct' => 20, 'minimum_payment' => 90,
+        ]);
+        DebtPlanSetting::create(['extra_payment' => 100]);
+
+        $this->get('/debt-advisor')
+            ->assertOk()
+            ->assertSee('Total owed')
+            ->assertSee('$11,000.00')
+            ->assertSee('across 2 debts')
+            // Highest rate first, whatever order the debts were entered in, and
+            // a pointer to the Debts tab's advice rather than a copy of it.
+            ->assertSeeInOrder(['data-next-step', 'Visa', 'Car Loan', '#payoff-plan'], false)
+            ->assertDontSee('smallest balance first');
+    }
+
+    public function test_a_single_debt_gets_no_payoff_order_line(): void
+    {
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Visa', 'balance' => 3000, 'apr_pct' => 20, 'minimum_payment' => 90,
+        ]);
+
+        $this->get('/debt-advisor')
+            ->assertOk()
+            ->assertSee('across 1 debt')
+            ->assertDontSee('data-next-step', false);
     }
 
     public function test_debt_crud(): void

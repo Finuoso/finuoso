@@ -85,6 +85,29 @@ class DebtPlanProjectorTest extends TestCase
         $this->assertSame($baseline['total_interest'], $baseline['total_cost']);
     }
 
+    /**
+     * The Overview's one-line pointer names the top of the payoff order from
+     * the course's own `payoffs`, while the Debts tab renders the avalanche
+     * run of strategies(). The two are only the same list because project()
+     * runs avalanche with the same settings; this pins that, so the Overview
+     * and the Debts tab cannot come to name different debts.
+     */
+    public function test_the_course_payoff_order_is_the_debts_tab_payoff_order(): void
+    {
+        $debts = collect([
+            $this->debt(['name' => 'Car', 'balance' => 8000, 'apr_pct' => 6, 'minimum_payment' => 250]),
+            $this->debt(['name' => 'Visa', 'balance' => 3000, 'apr_pct' => 20, 'minimum_payment' => 90]),
+            $this->debt(['name' => 'Store', 'balance' => 600, 'apr_pct' => 25, 'minimum_payment' => 30]),
+        ]);
+        $settings = $this->settings(['extra_payment' => 150, 'min_cascade_apr' => 0]);
+
+        $course = $this->projector->project(null, $debts, $settings, $this->today);
+        $advice = $this->projector->strategies(null, $debts, $settings, $this->today);
+
+        $this->assertSame($advice['avalanche']['payoffs'], $course['payoffs']);
+        $this->assertSame(['Store', 'Visa', 'Car'], array_column($course['payoffs'], 'name'));
+    }
+
     public function test_projecting_a_plan_leaves_the_real_debts_untouched(): void
     {
         $card = $this->debt(['balance' => 6000, 'apr_pct' => 10.4, 'minimum_payment' => 150]);

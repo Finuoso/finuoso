@@ -125,8 +125,9 @@ tag_kind() {
 
 # classify_registry_error TEXT — one word for what a manifest inspect or a pull
 # said: not_found | auth | rate_limit | network | unknown. Order matters: an
-# auth refusal is checked before "not found", because GHCR answers an
-# unauthenticated request with 401 whether or not the tag exists.
+# auth refusal is checked before "not found", because GHCR refuses a request
+# (a stale stored login, a private image) the same whether or not the tag
+# exists.
 classify_registry_error() {
     local text=${1,,}
     case "$text" in
@@ -165,20 +166,31 @@ explain_failure() {
     done
 
     if [ "$n_auth" -gt 0 ]; then
-        echo "The registry refused this host's credentials for:"
+        # The release images are public, so a refusal is never a missing login.
+        # It is a wrong owner in the image path, or a stored ghcr.io login that
+        # has gone stale: docker sends it even for a public image, and GHCR then
+        # answers 'denied' for an image it would serve anonymously.
+        echo "The registry refused this host's request for:"
         printf '    %s\n' "${auth_refs[@]}"
         echo ""
-        echo "Whether ${tag} exists cannot be known until it accepts them: GHCR answers"
-        echo "'unauthorized' for a missing tag and a present one alike when not logged in."
-        echo "Usually the read:packages token in ~/.docker/config.json has expired or"
-        echo "been revoked; 'denied' can also mean the owner in the image path is wrong"
-        echo "(GHCR_OWNER in .env). Make a new classic token with only read:packages, then:"
+        echo "Whether ${tag} exists cannot be known until it accepts the request. The"
+        echo "release images are public and need no login, so this is usually one of:"
+        echo ""
+        echo "  - GHCR_OWNER in .env names the wrong owner. Leave it unset for the"
+        echo "    published images."
+        echo "  - This host has a ghcr.io login in ~/.docker/config.json that has expired"
+        echo "    or been revoked. docker sends it even for a public image. Remove it:"
+        echo ""
+        echo "        docker logout ghcr.io"
+        echo ""
+        echo "If GHCR_OWNER points at private images of your own, log in again instead"
+        echo "with a classic token that has only read:packages:"
         echo ""
         echo "    read -rs GHCR_TOKEN   # paste at the blank prompt"
         echo "    echo \"\$GHCR_TOKEN\" | docker login ghcr.io -u <github-user> --password-stdin"
         echo "    unset GHCR_TOKEN"
         echo ""
-        echo "and run this again. (README.md, \"Installing\".)"
+        echo "Then run this again."
         return
     fi
     if [ "$n_rate" -gt 0 ]; then
@@ -459,7 +471,8 @@ self_test() {
     expect_match "explain partial" "build legs" "$got"
     expect_match "explain partial names image" "finuoso-backup:v0.3.0" "$got"
     got=$(explain_failure v0.3.0 3 "not_found a" "auth b")
-    expect_match "explain auth first" "docker login ghcr.io" "$got"
+    expect_match "explain auth first" "docker logout ghcr.io" "$got"
+    expect_match "explain auth names owner" "GHCR_OWNER" "$got"
     got=$(explain_failure v0.3.0 3 "network ghcr.io/o/finuoso-app:v0.3.0")
     expect_match "explain network" "https://ghcr.io/v2/" "$got"
     got=$(explain_failure v0.3.0 3 "unknown a")

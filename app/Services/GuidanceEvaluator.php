@@ -117,8 +117,10 @@ class GuidanceEvaluator
      * current rate rather than its stored one: a warm v14 entry would go on
      * quoting a promotional card at its post-promo APR, or say nothing where
      * a paid-down card had hidden another expensive one.
+     *
+     * v16 added goal-behind, the v7 case.
      */
-    private const CACHE_VERSION = 'v15';
+    private const CACHE_VERSION = 'v16';
 
     /** @var array<int, GuidanceSnapshot> */
     private array $memo = [];

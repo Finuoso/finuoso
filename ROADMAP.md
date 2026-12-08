@@ -1139,8 +1139,7 @@ with its reasons.
 - ~~**Deriving the contribution rate instead of the target**~~ — **the figure shipped 2026-10-24**
   on `0.2.x` as `App\Support\GoalPace`, on the goal card and (replacing its own copy of the
   arithmetic) in the goal spotlight widget. It answers nothing for an ongoing, funded or overdue
-  goal. The `goal-behind` nudge (catalog 5.1) is still unbuilt — see "Dated goals still have no
-  guidance at all" below. The original entry: the mirror case, and the more useful
+  goal. The `goal-behind` nudge (catalog 5.1) quotes it too since 0.3.7. The original entry: the mirror case, and the more useful
   half for a *dated* goal. Given a target and a date, what has to go in each month is
   `(target − currentAmount()) ÷ months remaining`, which `docs/guidance-catalog.md` 5.1
   `goal-behind` already specifies and nothing computes. It is not a `GoalTargetSource`: those answer
@@ -1195,11 +1194,10 @@ with its reasons.
   reaches its endpoint and quotes what it was costing each month. Catalog 7.5's other half is
   unbuilt and genuinely does need the extra-payment stacking redesign above: noticing that *nothing
   rose to absorb it*. Build the two together, as that entry already says.
-- **Dated goals still have no guidance at all** — `docs/guidance-catalog.md` §5 has said so since
-  the catalog was written, and 5.1 `goal-behind` remains in tranche 1 unbuilt. (5.3 `goal-reached`
-  shipped 2026-09-13 with the close-out, so this is now about the *failing* half only.) Derived targets
-  make it slightly more pressing: a goal whose target the app maintains is one whose *funding* is
-  now the only thing nobody is watching.
+- ~~**Dated goals still have no guidance at all**~~ — **done 2026-12-08** (0.3.7): 5.1
+  `goal-behind` (`GoalBehindRule`) quotes `GoalPace`'s catch-up figure for a dated goal behind its
+  trend, beside 5.3 `goal-reached`. Still open: 5.2 `goal-deadline-passed`, the case `GoalPace`
+  answers null for and so `goal-behind` deliberately leaves alone.
 
 ## Life insurance (follow-ups to the link matrix shipped 2026-08-17)
 

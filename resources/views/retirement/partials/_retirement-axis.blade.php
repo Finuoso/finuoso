@@ -113,6 +113,11 @@
         ->values()
         ->map(fn (array $mark, int $i) => $mark + ['row' => $i % 2])
         ->all();
+
+    // How much of the axis to draw. Retired has only one span worth drawing —
+    // there are no saving years left — so the control is not offered there.
+    $chartSpan = \App\Support\ViewPreference::get('retirement.chart_span');
+    $offerSpan = $curve['stage'] !== \App\Enums\LifeStage::Retired->value;
 @endphp
 
 {{-- Was a hand-written alert covering only the blind case. The four states and
@@ -123,7 +128,25 @@
 <x-funding-gap :gap="$capacity?->fundingGap()" :year="$contribution['capacity']['year']"
                :surface="\App\Enums\FundingSurface::Contribution" />
 
-<div id="retirementChartLegend" class="viz-legend mb-2"></div>
+{{-- The legend shares its row with the span picker, which zooms the drawing
+     only: every figure on the page still reads the whole horizon. The picker
+     saves through view-prefs.js and retirement-chart.js redraws on the same
+     change event, with draw() rather than apply(), so a Monte Carlo fan
+     survives it. See the stage rule in docs/retirement-rules.md. --}}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+    <div id="retirementChartLegend" class="viz-legend"></div>
+    @if ($offerSpan)
+        <div class="d-flex align-items-center gap-2">
+            <label class="form-label small mb-0 text-nowrap" for="retirementChartSpan">Show</label>
+            <select class="form-select form-select-sm w-auto" id="retirementChartSpan"
+                    data-view-pref="retirement.chart_span">
+                @foreach (\App\Enums\RetirementChartSpan::cases() as $option)
+                    <option value="{{ $option->value }}" @selected($chartSpan === $option)>{{ $option->label() }}</option>
+                @endforeach
+            </select>
+        </div>
+    @endif
+</div>
 
 <div class="retirement-axis">
     <div class="retirement-axis-plot">

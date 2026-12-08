@@ -413,6 +413,36 @@ class RetirementPageTest extends TestCase
     }
 
     /**
+     * The span picker is offered while there are saving years to zoom to, opens
+     * on the stored choice, and is gone once retired — there is nothing to zoom
+     * to, and a control that changes nothing is worse than none.
+     */
+    public function test_the_chart_span_is_offered_only_before_retirement(): void
+    {
+        RetirementPlan::factory()->for($this->user)->create([
+            'birth_date' => now()->subYears(30)->toDateString(),
+            'target_retirement_age' => 65,
+            'life_expectancy' => 90,
+        ]);
+        \App\Models\UserSetting::query()->forceCreate([
+            'user_id' => $this->user->id,
+            'view_preferences' => ['retirement.chart_span' => 'whole_plan'],
+        ]);
+
+        $this->get('/retirement')
+            ->assertOk()
+            ->assertSee('data-view-pref="retirement.chart_span"', false)
+            ->assertSee('<option value="whole_plan" selected>', false);
+
+        RetirementPlan::first()->update(['birth_date' => now()->subYears(70)->toDateString()]);
+
+        $this->get('/retirement')
+            ->assertOk()
+            ->assertSee('id="retirementChart"', false)
+            ->assertDontSee('data-view-pref="retirement.chart_span"', false);
+    }
+
+    /**
      * "Save these settings" opens a confirm modal instead of posting straight
      * away; the button is not a submit.
      */

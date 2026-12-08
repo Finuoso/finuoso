@@ -9,7 +9,7 @@
 // RetirementPageTest.
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { initRetirementChart } from './retirement-chart';
+import { initRetirementChart, visibleEnd } from './retirement-chart';
 
 // jsdom implements neither layout nor ResizeObserver. draw() already falls back
 // to 720 for a zero clientWidth, but mount() constructs an observer
@@ -633,5 +633,128 @@ describe('the simulation fan', () => {
         expect(seen).not.toHaveBeenCalled();
 
         document.removeEventListener('retirement:change', seen);
+    });
+});
+
+describe('the chart span', () => {
+    // Thirty years, retiring at index 20, on a course that keeps growing after
+    // retirement: the case where the late years would otherwise set the scale.
+    const longCurve = (overrides = {}) => {
+        const years = Array.from({ length: 31 }, (_, i) => 2026 + i);
+        const base = curve({ years, retirement_year: 2046, stage: 'accumulating', ...overrides });
+
+        base.series[0].retirement_offset = 20;
+        base.series[0].a = years.map((_, k) => 1000 * k * k);
+        base.series[0].b = years.map(() => 0);
+        base.series[0].d = years.map(() => 0);
+
+        return base;
+    };
+
+    const picker = (value) => {
+        const select = document.createElement('select');
+        select.id = 'retirementChartSpan';
+        select.innerHTML = ['auto', 'saving_years', 'whole_plan']
+            .map((v) => `<option value="${v}"${v === value ? ' selected' : ''}>${v}</option>`)
+            .join('');
+        document.body.prepend(select);
+
+        return select;
+    };
+
+    // The course line's points as [x, y] pairs, in drawing order.
+    const points = () => document.querySelector('#retirementChart .viz-line')
+        .getAttribute('d').split(/[ML]/).filter(Boolean)
+        .map((pair) => pair.trim().split(' ').map(Number));
+
+    const label = () => document.querySelector('#retirementChart svg').getAttribute('aria-label');
+
+    test('auto resolves from the stage', () => {
+        expect(visibleEnd(longCurve(), 'auto')).toBe(25);
+        expect(visibleEnd(longCurve({ stage: 'approaching' }), 'auto')).toBe(25);
+        expect(visibleEnd(longCurve({ stage: 'retired' }), 'auto')).toBe(30);
+    });
+
+    test('a stored choice wins, except that retired has no saving years to show', () => {
+        expect(visibleEnd(longCurve(), 'whole_plan')).toBe(30);
+        expect(visibleEnd(longCurve(), 'saving_years')).toBe(25);
+        expect(visibleEnd(longCurve({ stage: 'retired' }), 'saving_years')).toBe(30);
+    });
+
+    test('a plan about to retire still gets ten years, and never more than there are', () => {
+        const soon = longCurve();
+        soon.series[0].retirement_offset = 1;
+        expect(visibleEnd(soon, 'saving_years')).toBe(10);
+
+        expect(visibleEnd(curve({ stage: 'accumulating' }), 'saving_years')).toBe(2);
+    });
+
+    test('the latest retirement across the courses decides the span', () => {
+        const two = longCurve();
+        two.series.push({ ...two.series[0], key: 'later', slot: 2, retirement_offset: 23.5 });
+
+        expect(visibleEnd(two, 'saving_years')).toBe(29);
+    });
+
+    // The whole point: on the whole plan the post-retirement growth sets the
+    // top, and year 25 sits well below it; zoomed, the scale follows only the
+    // years drawn and year 25 is the top of the chart.
+    test('the saving years draw fewer points on a scale they set themselves', () => {
+        const select = picker('whole_plan');
+        initRetirementChart(longCurve());
+        const whole = points();
+
+        select.value = 'saving_years';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        const zoomed = points();
+
+        expect(whole).toHaveLength(31);
+        expect(zoomed).toHaveLength(26);
+        // Smaller y is higher on screen.
+        expect(zoomed[25][1]).toBeLessThan(whole[25][1]);
+        // And the last point drawn reaches the right edge rather than stopping
+        // part way across.
+        expect(zoomed[25][0]).toBeCloseTo(whole[30][0], 5);
+    });
+
+    test('changing the span redraws without announcing a change, and keeps the fan', () => {
+        const select = picker('whole_plan');
+        initRetirementChart(longCurve());
+
+        document.dispatchEvent(new CustomEvent('retirement:simulation', {
+            detail: { course: 'now', p10: Array(31).fill(0), p50: Array(31).fill(1), p90: Array(31).fill(2) },
+        }));
+
+        const seen = vi.fn();
+        document.addEventListener('retirement:change', seen);
+
+        select.value = 'saving_years';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+
+        expect(seen).not.toHaveBeenCalled();
+        expect(points()).toHaveLength(26);
+        expect(document.querySelectorAll('#retirementChart .viz-area')).toHaveLength(1);
+
+        document.removeEventListener('retirement:change', seen);
+    });
+
+    test('the label names the span drawn but each course\'s fate over the whole plan', () => {
+        picker('saving_years');
+        initRetirementChart(longCurve());
+
+        expect(label()).toContain('from 2026 to 2051');
+        expect(label()).toContain('lasting past 2056');
+    });
+
+    test('a depletion beyond the span is not marked on the zoomed chart', () => {
+        const runsOut = longCurve();
+        // Down to zero at index 28, after the zoomed span ends at 25.
+        runsOut.series[0].a = runsOut.years.map((_, k) => (k < 28 ? 1000 * (28 - k) : -1000));
+
+        picker('saving_years');
+        initRetirementChart(runsOut);
+
+        expect(document.querySelectorAll('#retirementChart .viz-dot-empty')).toHaveLength(0);
+        expect(label()).toContain('running out in 2054');
     });
 });

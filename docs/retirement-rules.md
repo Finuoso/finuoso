@@ -87,7 +87,9 @@ Three consequences worth knowing before touching any of it:
   is why: an aggressive profile's best case runs 4.5 points above its middle, and over fifty years
   that is not a wider ribbon but a different order of magnitude — **$150M against $2.5M, measured in
   a browser**. Letting it set the scale flattened every curve the page exists to show into one line
-  along the axis. The band is clipped to the plot instead.
+  along the axis. The band is clipped to the plot instead. And it follows the lines **over the span
+  drawn**, not the whole horizon (see the stage rule): with the saving years in view, a course still
+  growing after retirement would otherwise set the top from a year that is not on screen.
 
 ## The required-pot rule
 
@@ -857,6 +859,21 @@ That is a deliberately weaker mechanism than a mode switch, and it is what stops
 second layout nobody tests. Money going in is the whole story while there are decades left; money
 coming out is the whole story once there are none. Asking one page to serve both at equal weight
 makes it serve neither, and forking it into two screens makes one trajectory look like two.
+
+**The stage also picks how much of the chart is drawn, and that is still emphasis.** The axis spans
+today to life expectancy, so a thirty-year-old's chart spent most of its width on a drawdown forty
+years off, and a course still growing after retirement set the y scale from those years and
+flattened the ones their contribution moves. `retirement.chart_span` (`App\Enums\RetirementChartSpan`,
+a view preference) is *For my stage*, *Saving years* or *Whole plan*, and the default resolves in the
+browser from the stage the axis payload already carries: the saving years — to the latest retirement
+across the drawn courses plus five, with a ten-year floor — until retired, then the whole plan. It
+passes the test above because it is a **zoom, not a layout**: the same chart, the same sliders, the
+same cards, and every figure on the page — the course table, the readout, both "makes it last"
+ticks, the screen reader's sentence about when each course runs out — still reads the whole horizon;
+only `draw()` is clipped (`visibleEnd()` in `retirement-chart.js`). The control is not rendered once
+retired, since there are no saving years left to zoom to. It redraws with `draw()` rather than
+`apply()`, the Monte Carlo fan's reason: an echoed `retirement:change` would clear a simulation the
+reader just ran.
 
 Sixty months is the boundary because that is roughly where the questions change hands. Further out,
 a bad year is recoverable by carrying on; inside it, the balance on the day matters more than the

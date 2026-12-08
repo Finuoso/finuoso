@@ -107,8 +107,9 @@ class UserDataExportTest extends TestCase
         // Platform-level tables carry a user_id for provenance but are not the
         // user's own records: an invitation belongs to whoever accepted it (the
         // sender is nulled on delete, deliberately), and a release announcement
-        // is a fact about a deploy.
-        $notTheirs = ['invitations', 'release_announcements', 'status_snapshots', 'sessions'];
+        // is a fact about a deploy. A pending email change is a 24-hour
+        // confirmation link, a credential like a reset token, not a record.
+        $notTheirs = ['invitations', 'release_announcements', 'status_snapshots', 'sessions', 'email_changes'];
 
         $this->assertSame([], array_values(array_diff($missing, $notTheirs)));
     }

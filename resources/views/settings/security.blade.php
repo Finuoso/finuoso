@@ -4,6 +4,54 @@
 
 @section('content')
     <x-settings-layout title="Security">
+        {{-- The email-change rule (docs/user-accounts.md): a link goes to the new
+             address and the change happens only when it is opened while signed in
+             here. The form answers the same whether or not a link went out. --}}
+        @php $pendingEmail = auth()->user()->emailChange()->valid()->first(); @endphp
+        <div class="card mb-4" id="email-address">
+            <div class="card-header">Email address</div>
+            <div class="card-body">
+                @error('email')
+                    <div class="alert alert-warning">{{ $message }}</div>
+                @enderror
+                @if ($errors->updateEmail->has('email') && ! old('email'))
+                    <div class="alert alert-warning">{{ $errors->updateEmail->first('email') }}</div>
+                @endif
+
+                <p>You sign in, and get password resets, at <strong>{{ auth()->user()->email }}</strong>.</p>
+
+                @if ($pendingEmail)
+                    <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span>Waiting for you to confirm <strong>{{ $pendingEmail->email }}</strong>: open the
+                            link we sent there while signed in here.</span>
+                        <form method="post" action="{{ route('settings.security.email.destroy') }}">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">Cancel</button>
+                        </form>
+                    </div>
+                @endif
+
+                <form method="post" action="{{ route('settings.security.email.store') }}">
+                    @csrf
+                    <div class="mb-3">
+                        <label for="new_email" class="form-label">New email address</label>
+                        <input type="email" name="email" id="new_email" maxlength="255" value="{{ old('email') }}"
+                               class="form-control @if ($errors->updateEmail->has('email') && old('email')) is-invalid @endif"
+                               required autocomplete="email">
+                        @if ($errors->updateEmail->has('email') && old('email'))
+                            <div class="invalid-feedback">{{ $errors->updateEmail->first('email') }}</div>
+                        @endif
+                    </div>
+                    <button type="submit" class="btn btn-primary">Send confirmation link</button>
+                    <div class="form-text">
+                        We email a link to the new address. Your address changes only when you open it, and we
+                        then tell the old address.
+                    </div>
+                </form>
+            </div>
+        </div>
+
         <div class="card mb-4">
             <div class="card-header">Password</div>
             <div class="card-body">

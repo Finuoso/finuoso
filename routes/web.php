@@ -27,6 +27,7 @@ use App\Http\Controllers\DebtAdvisorController;
 use App\Http\Controllers\DebtCloseoutController;
 use App\Http\Controllers\DebtPlanActionController;
 use App\Http\Controllers\DebtPlanController;
+use App\Http\Controllers\EmailChangeController;
 use App\Http\Controllers\EnactmentController;
 use App\Http\Controllers\EnactmentItemController;
 use App\Http\Controllers\ExplainController;
@@ -261,6 +262,21 @@ Route::middleware('auth')->group(function () {
     Route::delete('/settings/security/social/{identity}', [SocialAuthController::class, 'unlink'])
         ->middleware(RequiresRecentAuthentication::class.':social')
         ->name('settings.security.social.unlink');
+    // The email-change rule (docs/user-accounts.md). Asking needs a recent
+    // sign-in, since an idle session must not be able to move where password
+    // resets go; cancelling takes nothing away and needs none. The link's two
+    // routes sit inside `auth` too, so only the account that asked can use it.
+    Route::post('/settings/security/email', [EmailChangeController::class, 'store'])
+        ->middleware([RequiresRecentAuthentication::class.':email', 'throttle:6,1'])
+        ->name('settings.security.email.store');
+    Route::delete('/settings/security/email', [EmailChangeController::class, 'destroy'])
+        ->name('settings.security.email.destroy');
+    Route::get('/settings/security/email/{token}', [EmailChangeController::class, 'show'])
+        ->middleware('throttle:10,1')
+        ->name('settings.security.email.show');
+    Route::put('/settings/security/email/{token}', [EmailChangeController::class, 'update'])
+        ->middleware('throttle:10,1')
+        ->name('settings.security.email.update');
 
     // Admin-only, and outside the settings tab shell exactly as invitations is
     // — see docs/status-reporting.md. Aggregates only; nothing here reads a

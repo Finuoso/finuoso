@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Actions\DeletePasskeyWithLockoutGuard;
 use App\Guidance\GuidanceRegistry;
+use App\Events\EmailChanged;
+use App\Events\EmailChangeRequested;
 use App\Events\SignedOutElsewhere;
 use App\Help\HelpParser;
 use App\Help\HelpRegistry;
@@ -297,6 +299,8 @@ class AppServiceProvider extends ServiceProvider
             Lockout::class,
             PasswordReset::class,
             SignedOutElsewhere::class,
+            EmailChangeRequested::class,
+            EmailChanged::class,
             TwoFactorAuthenticationConfirmed::class,
             TwoFactorAuthenticationDisabled::class,
             TwoFactorAuthenticationFailed::class,

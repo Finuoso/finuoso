@@ -79,12 +79,20 @@ Fortify auth, invitations, TOTP 2FA, Google sign-in, and passkeys are built (pas
 `laravel/passkeys` since 2026-08-05, replacing the archived `laragear/webauthn`).
 the hosting operator's hardening checklist holds the full pre-public checklist; the headline items:
 
-- **Changing an account's email address** (found 2026-10-20 as the self-hoster's owner
-  problem). The owner half is fixed: since 2026-11-11 a deployed install creates its
-  administrator at `/setup` with an address of the owner's choosing (`App\Support\FirstRunSetup`)
-  instead of seeding `owner@finuoso.local`. What remains is general — nothing in the UI changes an
-  email, so a user whose address changes can no longer receive a password reset. Settings →
-  Security is the place; it needs re-verification of the new address before it is trusted.
+- ~~**Changing an account's email address**~~ — **built 2026-12-07** as Settings → Security's
+  Email address card, confirmed from the new inbox (the email-change rule in
+  `docs/user-accounts.md`). Two things found while building it, not fixed there:
+  - **`/setup` stores the administrator's address as typed.** `FirstRunSetupController` validates
+    `unique:users,email` but never lowercases, while invitations, Fortify's login
+    (`lowercase_usernames`) and the email change all do, and `users.email`'s unique index is
+    case-sensitive. An owner who types `Me@Example.com` gets a row a later case-insensitive check
+    treats as taken but the index would not. Lowercase at `/setup` and consider a migration that
+    lowercases existing rows.
+  - **`email` is still in `User`'s `#[Fillable]`.** Every writer that sets it on an existing row now
+    uses `forceFill`, but the three creators (`InviteAcceptController`,
+    `SocialAuthController::acceptInvitation`, `FirstRunSetupController`) pass it to `create()`.
+    Moving them to `forceFill` would let it leave the list, the `suspended_at`/`is_admin` stance in
+    `MassAssignmentTest`.
 - ~~**The self-host template's blank passkey secret**~~ — **done 2026-12-06** on `0.3.x`. A
   blank `PASSKEYS_USER_HANDLE_SECRET=` does not fall back to `APP_KEY`: `env()` reads it as `''`,
   so the handles are HMAC'd under an empty key — stable, but not opaque. The templates and README

@@ -33,6 +33,9 @@ docker compose exec app php artisan finuoso:set-password owner@finuoso.local
 After signing in, everything else is self-service under the user menu (top
 right) → **Security settings**:
 
+- **Email address** — move the account to a new address: a link goes to the new
+  one and the change happens when it is opened while signed in (the email-change
+  rule below)
 - **Change password**
 - **Two-factor authentication** — scan the QR code with an authenticator app,
   confirm a code, and store the recovery codes
@@ -55,6 +58,42 @@ right) → **Security settings**:
 If you forget the password later: the `/forgot-password` flow works, but in
 dev the reset email lands in `storage/logs/laravel.log` (mail driver is
 `log`) — or just run `finuoso:set-password` again.
+
+## The email-change rule
+
+Settings → Security's **Email address** card (`EmailChangeController` over
+`App\Services\EmailChanger`, the one writer of `users.email` after sign-up; pending changes in
+`email_changes`). Before it existed, an account whose address changed could never receive a
+password reset again. Six decisions:
+
+- **The link goes to the new address, and only the account that asked can use it.** Opening it
+  is what proves that inbox is the reader's, the proof an invitation link gives at sign-up, so
+  the change sets `email_verified_at`. Its routes sit inside `auth`: a link opened on a
+  signed-out device goes through `/login` and back, and one opened by any other account is
+  refused. The token is stored as its sha256 (the `Invitation` shape), lives 24 hours, and one
+  pending change per user, so asking again kills the earlier link. The link's page only asks and
+  a PUT changes, because mail scanners fetch links before the reader does.
+- **Asking needs a recent sign-in** (`RequiresRecentAuthentication:email`), since an idle session
+  must not be able to move where password resets go. Cancelling takes nothing away and needs none.
+- **The form answers the same whether or not a link went out.** An address that belongs to
+  another user (compared case-insensitively), a pending invitation or a honey account sends and
+  records nothing, and the reader sees the sent message all the same. Otherwise the form would
+  tell any signed-in user which addresses have accounts, the oracle `/login` is built not to be.
+  The address is checked again at confirm, and refused there if someone took it meanwhile.
+- **The old address is told** (`EmailChangedNotice`, the new one masked as `ne***@example.com`).
+  If the change was not the owner's, the session that made it and the new inbox are both in
+  other hands, and the old inbox is the one place still theirs. The notice points at a passkey or
+  Google, which do not depend on the address, and at `about.support_contact` when it is set.
+- **The old address's reset tokens are deleted**, or a reset link already in that inbox would keep
+  working for an address the account no longer has. That is the only thing keyed on the address.
+  Google matches its own subject id, a passkey handle is an HMAC of the user id and Passport keys
+  on `user_id`, so the change locks no sign-in method out. Two cosmetic leftovers: a passkey
+  keeps showing the old address in the password manager that holds it (the username is handed
+  over at registration), and the Linked accounts card shows the address Google reported.
+- **No session is revoked.** The address is not a credential. The recent sign-in and the
+  notice are the takeover defence, and *Sign out everywhere else* is one button away. Both acts
+  are logged to `auth.log` at INFO, `Email change requested` and `Email changed`, worded unlike
+  the WARNING lines the ban jails match.
 
 ## Inviting new users
 

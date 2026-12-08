@@ -74,6 +74,15 @@ class User extends Authenticatable implements OAuthenticatable, PasskeyUser
     }
 
     /**
+     * A new email address waiting to be confirmed from its own inbox, if any
+     * (App\Services\EmailChanger). Read only by the Security tab.
+     */
+    public function emailChange(): HasOne
+    {
+        return $this->hasOne(EmailChange::class);
+    }
+
+    /**
      * The optional tools this user has turned on (Settings → Tools). Read through
      * enabledModuleKeys(), and through App\Modules\ModuleRegistry everywhere else,
      * since a row only counts while the operator still offers that module.

@@ -2,6 +2,8 @@
 
 namespace App\Listeners;
 
+use App\Events\EmailChanged;
+use App\Events\EmailChangeRequested;
 use App\Events\SignedOutElsewhere;
 use App\Services\ConnectedApps;
 use Illuminate\Auth\Events\Failed;
@@ -45,7 +47,15 @@ class LogAuthEvent
                 'sessions' => $event->sessions,
                 'apps' => $event->apps,
             ]],
-            $event instanceof TwoFactorAuthenticationConfirmed => ['info', '2FA enabled', $this->userContext($event->user)],
+            // INFO, and worded unlike the jails' lines for the same reason. The
+            // requested address is one the user typed, so it is scrubbed.
+            $event instanceof EmailChangeRequested => ['info', 'Email change requested', $this->userContext($event->user) + [
+                'new_email' => self::scrub($event->email),
+            ]],
+            $event instanceof EmailChanged => ['info', 'Email changed', $this->userContext($event->user) + [
+                'previous_email' => $event->previous,
+            ]],
+            $event instanceof TwoFactorAuthenticationConfirmed =>['info', '2FA enabled', $this->userContext($event->user)],
             $event instanceof TwoFactorAuthenticationDisabled => ['info', '2FA disabled', $this->userContext($event->user)],
             $event instanceof TwoFactorAuthenticationFailed => ['warning', '2FA challenge failed', $this->userContext($event->user)],
             $event instanceof PasskeyRegistered => ['info', 'Passkey registered', $this->userContext($event->user)],

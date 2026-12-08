@@ -42,6 +42,7 @@ class RequiresRecentAuthentication
             'data' => [__('Please sign in again before exporting or deleting your data.'), 'settings.data'],
             'admin' => [__('Please sign in again before changing another account.'), 'settings.users'],
             'two-factor' => [__('Please sign in again before changing two-factor authentication.'), 'settings.security'],
+            'email' => [__('Please sign in again before changing your email address.'), 'settings.security'],
             default => [__('Please sign in again before changing your passkeys.'), 'settings.security'],
         };
 
@@ -76,11 +77,14 @@ class RequiresRecentAuthentication
         // it has no password to confirm. That is the same lockout this class was
         // written for on the passkey routes, arriving by a second road.
         //
+        // 'email' is the Email address card's plain form post, browser
+        // navigation like the rest, and the same one-extra-click trade.
+        //
         // Only where there is a password to confirm, though. A Google- or
         // passkey-only account has a null one and would meet a form it can never
         // satisfy — the exact lockout this class exists to avoid — so it is told
         // the truth instead: sign in again, which stamps the mark too.
-        if (in_array($context, ['data', 'two-factor', 'admin'], true) && $request->user()?->password !== null) {
+        if (in_array($context, ['data', 'two-factor', 'admin', 'email'], true) && $request->user()?->password !== null) {
             // Back to the page that offered the action, never to the action
             // itself, and both of the reasons are things that only show up when
             // you drive it. Resuming a DELETE would re-issue it as a GET and

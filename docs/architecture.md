@@ -180,7 +180,10 @@ Everything below this line is cross-cutting: it applies wherever you are working
   `Auth::setUser()`. Feature tests sign in with `$this->signIn()`
   (tests/TestCase.php). Google/passkeys only work from the Docker host via `localhost` until
   mkcert LAN HTTPS lands (see ROADMAP). Auth events are audited to
-  `storage/logs/auth.log` (`App\Listeners\LogAuthEvent`). New accounts are seeded with
+  `storage/logs/auth.log` (`App\Listeners\LogAuthEvent`). An account's address changes only
+  through `App\Services\EmailChanger`, confirmed from the new inbox while signed in, with the old
+  address told and its reset tokens deleted (the email-change rule in `docs/user-accounts.md`).
+  New accounts are seeded with
   **nothing** — no categories — so the category-onboarding rule below is the first-run
   experience rather than an edge case. Passwords may be null
   (Google/passkey-only accounts); guards: `Fortify::authenticateUsing` null check, unlink/remove

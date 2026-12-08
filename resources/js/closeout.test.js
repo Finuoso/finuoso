@@ -283,3 +283,48 @@ describe('the preview', () => {
         expect(fetchMock.mock.calls[1][0]).toContain('amount=8400');
     });
 });
+
+// The asset rule (docs/asset-rules.md): a loan that paid for a home or car says,
+// at the moment it is closed, that the asset stays. The sentence is composed on
+// the row; this module only shows it, and must not carry it to the next row.
+describe('the debt dialog names what the loan paid for', () => {
+    function mountDebt() {
+        document.body.innerHTML = `
+            <button id="secured" data-debt-id="4" data-debt-name="Mortgage" data-debt-owed="1000.00"
+                    data-debt-asset-note="Home ($400,000) stays in your net worth."></button>
+            <button id="plain" data-debt-id="5" data-debt-name="Visa" data-debt-owed="200.00"></button>
+            <div class="modal" id="debtCloseoutModal">
+              <form data-closeout="debt"
+                    data-preview-template="/debts/__ID__/close/preview"
+                    data-action-template="/debts/__ID__/close">
+                <span data-closeout-subject>This debt</span>
+                <div data-closeout-amount-field><input data-closeout-amount></div>
+                <fieldset data-closeout-timing>
+                  <input type="radio" name="already_paid" value="1" data-closeout-paid checked>
+                </fieldset>
+                <div data-closeout-preview hidden><ul data-closeout-lines></ul><p data-closeout-notes></p></div>
+                <p data-closeout-asset hidden></p>
+              </form>
+            </div>`;
+        initCloseout();
+    }
+
+    function openFrom(id) {
+        const event = new Event('show.bs.modal');
+        event.relatedTarget = document.getElementById(id);
+        document.getElementById('debtCloseoutModal').dispatchEvent(event);
+    }
+
+    test('shows the sentence for a secured loan and clears it for the next', () => {
+        mountDebt();
+        const note = document.querySelector('[data-closeout-asset]');
+
+        openFrom('secured');
+        expect(note.hidden).toBe(false);
+        expect(note.textContent).toBe('Home ($400,000) stays in your net worth.');
+
+        openFrom('plain');
+        expect(note.hidden).toBe(true);
+        expect(note.textContent).toBe('');
+    });
+});

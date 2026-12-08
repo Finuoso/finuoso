@@ -134,6 +134,7 @@ class ModalFormTest extends TestCase
             // tabs: debts are edited on their own tab, plans and their actions
             // on theirs, and the Overview is read-only.
             '/debt-advisor/debts' => ['debtForm'],
+            '/assets' => ['assetForm'],
             '/debt-advisor/plans' => ['debtPlanForm', 'actionForm'],
             '/savings-goals' => ['goalForm'],
             // The retirement modals split the same way when that planner became

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Asset;
 use App\Models\DebtAccount;
 use App\Models\SavingsGoal;
 use Illuminate\Database\Eloquent\Builder;
@@ -141,6 +142,35 @@ class StaleFigureReview
             ->whereNotNull('target_date')
             ->whereNull('target_source')
             ->where('updated_at', '<', $today->copy()->subMonths($months));
+    }
+
+    /**
+     * Every asset, the figure least likely to be fresh: a home's value moves
+     * over years and nothing tells Finuoso. Oldest `valued_on` first, the
+     * worklist order. Never a suggestion beside it — there is no feed and no
+     * rate, so anything offered would be invented (the asset rule in
+     * docs/asset-rules.md). Assets are neither debt nor savings, so their
+     * presence here leaves the co-location note above untouched.
+     */
+    public function assetCandidates(): Builder
+    {
+        return Asset::forUser()->orderBy('valued_on')->orderBy('name');
+    }
+
+    /**
+     * @return list<array{id: int, name: string, value: float, valuedOn: Carbon}>
+     */
+    public function assetRows(): array
+    {
+        return $this->assetCandidates()->get()
+            ->map(fn (Asset $asset) => [
+                'id' => (int) $asset->id,
+                'name' => (string) $asset->name,
+                'value' => round((float) $asset->value, 2),
+                'valuedOn' => $asset->valued_on,
+            ])
+            ->values()
+            ->all();
     }
 
     /**

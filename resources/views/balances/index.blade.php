@@ -20,9 +20,9 @@
 
 <x-flash-errors />
 
-@if ($debts === [] && $goals === [])
+@if ($debts === [] && $goals === [] && $assets === [])
     <div class="alert alert-info text-center">
-        Nothing to check yet &mdash; there are no debts or manually tracked savings goals on this account.
+        Nothing to check yet &mdash; there are no debts, manually tracked savings goals or assets on this account.
     </div>
 @else
     <form method="post" action="{{ route('balances.update') }}" id="balanceReviewForm">
@@ -163,6 +163,62 @@
                                                    name="goals[{{ $goal['id'] }}][current_amount]"
                                                    value="{{ \App\Support\Money::plain($goal['amount']) }}"
                                                    aria-label="Saved so far towards {{ $goal['name'] }}">
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
+
+        @if ($assets !== [])
+            <div class="card mb-4">
+                <div class="card-header">What you own</div>
+                {{-- A home or car's value, as the reader last stated it. No
+                     suggestion column for the goals' reason: there is no feed
+                     and no growth rate, so anything offered would be invented.
+                     A ticked row moves "valued on" to today even unchanged. See
+                     docs/asset-rules.md. --}}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 table-stack" data-confirm-table>
+                        <thead>
+                            <tr>
+                                <th class="confirm-col" style="width: 1%;">
+                                    <input class="form-check-input" type="checkbox" data-confirm-all
+                                           aria-label="Confirm every asset">
+                                </th>
+                                <th>Asset</th>
+                                <th class="d-none d-md-table-cell">Valued on</th>
+                                <th class="text-end">What it's worth</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($assets as $asset)
+                                <tr>
+                                    <td class="confirm-col stack-lead" style="width: 1%;">
+                                        <input class="form-check-input" type="checkbox" value="1"
+                                               name="assets[{{ $asset['id'] }}][confirm]" data-confirm-row
+                                               aria-label="Confirm {{ $asset['name'] }}">
+                                    </td>
+                                    <td>
+                                        {{ $asset['name'] }}
+                                        <div class="small text-muted d-md-none">
+                                            valued on {{ $asset['valuedOn']->format('M j, Y') }}
+                                        </div>
+                                    </td>
+                                    <td class="d-none d-md-table-cell text-body-secondary small">
+                                        {{ $asset['valuedOn']->format('M j, Y') }}
+                                    </td>
+                                    <td class="text-end balance-review-figure" data-label="What it's worth">
+                                        <div class="input-group input-group-sm ms-auto" style="max-width: 10rem;">
+                                            <span class="input-group-text">$</span>
+                                            <input type="text" inputmode="decimal"
+                                                   class="form-control money-input text-end"
+                                                   name="assets[{{ $asset['id'] }}][value]"
+                                                   value="{{ \App\Support\Money::plain($asset['value']) }}"
+                                                   aria-label="What {{ $asset['name'] }} is worth">
                                         </div>
                                     </td>
                                 </tr>

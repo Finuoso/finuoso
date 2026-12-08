@@ -1363,6 +1363,27 @@ lump-sum rules in `docs/debt-rules.md`. Deferred *from* that build, with the rea
   only matters for two milestones resolving to the same month, which is rare enough that no control
   exists; removing and re-adding is the workaround.
 
+## Assets (follow-ups to the v1 built 2026-12-08)
+
+The v1 is an asset as its own record that a debt may point at, `/assets`, the debt modal's *What
+this loan pays for* block, an **Include property** switch on the net worth widget, a `/balances`
+section and one close-out sentence. The reasoning is `docs/asset-rules.md`. Left out on purpose:
+
+- **Equity on a secured debt's row.** *"Home equity $150k · loan-to-value 62%"* on the Debts tab.
+  It is the first thing a reader would ask for, and the one that turns the link into advice: a
+  "you may be able to drop PMI at 80% loan-to-value" nudge, an "this car loan is underwater" one.
+  It is a debt surface reading an asset's value. That is not net worth, so it needs the
+  net-worth-only rule widened deliberately, and the isolation test's list edited, rather than
+  slipped in.
+- **An `asset-value-stale` nudge.** `/balances` lists assets and a ticked row re-dates them, but
+  nothing invites the reader there for an asset. A yearly threshold on `valued_on` fits the
+  `goal-balance-stale` shape. Remember the guidance `CACHE_VERSION` bump.
+- **Seeding the retirement *sell the house* milestone** from an asset's value: a one-time seed on
+  click, never a live link, for the debt–savings contact rule's reason.
+- **Sold rather than deleted.** v1 deletes an asset that is sold. A `sold_at` that mirrors
+  `closed_at` only earns its keep once net worth keeps a history, which it does not.
+- **A help topic** for the assets page (`resources/help/`, one file with a `pages:` line).
+
 ## Savings goals (follow-ups to derived targets shipped 2026-09-07)
 
 `GoalTargetSource`, `GoalTargetEstimator`, `GoalTargetDerivation` and `goal-target-drifted` are in

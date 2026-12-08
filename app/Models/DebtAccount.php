@@ -16,7 +16,7 @@ class DebtAccount extends Model
     use BelongsToUser, HasFactory;
 
     protected $fillable = [
-        'category_id', 'account_id', 'name', 'balance', 'apr_pct', 'promo_apr_pct',
+        'category_id', 'account_id', 'asset_id', 'name', 'balance', 'apr_pct', 'promo_apr_pct',
         'promo_ends_on', 'deferred_interest', 'minimum_payment', 'monthly_charge',
         'charge_derivation', 'balance_target', 'pay_by_date',
         'closed_at', 'closed_balance',
@@ -91,6 +91,18 @@ class DebtAccount extends Model
     public function account(): BelongsTo
     {
         return $this->belongsTo(Account::class);
+    }
+
+    /**
+     * What this loan paid for, when the reader said: the home behind a
+     * mortgage, the car behind a car loan. Optional, and read only for its
+     * name — the asset's value counts toward net worth from the asset's own
+     * row, which is why closing this debt does not take it away. See the asset
+     * rule in docs/asset-rules.md.
+     */
+    public function asset(): BelongsTo
+    {
+        return $this->belongsTo(Asset::class);
     }
 
     /**

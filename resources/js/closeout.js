@@ -46,6 +46,7 @@ function wire(form) {
         preview: form.querySelector('[data-closeout-preview]'),
         lines: form.querySelector('[data-closeout-lines]'),
         notes: form.querySelector('[data-closeout-notes]'),
+        asset: form.querySelector('[data-closeout-asset]'),
         outcomes: [...form.querySelectorAll('[data-closeout-outcome]')],
     };
 
@@ -75,6 +76,15 @@ function wire(form) {
 
         if (els.subject) els.subject.textContent = name;
         if (els.amount) els.amount.value = held.toFixed(2);
+
+        // A loan that paid for a home or car says what becomes of it, which is
+        // nothing: the asset is its own record (the asset rule). The sentence
+        // is composed server-side on the row; this only shows it.
+        if (els.asset) {
+            const note = trigger.dataset.debtAssetNote || '';
+            els.asset.textContent = note;
+            els.asset.hidden = note === '';
+        }
 
         // A reopened dialog must not inherit the last record's answers.
         if (els.debt) els.debt.value = '';

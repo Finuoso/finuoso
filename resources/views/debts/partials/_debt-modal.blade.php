@@ -207,6 +207,57 @@
                     <div class="form-text">Which budget line pays this. Linking it lets the advisor work out how
                         much you have budgeted for debt beyond the minimums.</div>
                 </div>
+                {{-- What this loan paid for: the home behind a mortgage, the car
+                     behind a car loan. The disclosure shell the promo and the
+                     payoff constraint use, so a credit card never shows more
+                     than one button for it.
+
+                     The asset is its own record, created here when "a new one"
+                     is chosen and posted as asset_name/kind/value beside the
+                     debt — one save, one transaction. It lives on /assets
+                     afterwards, which is why paying this loan off leaves it in
+                     net worth. See the asset rule in docs/asset-rules.md. --}}
+                <div class="mb-3">
+                    <div class="border rounded p-2 d-none" id="assetFields">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="fw-bold mb-0" for="debtAsset">What this loan pays for</label>
+                            <button type="button" class="btn btn-sm btn-outline-danger" id="assetClear">Clear</button>
+                        </div>
+                        <select class="form-select" id="debtAsset" name="asset_id">
+                            <option value="">— nothing —</option>
+                            @foreach ($assets as $asset)
+                                <option value="{{ $asset->id }}">{{ $asset->name }}</option>
+                            @endforeach
+                            <option value="new">A new one…</option>
+                        </select>
+                        {{-- Disabled unless "a new one" is chosen, so its required
+                             fields neither post nor block the save (debt-advisor.js
+                             syncAssetPicker, the transfer promo's fieldset trick). --}}
+                        <fieldset class="row g-2 mt-1 d-none" id="assetNewFields" disabled>
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label small mb-1" for="debtAssetName">Name</label>
+                                <input type="text" class="form-control" id="debtAssetName" name="asset_name" maxlength="60"
+                                       placeholder="Home, Car…" required>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label small mb-1" for="debtAssetKind">Kind</label>
+                                <select class="form-select" id="debtAssetKind" name="asset_kind">
+                                    @foreach (\App\Enums\AssetKind::cases() as $kind)
+                                        <option value="{{ $kind->value }}">{{ $kind->label() }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small mb-1" for="debtAssetValue">What it's worth</label>
+                                <div class="input-group"><span class="input-group-text">$</span>
+                                    <input type="text" inputmode="decimal" class="form-control money-input" id="debtAssetValue" name="asset_value" required></div>
+                            </div>
+                        </fieldset>
+                        <div class="form-text">Counted in your net worth, and still counted once this loan is paid
+                            off. A rough figure is fine.</div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="assetAdd">Pays for a home or car?</button>
+                </div>
                 {{-- The two payoff constraints, in the promotional block's shell rather
                      than as a bare pair of optional boxes. They are not a pair: a balance
                      target is a *floor* that only ever lowers what gets paid, and a pay-by

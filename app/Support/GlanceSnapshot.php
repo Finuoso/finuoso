@@ -43,6 +43,9 @@ class GlanceSnapshot
                 'total' => Money::plain($worth['net_worth']),
                 'accounts' => $worth['has_accounts'] ? Money::plain($worth['account_total']) : null,
                 'retirement' => Money::plain($worth['retirement_total']),
+                // Added after v1 shipped, additively. Null while the reader
+                // keeps property out of net worth, matching the widget.
+                'assets' => $worth['asset_total'] === null ? null : Money::plain($worth['asset_total']),
                 'debts' => Money::plain($worth['debt_total']),
             ] : null,
             'budget' => $budget === null ? null : [

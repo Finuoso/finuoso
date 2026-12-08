@@ -12,7 +12,7 @@
 // getBoundingClientRect stubbing is needed, unlike money-cell.test.js.
 
 import { beforeEach, describe, expect, test } from 'vitest';
-import { fillActionFields, seedPlannedPayment, setTransferPromo } from './debt-advisor';
+import { fillActionFields, seedPlannedPayment, setTransferPromo, syncAssetPicker } from './debt-advisor';
 
 function mount(minimums) {
     document.body.innerHTML = `
@@ -213,5 +213,38 @@ describe('the transfer promo opt-in', () => {
         expect(ctx.promo.disabled).toBe(true);
         expect(ctx.label.textContent).toBe('APR');
         expect(ctx.info.hidden).toBe(true);
+    });
+});
+
+// The debt modal's "what this loan pays for" block. The new-asset fields carry
+// `required`, so they must be *disabled*, not merely hidden, unless "a new
+// one" is chosen, or a debt naming nothing could never be saved.
+describe('syncAssetPicker', () => {
+    function mountPicker(value) {
+        document.body.innerHTML = `
+            <form id="debtForm">
+              <select id="debtAsset">
+                <option value="">none</option><option value="3">Home</option><option value="new">new</option>
+              </select>
+              <fieldset id="assetNewFields" class="d-none" disabled>
+                <input name="asset_name" required>
+              </fieldset>
+            </form>`;
+        const form = document.getElementById('debtForm');
+        form.querySelector('#debtAsset').value = value;
+        syncAssetPicker(form);
+        return form.querySelector('#assetNewFields');
+    }
+
+    test('opens and enables the fields for a new asset', () => {
+        const fields = mountPicker('new');
+        expect(fields.disabled).toBe(false);
+        expect(fields.classList.contains('d-none')).toBe(false);
+    });
+
+    test.each(['', '3'])('keeps them closed and disabled for %j', (value) => {
+        const fields = mountPicker(value);
+        expect(fields.disabled).toBe(true);
+        expect(fields.classList.contains('d-none')).toBe(true);
     });
 });

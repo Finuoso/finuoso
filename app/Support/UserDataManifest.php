@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\InsuranceLineItemLink;
 use App\Enums\TransactionSource;
 use App\Models\Account;
+use App\Models\Asset;
 use App\Models\BankConnection;
 use App\Models\Budget;
 use App\Models\BudgetItem;
@@ -209,9 +210,11 @@ final class UserDataManifest
                     'scenario_id' => 'insurance-scenarios',
                 ]]),
 
+            new UserDataSection('assets', 'asset', $own(Asset::class),
+                keep: ['name', 'kind', 'value', 'valued_on']),
             new UserDataSection('debts', 'debt', $own(DebtAccount::class),
                 keep: ['name', 'balance', 'apr_pct', 'minimum_payment', 'promo_apr_pct', 'promo_ends_on', 'balance_target', 'pay_by_date', 'deferred_interest', 'monthly_charge', 'closed_at', 'closed_balance'],
-                refs: ['category_id' => 'categories', 'account_id' => 'accounts'],
+                refs: ['category_id' => 'categories', 'account_id' => 'accounts', 'asset_id' => 'assets'],
                 json: ['charge_derivation' => ['account_id' => 'accounts']]),
             new UserDataSection('debt-balance-readings', 'debt-reading', $own(DebtBalanceReading::class),
                 keep: ['balance', 'read_on', 'kind'],

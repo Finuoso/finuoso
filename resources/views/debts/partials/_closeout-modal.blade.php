@@ -78,6 +78,11 @@
                     <ul class="list-unstyled mb-0 small" data-closeout-lines></ul>
                     <p class="small text-body-secondary mb-0 mt-2" data-closeout-notes></p>
                 </div>
+
+                {{-- Filled from the row's data-debt-asset-note when this loan
+                     paid for a home or car. Closing the debt does not touch the
+                     asset, and this is the moment a reader would wonder. --}}
+                <p class="small mb-0 mt-3" data-closeout-asset hidden></p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>

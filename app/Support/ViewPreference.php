@@ -116,6 +116,16 @@ final class ViewPreference
         // own script redraws and no reload follows. See the stage rule in
         // docs/retirement-rules.md.
         'retirement.chart_span' => RetirementChartSpan::Auto,
+        // Whether net worth counts what the reader owns beyond their accounts
+        // (a home, a car). On by default: a mortgage counts in full against
+        // net worth, and leaving out the house it bought is the more
+        // misleading figure. Some readers keep their home out on purpose,
+        // since it is not money they can spend, and this is that choice.
+        // Like `debt.axis_plans` it decides what the server totals, so its
+        // control on the net worth widget carries data-view-pref-reload. Read
+        // by the widget's own data(), so /glance and the MCP snapshot answer
+        // the same way for the same reader. See docs/asset-rules.md.
+        'dashboard.net_worth_assets' => true,
         'guidance.enabled' => true,
     ];
 

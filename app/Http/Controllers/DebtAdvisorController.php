@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Guidance\Arrival;
 use App\Http\Controllers\Concerns\BuildsDebtContext;
 use App\Models\Account;
+use App\Models\Asset;
 use App\Models\Category;
 use App\Models\DebtAccount;
 use App\Models\DebtBalanceReading;
@@ -260,7 +261,7 @@ class DebtAdvisorController extends Controller
         // minimums alone would have done — or, for a linked card, against what
         // its ledger shows was paid in. Two readings each is all DebtProgress
         // reads, so the eager load is limited to them. See the progress rule.
-        $debts->load(['balanceReadings' => fn ($query) => $query->limit(2)]);
+        $debts->load(['balanceReadings' => fn ($query) => $query->limit(2), 'asset']);
 
         return view('debts.debts', $context + [
             // A reader sent here by a nudge's button: which row's modal to open,
@@ -287,6 +288,10 @@ class DebtAdvisorController extends Controller
             // linked to a different debt.
             'accounts' => Account::visible()->with('debtAccount')->orderBy('name')->get()
                 ->filter(fn ($account) => $account->type->canBeOwed())->values(),
+            // What a loan may say it paid for. Every asset, including one another
+            // debt already names: a mortgage and a home-equity line share a
+            // house. See the asset rule in docs/asset-rules.md.
+            'assets' => Asset::forUser()->orderBy('name')->get(),
             'strategies' => $debts->isEmpty()
                 ? null
                 : $projector->strategies(null, $debts, $context['settings']),

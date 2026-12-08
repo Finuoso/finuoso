@@ -537,13 +537,19 @@ components:
           oneOf:
             - type: "null"
             - type: object
-              required: [total, accounts, retirement, debts]
+              required: [total, accounts, retirement, assets, debts]
               properties:
                 total: { $ref: "#/components/schemas/Money" }
                 accounts:
                   description: Null while the ledger is turned off.
                   oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Money" }]
                 retirement: { $ref: "#/components/schemas/Money" }
+                assets:
+                  description: >
+                    A home, a car and other things owned, at the value the user entered. Null while
+                    the user keeps property out of net worth, in which case `total` leaves it out too.
+                    Added after v1 shipped; older servers omit it.
+                  oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Money" }]
                 debts: { $ref: "#/components/schemas/Money" }
         budget:
           description: The current year so far; null when the current year has nothing to compare yet.

@@ -987,6 +987,9 @@ Read this before changing anything on those screens or in that service layer.
   a **broken link** badge, claiming the row is misconfigured when it is merely finished. This is the
   category-archive entry's *"Reports must keep showing it"* case, and only the link **picker** and
   the needs wizard's liability seeds filter.
+  **A closed debt's asset stays in net worth.** `asset_id` names the home or car a loan paid for,
+  and the value lives on the asset's own row precisely so that `open()` removing the debt here
+  cannot remove it too. The close-out dialog says so in one sentence. See `docs/asset-rules.md`.
   **`closed_balance` is what Reopen restores**, and nothing else is touched: the minimum, the budget
   category and the account link all stay, which is what makes reopening restore the debt rather than
   a husk of it. One bug the sweep found and fixed: `AccountLinkReleaser::linkedDebts()` had no

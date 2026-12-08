@@ -46,6 +46,9 @@
                                     @if ($debt->account)
                                         <div class="small text-muted">Linked to {{ $debt->account->name }}</div>
                                     @endif
+                                    @if ($debt->asset)
+                                        <div class="small text-muted">Pays for <a href="{{ route('assets.index') }}">{{ $debt->asset->name }}</a></div>
+                                    @endif
                                     {{-- Between the last two balances the reader reported, against the
                                          minimums alone. Muted and uncoloured on purpose: a fact, never a
                                          grade. See App\Support\DebtProgress. --}}
@@ -107,6 +110,11 @@
                                             data-debt-id="{{ $debt->id }}"
                                             data-debt-name="{{ $debt->name }}"
                                             data-debt-owed="{{ \App\Support\Money::plain($debt->balance) }}"
+                                            @if ($debt->asset)
+                                                data-debt-asset-note="{{ \App\Support\ViewPreference::get('dashboard.net_worth_assets')
+                                                    ? $debt->asset->name.' ('.Number::currency((float) $debt->asset->value, precision: 0).') stays in your net worth. Paying off the loan does not change what it is worth.'
+                                                    : $debt->asset->name.' stays on your Assets page.' }}"
+                                            @endif
                                             @if ($arrival?->opens($debt->id, 'closeout'))
                                                 data-guidance-arrival="closeout"
                                             @endif
@@ -119,6 +127,7 @@
                                             data-name="{{ $debt->name }}"
                                             data-category="{{ $debt->category_id }}"
                                             data-account="{{ $debt->account_id }}"
+                                            data-asset="{{ $debt->asset_id }}"
                                             data-balance="{{ $debt->balance }}"
                                             data-apr="{{ $debt->apr_pct }}"
                                             data-promo-apr="{{ $debt->promo_apr_pct }}"

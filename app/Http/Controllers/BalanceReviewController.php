@@ -18,7 +18,8 @@ use Illuminate\View\View;
 /**
  * Confirming the figures Finuoso holds but cannot watch.
  *
- * A debt's balance and minimum payment, and a manual goal's saved-so-far, are
+ * A debt's balance and minimum payment, a manual goal's saved-so-far, and what
+ * a home or car is worth (`assets.value`, vouched for by `valued_on`), are
  * typed once and then quietly outlive the month they described. This is the one
  * screen that asks about all of them at once, because the alternative — opening
  * four edit modals — is the friction that makes them go stale in the first
@@ -53,6 +54,7 @@ class BalanceReviewController extends Controller
         return view('balances.index', [
             'debts' => $this->review->debtRows(),
             'goals' => $this->review->goalRows(),
+            'assets' => $this->review->assetRows(),
         ]);
     }
 
@@ -62,7 +64,8 @@ class BalanceReviewController extends Controller
         // reader did not vouch for must not be able to fail the form either.
         $request->merge($this->sanitized($request));
 
-        if (($request->input('debts') ?? []) === [] && ($request->input('goals') ?? []) === []) {
+        if (($request->input('debts') ?? []) === [] && ($request->input('goals') ?? []) === []
+            && ($request->input('assets') ?? []) === []) {
             return redirect()->route('balances.index')
                 ->with('status', 'Nothing was confirmed — tick the rows you checked.');
         }
@@ -73,6 +76,8 @@ class BalanceReviewController extends Controller
             'debts.*.minimum_payment' => ['required', 'numeric', 'gt:0', 'max:99999999'],
             'goals' => ['array'],
             'goals.*.current_amount' => ['required', 'numeric', 'min:0', 'max:99999999'],
+            'assets' => ['array'],
+            'assets.*.value' => ['required', 'numeric', 'min:0', 'max:999999999'],
         ]);
 
         // Re-read the candidates rather than trusting the posted ids, and
@@ -83,8 +88,9 @@ class BalanceReviewController extends Controller
         // should save the rows that are still real, not nothing.
         $debts = $this->review->debtCandidates()->get()->keyBy('id');
         $goals = $this->review->goalCandidates()->get()->keyBy('id');
+        $assets = $this->review->assetCandidates()->get()->keyBy('id');
 
-        $touched = DB::transaction(function () use ($data, $debts, $goals) {
+        $touched = DB::transaction(function () use ($data, $debts, $goals, $assets) {
             $count = 0;
 
             foreach ($data['debts'] ?? [] as $id => $row) {
@@ -101,6 +107,20 @@ class BalanceReviewController extends Controller
 
                 if ($goal !== null) {
                     $this->writeGoal($goal, (float) $row['current_amount']);
+                    $count++;
+                }
+            }
+
+            foreach ($data['assets'] ?? [] as $id => $row) {
+                $asset = $assets->get((int) $id);
+
+                if ($asset !== null) {
+                    // A ticked asset is vouched for today whether or not the
+                    // figure moved — the debt's reasoning. Set explicitly, so
+                    // Asset's own saving hook leaves it alone.
+                    $asset->value = round((float) $row['value'], 2);
+                    $asset->valued_on = now()->toDateString();
+                    $asset->save();
                     $count++;
                 }
             }
@@ -188,7 +208,7 @@ class BalanceReviewController extends Controller
     {
         $out = [];
 
-        foreach (['debts' => ['balance', 'minimum_payment'], 'goals' => ['current_amount']] as $group => $fields) {
+        foreach (['debts' => ['balance', 'minimum_payment'], 'goals' => ['current_amount'], 'assets' => ['value']] as $group => $fields) {
             $rows = $request->input($group);
 
             $out[$group] = ! is_array($rows) ? [] : array_map(

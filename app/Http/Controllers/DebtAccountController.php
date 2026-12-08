@@ -6,6 +6,7 @@ use App\Enums\BalanceReadingKind;
 use App\Enums\ChargeStat;
 use App\Guidance\FollowThrough;
 use App\Models\Account;
+use App\Models\Asset;
 use App\Models\DebtAccount;
 use App\Models\DebtBalanceReading;
 use App\Services\CardChargeObserver;
@@ -19,6 +20,7 @@ use App\Support\PayoffConstraintNotice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class DebtAccountController extends Controller
@@ -27,8 +29,10 @@ class DebtAccountController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $debt = DebtAccount::query()->create($this->validated($request));
-        DebtBalanceReading::record($debt, BalanceReadingKind::Reported);
+        DB::transaction(function () use ($request) {
+            $debt = DebtAccount::query()->create($this->validated($request));
+            DebtBalanceReading::record($debt, BalanceReadingKind::Reported);
+        });
 
         return redirect()->route('debt-advisor.debts')->with('status', 'Debt added.');
     }
@@ -36,7 +40,7 @@ class DebtAccountController extends Controller
     public function update(Request $request, DebtAccount $debt, FollowThrough $followThrough): RedirectResponse
     {
         $this->authorizeDebt($debt);
-        $debt->update($this->validated($request, $debt));
+        DB::transaction(fn () => $debt->update($this->validated($request, $debt)));
 
         // Pressing Save is a confirmation even when nothing moved, and
         // DebtBalancesStaleRule reads debt_accounts.updated_at as "when did
@@ -158,8 +162,15 @@ class DebtAccountController extends Controller
     private function validated(Request $request, ?DebtAccount $debt = null): array
     {
         $request->merge(NumericInput::sanitizeFields($request->all(), [
-            'balance', 'apr_pct', 'promo_apr_pct', 'minimum_payment', 'balance_target', 'charge_basis',
+            'balance', 'apr_pct', 'promo_apr_pct', 'minimum_payment', 'balance_target', 'charge_basis', 'asset_value',
         ]));
+
+        // "What this loan pays for" names an asset the user owns, or says
+        // "a new one" and carries its fields as asset_name/kind/value, checked
+        // by the same rules the assets page uses. Validated together with the
+        // debt so every error lands at once; the asset is only written once
+        // everything else has passed (withAsset()).
+        $newAsset = $request->input('asset_id') === 'new';
 
         // A charge forecast only means anything for a debt that names a ledger
         // account to read. Resolved before validation because it decides
@@ -219,7 +230,11 @@ class DebtAccountController extends Controller
                 : ['prohibited'],
             'balance_target' => ['nullable', 'numeric', 'min:0', 'lt:balance'],
             'pay_by_date' => ['nullable', 'date', 'after:today'],
-        ]) + ['deferred_interest' => $request->boolean('deferred_interest')];
+            // Not unique: a mortgage and a home-equity line share one house.
+            'asset_id' => $newAsset
+                ? ['required']
+                : ['nullable', 'integer', Rule::exists('assets', 'id')->where('user_id', CurrentUser::id())],
+        ] + ($newAsset ? Asset::rules(prefix: 'asset_') : [])) + ['deferred_interest' => $request->boolean('deferred_interest')];
 
         // The modal locks the balance field to the linked account's figure, but
         // a locked field is still a client-supplied value — the server is what
@@ -240,7 +255,25 @@ class DebtAccountController extends Controller
             'minimum_payment',
         );
 
-        return $this->withChargeForecast($data, $account, $debt);
+        return $this->withAsset($this->withChargeForecast($data, $account, $debt));
+    }
+
+    /**
+     * Create the asset a "new one" choice described, and point the debt at it.
+     * Last, so a debt refused by any rule above leaves no orphan asset behind;
+     * store() and update() run inside a transaction, so a debt refused by the
+     * write itself (the row quota) takes the asset with it.
+     */
+    private function withAsset(array $data): array
+    {
+        $fields = ['name' => $data['asset_name'] ?? null, 'kind' => $data['asset_kind'] ?? null, 'value' => $data['asset_value'] ?? null];
+        unset($data['asset_name'], $data['asset_kind'], $data['asset_value']);
+
+        if (($data['asset_id'] ?? null) === 'new') {
+            $data['asset_id'] = Asset::query()->create($fields)->id;
+        }
+
+        return $data;
     }
 
     /**

@@ -67,8 +67,9 @@ class FinancialSnapshot extends Tool
                 'total' => $schema->string(),
                 'accounts' => $schema->string()->nullable(),
                 'retirement' => $schema->string(),
+                'assets' => $schema->string()->nullable()->description('A home, a car and other things owned, at the value the user entered. Null when the user keeps property out of net worth.'),
                 'debts' => $schema->string(),
-            ])->nullable()->description('Null when the user has no accounts, retirement savings or debts entered.'),
+            ])->nullable()->description('Null when the user has no accounts, retirement savings, assets or debts entered.'),
             'budget' => $schema->object([
                 'year' => $schema->integer(),
                 'months_elapsed' => $schema->integer(),

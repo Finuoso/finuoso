@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AssetController;
 use App\Http\Controllers\Auth\FirstRunSetupController;
 use App\Http\Controllers\Auth\InviteAcceptController;
 use App\Http\Controllers\Auth\SocialAuthController;
@@ -240,6 +241,16 @@ Route::middleware('auth')->group(function () {
     // the ledger off, and those readers have no other source of truth at all.
     Route::get('/balances', [BalanceReviewController::class, 'index'])->name('balances.index');
     Route::put('/balances', [BalanceReviewController::class, 'update'])->name('balances.update');
+
+    // What a household owns beyond its accounts: a home, a vehicle. Counted in
+    // net worth and nothing else (the asset rule, docs/asset-rules.md). Not
+    // behind `accounts-enabled` for the debts' reason — a house exists whether
+    // or not the ledger is on — and not a module, since a user with no assets
+    // already sees nothing of it but one link on the net worth widget.
+    Route::get('/assets', [AssetController::class, 'index'])->name('assets.index');
+    Route::post('/assets', [AssetController::class, 'store'])->name('assets.store');
+    Route::put('/assets/{asset}', [AssetController::class, 'update'])->name('assets.update');
+    Route::delete('/assets/{asset}', [AssetController::class, 'destroy'])->name('assets.destroy');
 
     // Fired from the navbar's Feedback modal — no page of its own, just mails the
     // dev team and redirects back to wherever it was opened from. Throttled on its

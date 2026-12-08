@@ -129,6 +129,30 @@ function initDebtModal() {
         promoNote.classList.toggle('d-none', !(promoEnds.value && promoEnds.value < today));
     };
 
+    const debtForm = document.getElementById('debtForm');
+    const assetFields = document.getElementById('assetFields');
+    const assetAdd = document.getElementById('assetAdd');
+    const assetSelect = document.getElementById('debtAsset');
+
+    const setAssetVisible = (show) => {
+        assetFields.classList.toggle('d-none', !show);
+        assetAdd.classList.toggle('d-none', show);
+    };
+    const resetAsset = (value) => {
+        assetSelect.value = value;
+        document.getElementById('debtAssetName').value = '';
+        document.getElementById('debtAssetValue').value = '';
+        syncAssetPicker(debtForm);
+        setAssetVisible(value !== '');
+    };
+
+    assetAdd.addEventListener('click', () => {
+        setAssetVisible(true);
+        assetSelect.focus();
+    });
+    document.getElementById('assetClear').addEventListener('click', () => resetAsset(''));
+    assetSelect.addEventListener('change', () => syncAssetPicker(debtForm));
+
     const constraintFields = document.getElementById('constraintFields');
     const constraintAdd = document.getElementById('constraintAdd');
     const constraintTarget = document.getElementById('debtBalanceTarget');
@@ -238,6 +262,7 @@ function initDebtModal() {
         document.getElementById('debtForm').action = edit ? `/debts/${t.dataset.id}` : '/debts';
         set('debtName', edit ? t.dataset.name : '');
         set('debtCategory', edit ? t.dataset.category || '' : '');
+        resetAsset(edit ? t.dataset.asset || '' : '');
         if (accountSelect) {
             // An account already linked to a *different* debt is not offered —
             // account_id is unique, and two debts pointing at one card would
@@ -355,6 +380,22 @@ export function seedPlannedPayment(form) {
         .reduce((sum, box) => sum + Number(box.dataset.committed ?? 0), 0);
 
     field.placeholder = total > 0 ? total.toFixed(2) : '';
+}
+
+/**
+ * Show the new-asset fields exactly when the "what this loan pays for" picker
+ * says "a new one". They sit in a fieldset that is *disabled* otherwise, so
+ * their required inputs neither post nor block saving a debt that names an
+ * existing asset or nothing at all. See the asset rule in docs/asset-rules.md.
+ */
+export function syncAssetPicker(form) {
+    const select = form.querySelector('#debtAsset');
+    const fields = form.querySelector('#assetNewFields');
+    if (!select || !fields) return;
+
+    const isNew = select.value === 'new';
+    fields.disabled = !isNew;
+    fields.classList.toggle('d-none', !isNew);
 }
 
 /**

@@ -137,6 +137,31 @@ class CardChargeObserver
     }
 
     /**
+     * What was charged to a card after one day and through another — the other
+     * half of paymentsBetween(), over the same window, for App\Support\DebtHistory.
+     *
+     * Gross, for observe()'s reason: a payment entered as a plain inflow cannot
+     * be told from a refund, so netting inflows off would let someone who
+     * charges $400 and pays $400 read as charging nothing. Null when the card
+     * shows no non-transfer activity in the window, never a confident zero.
+     */
+    public function chargesBetween(Account $account, Carbon $after, Carbon $through): ?float
+    {
+        $amounts = Transaction::forUser()
+            ->where('account_id', $account->id)
+            ->whereNull('transfer_id')
+            ->whereDate('date', '>', $after->toDateString())
+            ->whereDate('date', '<=', $through->toDateString())
+            ->pluck('amount');
+
+        if ($amounts->isEmpty()) {
+            return null;
+        }
+
+        return round((float) -$amounts->filter(fn ($a) => (float) $a < 0)->sum(), 2);
+    }
+
+    /**
      * Net new charges per calendar month, every month in the window present
      * even when it saw no activity — a quiet month is a real $0 and dropping it
      * would raise both statistics by shortening the denominator.

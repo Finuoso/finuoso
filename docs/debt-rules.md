@@ -201,7 +201,8 @@ Read this before changing anything on those screens or in that service layer.
   the balance, and giving it one belongs in its own hand-checked arithmetic or nowhere.
 - **Debt tabs rule**: three tabs over one subject — Overview (`/debt-advisor`: the current course
   and the controls that *are* it — led by the **total owed**, the one figure the dashboard's debt
-  widget always carried and the Overview did not — the payment axis, the comparison table, the
+  widget always carried and the Overview did not — the "How you've been doing" history card (see
+  the progress rule), the payment axis, the comparison table, the
   never-pays-off and over-budget alerts), Debts (`/debt-advisor/debts`, the inputs, the budget reconciliation, the
   promo-relief alert, and the closing avalanche-vs-snowball advice with its collapsed schedule) and
   Plans (`/debt-advisor/plans`, the named plans and their actions, over a one-line course summary).
@@ -744,6 +745,20 @@ Read this before changing anything on those screens or in that service layer.
   $Y/mo your course plans"* — but only when every open debt draws on a linked line
   (`DebtBudgetReconciler`'s `covers_all`), since that actual covers the linked debts alone and the
   course pays them all, and only past `MIN_MEANINGFUL_SURPLUS`.
+  **The Overview's "How you've been doing" card is the same rules over the whole portfolio and
+  its whole history** (`App\Support\DebtHistory`, 0.3.7, `debts/partials/_history.blade.php`),
+  not a second set. The line is each month's sum of every debt's latest reading on or before
+  month-end, carried forward. A debt joins at its first reading, and a finished one leaves through
+  the `baseline` 0 its close-out writes, so the class never reads `closed_at` for the series. Only a
+  step whose later reading is `reported` counts toward "the balances you reported came down $X".
+  A `baseline` step is stated apart as movement "not counted as paid", and a debt's first reading
+  is where it joined, not a payment. Finished debts are named. Linked cards add the ledger's payments
+  (`paymentsBetween()`) and gross charges (`chargesBetween()`, the same transfers-excluded,
+  gross-not-net reasoning) over the same window, each dropped rather than printed as $0 when the
+  ledger shows nothing, and never read with accounts off. Stated, never graded: a muted
+  `<x-sparkline>`, the sentences, and the two levers named ("what goes toward the debts each month,
+  and what goes on the cards"). Null under two reading days or a month of span, when the card
+  becomes the pointer to `/balances` that builds one.
 - **Charge forecast rule**: a card being paid down is often still being *used*, and until 2026-08-26
   every payoff date in this app assumed otherwise. `debt_accounts.monthly_charge` (nullable decimal)
   is what a linked card takes on each month, and `charge_derivation` (JSON, behind

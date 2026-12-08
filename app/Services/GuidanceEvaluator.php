@@ -121,8 +121,11 @@ class GuidanceEvaluator
      * debt-goal-deadline are new keys (the v7 case), and high-apr-vs-savings
      * changed what it counts as spare (the v6 case), so a warm v15 entry quotes
      * a figure the savings page beside it no longer agrees with.
+     *
+     * v17 added goal-behind, the v7 case (v16 on the 0.3.x line, whose
+     * numbering diverged from master's at v15).
      */
-    private const CACHE_VERSION = 'v16';
+    private const CACHE_VERSION = 'v17';
 
     /** @var array<int, GuidanceSnapshot> */
     private array $memo = [];

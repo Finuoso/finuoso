@@ -40,6 +40,10 @@ class GuidanceRegistry
         // no derived target, no funded goal — and see the class docblock for why
         // it is not folded into debt-balances-stale.
         'goal-balance-stale' => Rules\GoalBalanceStaleRule::class,
+        // The fifth: a dated goal behind its own trend, quoting the catch-up
+        // figure GoalPace works out. Excludes goal-balance-stale's goals through
+        // that rule's own query, so one goal never carries both. Catalog 5.1.
+        'goal-behind' => Rules\GoalBehindRule::class,
         'deferred-interest-deadline' => Rules\DeferredInterestDeadlineRule::class,
         'promo-ending' => Rules\PromoRateEndingRule::class,
         'debt-budget-surplus' => Rules\DebtBudgetSurplusRule::class,

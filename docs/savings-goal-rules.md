@@ -60,7 +60,8 @@ Read this before changing a goal's status, ordering or progress bar.
 - **The pace rule**: what a dated goal costs from here — the remainder spread evenly over the
   months left, rounded up so three weeks is one month — is `App\Support\GoalPace`, read by the goal
   card and the goal spotlight widget alike, which had its own copy until 2026-10. It is **not** a
-  `GoalTargetSource`: those answer what the target should be, this answers what it costs. It answers
+  `GoalTargetSource`: those answer what the target should be, this answers what it costs. The
+  `goal-behind` nudge quotes the same figure for a dated goal behind its trend. It answers
   **null** for an ongoing goal (nothing to divide by), a funded one, and one whose date has passed —
   the spotlight used to divide an overdue goal's remainder by one month and print it as a monthly
   figure, which is arithmetic rather than advice; the Behind badge is what speaks for that goal.
@@ -295,8 +296,8 @@ Read this before changing a goal's status, ordering or progress bar.
   balance genuinely *is* a smaller target, the downward notice already says so in its own words
   ("could come down … frees that much for something else"), and the cadence is annual. What would be
   wrong is the *upward* nudge treating a grown balance as the world moving rather than as the plan
-  failing — which is a `goal-behind`-shaped observation the catalog has not built yet, not a reason
-  to silence this one.
+  failing — which is `goal-behind`'s observation (built 2026-12-08), not a reason to silence this
+  one.
 
 - **Emergency-fund ladder rule** (added 2026-12-04): the balanced approach to expensive debt, read
   off the reader's own goals and debts by `App\Support\EmergencyLadder`. **A modest cushion first,

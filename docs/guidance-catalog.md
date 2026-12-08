@@ -235,11 +235,12 @@ spending" cases.
 `revisit-savings-goal` covers *ongoing* goals only, and since 2026-09-07 only those whose target
 the user typed — a goal carrying a `target_source` is `goal-target-drifted`'s business instead, and
 the two are disjoint by construction. Dated goals — the ones with a trend and a deadline — still
-have no guidance at all, despite `SavingsGoalStatus` computing exactly that.
+had no guidance at all, despite `SavingsGoalStatus` computing exactly that, until 5.3 and then 5.1
+were built.
 
 | # | Key | Class | Signal | What it says |
 |---|---|---|---|---|
-| 5.1 | `goal-behind` | C | `status() === Behind` on a **dated** goal (`target_date !== null`) | Quote the catch-up figure: `(target_amount − currentAmount()) ÷ months remaining`. The whole reason `expectedProgress()` exists, and nothing pushes it. Warning. |
+| 5.1 | ~~`goal-behind`~~ | C | **Built 2026-12-08** (`GoalBehindRule`, 0.3.7). `status() === Behind` on a **dated**, open goal with a `GoalPace` (so not past its date — 5.2's), started at least a month ago, and **not** one of `goal-balance-stale`'s goals: it asks that rule's own query (`StaleFigureReview::staleGoalCandidates()`) and steps aside, so one goal never carries both. Quotes the catch-up figure and states it rather than prescribing it. Warning. |
 | 5.2 | `goal-deadline-passed` | C | `target_date < today` and not `isFullyFunded()` | The deadline came and went. Offer the two real answers: extend the date, or make it ongoing. |
 | 5.3 | ~~`goal-reached`~~ | E | **Built 2026-09-13**, alongside the close-out feature. `isFullyFunded()` on a dated, **open** goal; CTA finishes it. **Its "needs `done` state to retire it" note is struck rather than honoured** — a finished goal is now a stored fact (`savings_goals.closed_at`), so the condition stops being true when the reader acts and `evaluate()` returns null, which is the ordinary path. See the close-out rule in `docs/savings-goal-rules.md`. |
 | 5.4 | `goal-overfunded` | E | `progressSegments()['percent']` well past 100 on an ongoing goal | The bar already splits to show the overage. Money sitting past its target may be worth moving. Overlaps `revisit-savings-goal` — **fold in** rather than adding a key. |
@@ -327,7 +328,7 @@ a Next Steps widget listing twelve cards teaches people to ignore it.
 **Tranche 1 — plan contradictions the app can already prove (cheap, unambiguous, no new data):**
 4.1 `budget-over-allocated`, ~~1.1 `debt-never-pays-off`~~ (**built 2026-08-26**),
 ~~6.5 `scenario-has-no-insured`~~ (**built 2026-09-08**), 2.3 `retirement-no-target`,
-5.1 `goal-behind`. All five are hard
+~~5.1 `goal-behind`~~ (**built 2026-12-08**). All five are hard
 arithmetic or a missing required input — none of them is an opinion, and each maps to a page that
 already shows it.
 

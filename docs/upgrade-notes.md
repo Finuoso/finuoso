@@ -39,6 +39,35 @@ To change a setting in a compose file, put only the change in a file of your own
 the original with `git checkout -- compose.yaml`. `docker compose config` shows the result. To
 deploy a changed host file anyway, add `--allow-local-changes`.
 
+## 0.3.6
+
+**Before you deploy:** nothing is required, unless `TRUSTED_PROXIES=*` sits behind a proxy on
+another machine with a public address.
+
+- Under `*`, the app now takes the client's address from the bundled nginx, which accepts a
+  forwarded address only from a proxy on a private network (or this host). The tls profile's Caddy
+  and a proxy on your own LAN are covered, and so is a client reaching `HTTP_PORT` directly: it can
+  no longer claim another address to get round the sign-in limits.
+- A proxy with a public address is not covered: with `*`, every visitor would look like that one
+  address and share one sign-in limit. List its address in `TRUSTED_PROXIES` instead
+  (comma-separated). `.env.selfhost.example` explains both. To check after the deploy, sign in and
+  look for your own address as the `ip` on the `Login` line in `storage/logs/auth.log`.
+
+**Good to know:**
+
+- Changing or resetting a password, and Settings → Security → *Sign out everywhere else*, now end
+  every other session and remember-me cookie and disconnect every connected app. The mobile app
+  and any assistant have to sign in again.
+- Three optional `.env` keys, each with a default: `FINUOSO_LOGIN_ACCOUNT_LIMIT` (sign-in attempts
+  an hour on one account from every address together, 30), `AUTH_ALERT_MAX_PER_HOUR` (alert mails
+  an hour in total, 6) and `BANK_SYNC_UNLINKED_RETENTION_DAYS` (how long a bank account never
+  linked to a ledger keeps its transactions, 90).
+- Teller has shut down and is gone. Its `TELLER_*` keys can be deleted, and a migration disconnects
+  any connection still using it.
+- Stored account email addresses are lowercased. If two accounts differ only in capitals, which only
+  SQLite allows, neither is changed and a warning naming both ids is logged.
+- The privacy policy was revised again. If other people use your install, read it.
+
 ## 0.3.5
 
 **Before you deploy:** nothing is required.

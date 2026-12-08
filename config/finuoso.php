@@ -512,7 +512,7 @@ return [
     ],
 
     'about' => [
-        'version' => env('APP_VERSION', '0.3.5'),
+        'version' => env('APP_VERSION', '0.3.6'),
         'prerelease' => true,
 
         // The first two default to the documents this app serves itself
@@ -583,6 +583,15 @@ return [
         'fees' => env('FINUOSO_TERMS_FEES', ''),
 
         'changelog' => [
+            [
+                'version' => '0.3.6',
+                'notes' => [
+                    'Changing or resetting your password now signs you out on every other device and disconnects your connected apps, so a stolen password stops working everywhere at once. Sign out everywhere else no longer asks for your password.',
+                    'Stronger sign-in protection: repeated wrong passwords for one account are now limited no matter how many different places they come from.',
+                    'Bank sync keeps less of your data: a bank account you have not linked to a ledger keeps only its last 90 days, and disconnecting a bank deletes everything it had not added to your ledger. The privacy policy has been updated to say so.',
+                    'Fixes and polish: security updates to passkeys and to the server and browser libraries, Forgot password no longer reveals whether an address has an account, import files you never finished are cleared after a day, and an email address entered with capital letters at setup no longer stops you signing in.',
+                ],
+            ],
             [
                 'version' => '0.3.5',
                 'notes' => [

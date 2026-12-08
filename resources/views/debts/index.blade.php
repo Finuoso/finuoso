@@ -114,18 +114,18 @@
                 </div>
                 {{-- The next step, in one line. The payoff order and the reason
                      for it are the Debts tab's closing advice and stay there
-                     (the debt tabs rule); this only names the top of that list,
-                     read off this very projection, since the course runs
-                     avalanche and that is the order the Debts tab calls "Your
-                     payoff order". An instruction, never a choice: the other
-                     order is not mentioned here. Absent with one debt, where
-                     there is no order to speak of, and on a course that never
-                     converges, where the Debts tab draws no order either and
-                     "Fix this" is the next step. --}}
-                @if (count($course['payoffs']) > 1)
+                     (the debt tabs rule); this only names where the extra goes
+                     this month, read off this very projection's `focus` — the
+                     avalanche ranking the engine pays in, not `payoffs`, which
+                     is the order the debts *finish* in and can put a small
+                     low-rate loan first. An instruction, never a choice: the
+                     other order is not mentioned here. Absent with one debt,
+                     where there is no order to speak of, and on a course that
+                     never converges, where "Fix this" is the next step. --}}
+                @if (count($course['focus']) > 1)
                     <p class="text-center mt-3 mb-0" data-next-step>
-                        Put anything extra toward <strong>{{ $course['payoffs'][0]['name'] }}</strong>,
-                        then <strong>{{ $course['payoffs'][1]['name'] }}</strong>.
+                        Put anything extra toward <strong>{{ $course['focus'][0] }}</strong>,
+                        then <strong>{{ $course['focus'][1] }}</strong>.
                         <a href="{{ route('debt-advisor.debts') }}#payoff-plan">Payoff order &rarr;</a>
                     </p>
                 @endif

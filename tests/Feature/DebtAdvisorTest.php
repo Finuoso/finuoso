@@ -147,6 +147,22 @@ class DebtAdvisorTest extends TestCase
             ->assertDontSee('smallest balance first');
     }
 
+    /** The car finishes first on minimums alone; the extra still goes to the card. */
+    public function test_the_next_step_names_where_the_extra_goes_not_what_finishes_first(): void
+    {
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Car Loan', 'balance' => 7400, 'apr_pct' => 6, 'minimum_payment' => 250,
+        ]);
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Visa', 'balance' => 2600, 'apr_pct' => 22, 'minimum_payment' => 90,
+        ]);
+        DebtPlanSetting::create(['extra_payment' => 0]);
+
+        $this->get('/debt-advisor')
+            ->assertOk()
+            ->assertSeeInOrder(['data-next-step', 'Visa', 'Car Loan', '#payoff-plan'], false);
+    }
+
     public function test_a_single_debt_gets_no_payoff_order_line(): void
     {
         DebtAccount::factory()->for($this->user)->create([

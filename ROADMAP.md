@@ -1058,6 +1058,15 @@ The fixed monthly budget model agreed 2026-07-13 shipped 2026-08-16 as a plan's
 **monthly amount** (`DebtPayoffCalculator`'s `$pool`), alongside payoff plans, the balance
 transfer analyzer and the budget-category link. What is left:
 
+- **The Debts tab's payoff list reads in clearing order, but its copy reads it as targeting
+  order** — found 2026-12-08 while browser-checking the Overview's next-step line. "Put everything
+  left over against whichever is top of this list" sits over `payoffs`, the order the debts *clear*,
+  and on minimums alone a $250/mo car loan at 6% clears before a $90/mo card at 22%, so the top of
+  the list is not where the extra goes. The Overview's line now reads the course's `focus`
+  (month one's avalanche ranking) instead; the Debts tab card wants the same treatment — name the
+  focus debt in the sentence, or list in `focus` order with the clearing date beside each — and
+  the snowball column's order needs the same check.
+
 - **Timed plan actions** — every `DebtPlanAction` applies at month 0, which covers the moves
   people make against an offer in front of them (a transfer, an immediate lump sum) and needs
   nothing from the simulation loop. A lump sum in month 6, or a rate change on a known future

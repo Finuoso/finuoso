@@ -79,6 +79,11 @@ class TrackingGhostTest extends TestCase
             ->assertDontSee('placeholder="100.00"', false);
     }
 
+    /**
+     * The disagreement is the variance outline plus the ledger button; the
+     * "Tracked: X · Transactions: Y" title it used to carry is the popover's
+     * header now (resources/js/ledger-cell-popover.js).
+     */
     public function test_committed_cell_differing_from_transactions_gets_variance_hint(): void
     {
         Transaction::factory()->for($this->user)->for($this->account)->create([
@@ -91,7 +96,8 @@ class TrackingGhostTest extends TestCase
         $this->get('/tracking/2026')
             ->assertOk()
             ->assertSee('currency-input variance', false)
-            ->assertSee('title="Tracked: 100.00 · Transactions: 80.00"', false)
+            ->assertSee('data-url="'.route('tracking.cell.transactions', [2026, $this->category->id, 3]).'"', false)
+            ->assertDontSee('Tracked: 100.00', false)
             ->assertDontSee('placeholder="80.00"', false); // stored value stays authoritative
     }
 
@@ -101,7 +107,91 @@ class TrackingGhostTest extends TestCase
             ->assertOk()
             ->assertViewHas('actuals', [])
             ->assertDontSee('data-actual', false)
-            ->assertDontSee('class="ghost-accept"', false);
+            ->assertDontSee('class="ghost-accept"', false)
+            ->assertDontSee('data-ledger-popover', false);
+    }
+
+    public function test_with_accounts_off_there_is_no_ledger_button_and_no_list(): void
+    {
+        Transaction::factory()->for($this->user)->for($this->account)->create([
+            'category_id' => $this->category->id, 'date' => '2026-03-10', 'amount' => -80,
+        ]);
+        $this->user->settings()->updateOrCreate([], ['accounts_enabled' => false]);
+
+        $this->get('/tracking/2026')->assertOk()->assertDontSee('data-ledger-popover', false);
+        $this->getJson(route('tracking.cell.transactions', [2026, $this->category->id, 3]))->assertNotFound();
+    }
+
+    /**
+     * The popover's list is built from the queries the ghost sums, so the two
+     * agree on every row: an unsplit outflow, a refund, a split slice, and
+     * nothing from another category, another month or another user.
+     */
+    public function test_the_cell_list_sums_to_the_cells_ghost(): void
+    {
+        $other = Category::factory()->for($this->user)->create(['cash_flow' => CashFlow::Expense]);
+        $tx = fn (array $a) => Transaction::factory()->for($this->user)->for($this->account)->create($a);
+
+        $tx(['category_id' => $this->category->id, 'date' => '2026-03-02', 'amount' => -50, 'payee' => 'Grocer']);
+        $tx(['category_id' => $this->category->id, 'date' => '2026-03-09', 'amount' => 10, 'payee' => 'Refund']);
+        $split = $tx(['category_id' => null, 'date' => '2026-03-20', 'amount' => -100, 'payee' => 'Big Box']);
+        \App\Models\TransactionSplit::factory()->create(['transaction_id' => $split->id, 'category_id' => $this->category->id, 'amount' => 30]);
+        \App\Models\TransactionSplit::factory()->create(['transaction_id' => $split->id, 'category_id' => $other->id, 'amount' => 70]);
+        $tx(['category_id' => $this->category->id, 'date' => '2026-04-01', 'amount' => -999]);
+        $tx(['category_id' => $other->id, 'date' => '2026-03-05', 'amount' => -999]);
+
+        $ghost = $this->get('/tracking/2026')->viewData('actuals')[$this->category->id.'_3'];
+
+        $json = $this->getJson(route('tracking.cell.transactions', [2026, $this->category->id, 3]))
+            ->assertOk()
+            ->assertJsonPath('total', $ghost)
+            ->assertJsonPath('more', 0)
+            ->json();
+
+        $this->assertSame('70.00', $ghost);
+        // Newest first, signed the worksheet's way.
+        $this->assertSame(['Big Box', 'Refund', 'Grocer'], array_column($json['rows'], 'payee'));
+        $this->assertSame(['30.00', '-10.00', '50.00'], array_column($json['rows'], 'amount'));
+        $this->assertSame([true, false, false], array_column($json['rows'], 'split'));
+        $this->assertStringContainsString('highlight='.$split->id, $json['rows'][0]['url']);
+        $this->assertStringEndsWith('#txn-'.$split->id, $json['rows'][0]['url']);
+    }
+
+    public function test_a_long_month_lists_the_newest_and_counts_the_rest(): void
+    {
+        foreach (range(1, 27) as $day) {
+            Transaction::factory()->for($this->user)->for($this->account)->create([
+                'category_id' => $this->category->id, 'date' => sprintf('2026-03-%02d', $day), 'amount' => -1,
+            ]);
+        }
+
+        $this->getJson(route('tracking.cell.transactions', [2026, $this->category->id, 3]))
+            ->assertOk()
+            ->assertJsonPath('total', '27.00')
+            ->assertJsonCount(25, 'rows')
+            ->assertJsonPath('rows.0.date', '2026-03-27')
+            ->assertJsonPath('more', 2);
+    }
+
+    public function test_income_keeps_its_inflows_positive(): void
+    {
+        $salary = Category::factory()->for($this->user)->create(['cash_flow' => CashFlow::Income]);
+        Transaction::factory()->for($this->user)->for($this->account)->create([
+            'category_id' => $salary->id, 'date' => '2026-03-15', 'amount' => 4000,
+        ]);
+
+        $this->getJson(route('tracking.cell.transactions', [2026, $salary->id, 3]))
+            ->assertOk()
+            ->assertJsonPath('total', '4000.00')
+            ->assertJsonPath('rows.0.amount', '4000.00');
+    }
+
+    public function test_another_users_category_and_a_bad_month_are_not_found(): void
+    {
+        $foreign = Category::factory()->create();
+
+        $this->getJson(route('tracking.cell.transactions', [2026, $foreign->id, 3]))->assertNotFound();
+        $this->getJson('/tracking/2026/'.$this->category->id.'/13/transactions')->assertNotFound();
     }
 
     public function test_a_net_refund_month_offers_a_negative_ghost(): void

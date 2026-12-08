@@ -192,6 +192,20 @@ class TrackingController extends Controller
     }
 
     /**
+     * The transactions behind one cell's ledger figure, for the grid's ledger
+     * popover. Read-only and behind accounts-enabled; the same guards as
+     * upsertCell(), so a guessed category, year or month is a 404.
+     */
+    public function cellTransactions(TransactionSummaryService $summary, int $year, Category $category, int $month): JsonResponse
+    {
+        abort_unless($category->user_id === CurrentUser::id(), 404);
+        abort_if($year < YearParam::MIN || $year > YearParam::max(), 404);
+        abort_unless($month >= 1 && $month <= 12, 404);
+
+        return response()->json($summary->cellBreakdown($category, $year, $month));
+    }
+
+    /**
      * What clearing the selected months would destroy, counted on demand — see
      * TrackingClearImpact for what each figure is for.
      */

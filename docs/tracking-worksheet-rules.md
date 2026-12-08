@@ -215,8 +215,13 @@ Read this before changing anything it covers.
 
 - **Ledger → worksheet rule**: the worksheet is the source of truth. Transaction totals never
   write `tracking_entries` *on their own*; they render as ghost placeholders (with an accept ✓) in
-  empty cells and as a variance hint (dashed border + title, popover TODO) when a stored cell
-  differs. The one writer is an explicit act — **Fill from ledger** /
+  empty cells and as a variance hint (dashed border) when a stored cell differs, and any cell
+  with a ledger figure carries a `.cell-ledger-btn` opening the transactions behind it
+  (`GET /tracking/{year}/{category}/{month}/transactions`, behind `accounts-enabled`; see the
+  ledger popover rule in `docs/frontend-rules.md`). That list comes from
+  `TransactionSummaryService::cellBreakdown()`, built on the **same private query builders**
+  `totalsForYear()` sums, so its `total` is the ghost's figure by construction rather than by a
+  second copy of the split and sign rules. The one writer is an explicit act — **Fill from ledger** /
   `BackfillController::adoptLedger()`, which stores them as `source = Ledger` rows into empty
   cells only. Totals count **every transaction status**, exactly as `Account::currentBalance()`
   and every other balance reader do (only the ledger header's secondary "Cleared:" line, via
@@ -269,8 +274,9 @@ Read this before changing anything it covers.
   honest reading of a year with a refund in it. That exclusion is also what leaves the cell
   background free for `.credit` (see the credit rule). `upsertCell` returns the whole row's
   recomputed variance via `App\Support\TrackingPayload::make()` — an edit shifts the running YTD
-  figure every later month's hint quotes — which keeps the math server-side only. The budget and
-  ledger hints share one `title`; neither writes it directly (see `refreshTitle` in the page's JS).
+  figure every later month's hint quotes — which keeps the math server-side only. The `title` is
+  the budget hint alone (`refreshTitle` in the page's JS); the ledger's "Tracked: X · Transactions:
+  Y" moved out of it into the ledger popover's header, where a phone can read it too.
 
 ## The worksheet page itself
 

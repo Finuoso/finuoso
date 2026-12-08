@@ -1814,6 +1814,29 @@ td:focus-within > .cell-note-btn {
     visibility: visible;
 }
 
+// The ledger popover's trigger, the note button's twin in the opposite corner:
+// bottom-left is the one corner the right-aligned digits, the ghost tick and the
+// note icon all leave free. Hover-revealed, and held on screen while its popover
+// is open for the same Popper reason as .cell-note-btn above.
+.cell-ledger-btn {
+    display: none;
+    position: absolute;
+    bottom: 2px;
+    left: 2px;
+    border: 0;
+    padding: 0 0.15rem;
+    background: transparent;
+    color: var(--bs-secondary-color);
+    font-size: 0.7rem;
+    line-height: 1;
+}
+
+td:hover > .cell-ledger-btn,
+td:focus-within > .cell-ledger-btn,
+.cell-ledger-btn[aria-expanded='true'] {
+    display: block;
+}
+
 // <x-note-badge> — the note icon beside a name on a card or a table row. It reads
 // as the plain info-tinted glyph the bare <span title> it replaced looked like,
 // but it is a real button now: focusable, and it opens a popover rather than
@@ -1905,6 +1928,54 @@ td:focus-within > .cell-note-btn {
     display: flex;
     justify-content: flex-end;
     margin-top: 0.5rem;
+}
+
+// The tracking grid's ledger popover (resources/js/ledger-cell-popover.js): at
+// most 25 rows, so it scrolls past a dozen rather than outgrowing the screen.
+.popover.ledger-popover {
+    --bs-popover-max-width: 22rem;
+}
+
+.ledger-popover .ledger-popover-header {
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+}
+
+.ledger-popover .ledger-popover-list {
+    max-height: 14rem;
+    overflow-y: auto;
+}
+
+.ledger-popover .ledger-popover-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+    padding: 0.15rem 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+.ledger-popover .ledger-popover-row:hover,
+.ledger-popover .ledger-popover-row:focus-visible {
+    text-decoration: underline;
+}
+
+.ledger-popover .ledger-popover-date {
+    flex: 0 0 3.25rem;
+    color: var(--bs-secondary-color);
+}
+
+.ledger-popover .ledger-popover-what {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-wrap: anywhere;
+}
+
+.ledger-popover .ledger-popover-amount {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
 // The import preview's "N rows" popovers (resources/views/import/
@@ -2041,7 +2112,8 @@ td:focus-within > .cell-icon-btn,
         padding: 0 0.35rem;
     }
 
-    .cell-note-btn {
+    .cell-note-btn,
+    .cell-ledger-btn {
         display: block;
         padding: 0.25rem;
         font-size: 0.8rem;

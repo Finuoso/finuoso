@@ -76,7 +76,9 @@ dev the reset email lands in `storage/logs/laravel.log` (mail driver is
 Settings → Security's **Email address** card (`EmailChangeController` over
 `App\Services\EmailChanger`, the one writer of `users.email` after sign-up; pending changes in
 `email_changes`). Before it existed, an account whose address changed could never receive a
-password reset again. Six decisions:
+password reset again. `email` is not fillable (`MassAssignmentTest`), so nothing arriving in a
+request can reach the column by another route: the three creators (`/setup`, an invitation by
+password or by Google) set it with `forceCreate`, and only `EmailChanger` changes it. Six decisions:
 
 - **The link goes to the new address, and only the account that asked can use it.** Opening it
   is what proves that inbox is the reader's, the proof an invitation link gives at sign-up, so

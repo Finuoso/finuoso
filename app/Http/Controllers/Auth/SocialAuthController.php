@@ -145,11 +145,12 @@ class SocialAuthController extends Controller
         }
 
         $user = DB::transaction(function () use ($invitation, $provider, $social) {
-            $user = User::query()->create([
+            // forceCreate: neither email nor email_verified_at is fillable.
+            $user = User::query()->forceCreate([
                 'name' => $social->getName() ?: Str::before($invitation->email, '@'),
                 'email' => $invitation->email,
+                'email_verified_at' => now(),
             ]);
-            $user->forceFill(['email_verified_at' => now()])->save();
             $invitation->update(['accepted_at' => now()]);
             $this->createIdentity($user, $provider, $social);
 

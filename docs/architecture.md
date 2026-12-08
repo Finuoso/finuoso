@@ -183,6 +183,8 @@ Everything below this line is cross-cutting: it applies wherever you are working
   `storage/logs/auth.log` (`App\Listeners\LogAuthEvent`). An account's address changes only
   through `App\Services\EmailChanger`, confirmed from the new inbox while signed in, with the old
   address told and its reset tokens deleted (the email-change rule in `docs/user-accounts.md`).
+  `email` is not in `User`'s `#[Fillable]`, so the account's creators set it with `forceCreate`,
+  and it is stored lowercase whoever writes it.
   New accounts are seeded with
   **nothing** — no categories — so the category-onboarding rule below is the first-run
   experience rather than an edge case. Passwords may be null

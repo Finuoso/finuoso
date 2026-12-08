@@ -55,7 +55,7 @@ class MassAssignmentTest extends TestCase
         // users.suspended_at and users.is_admin are both an operator's judgement
         // *about* an account rather than a property the account may state about
         // itself, so nothing arriving in a request may set or clear either. The
-        // User model's #[Fillable] attribute already names only three columns;
+        // User model's #[Fillable] attribute already names only two columns;
         // this fails if somebody widens it, which is the cheap moment to notice.
         $user = User::factory()->create();
 
@@ -64,6 +64,22 @@ class MassAssignmentTest extends TestCase
 
         $this->assertNull($user->fresh()->suspended_at);
         $this->assertFalse($user->fresh()->is_admin);
+    }
+
+    public function test_an_accounts_address_is_not_fillable(): void
+    {
+        // An address is where password resets go. It is set once at creation,
+        // by the three creators' forceCreate, and after that only by
+        // App\Services\EmailChanger once the new inbox has confirmed it (the
+        // email-change rule in docs/user-accounts.md). A fill() carrying it is
+        // the careless controller of tomorrow, and must change nothing.
+        $user = User::factory()->create(['email' => 'pat@example.com']);
+
+        $user->fill(['name' => 'Pat', 'email' => 'attacker@example.com']);
+        $user->save();
+
+        $this->assertSame('pat@example.com', $user->fresh()->email);
+        $this->assertSame('Pat', $user->fresh()->name);
     }
 
     public function test_a_posted_user_id_is_ignored_rather_than_obeyed(): void

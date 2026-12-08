@@ -20,9 +20,14 @@ class DatabaseSeeder extends Seeder
         // at /setup (App\Support\FirstRunSetup). The password is random and
         // unusable: set a real one with
         // `php artisan finuoso:set-password owner@finuoso.local` before logging in.
-        User::query()->firstOrCreate(
-            ['email' => 'owner@finuoso.local'],
-            ['name' => 'Owner', 'password' => bcrypt(str()->random(32))],
-        )->forceFill(['is_admin' => true])->save();
+        // Not firstOrCreate: email is not fillable, and that would work only
+        // because db:seed happens to run unguarded.
+        $owner = User::query()->firstWhere('email', 'owner@finuoso.local')
+            ?? User::query()->forceCreate([
+                'name' => 'Owner',
+                'email' => 'owner@finuoso.local',
+                'password' => bcrypt(str()->random(32)),
+            ]);
+        $owner->forceFill(['is_admin' => true])->save();
     }
 }

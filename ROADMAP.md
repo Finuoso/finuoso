@@ -81,18 +81,16 @@ the hosting operator's hardening checklist holds the full pre-public checklist; 
 
 - ~~**Changing an account's email address**~~ — **built 2026-12-07** as Settings → Security's
   Email address card, confirmed from the new inbox (the email-change rule in
-  `docs/user-accounts.md`). Two things found while building it, not fixed there:
-  - **`/setup` stores the administrator's address as typed.** `FirstRunSetupController` validates
-    `unique:users,email` but never lowercases, while invitations, Fortify's login
-    (`lowercase_usernames`) and the email change all do, and `users.email`'s unique index is
-    case-sensitive. An owner who types `Me@Example.com` gets a row a later case-insensitive check
-    treats as taken but the index would not. Lowercase at `/setup` and consider a migration that
-    lowercases existing rows.
-  - **`email` is still in `User`'s `#[Fillable]`.** Every writer that sets it on an existing row now
-    uses `forceFill`, but the three creators (`InviteAcceptController`,
-    `SocialAuthController::acceptInvitation`, `FirstRunSetupController`) pass it to `create()`.
-    Moving them to `forceFill` would let it leave the list, the `suspended_at`/`is_admin` stance in
-    `MassAssignmentTest`.
+  `docs/user-accounts.md`). Two things found while building it, fixed separately:
+  - ~~**`/setup` stores the administrator's address as typed.**~~ — **fixed 2026-12-07**, on
+    `0.3.x` too. Worse than first logged: Fortify lowercases what is typed at `/login` and on
+    Forgot password, so on SQLite such an owner could neither sign in with a password nor get a
+    reset link. `User` now stores every address lowercase, `/setup` lowercases before validating,
+    the console lookups lowercase their argument, and a migration lowercased existing rows (the
+    addresses-are-lowercase rule in `docs/user-accounts.md`).
+  - ~~**`email` is still in `User`'s `#[Fillable]`.**~~ — **fixed 2026-12-07** (master only, as
+    hardening). The three creators use `forceCreate`, the seeders too, and `MassAssignmentTest`
+    pins it beside `suspended_at`/`is_admin`.
 - ~~**The self-host template's blank passkey secret**~~ — **done 2026-12-06** on `0.3.x`. A
   blank `PASSKEYS_USER_HANDLE_SECRET=` does not fall back to `APP_KEY`: `env()` reads it as `''`,
   so the handles are HMAC'd under an empty key — stable, but not opaque. The templates and README

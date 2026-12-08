@@ -29,6 +29,16 @@ let openTrigger = null;
 /** url → the answered list, or the in-flight promise for it. */
 const cache = new Map();
 
+/**
+ * trigger → the element its popover shows. Bootstrap appends an element
+ * `content` as-is when `html` is on, so the list is filled into this node in
+ * place once it arrives. Not setContent(): on a shown popover that re-runs
+ * show(), whose completion callback then finds `_isHovered === false` and
+ * calls `_leave()`, which hides a manual popover outright — it opened, showed
+ * the list and faded away half a second later, in a real browser.
+ */
+const holders = new WeakMap();
+
 /** Forget every cached list. For the tests; nothing on the page needs it. */
 export function resetLedgerCellCache() {
     cache.clear();
@@ -133,7 +143,7 @@ function popoverFor(trigger) {
         placement: 'top',
         fallbackPlacements: ['top', 'bottom', 'right', 'left'],
         customClass: 'ledger-popover',
-        content: () => text('div', 'text-body-secondary', 'Loading…'),
+        content: () => holders.get(trigger),
     });
 }
 
@@ -141,11 +151,17 @@ function fill(trigger, content) {
     // The reader may have closed it, or opened another, while the list loaded.
     if (openTrigger !== trigger) return;
 
-    window.bootstrap.Popover.getInstance(trigger)?.setContent({ '.popover-body': content });
+    holders.get(trigger)?.replaceChildren(content);
+    // The tip changed size; let Popper re-place it.
+    window.bootstrap.Popover.getInstance(trigger)?.update();
 }
 
 async function open(trigger) {
     close();
+
+    const holder = document.createElement('div');
+    holder.append(text('div', 'text-body-secondary', 'Loading…'));
+    holders.set(trigger, holder);
 
     const popover = popoverFor(trigger);
     trigger.setAttribute('aria-expanded', 'true');

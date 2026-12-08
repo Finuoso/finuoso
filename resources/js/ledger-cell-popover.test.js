@@ -5,8 +5,11 @@ vi.mock('./api', () => ({ apiFetch: vi.fn() }));
 import { apiFetch } from './api';
 import { initLedgerCellPopovers, resetLedgerCellCache } from './ledger-cell-popover';
 
-// The note popover test's stand-in, plus setContent(), which this module uses
-// to swap "Loading…" for the list once it arrives.
+// The note popover test's stand-in, plus update(), and a setContent() that does
+// what Bootstrap's really does to a shown manual popover: re-shows it and then
+// hides it (its show-complete callback calls _leave() with no active trigger).
+// The module must never call it; the first build did, and the popover faded
+// away half a second after opening in a real browser while this file passed.
 class FakePopover {
     static instances = new Map();
 
@@ -36,10 +39,12 @@ class FakePopover {
         this.el.dispatchEvent(new Event('show.bs.popover', { bubbles: true }));
     }
 
-    setContent(map) {
-        const body = this.tip?.querySelector('.popover-body');
-        if (!body) return;
-        body.replaceChildren(map['.popover-body']);
+    setContent() {
+        this.hide();
+    }
+
+    update() {
+        this.updates = (this.updates ?? 0) + 1;
     }
 
     hide() {
@@ -97,6 +102,24 @@ describe('the ledger popover', () => {
         expect(links[1].textContent).toContain('Bulk');
         expect(links[1].textContent).toContain('Checking · split');
         expect(document.getElementById('a').getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('stays open when the list arrives, filled into the tip already on screen', async () => {
+        let resolve;
+        apiFetch.mockReturnValue(new Promise((r) => { resolve = r; }));
+
+        click('a');
+        const tip = tips()[0];
+        expect(tip.textContent).toContain('Loading');
+
+        resolve({ total: '50.00', rows: [row()], more: 0 });
+        await settle();
+
+        expect(tips()).toHaveLength(1);
+        expect(tips()[0]).toBe(tip);
+        expect(tip.textContent).not.toContain('Loading');
+        expect(tip.querySelectorAll('a.ledger-popover-row')).toHaveLength(1);
+        expect(FakePopover.getInstance(document.getElementById('a')).updates).toBe(1);
     });
 
     it('says nothing about the tracked figure when the cell is empty', async () => {

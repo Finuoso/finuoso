@@ -232,8 +232,13 @@ one without reading its paragraph first.
   in everything that rule makes load-bearing — manual trigger, `container: 'body'`, `textContent`
   only, one open at a time, the same four dismissals, `aria-label` and never `title` — with three
   differences, each for a reason. It listens in the **bubble** phase, since no page handler sits
-  closer to this button. Its content arrives **later**, so it shows "Loading…" and swaps in the list
-  with `setContent()`, and drops the answer if the reader has closed or moved on by then. The list
+  closer to this button. Its content arrives **later**, so `content` returns a holder element that
+  shows "Loading…" and the list is filled **into that node in place** (then `update()` re-places the
+  tip), and the answer is dropped if the reader has closed or moved on by then. **Never
+  `setContent()` on a shown manual popover**: it re-runs `show()`, whose completion callback finds
+  `_isHovered === false` and calls `_leave()`, which hides a popover with no active trigger — the
+  first build did, and the popover faded out half a second after opening, in a real browser only
+  (the vitest fake now reproduces it). The list
   is **cached per page** (failures are not), since the ledger cannot change under the worksheet; the
   header — what the ledger totals and, if different, what the reader tracked — is rebuilt at every
   open from the cell's input, which *can*. And because the note popover claims its click in the

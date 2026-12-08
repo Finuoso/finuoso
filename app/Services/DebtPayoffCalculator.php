@@ -657,6 +657,29 @@ class DebtPayoffCalculator
         return $payment > 0 ? ceil($payment * 100) / 100 : 0.0;
     }
 
+    /**
+     * A result's payoffs in the order the extra goes to them, each still
+     * carrying the date it clears.
+     *
+     * `payoffs` is the order the debts *finish* in, and that is not the order
+     * a reader is told to pay them in: on minimums alone a $250/mo car loan at
+     * 6% clears before a $90/mo card at 22%, while every dollar past the
+     * minimums goes to the card. A list read top-down as "pay this one first"
+     * has to be in `focus` order, so this is the one place that re-sorts it.
+     * Names are unique per user, which is what makes the name a safe key; a
+     * payoff `focus` does not name (there are none today, both come off the
+     * same open set) keeps its place at the end rather than vanishing.
+     */
+    public static function ranked(array $result): array
+    {
+        $rank = array_flip($result['focus'] ?? []);
+        $payoffs = $result['payoffs'] ?? [];
+
+        usort($payoffs, fn (array $a, array $b) => ($rank[$a['name']] ?? PHP_INT_MAX) <=> ($rank[$b['name']] ?? PHP_INT_MAX));
+
+        return $payoffs;
+    }
+
     private function result(string $strategy, float $pool, float $committedTotal, array $overrides): array
     {
         return $overrides + [

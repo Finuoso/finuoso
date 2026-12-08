@@ -245,8 +245,17 @@ Read this before changing anything on those screens or in that service layer.
   (`test_focus_is_the_ranking_the_extra_goes_to_not_the_finishing_order` pins it). `focus` comes off
   `project(null)`, which *is* the Debts tab comparison's avalanche run with the same settings. It
   is absent with one debt and on a course that never converges (where the Debts tab draws no order
-  either and *Fix this* is the next step). The Debts tab's own "put everything left over against
-  whichever is top of this list" still reads its list in clearing order — see ROADMAP.
+  either and *Fix this* is the next step). The Debts tab's card says the same thing at length —
+  "put everything left over against whichever is top of this list" — so its two lists, and the
+  payoff-order explainer's rows, are in `focus` order too, through
+  `DebtPayoffCalculator::ranked()`: `payoffs` re-sorted, each debt keeping its own clearing date
+  and payment, so the dates down the list need not run in order. Snowball needs it as much as
+  avalanche, since a $1,200 loan at $600/mo clears ahead of the $1,000 card that its fixed
+  smallest-balance order pays first. A freed payment rolls into the highest debt on the list *still
+  open*, not "the next one on the list", which with a list in this order may already be gone; and
+  the order is month one's, so while any promotion runs the avalanche column says it can change
+  when the rate does. The Overview's *Your monthly payments* table stays in clearing order, since
+  it is labelled as when each debt finishes and makes no claim about where the extra goes.
 - **Strategy rule**: every projection runs **avalanche**, and **no screen asks the user to choose**.
   The picker was a `<select>` on two forms — the Plans tab's current-course settings and the plan
   add/edit modal — and it asked the reader to settle an optimization question *before they had seen

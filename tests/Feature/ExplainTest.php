@@ -174,6 +174,26 @@ class ExplainTest extends TestCase
         $this->assertContains('Its payment rolls on', array_column($response->json('rows'), 'value'));
     }
 
+    /**
+     * The summary says the top row is where everything left over goes, so the
+     * rows are ranked the way the extra is paid, not by when each debt clears:
+     * the car loan finishes first on its own minimum and is still row two.
+     */
+    public function test_the_payoff_order_rows_are_ranked_the_way_the_extra_goes(): void
+    {
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Car loan', 'balance' => 7400, 'apr_pct' => 6, 'minimum_payment' => 250,
+        ]);
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Visa', 'balance' => 2600, 'apr_pct' => 22, 'minimum_payment' => 90,
+        ]);
+        DebtPlanSetting::forceCreate(['user_id' => $this->user->id, 'rollover' => true, 'extra_payment' => 0]);
+
+        $labels = array_column($this->getJson('/explain/debt.payoff-order')->assertOk()->json('rows'), 'label');
+
+        $this->assertSame(['1. Visa', '2. Car loan'], array_slice($labels, 0, 2));
+    }
+
     public function test_the_payoff_order_never_promises_rolling_when_it_is_switched_off(): void
     {
         $this->debts();

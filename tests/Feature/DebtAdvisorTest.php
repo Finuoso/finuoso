@@ -163,6 +163,34 @@ class DebtAdvisorTest extends TestCase
             ->assertSeeInOrder(['data-next-step', 'Visa', 'Car Loan', '#payoff-plan'], false);
     }
 
+    /**
+     * The Debts tab's card says "put everything left over against whichever is
+     * top of this list", so the list is in the order the extra goes, not the
+     * order the debts clear: the car loan finishes first on its own $250
+     * minimum, and still sits second, under the card the extra is going to.
+     * Snowball (smallest balance first) puts the card first here as well.
+     */
+    public function test_the_debts_tab_lists_debts_in_the_order_the_extra_goes(): void
+    {
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Car Loan', 'balance' => 7400, 'apr_pct' => 6, 'minimum_payment' => 250,
+        ]);
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Visa', 'balance' => 2600, 'apr_pct' => 22, 'minimum_payment' => 90,
+        ]);
+        DebtPlanSetting::create(['extra_payment' => 0]);
+
+        $this->get('/debt-advisor/debts')
+            ->assertOk()
+            ->assertSee('whichever is top of this list')
+            ->assertSeeInOrder([
+                'data-payoff-order', 'Visa — pay', 'Car Loan — pay',
+                'data-payoff-order', 'Visa — pay', 'Car Loan — pay',
+            ], false)
+            ->assertSee('into the highest one on the list that is still open')
+            ->assertDontSee('into the next one on the list');
+    }
+
     public function test_a_single_debt_gets_no_payoff_order_line(): void
     {
         DebtAccount::factory()->for($this->user)->create([

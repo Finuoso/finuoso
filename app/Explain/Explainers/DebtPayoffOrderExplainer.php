@@ -9,6 +9,7 @@ use App\Explain\ExplanationKind;
 use App\Explain\ExplanationRow;
 use App\Models\DebtAccount;
 use App\Models\DebtPlanSetting;
+use App\Services\DebtPayoffCalculator;
 use App\Services\DebtPlanProjector;
 use App\Support\CurrentUser;
 
@@ -79,7 +80,10 @@ class DebtPayoffOrderExplainer extends Explainer
 
         $rows = [];
 
-        foreach ($avalanche['payoffs'] as $i => $payoff) {
+        // In the order the extra goes (`focus`), not the order the debts finish
+        // (`payoffs`): the summary says the top row is the one paid first, and
+        // the rate beside each row is the reason for its place only in this order.
+        foreach (DebtPayoffCalculator::ranked($avalanche) as $i => $payoff) {
             $debt = $debts->firstWhere('name', $payoff['name']);
 
             $rows[] = new ExplanationRow(

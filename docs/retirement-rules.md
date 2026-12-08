@@ -546,6 +546,23 @@ safer at 75" on that side of the line, with the shift's own `notices()` pointing
 fifth kind a post-retirement risk change is simply unsayable, which is half of what the feature is
 for.
 
+**A contribution change is the second thing that must stay a percentage**, and for a different
+reason than the shift. `ContributionChange` ("stop at 60 and coast", "half as much again once the
+loan is gone") is a **multiplier on the slider's figure**, never an amount: the contribution is the
+one quantity on the Overview the reader moves live, and "$800 a month from 50" would leave half the
+trajectory deaf to the slider. A share composes with the handle — drag it to $1,000 and "150% from
+50" means $1,500 from 50. It turns `ProjectionState::$contributionFactor`, absolute rather than
+cumulative like `spendFactor`, and the walks read it as `b += weight × factor`: the factor does not
+depend on C, so the identity holds (`RetirementDrawdownTest`'s oracle carries a raise, a cut and a
+stop). It scales what each month **adds**, never `weights` — `credit()` splits an unnamed one-off by
+those, and a stop that zeroed them would make a later inheritance vanish. **The employer match
+follows a cut and ignores a raise** (`matchFactor()`, `min(1, factor)`): stopping your own
+contribution stops the match that depends on it, while contributing more does not raise a match the
+account states as a fixed figure. That is the one exception to "the match is a fact about the job",
+and only downward. It bites only before retirement, and `notices()` says so of one dated after.
+Like every milestone it is invisible to `project()` (see ROADMAP), so the Outlook's health score
+does not yet see a stop — the pot figure beside it does.
+
 `RetirementStrategy::postRetirementReturn()` and `RetirementAssumptions::forCurrentCourse()` both
 decline to model a glide on the grounds of "inventing a glide they never asked for". **That
 reasoning stands and is not contradicted here** — those two are about what to assume in the absence

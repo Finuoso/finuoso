@@ -292,7 +292,9 @@ class RetirementProjector
      * Contributions are split across accounts by their current weights, so
      * raising the slider funds each account in the proportion it is funded
      * today. Employer match is *not* scaled with it: a fixed dollar match is a
-     * fact about the job, not about how much the user chooses to put in.
+     * fact about the job, not about how much the user chooses to put in. A
+     * contribution_change milestone is the one exception, and only downward —
+     * stop contributing and the match stops too (ProjectionState::matchFactor()).
      *
      * At retirement the accounts stop being separate. The pot is drawn down as
      * one balance, because a withdrawal order across accounts is a tax question
@@ -362,8 +364,8 @@ class RetirementProjector
             if ($m <= $retireAt) {
                 foreach ($state->indexes() as $i) {
                     $state->a[$i] = $state->a[$i] * (1 + max(-1.0, $state->rates[$i] + $shock))
-                        + $state->weights[$i] * $monthlyContribution
-                        + $state->match[$i];
+                        + $state->weights[$i] * $monthlyContribution * $state->contributionFactor
+                        + $state->match[$i] * $state->matchFactor();
                 }
 
                 $pot = array_sum($state->a);
@@ -492,8 +494,10 @@ class RetirementProjector
                     // a carries the balances and the employer match —
                     // everything that happens whether or not another cent goes
                     // in. b carries one dollar of monthly contribution.
-                    $state->a[$i] = $state->a[$i] * $rate + $state->match[$i];
-                    $state->b[$i] = $state->b[$i] * $rate + $state->weights[$i];
+                    // A contribution milestone scales both by a constant for
+                    // the month, which is what keeps this affine in C.
+                    $state->a[$i] = $state->a[$i] * $rate + $state->match[$i] * $state->matchFactor();
+                    $state->b[$i] = $state->b[$i] * $rate + $state->weights[$i] * $state->contributionFactor;
                 }
 
                 if ($m === $retireAt) {

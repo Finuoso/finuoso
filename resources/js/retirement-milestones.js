@@ -135,6 +135,8 @@ export function fillMilestoneFields(form, type, params) {
         syncSpendMode(form);
         setValue(form, '#scShare', params.share_pct);
         setValue(form, '#scAmount', params.amount_monthly);
+    } else if (type === 'contribution_change') {
+        setValue(form, '#ccPercent', params.percent);
     }
 }
 

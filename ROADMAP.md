@@ -1319,14 +1319,15 @@ lump-sum rules in `docs/debt-rules.md`. Deferred *from* that build, with the rea
   than pro-rata-by-balance (a ratio of contribution-dependent terms is not affine), and an answer to
   what happens when one account drains while another still holds money — which is the part to design
   rather than assume.
-- **A `contribution_change` milestone** — "I stop contributing at 60 and coast" is a real plan and
-  is not sayable today. It must be a **multiplier** on the slider's figure, never an absolute
-  amount: an absolute one would make the curve stop responding to the contribution slider after that
-  date, which is a stranger thing for a slider to do than it sounds.
+- ~~**A `contribution_change` milestone**~~ — **done 2026-12-08** (0.3.7), as a multiplier on the
+  slider's figure with the employer match following a cut; see the milestone rule in
+  `docs/retirement-rules.md`. It widens the `project()` gap below like every other kind.
 - **`project()` does not see milestones** — the Outlook card's health score, status and
   `required_monthly_contribution` come from the accumulation-only `project()`, while the pot figure
   beside them comes from `basis()` + `compose()`. Two engines on one card was already true; a
-  milestone widens the gap, because a one-off inheritance moves the pot and not the score. The fix
+  milestone widens the gap, because a one-off inheritance moves the pot and not the score — and a
+  contribution stop is the sharpest case, since the score still assumes the slider's figure goes in
+  every month until retirement. The fix
   is to derive the score from the composed curve at the retirement index, which also removes the
   second engine — but `project()`'s signature is a contract `InsuranceNeedsProjector` and five
   guidance rules depend on, so it is a change to make deliberately rather than in passing.

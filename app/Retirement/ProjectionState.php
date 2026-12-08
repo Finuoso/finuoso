@@ -96,6 +96,20 @@ final class ProjectionState
     /** A flat monthly addition to spending, in today's dollars. Rides the spend inflator. */
     public float $spendDelta = 0.0;
 
+    /**
+     * A multiplier on the monthly contribution — the slider's figure — **absolute
+     * rather than cumulative**, for the spendFactor reason: "from 50, contribute
+     * 150%" then "from 60, stop" leaves it at 0, not at 0 × 1.5.
+     *
+     * It scales what each month *adds*, never `weights`: credit() splits an
+     * unnamed one-off by those weights, and a stop that zeroed them would make a
+     * later inheritance vanish. Because the factor does not depend on the
+     * contribution itself, basis() can carry it as `b += weight × factor` and
+     * the trajectory stays affine in C. See the milestone rule in
+     * docs/retirement-rules.md.
+     */
+    public float $contributionFactor = 1.0;
+
     /** @var list<array{amount: float, growth: float, from: int, until: int|null}> */
     public array $incomes = [];
 
@@ -135,6 +149,18 @@ final class ProjectionState
         }
 
         return $state;
+    }
+
+    /**
+     * What share of the stated employer match is still paid: it follows a cut
+     * in contributions (stop contributing and the match stops with you) but
+     * never rises past the match the account states, since raising your own
+     * contribution does not raise a capped match. `min(1, factor)` is a
+     * constant for the month, so the match stays in `a` and the identity holds.
+     */
+    public function matchFactor(): float
+    {
+        return min(1.0, max(0.0, $this->contributionFactor));
     }
 
     /** The index holding this stored account id, or null if it is not in the plan. */

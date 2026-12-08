@@ -43,14 +43,15 @@ class InviteAcceptController extends Controller
         ]);
 
         $user = DB::transaction(function () use ($invitation, $data) {
-            $user = User::query()->create([
+            // forceCreate: neither email nor email_verified_at is fillable.
+            $user = User::query()->forceCreate([
                 'name' => $data['name'],
                 'email' => $invitation->email, // fixed by the invitation, never user-editable
                 'password' => $data['password'],
+                // The invite link was mailed to this address; opening it proves inbox control.
+                'email_verified_at' => now(),
             ]);
 
-            // The invite link was mailed to this address; opening it proves inbox control.
-            $user->forceFill(['email_verified_at' => now()])->save();
             $invitation->update(['accepted_at' => now()]);
 
             return $user;

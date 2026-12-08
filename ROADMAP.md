@@ -85,6 +85,10 @@ the hosting operator's hardening checklist holds the full pre-public checklist; 
   instead of seeding `owner@finuoso.local`. What remains is general — nothing in the UI changes an
   email, so a user whose address changes can no longer receive a password reset. Settings →
   Security is the place; it needs re-verification of the new address before it is trusted.
+  - ~~**`email` is still in `User`'s `#[Fillable]`.**~~ — **fixed 2026-12-10** on `0.3.x` (carried
+    back from master as hardening; nothing on the line wrote it from a request). The three
+    creators use `forceCreate`, the seeders too, and `MassAssignmentTest` pins it beside
+    `suspended_at`/`is_admin`.
 - ~~**The self-host template's blank passkey secret**~~ — **done 2026-12-06** on `0.3.x`. A
   blank `PASSKEYS_USER_HANDLE_SECRET=` does not fall back to `APP_KEY`: `env()` reads it as `''`,
   so the handles are HMAC'd under an empty key — stable, but not opaque. The templates and README

@@ -77,10 +77,13 @@ class DemoSeeder extends Seeder
             fake()->seed(2026);
         }
 
-        $user = User::query()->firstOrCreate(
-            ['email' => 'owner@finuoso.local'],
-            ['name' => 'Owner', 'password' => bcrypt(str()->random(32))],
-        );
+        // Not firstOrCreate: email is not fillable (DatabaseSeeder's note).
+        $user = User::query()->firstWhere('email', 'owner@finuoso.local')
+            ?? User::query()->forceCreate([
+                'name' => 'Owner',
+                'email' => 'owner@finuoso.local',
+                'password' => bcrypt(str()->random(32)),
+            ]);
         $user->forceFill(['is_admin' => true])->save();
         $year = (int) now()->year;
 

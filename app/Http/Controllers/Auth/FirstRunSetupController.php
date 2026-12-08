@@ -58,16 +58,15 @@ class FirstRunSetupController extends Controller
             // both have passed the check above, and only one may become the owner.
             abort_unless(FirstRunSetup::isOpen(), 404);
 
-            $user = User::query()->create([
+            // forceCreate: neither email nor is_admin is fillable. Not
+            // email_verified_at: nothing here proved the address, and nothing in
+            // the app requires a verified one.
+            return User::query()->forceCreate([
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'password' => $data['password'],
+                'is_admin' => true,
             ]);
-            // Not email_verified_at: nothing here proved the address, and nothing
-            // in the app requires a verified one.
-            $user->forceFill(['is_admin' => true])->save();
-
-            return $user;
         });
 
         Log::channel('auth')->notice('First-run setup: administrator created', [

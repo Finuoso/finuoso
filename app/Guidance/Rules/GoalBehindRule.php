@@ -130,8 +130,11 @@ class GoalBehindRule extends GuidanceRule
             key: $this->key(),
             title: sprintf('%s needs about %s a month from here', $goal->name, Number::currency($pace->monthly, precision: 0)),
             body: sprintf(
-                'You have %s of %s saved, which is behind where %s says it should be. The %s still to go, '
+                // Named in the body too: the /guidance page shows the rule's
+                // label and this body, never the title.
+                '%s has %s of %s saved, which is behind where %s says it should be. The %s still to go, '
                 .'over the %d %s left, comes to %s a month.%s',
+                $goal->name,
                 Number::currency($goal->currentAmount()),
                 Number::currency((float) $goal->target_amount),
                 $goal->target_date->format('F Y'),

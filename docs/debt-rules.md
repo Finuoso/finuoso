@@ -236,16 +236,17 @@ Read this before changing anything on those screens or in that service layer.
   active plan *leaves* rather than of the raw list — a transfer changes which is cheaper. It is
   **advice at the foot of the Debts tab and nothing else**; see the strategy rule below. The
   Overview carries **one line pointing at it** — "Put anything extra toward *A*, then *B*. Payoff
-  order →" — and that is a pointer, not a second copy: it names the top two of the order and links
-  to `#payoff-plan`, with no reason, no schedule and no mention of the other order. It reads
-  `$comparison['baseline']['payoffs']` rather than calling `strategies()` again, which is sound
-  only because `project(null)` *is* that comparison's avalanche run with the same settings;
-  `DebtPlanProjectorTest::test_the_course_payoff_order_is_the_debts_tab_payoff_order` pins it, so
-  the two tabs cannot name different debts. It is absent with one debt and on a course that never
-  converges (where the Debts tab draws no order either and *Fix this* is the next step). One
-  imprecision it inherits from the Debts tab rather than introducing: `payoffs` is the order debts
-  **clear**, so a 0% debt clearing on its own pay-by payment, or one below the cascade's APR gate,
-  can sit at the top without ever receiving extra.
+  order →" — and that is a pointer, not a second copy: it names two debts and links to
+  `#payoff-plan`, with no reason, no schedule and no mention of the other order. It reads the
+  course's **`focus`** — `simulate()`'s month-one ranking, the order the extra is actually paid in
+  — and **not `payoffs`**, the order the debts *clear*. The first build read `payoffs`, and a
+  browser check caught it: on minimums alone a $250/mo car loan at 6% clears before a $90/mo card
+  at 22%, so the line said "toward Car Loan" while every extra dollar went to the card
+  (`test_focus_is_the_ranking_the_extra_goes_to_not_the_finishing_order` pins it). `focus` comes off
+  `project(null)`, which *is* the Debts tab comparison's avalanche run with the same settings. It
+  is absent with one debt and on a course that never converges (where the Debts tab draws no order
+  either and *Fix this* is the next step). The Debts tab's own "put everything left over against
+  whichever is top of this list" still reads its list in clearing order — see ROADMAP.
 - **Strategy rule**: every projection runs **avalanche**, and **no screen asks the user to choose**.
   The picker was a `<select>` on two forms — the Plans tab's current-course settings and the plan
   add/edit modal — and it asked the reader to settle an optimization question *before they had seen

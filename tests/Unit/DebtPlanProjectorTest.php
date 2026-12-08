@@ -108,6 +108,27 @@ class DebtPlanProjectorTest extends TestCase
         $this->assertSame(['Store', 'Visa', 'Car'], array_column($course['payoffs'], 'name'));
     }
 
+    /**
+     * Where the extra goes is not the order the debts finish in. With nothing
+     * past the minimums, a $250/mo car loan clears before a $90/mo card at
+     * 22% — so `payoffs` leads with the car, while the avalanche the course
+     * pays in puts anything extra on the card. Caught in a browser: the
+     * Overview's next-step line used to read `payoffs` and said "toward Car".
+     */
+    public function test_focus_is_the_ranking_the_extra_goes_to_not_the_finishing_order(): void
+    {
+        $debts = collect([
+            $this->debt(['name' => 'Car', 'balance' => 7400, 'apr_pct' => 6, 'minimum_payment' => 250]),
+            $this->debt(['name' => 'Visa', 'balance' => 2600, 'apr_pct' => 22, 'minimum_payment' => 90]),
+        ]);
+        $settings = $this->settings(['extra_payment' => 0, 'min_cascade_apr' => 0]);
+
+        $course = $this->projector->project(null, $debts, $settings, $this->today);
+
+        $this->assertSame('Car', $course['payoffs'][0]['name']);
+        $this->assertSame(['Visa', 'Car'], $course['focus']);
+    }
+
     public function test_projecting_a_plan_leaves_the_real_debts_untouched(): void
     {
         $card = $this->debt(['balance' => 6000, 'apr_pct' => 10.4, 'minimum_payment' => 150]);

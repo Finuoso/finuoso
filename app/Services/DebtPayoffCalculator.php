@@ -118,6 +118,7 @@ class DebtPayoffCalculator
         $payoffs = [];
         $firstPayments = [];
         $schedule = [];
+        $focus = [];
         $month = 0;
 
         while ($open->contains(fn ($d) => ! $d->done) && $month < self::MAX_MONTHS) {
@@ -129,6 +130,10 @@ class DebtPayoffCalculator
             $ordered = $strategy === 'avalanche'
                 ? $open->sortBy([['current_apr', 'desc'], ['balance', 'asc']])->values()
                 : $snowballOrder;
+
+            if ($month === 1) {
+                $focus = $ordered->pluck('name')->all();
+            }
 
             // Accrue interest at the rate in effect this month, then post the
             // month's new charges. The order is the month-grain convention this
@@ -198,6 +203,7 @@ class DebtPayoffCalculator
                         ? round(min($recurringCharge, $gap), 2)
                         : null,
                     'payoffs' => array_values($payoffs),
+                    'focus' => $focus,
                 ]);
             }
 
@@ -281,6 +287,7 @@ class DebtPayoffCalculator
             return $this->result($strategy, $pool, $committedTotal, [
                 'never_pays_off' => true,
                 'payoffs' => array_values($payoffs),
+                'focus' => $focus,
             ]);
         }
 
@@ -310,6 +317,7 @@ class DebtPayoffCalculator
             // transfer fee out of total_interest (see the debt plans rule).
             'total_charged' => round($totalCharged, 2),
             'payoffs' => array_values($payoffs),
+            'focus' => $focus,
             'schedule' => $schedule,
         ]);
     }
@@ -663,6 +671,11 @@ class DebtPayoffCalculator
             'total_paid' => null,
             'total_charged' => 0.0,
             'payoffs' => [],
+            // The first month's ranking: which debt the strategy puts anything
+            // past the minimums toward *now*. Not `payoffs`, which is the order
+            // the debts finish in — a small low-rate loan can finish before the
+            // card the extra is going to.
+            'focus' => [],
             'schedule' => [],
             'monthly_total' => round($pool, 2),
             // What these debts actually require before a dollar of extra or

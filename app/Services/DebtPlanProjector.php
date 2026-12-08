@@ -69,8 +69,9 @@ class DebtPlanProjector
             // keeps its shape, but nothing reads them to project any more; the
             // two orders are still compared, as *advice*, at the foot of the
             // Debts tab through strategies() below — and because this is that
-            // comparison's avalanche run, the Overview's one-line pointer can
-            // read the order straight off this result's `payoffs`.
+            // comparison's avalanche run, the Overview's one-line pointer reads
+            // this result's `focus`: month one's ranking, which is where the
+            // extra goes. Not `payoffs`, which is the order the debts finish in.
             PayoffStrategy::Avalanche->value,
             $plan !== null ? (float) $plan->extra_payment : (float) $settings->extra_payment,
             $today,
@@ -121,6 +122,7 @@ class DebtPlanProjector
             'pool_inherited' => $plan !== null && $plan->pool() === null,
             'committed_total' => $result['committed_total'],
             'payoffs' => $result['payoffs'],
+            'focus' => $result['focus'],
             'schedule' => $result['schedule'],
             'deferred_at_risk' => $this->deferredAtRisk($derived, $today),
             'debts' => $derived,

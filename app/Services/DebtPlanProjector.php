@@ -68,7 +68,9 @@ class DebtPlanProjector
             // stored strategy columns survive so DebtPlanApplier's transplant
             // keeps its shape, but nothing reads them to project any more; the
             // two orders are still compared, as *advice*, at the foot of the
-            // Overview through strategies() below.
+            // Debts tab through strategies() below — and because this is that
+            // comparison's avalanche run, the Overview's one-line pointer can
+            // read the order straight off this result's `payoffs`.
             PayoffStrategy::Avalanche->value,
             $plan !== null ? (float) $plan->extra_payment : (float) $settings->extra_payment,
             $today,

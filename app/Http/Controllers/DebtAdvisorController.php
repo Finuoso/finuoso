@@ -53,6 +53,14 @@ class DebtAdvisorController extends Controller
             // category-linked scoping can answer, surfaced as an alert here
             // rather than only on the Debts tab's own informational card.
             'reconciliation' => $debts->isEmpty() ? null : $reconciler->forUser($debts),
+            // What is owed today, beside what the course does about it. The
+            // dashboard's debt widget has always led with this figure; the
+            // advisor's own Overview carried every consequence of the balance
+            // (the date, the interest) and never the balance itself.
+            'owed' => [
+                'total' => round((float) $debts->sum(fn ($d) => (float) $d->balance), 2),
+                'count' => $debts->count(),
+            ],
         ]);
     }
 

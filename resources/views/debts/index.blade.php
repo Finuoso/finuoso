@@ -27,6 +27,8 @@
         <div class="card-header">Your current course</div>
         <div class="card-body">
             @if ($course['never_pays_off'])
+                <p class="mb-2" data-total-owed>You owe <strong><x-money :amount="$owed['total']" /></strong>
+                    across {{ $owed['count'] }} {{ Str::plural('debt', $owed['count']) }}.</p>
                 <p class="text-danger fw-bold mb-1">These debts are never paid off at this rate.</p>
                 @if ($course['monthly_increase_needed'])
                     {{-- The suggested fix is monthly_total (whatever's
@@ -86,12 +88,17 @@
                      consolidation-loan action can carry a real fee — only
                      here, where there is never a plan to carry one. --}}
                 <div class="row text-center g-3">
-                    <div class="col-12 col-md-4">
+                    <div class="col-6 col-md-3" data-total-owed>
+                        <div class="text-muted small">Total owed</div>
+                        <div class="fs-4 fw-bold"><x-money :amount="$owed['total']" /></div>
+                        <div class="small text-muted">across {{ $owed['count'] }} {{ Str::plural('debt', $owed['count']) }}</div>
+                    </div>
+                    <div class="col-6 col-md-3">
                         <div class="text-muted small">Total payment(s)</div>
                         <div class="fs-4 fw-bold"><x-money :amount="$course['monthly_total']" /></div>
                         <div class="small text-muted">per month</div>
                     </div>
-                    <div class="col-6 col-md-4">
+                    <div class="col-6 col-md-3">
                         <div class="text-muted small"><x-debt-free-label :held="$course['held_balance']" /></div>
                         <div class="fs-4 fw-bold">{{ $course['debt_free_date'] }}</div>
                         <div class="small text-muted">{{ intdiv($course['months'], 12) }}y {{ $course['months'] % 12 }}m</div>
@@ -99,12 +106,29 @@
                             <div class="small text-muted"><x-money :amount="$course['held_balance']" /> still owed</div>
                         @endif
                     </div>
-                    <div class="col-6 col-md-4">
+                    <div class="col-6 col-md-3">
                         <div class="text-muted small">Interest</div>
                         <div class="fs-4 fw-bold"><x-money :amount="$course['total_interest']" /></div>
                         <div class="small text-muted">Left to pay</div>
                     </div>
                 </div>
+                {{-- The next step, in one line. The payoff order and the reason
+                     for it are the Debts tab's closing advice and stay there
+                     (the debt tabs rule); this only names the top of that list,
+                     read off this very projection, since the course runs
+                     avalanche and that is the order the Debts tab calls "Your
+                     payoff order". An instruction, never a choice: the other
+                     order is not mentioned here. Absent with one debt, where
+                     there is no order to speak of, and on a course that never
+                     converges, where the Debts tab draws no order either and
+                     "Fix this" is the next step. --}}
+                @if (count($course['payoffs']) > 1)
+                    <p class="text-center mt-3 mb-0" data-next-step>
+                        Put anything extra toward <strong>{{ $course['payoffs'][0]['name'] }}</strong>,
+                        then <strong>{{ $course['payoffs'][1]['name'] }}</strong>.
+                        <a href="{{ route('debt-advisor.debts') }}#payoff-plan">Payoff order &rarr;</a>
+                    </p>
+                @endif
             @endif
         </div>
     </div>

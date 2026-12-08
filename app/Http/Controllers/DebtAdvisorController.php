@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\BuildsDebtContext;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\DebtAccount;
+use App\Models\DebtBalanceReading;
 use App\Models\DebtPlan;
 use App\Models\DebtPlanSetting;
 use App\Services\CardChargeObserver;
@@ -17,6 +18,7 @@ use App\Services\GuidanceEvaluator;
 use App\Services\PaymentAxis;
 use App\Support\CloseoutPartners;
 use App\Support\CurrentUser;
+use App\Support\DebtHistory;
 use App\Support\DebtProgress;
 use App\Support\NumericInput;
 use App\Support\ViewPreference;
@@ -63,7 +65,33 @@ class DebtAdvisorController extends Controller
                 'total' => round((float) $debts->sum(fn ($d) => (float) $d->balance), 2),
                 'count' => $debts->count(),
             ],
+            'history' => $debts->isEmpty() ? null : $this->history($debts, $observer),
         ]);
+    }
+
+    /**
+     * "How you've been doing": every balance reading the user has, closed
+     * debts' included, so a finished debt's last stretch is still on the line.
+     * Two queries; the ledger is read only while accounts are on.
+     *
+     * @param  \Illuminate\Support\Collection<int, DebtAccount>  $debts
+     */
+    private function history($debts, CardChargeObserver $observer): ?DebtHistory
+    {
+        $readings = DebtBalanceReading::forUser()->get(['id', 'debt_account_id', 'balance', 'read_on', 'kind']);
+
+        if ($readings->isEmpty()) {
+            return null;
+        }
+
+        $accountsOn = CurrentUser::accountsEnabled();
+
+        return DebtHistory::of(
+            $readings,
+            DebtAccount::forUser()->closed()->get(['id', 'name', 'closed_at']),
+            $accountsOn ? $debts->pluck('account')->filter()->values() : collect(),
+            $accountsOn ? $observer : null,
+        );
     }
 
     /**

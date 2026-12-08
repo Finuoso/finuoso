@@ -170,4 +170,62 @@ class DebtProgressTest extends TestCase
             ->assertSee('more than the minimums alone would have.')
             ->assertDontSee('into it');
     }
+
+    // --- the Overview's history card ----------------------------------------
+
+    private function linkedVisa(): void
+    {
+        $card = Account::factory()->for($this->user)->create(['type' => AccountType::CreditCard]);
+        $debt = DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Visa', 'balance' => 2600, 'apr_pct' => 20,
+            'minimum_payment' => 100, 'account_id' => $card->id,
+        ]);
+        $debt->balance = 3000;
+        DebtBalanceReading::record($debt, BalanceReadingKind::Reported, now()->subMonths(3));
+        $debt->balance = 2600;
+        DebtBalanceReading::record($debt, BalanceReadingKind::Reported);
+
+        $payment = Transaction::factory()->for($this->user)->for($card)->create([
+            'date' => now()->subMonth()->toDateString(), 'amount' => 900,
+        ]);
+        $payment->update(['transfer_id' => $payment->id]);
+        Transaction::factory()->for($this->user)->for($card)->create([
+            'date' => now()->subMonth()->toDateString(), 'amount' => -350, 'transfer_id' => null,
+        ]);
+    }
+
+    public function test_the_overview_states_the_history_and_what_the_linked_cards_saw(): void
+    {
+        $this->linkedVisa();
+
+        $this->get('/debt-advisor')
+            ->assertOk()
+            ->assertSee("How you've been doing", false)
+            ->assertSee('what you owe has gone from $3,000.00 to $2,600.00', false)
+            ->assertSee('the balances you reported came down $400.00', false)
+            ->assertSee('On your linked cards you paid $900.00 into them and put $350.00 of new charges on them.', false)
+            ->assertSee('class="sparkline', false);
+    }
+
+    public function test_with_accounts_off_the_history_says_nothing_about_the_ledger(): void
+    {
+        $this->linkedVisa();
+        $this->user->settings()->updateOrCreate([], ['accounts_enabled' => false]);
+
+        $this->get('/debt-advisor')
+            ->assertOk()
+            ->assertSee('came down $400.00', false)
+            ->assertDontSee('On your linked cards');
+    }
+
+    public function test_with_no_history_yet_the_card_points_at_the_balance_review(): void
+    {
+        DebtAccount::factory()->for($this->user)->create(['name' => 'Visa', 'balance' => 900]);
+
+        $this->get('/debt-advisor')
+            ->assertOk()
+            ->assertSee('data-debt-history', false)
+            ->assertSee('Your history builds as you update your balances')
+            ->assertSee(route('balances.index'), false);
+    }
 }

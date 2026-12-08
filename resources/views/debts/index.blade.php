@@ -133,6 +133,8 @@
         </div>
     </div>
 
+    @include('debts.partials._history', ['history' => $history])
+
     <div class="card mb-4">
         <div class="card-header">Your monthly payments</div>
         <div class="card-body">

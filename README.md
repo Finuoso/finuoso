@@ -13,7 +13,7 @@ Clone the newest release, which is the one marked "Latest" on the repository's R
 in place of `v1.0.0`:
 
 ```bash
-git clone --branch v1.0.0 <this repository> finuoso && cd finuoso
+git clone --branch v1.0.0 https://github.com/Finuoso/finuoso.git finuoso && cd finuoso
 cp .env.selfhost.example .env
 ```
 
@@ -152,7 +152,7 @@ The checkout comes first because the compose files and `deploy.sh` itself live i
 release can change them. git's "detached HEAD" warning is expected here too. Then the script
 checks that the release's images exist, pulls them, runs its migrations, waits until it is
 healthy, and records the new tag in `.env`. If an image cannot be pulled it says why (the tag
-isn't built yet, or the registry login has expired) and changes nothing.
+isn't built yet, or a stale `ghcr.io` login on this host is in the way) and changes nothing.
 `docker/deploy.sh --check v1.2.0` runs only that check. If the deploy fails after that, it
 prints the commands that put the previous release back: the same checkout and deploy, with
 the older tag.

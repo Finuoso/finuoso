@@ -63,7 +63,7 @@
                                                id="btSrc{{ $debt->id }}"
                                                name="params[sources][{{ $loop->index }}][debt_id]"
                                                value="{{ $debt->id }}"
-                                               data-minimum="{{ $debt->effectiveMinimumPayment() }}">
+                                               data-committed="{{ app(\App\Services\DebtPayoffCalculator::class)->committedPayment($debt) }}">
                                         <label class="form-check-label d-flex align-items-center"
                                                style="min-width: 0" for="btSrc{{ $debt->id }}">
                                             <span class="text-truncate" style="min-width: 0">{{ $debt->name }}</span>

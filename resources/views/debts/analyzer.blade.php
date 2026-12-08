@@ -68,7 +68,7 @@
                                            id="anSrc{{ $debt->id }}"
                                            name="sources[{{ $loop->index }}][debt_id]"
                                            value="{{ $debt->id }}"
-                                           data-minimum="{{ $debt->effectiveMinimumPayment() }}"
+                                           data-committed="{{ app(\App\Services\DebtPayoffCalculator::class)->committedPayment($debt) }}"
                                            @checked($on)>
                                     <label class="form-check-label" for="anSrc{{ $debt->id }}">
                                         {{ $debt->name }} —

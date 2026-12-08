@@ -352,7 +352,7 @@ export function seedPlannedPayment(form) {
     if (!field) return;
 
     const total = [...form.querySelectorAll('[data-action-fields="balance_transfer"] [data-multi-check]:checked')]
-        .reduce((sum, box) => sum + Number(box.dataset.minimum ?? 0), 0);
+        .reduce((sum, box) => sum + Number(box.dataset.committed ?? 0), 0);
 
     field.placeholder = total > 0 ? total.toFixed(2) : '';
 }
@@ -587,7 +587,7 @@ function initOfferForm() {
         if (!minimums) return;
 
         const boxes = [...form.querySelectorAll('[data-multi-check]:checked')];
-        const total = boxes.reduce((sum, box) => sum + Number(box.dataset.minimum ?? 0), 0);
+        const total = boxes.reduce((sum, box) => sum + Number(box.dataset.committed ?? 0), 0);
 
         const paid = `, which is what the new account would be paid.`;
 

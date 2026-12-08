@@ -905,26 +905,16 @@ transfer analyzer and the budget-category link. What is left:
   share of futures". Borrow the `viz-area` drawing, not the meaning, and do not let a reader think a
   two-run band carries a probability.
 
-- **A transferred balance's fallback payment ignores a pay-by date** (surfaced 2026-08-31 while
-  building the plan-payment inheritance rule) — when a balance transfer names no planned payment,
-  `MinimumRule::resolve()` falls back to the ticked sources' cost, and `BalanceTransfer` computes
-  that as a plain sum of `$debt->minimum_payment`. `resources/js/debt-advisor.js`'s placeholder
-  reads the same column, so the two agree and nothing is *inconsistent* today. What both miss is a
-  source carrying a `pay_by_date`, whose real monthly cost is the `max(minimum, required)` the
-  calculator commits (the payoff-constraint rule) — so moving such a debt onto a 0% card quietly
-  proposes paying less than it was costing, and the deadline it was on is dropped without comment.
-  This is the **same second-definition defect the payment axis already fixed for its floor**: that
-  one used to read `minimum_payment` too, and the fix was to *ask the engine* — probe each course
-  at $0.01 and read `monthly_total` back — rather than teach a second site the same rule
-  (`PortfolioPaymentAxisTest::test_the_floor_honours_a_pay_by_date_the_minimum_does_not_meet`).
-  Prefer that shape here over reimplementing `payByRequirement()` in the action. Two wrinkles the
-  axis did not have: the browser-side placeholder cannot probe anything, so it wants either
-  `POST /debts/requirement`'s precedent (one debounced solve, already built for exactly this kind
-  of question) or a `data-committed` attribute rendered beside `data-minimum`; and a transfer that
-  moves a *partial* balance leaves the deadline attached to the remainder, so the source's
-  requirement does not simply travel with the money. Deferred rather than folded into the
-  inheritance work because it is a change to what a stored plan *projects*, not to what a form
-  defaults to, and the two want separate regression pins.
+- ~~**A transferred balance's fallback payment ignores a pay-by date**~~ — **done 2026-12-08**
+  (0.3.7). `BalanceTransfer`'s fallback asks the engine through
+  `DebtPayoffCalculator::committedPayment()` — the `max(minimum, required)` `simulate()` commits,
+  clamped at the balance — read *before* the move, and the action modal and the offer analyzer
+  render the same figure as `data-committed`, so placeholder, readout and projection agree. See the
+  planned-payment rule in `docs/debt-rules.md`. Two residues stay open, both the same defect at a
+  smaller scale: a **partial** move still counts the whole source's cost (the deadline stays with
+  the remainder, so the requirement does not simply travel with the money, and the minimum sum
+  double-counted the same way before), and `OfferAnalyzer`'s `currentPayment` and remainder figures
+  still sum `minimum_payment` rather than asking the engine.
 
 - ~~**`balance` and `minimum_payment` go stale with no way to notice**~~ — **done 2026-09-13**, and
   the investigation corrected this entry's own premise. It claimed "a balance derived from a linked

@@ -186,7 +186,17 @@ Read this before changing anything on those screens or in that service layer.
   demands is not one the issuer would allow, so it is raised rather than modeled. With neither, it
   falls back to **what the ticked sources already cost each month**, which is the rule the offer
   analyzer has always used for its new card, so the two surfaces finally agree instead of
-  disagreeing about where the number comes from. The percentage is evaluated **once, at month 0**,
+  disagreeing about where the number comes from. "Cost" is **asked of the payoff engine**, never
+  read off `minimum_payment`: `DebtPayoffCalculator::committedPayment()` is the `max(minimum,
+  required)` that `simulate()` commits — so a source on a pay-by deadline is carried at what its
+  deadline needs — clamped at the balance as `effectiveMinimumPayment()` clamps a stale minimum.
+  `BalanceTransfer` reads it **before** moving any money (a full move leaves a source at zero, and a
+  requirement solved on zero is zero), and the action modal and the analyzer render the same figure
+  as `data-committed`, which is what the placeholder and the "these balances cost" readout sum. The
+  bare-minimum sum it replaced was the payment axis floor's old second-definition defect again
+  (`PlanActionMultiTargetTest::test_a_blank_payment_carries_a_sources_pay_by_requirement`). A
+  *partial* move still counts the whole source's cost; ROADMAP carries that residue. The percentage
+  is evaluated **once, at month 0**,
   against the opening balance: `DebtPayoffCalculator` has no notion of a minimum that shrinks with
   the balance, and giving it one belongs in its own hand-checked arithmetic or nowhere.
 - **Debt tabs rule**: three tabs over one subject — Overview (`/debt-advisor`: the current course

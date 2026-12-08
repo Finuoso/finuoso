@@ -21,7 +21,7 @@ function mount(minimums) {
                 ${minimums
                     .map(
                         (min, i) => `<div data-multi-row>
-                            <input type="checkbox" data-multi-check id="btSrc${i}" data-minimum="${min}">
+                            <input type="checkbox" data-multi-check id="btSrc${i}" data-committed="${min}">
                         </div>`,
                     )
                     .join('')}

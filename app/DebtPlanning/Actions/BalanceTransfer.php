@@ -8,6 +8,7 @@ use App\DebtPlanning\PlanContext;
 use App\Enactment\EnactmentAction;
 use App\Enactment\EnactmentKind;
 use App\Models\DebtAccount;
+use App\Services\DebtPayoffCalculator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
 
@@ -41,6 +42,8 @@ use Illuminate\Support\Number;
  */
 class BalanceTransfer extends PlanAction
 {
+    public function __construct(private DebtPayoffCalculator $calculator) {}
+
     public function key(): string
     {
         return 'balance_transfer';
@@ -99,6 +102,11 @@ class BalanceTransfer extends PlanAction
             return $debts;
         }
 
+        // What the sources cost before any money leaves them: a full move
+        // leaves a source at zero, and a pay-by requirement solved on that is
+        // zero too. Read first, then move.
+        $sourceCost = $this->sourceCost($moves, $context);
+
         foreach ($moves as $move) {
             $move['debt']->balance = round((float) $move['debt']->balance - $move['amount'], 2);
         }
@@ -122,7 +130,7 @@ class BalanceTransfer extends PlanAction
             'minimum_payment' => MinimumRule::resolve(
                 $params,
                 $balance,
-                fallback: $this->sourceMinimums($moves),
+                fallback: $sourceCost,
             ),
             'balance_target' => null,
             'pay_by_date' => null,
@@ -322,11 +330,23 @@ class BalanceTransfer extends PlanAction
         return max(0.0, (float) $debt->balance - (float) ($debt->balance_target ?? 0));
     }
 
-    /** @param  list<array{debt: DebtAccount, amount: float}>  $moves */
-    private function sourceMinimums(array $moves): float
+    /**
+     * What the ticked sources cost each month between them, asked of the
+     * payoff engine rather than read off `minimum_payment`: a source on a
+     * pay-by deadline costs the payment that deadline needs, and summing bare
+     * minimums quietly proposed paying the new card less than the old debts
+     * were costing. The same figure the action modal and the offer analyzer
+     * render as `data-committed`, so the placeholder and the projection agree.
+     *
+     * A partial move still counts the whole source's cost, as the minimum sum
+     * always did; see the ROADMAP entry this fix closed for that residue.
+     *
+     * @param  list<array{debt: DebtAccount, amount: float}>  $moves
+     */
+    private function sourceCost(array $moves, PlanContext $context): float
     {
         return round(array_sum(array_map(
-            fn (array $m) => (float) $m['debt']->minimum_payment,
+            fn (array $m) => $this->calculator->committedPayment($m['debt'], $context->today),
             $moves,
         )), 2);
     }

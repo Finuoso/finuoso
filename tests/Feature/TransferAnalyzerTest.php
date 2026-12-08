@@ -85,7 +85,28 @@ class TransferAnalyzerTest extends TestCase
 
         preg_match('/<input[^>]*id="anSrc'.$cleared->id.'"[^>]*>/', $html, $match);
         $this->assertNotEmpty($match);
-        $this->assertStringContainsString('data-minimum="0"', $match[0]);
+        $this->assertStringContainsString('data-committed="0"', $match[0]);
+    }
+
+    /**
+     * The readout and the projection agree: a balance on a pay-by deadline is
+     * said to cost what the payoff engine commits for it, which is also what
+     * BalanceTransfer falls back to for the new card.
+     */
+    public function test_a_ticked_balance_on_a_deadline_carries_what_the_engine_commits(): void
+    {
+        $deadline = DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Store Card', 'balance' => 3000, 'apr_pct' => 20, 'minimum_payment' => 75,
+            'pay_by_date' => now()->addMonths(12)->toDateString(),
+        ]);
+        $committed = app(\App\Services\DebtPayoffCalculator::class)->committedPayment($deadline->fresh());
+        $this->assertGreaterThan(75.0, $committed);
+
+        $html = $this->get('/debt-advisor/transfer-analyzer')->assertOk()->getContent();
+
+        preg_match('/<input[^>]*id="anSrc'.$deadline->id.'"[^>]*>/', $html, $match);
+        $this->assertNotEmpty($match);
+        $this->assertStringContainsString('data-committed="'.$committed.'"', $match[0]);
     }
 
     public function test_the_go_to_rate_flips_the_verdict(): void

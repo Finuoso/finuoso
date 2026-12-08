@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 
 class SetPassword extends Command
@@ -14,7 +15,7 @@ class SetPassword extends Command
 
     public function handle(): int
     {
-        $user = User::query()->where('email', $this->argument('email'))->first();
+        $user = User::query()->where('email', Str::lower(trim((string) $this->argument('email'))))->first();
 
         if (! $user) {
             $this->error("No user with email {$this->argument('email')}.");

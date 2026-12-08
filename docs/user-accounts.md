@@ -21,6 +21,18 @@ administrator exists the page answers 404 and the command says setup is
 complete. The account is an admin (`users.is_admin`), which is what unlocks the
 Invitations page. The rule is `App\Support\FirstRunSetup`.
 
+**Addresses are stored lowercase**, whoever writes them: `User`'s `email` mutator lowercases and
+trims every write. Fortify lowercases what is typed at `/login` and on Forgot password
+(`lowercase_usernames`), and SQLite compares case-sensitively, so an address stored as typed is
+one no password sign-in or reset can find again. `/setup` used to do exactly that, and an owner
+who typed `Me@Example.com` could not sign back in once their first session ended (MySQL's
+case-insensitive collation hid it). The mutator also makes the case-sensitive unique index mean
+what it should. Its consequence for new code: **a lookup by address lowercases its input
+first**, as the console commands and invitation checks do. `/setup` lowercases before it
+validates, so `unique` compares the stored form. The migration
+`2026_12_08_000001_lowercase_user_emails` lowercased the rows written before this, leaving any
+row whose lowercase form another row already held, which it logs by id.
+
 **In development** the entrypoint runs `migrate --seed`, which creates
 `owner@finuoso.local` with a random, unusable password instead, so setup is
 already closed. Give it a real password from the console:

@@ -7,11 +7,13 @@ use App\Notifications\ResetPasswordNotification;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Passkeys\Contracts\PasskeyUser;
 use Laravel\Passkeys\PasskeyAuthenticatable;
@@ -38,6 +40,19 @@ class User extends Authenticatable implements OAuthenticatable, PasskeyUser
             'is_admin' => 'boolean',
             'suspended_at' => 'datetime',
         ];
+    }
+
+    /**
+     * An address is stored lowercase, whoever writes it. Fortify lowercases what
+     * is typed at /login and on Forgot password (lowercase_usernames), and SQLite
+     * compares case-sensitively, so a row stored as typed could never be found
+     * by a password sign-in again. Here rather than in each writer so a new
+     * writer cannot forget it, which also makes the case-sensitive unique index
+     * mean what it should. The rule is in docs/user-accounts.md.
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::make(set: fn (string $value) => Str::lower(trim($value)));
     }
 
     /**

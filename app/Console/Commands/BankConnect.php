@@ -13,6 +13,7 @@ use App\Models\RemoteAccount;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -35,7 +36,7 @@ class BankConnect extends Command
 
     public function handle(BankConnector $connector, ProviderRegistry $registry): int
     {
-        $user = User::query()->where('email', $this->argument('email'))->first();
+        $user = User::query()->where('email', Str::lower(trim((string) $this->argument('email'))))->first();
         if (! $user) {
             $this->error("No user with email {$this->argument('email')}.");
 

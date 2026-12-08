@@ -386,7 +386,7 @@ class DemoSeeder extends Seeder
             ],
         );
 
-        $this->seedLifeInsurance($user, $year, $byName['Rent/Mortgage']);
+        $this->seedLifeInsurance($user, $year);
         $this->seedDebtPlans($user, $visa);
         $this->seedImportMemory($user, $byName);
         $this->seedDashboard($user, $byName['Groceries']);
@@ -486,16 +486,16 @@ class DemoSeeder extends Seeder
     {
         DebtPlanSetting::query()->updateOrCreate(
             ['user_id' => $user->id],
-            ['strategy' => PayoffStrategy::Avalanche, 'monthly_pool' => 3200],
+            ['strategy' => PayoffStrategy::Avalanche, 'monthly_pool' => 1350],
         );
 
         DebtPlan::query()->updateOrCreate(
             ['user_id' => $user->id, 'name' => 'Avalanche, another $400 a month'],
-            ['strategy' => PayoffStrategy::Avalanche, 'monthly_pool' => 3600, 'note' => 'What the unallocated budget could add.'],
+            ['strategy' => PayoffStrategy::Avalanche, 'monthly_pool' => 1750, 'note' => 'What the unallocated budget could add.'],
         );
         $transfer = DebtPlan::query()->updateOrCreate(
             ['user_id' => $user->id, 'name' => 'Move the Visa to a 0% card'],
-            ['strategy' => PayoffStrategy::Avalanche, 'monthly_pool' => 3250],
+            ['strategy' => PayoffStrategy::Avalanche, 'monthly_pool' => 1400],
         );
         DebtPlanAction::query()->firstOrCreate(
             ['plan_id' => $transfer->id, 'type' => 'balance_transfer'],
@@ -715,13 +715,8 @@ class DemoSeeder extends Seeder
      * surviving spouse's income, declining to self-insured near the end of
      * the horizon.
      */
-    private function seedLifeInsurance(User $user, int $year, Category $housing): void
+    private function seedLifeInsurance(User $user, int $year): void
     {
-        $mortgage = DebtAccount::query()->updateOrCreate(
-            ['user_id' => $user->id, 'name' => 'Home Mortgage'],
-            ['balance' => 285000, 'apr_pct' => 4.25, 'minimum_payment' => 1850, 'category_id' => $housing->id],
-        );
-
         // Two insured people: a scenario counts only the policies on the person
         // it is about, which is the whole reason the demo has more than one.
         $owner = InsuredPerson::query()->firstOrCreate(['user_id' => $user->id, 'name' => 'Owner']);
@@ -737,9 +732,13 @@ class DemoSeeder extends Seeder
         );
 
         $items = [
-            ['Home Mortgage Balance', InsuranceLineItemKind::Liability, 0, 0, [
-                'linked_type' => InsuranceLineItemLink::DebtAccount, 'linked_id' => $mortgage->id,
-                'note' => 'Payoff balance follows the mortgage debt account.',
+            // Not a debt-advisor debt: the household pays the mortgage as the
+            // Rent/Mortgage expense line, as the Add Debt modal recommends, and a
+            // $285k balance there would sink the dashboard's net worth (which has
+            // no home value to set against it). So the row amortizes itself.
+            ['Home Mortgage Balance', InsuranceLineItemKind::Liability, 285000, 0, [
+                'apr_pct' => 4.25, 'monthly_payment' => 1850,
+                'note' => 'Payoff balance, amortized at 4.25% from the monthly mortgage payment.',
             ], []],
             ['Other Debts', InsuranceLineItemKind::Liability, 18000, 0, [
                 'apr_pct' => 7.5, 'monthly_payment' => 300,

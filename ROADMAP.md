@@ -1155,6 +1155,28 @@ transfer analyzer and the budget-category link. What is left:
   a thing the next rule has to be checked against. See guidance catalog §0.1; this is the point at
   which the suppression mechanism starts being cheaper than the arguments.
 
+- **A home's value in net worth** (raised 2026-12-08). The dashboard's net worth is accounts +
+  retirement − open debts (`NetWorthWidget`), so a mortgage entered as a debt subtracts its whole
+  balance with nothing on the other side of the ledger: a household with a $285k mortgage and an
+  ordinary amount saved reads six figures negative. Today the honest workaround is the one the Add
+  Debt modal already suggests, leaving the mortgage out of the debt advisor and paying it as an
+  expense line, and `DemoSeeder` dropped its mortgage debt for exactly this reason. That keeps the
+  number from being wrong, but it is still incomplete, since the house never appears at all. Two
+  shapes:
+  - **A property value on the debt.** `debt_accounts.asset_value` (plus an as-of date), counted
+    on the plus side while the debt is open. Smallest change, but the value is tied to the loan's
+    life: paying the mortgage off would make the house drop out of net worth at the moment it
+    becomes fully owned, which is backwards.
+  - **A separate assets class** (preferred). `assets` rows (name, kind such as home, vehicle or
+    other, value, as-of date, optional appreciation rate), with an optional link *from* a debt
+    to the asset it is secured against. The value outlives the debt. A car loan gets the same
+    treatment for free, and a renter's car or a paid-off house can be entered with no debt at
+    all. It also gives the life-insurance needs analysis a link target for its "sale of the
+    home" asset row, which today is a typed figure. Decide before building: whether an asset's
+    value is stated (and nudged when stale, the balance freshness rule) or projected by a rate,
+    and whether the net-worth widget shows the home separately so a reader can see what part of
+    their net worth they cannot spend.
+
 - ~~**The charge dial looks chosen before it is**~~ — **fixed for 0.3.4** (surfaced 2026-11-28 while
   verifying the arrival rule). Opening the dial drew *Typical month* active while `state.basis`
   stayed 0, so Save wrote no charge. The first reading of an empty dial now takes the drawn claim as

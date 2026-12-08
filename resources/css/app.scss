@@ -1915,8 +1915,11 @@ td:focus-within > .cell-ledger-btn,
 }
 
 .ledger-popover .ledger-popover-header {
-    font-weight: 600;
     margin-bottom: 0.35rem;
+}
+
+.ledger-popover .ledger-popover-header > :first-child {
+    font-weight: 600;
 }
 
 .ledger-popover .ledger-popover-list {

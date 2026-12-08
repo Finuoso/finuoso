@@ -8,10 +8,10 @@
         "test": "vitest run"
     },
     "devDependencies": {
-        "@alpinejs/csp": "^3.17.5",
+        "@alpinejs/csp": "^3.17.6",
         "@popperjs/core": "^2.11.8",
         "ajv": "^8.20.0",
-        "alpinejs": "^3.17.5",
+        "alpinejs": "^3.17.6",
         "bootstrap": "^5.3.9",
         "concurrently": "^10.0.7",
         "jsdom": "^29.1.1",

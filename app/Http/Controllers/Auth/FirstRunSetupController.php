@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -32,6 +33,14 @@ class FirstRunSetupController extends Controller
     public function store(Request $request): RedirectResponse
     {
         abort_unless(FirstRunSetup::isOpen(), 404);
+
+        // Lowercased before validating, as Fortify's CanonicalizeUsername does at
+        // /login: User stores the address lowercase, so `unique` has to compare
+        // the stored form, or a mixed-case copy of an existing address passes
+        // here and fails on the unique index instead.
+        if ($request->has('email')) {
+            $request->merge(['email' => Str::lower(trim((string) $request->input('email')))]);
+        }
 
         $data = $request->validate([
             'setup_code' => ['required', 'string', function (string $attribute, mixed $value, \Closure $fail) {

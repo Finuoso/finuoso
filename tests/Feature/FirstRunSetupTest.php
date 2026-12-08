@@ -43,6 +43,31 @@ class FirstRunSetupTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_an_address_typed_in_capitals_can_still_sign_in_with_a_password(): void
+    {
+        // The lockout this pins: Fortify lowercases the address typed at /login,
+        // and SQLite compares case-sensitively, so an administrator stored as
+        // typed could never sign in with a password once this session ended.
+        $this->claim(['email' => 'Pat@Example.com']);
+        $this->assertSame('pat@example.com', User::query()->sole()->email);
+
+        auth()->logout();
+        $this->post('/login', ['email' => 'PAT@example.com', 'password' => 'correct-horse-battery']);
+
+        $this->assertAuthenticatedAs(User::query()->sole());
+    }
+
+    public function test_a_capitalized_copy_of_an_existing_address_is_refused_as_taken(): void
+    {
+        User::factory()->create(['email' => 'pat@example.com']);
+
+        $this->claim(['email' => 'Pat@Example.com'])
+            ->assertRedirect('/setup')
+            ->assertSessionHasErrors('email');
+
+        $this->assertSame(1, User::query()->count());
+    }
+
     public function test_a_wrong_code_creates_nothing(): void
     {
         $this->claim(['setup_code' => 'AAAA-AAAA-AAAA'])

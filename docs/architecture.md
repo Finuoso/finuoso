@@ -568,8 +568,7 @@ Everything below this line is cross-cutting: it applies wherever you are working
     (one transaction) for a retirement strategy, the `DebtPlanApplier` shape. Its
     `spreadContribution()` is also the one writer the Overview's model commit uses
   - `App\Support\MarketAssumptions` + `App\Enums\AssetClass` — what a stocks/bonds/cash mix is
-    expected to earn and how much it bounces. **Bundled, dated and cited rather than fetched**;
-    **bundled, dated and blended, never fetched**. `App\Support\Glidepath` is the third of these:
+    expected to earn and how much it bounces. **Bundled, dated and cited, never fetched.** `App\Support\Glidepath` is the third of these:
     how a mix should move as retirement nears, with a preset stating only how far off that path it
     sits. `RiskProfile`'s four rate tables were deleted in 2026-08 once it emerged they had never
     been sourced and that the three "risk levels" were three points on one glide path — read

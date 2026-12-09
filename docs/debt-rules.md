@@ -1,7 +1,7 @@
 # Debt advisor rules
 
 The load-bearing reasoning behind the debt advisor (`/debt-advisor/*`, `app/DebtPlanning/`,
-`DebtPayoffCalculator`, `DebtPlanProjector`). Moved out of `docs/architecture.md` verbatim.
+`DebtPayoffCalculator`, `DebtPlanProjector`).
 Read this before changing anything on those screens or in that service layer.
 
 - **Debt plans rule**: the debt advisor has **one level, not two**, and that is the deliberate

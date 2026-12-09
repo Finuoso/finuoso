@@ -219,13 +219,14 @@ does not have would be a guess wearing a projection's clothes.
 
 ## The scheduler, and why the page checks on it
 
-Production ran **no scheduler at all** until this feature needed one — see
-the hosting operator's hardening checklist. `docker-compose.prod.yml` now carries a `scheduler` service
-running `schedule:work`, registered in `routes/console.php`.
+Production ran **no scheduler at all** until this feature needed one. `compose.yaml`
+now carries a `scheduler` service running `schedule:work` over the tasks registered in
+`routes/console.php`.
 
-**That compose file lives on the deploy host, not in the image.** A release that
-adds a scheduled task does not bring the service with it: the host copy has to be
-updated first, or the task silently never runs. `docker/deploy.sh`'s stale-host
+**The compose file lives on the deploy host, not in the image.** A release that
+adds a scheduled task does not bring the service with it: a host on an older
+compose file (including the legacy `docker-compose.prod.yml`) has to be updated
+first, or the task silently never runs. `docker/deploy.sh`'s stale-host
 guard covers `deploy.sh` only. The failure mode is *silence* — no error anywhere,
 just a series that stops.
 

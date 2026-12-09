@@ -593,7 +593,7 @@ Read this before changing anything it covers.
     bulk Rename) made the next overlapping import bring it in again, **ticked and unflagged**. That
     broke the help topic's promise that overlapping ranges are safe. Do not "fix" the freeze back
     into consistency. A stale-looking hash on an imported row is the point.
-  - **Near-match** (`Possible duplicate`, `CsvImportService::flagNearMatches()`): a row the exact
+  - **Near-match** (`Possible duplicate`, `App\Import\DuplicateDetector::flagNearMatches()`): a row the exact
     tier missed, with the same amount (compared as `Money::plain()` strings) as an existing row
     in the account dated within `NEAR_MATCH_DAYS` (3, for posting lag). It catches what the freeze
     cannot: a hand-typed entry the bank exports under its own payee, and imported rows renamed

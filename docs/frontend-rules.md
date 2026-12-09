@@ -246,7 +246,7 @@ one without reading its paragraph first.
   other popover's `show.bs.popover`, which still reaches the document.
 - **Account-number rule**: the app offers **no field for an account number anywhere**, and that is a
   policy rather than an omission — bank sync brokers the connection through a third party and
-  still stores none (`docs/bank-sync-rules.md`, the Teller note). `resources/js/account-number-hint.js` is the guardrail for the
+  still stores none (`docs/bank-sync-rules.md`). `resources/js/account-number-hint.js` is the guardrail for the
   free-text fields a user could type one into anyway (a name, an institution, a payee, a memo, any
   of the nine notes): a `.form-text.text-warning-emphasis` line under the field reading *"This looks
   like an account number. Finuoso never needs one — the last 4 digits are plenty."* It is
@@ -280,7 +280,7 @@ one without reading its paragraph first.
   request, and one refcounted `createAutosaveIndicator()` per page (a failed save reports the
   failure rather than "All changes saved"). Callers supply `save`/`onResult` and a `blank`
   policy: `'revert'` (budget planner) or `'null'` (tracking's delete rule). The insurance grid
-  still hand-rolls its own copy. The ledger's `.category-select` (see the transfer-link rule above)
+  still hand-rolls its own copy. The ledger's `.category-select`
   is a **deliberately lighter sibling**, not a generalization of this module: a `<select>` has no
   debounce, blur-commit, Enter/Escape or numeric-formatting question, just a `change` event and a
   revert-on-failure, so it follows the ledger's own `.cleared-toggle` handler instead — forcing it

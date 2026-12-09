@@ -83,11 +83,10 @@ Three consequences worth knowing before touching any of it:
   So a milestone kind is written **once** and both walks obey it — which is what stops the timed
   half of the engine being a second copy of the rules rather than a second copy of the arithmetic.
   `simulate()` still has no production caller and exists to be that oracle.
-- **The chart's y scale follows the lines and the target, never the band's upper edge.** Compounding
-  is why: an aggressive profile's best case runs 4.5 points above its middle, and over fifty years
-  that is not a wider ribbon but a different order of magnitude — **$150M against $2.5M, measured in
-  a browser**. Letting it set the scale flattened every curve the page exists to show into one line
-  along the axis. The band is clipped to the plot instead. And it follows the lines **over the span
+- **The chart's y scale follows the lines and the target, never the Monte Carlo fan's upper edge.**
+  Compounding is why: a high percentile over fifty years is a different order of magnitude, and
+  letting it set the scale flattens every curve the page exists to show into one line along the
+  axis. The fan is clipped to the plot instead, so running one never moves the scale. And it follows the lines **over the span
   drawn**, not the whole horizon (see the stage rule): with the saving years in view, a course still
   growing after retirement would otherwise set the top from a year that is not on screen.
 
@@ -224,10 +223,8 @@ makes `AllocationShift` move a share.
 return and a σ per class; `App\Support\MarketAssumptions` carries the blend, the correlation, the
 as-of date and the sourcing note. These are long-horizon assumptions rather than prices: they move
 slower than the release cadence, so a yearly bump in a release commit is the mechanism and a
-scheduled fetch is not. Weigh what a feed would cost before proposing one — **the app owns no
-outbound HTTP integration at all**, so it would be the first: a client, a scheduler that does not
-exist yet, a key, a timeout and retry policy, a failure mode on a page that must always render, and
-a fixture convention the test suite has never needed. Stating our own cited assumption also avoids
+scheduled fetch is not. Weigh what a feed would cost before proposing one: a client, a key, a timeout and retry policy, and
+a failure mode on a page that must always render. Stating our own cited assumption also avoids
 redistributing a vendor's published forecast. The consequence to accept is that the figures go stale
 silently, which is what `asOf()` is for.
 
@@ -462,7 +459,7 @@ different grain), and the contribution wording forks on `category_id` alone, sin
 deduction never touches the budget. Nothing computes from a tick. See `docs/enactment-rules.md`.
 
 **Every nullable column means "inherit"** — from the situation, or from the risk profile. That is
-resolved in exactly one place, the model's own getters (`expectedReturn()`, `spread()`,
+resolved in exactly one place, the model's own getters (`expectedReturn()`,
 `postRetirementReturn()`, `retirementAge()`, `suggestedContribution()`), so no consumer re-derives
 it. A strategy that states nothing changes nothing, which is why `preview()` can be empty and the
 page offers no Apply button rather than one that would do nothing.

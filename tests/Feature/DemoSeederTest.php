@@ -65,6 +65,24 @@ class DemoSeederTest extends TestCase
         }
     }
 
+    public function test_this_years_planner_and_worksheet_carry_notes(): void
+    {
+        // January seeds only January as tracked; pin a month that leaves the
+        // worksheet's notes something to land on.
+        $this->travelTo(now()->setDate(now()->year, 9, 1));
+        $this->seed(DemoSeeder::class);
+        $year = now()->year;
+
+        $this->assertSame(3, Budget::query()->where('year', $year)->whereNotNull('note')->count());
+        $this->assertSame(0, Budget::query()->where('year', '!=', $year)->whereNotNull('note')->count());
+
+        // Utilities in January, Restaurants in May, Fuel in July, plus the
+        // medical spike if this year's landed in a tracked month.
+        $notes = TrackingEntry::query()->where('year', $year)->whereNotNull('note')->count();
+        $this->assertGreaterThanOrEqual(3, $notes);
+        $this->assertLessThanOrEqual(4, $notes);
+    }
+
     public function test_it_refuses_to_run_in_production(): void
     {
         // --force, as the demo workflow passes it: without it db:seed's own

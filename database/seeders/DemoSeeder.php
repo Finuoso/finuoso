@@ -217,7 +217,25 @@ class DemoSeeder extends Seeder
             ['To Retirement', 'Transfers', CashFlow::Transfer, SpendingStyle::Fixed, 1.0, [
                 'level' => $steps([-1 => 300, 300, 250, 250, 200, 200]),
             ]],
-        ])->map(function (array $row) use ($user, $year) {
+        ]);
+
+        // A few notes on this year's planner rows and worksheet cells, so the
+        // note icons and their popovers have something to show. Each explains a
+        // figure the models above already make stand out: the January escrow
+        // step, the utilities rate, the holiday months, a cold or busy month.
+        // Notes on a month not yet tracked are skipped, never moved.
+        $budgetNotes = [
+            'Rent/Mortgage' => 'Escrow went up $35 a month in January with the new tax assessment.',
+            'Utilities' => 'Allows for the 4% electric rate increase.',
+            'Groceries' => 'Hosting the holidays: November and December run about 15% higher.',
+        ];
+        $cellNotes = [
+            'Utilities' => [1 => 'Cold snap: the furnace ran most of the month.'],
+            'Restaurants' => [5 => 'Birthday dinner out for the whole family.'],
+            'Fuel' => [7 => 'Road trip to the lake.'],
+        ];
+
+        $categories = $categories->map(function (array $row) use ($user, $year, $budgetNotes, $cellNotes) {
             [$name, $group, $flow, $style, $bias, $model] = $row;
 
             $category = Category::query()->firstOrCreate(
@@ -242,7 +260,8 @@ class DemoSeeder extends Seeder
                     // they changed is brought along.
                     Budget::query()->{$back === 0 ? 'updateOrCreate' : 'firstOrCreate'}(
                         ['category_id' => $category->id, 'year' => $year - $back],
-                        ['user_id' => $user->id, 'amount' => round($budget, 2)],
+                        ['user_id' => $user->id, 'amount' => round($budget, 2)]
+                            + ($back === 0 && isset($budgetNotes[$name]) ? ['note' => $budgetNotes[$name]] : []),
                     );
                 }
 
@@ -262,9 +281,13 @@ class DemoSeeder extends Seeder
                         }
                     }
 
+                    $note = ($spikes[$back] ?? null) === $month
+                        ? 'Crown and a root canal: the big dental bill of the year.'
+                        : ($back === 0 ? $cellNotes[$name][$month] ?? null : null);
+
                     TrackingEntry::query()->firstOrCreate(
                         ['category_id' => $category->id, 'year' => $year - $back, 'month' => $month],
-                        ['user_id' => $user->id, 'amount' => round($amount, 2)],
+                        ['user_id' => $user->id, 'amount' => round($amount, 2), 'note' => $note],
                     );
                 }
             }

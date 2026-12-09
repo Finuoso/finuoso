@@ -396,6 +396,52 @@ rollback_command() {
     fi
 }
 
+# proceed_command TARGET IN_CHECKOUT ALLOW — the deploy that --check's success
+# line names. A clone runs the script as docker/deploy.sh; a host with no clone
+# keeps it beside .env. It carries --allow-local-changes when the check did,
+# since without it the deploy would stop where the check was let through.
+proceed_command() {
+    local target=$1 in_checkout=$2 allow=$3 script flag=''
+    [ "$allow" -eq 1 ] && flag=' --allow-local-changes'
+    if [ "$in_checkout" -eq 1 ]; then
+        script=docker/deploy.sh
+    else
+        script="./$(basename "$0")"
+    fi
+    echo "${script}${flag} ${target}"
+}
+
+# script_version_fix TARGET IN_CHECKOUT COMPOSE_FILE PREVIOUS — how to get the
+# deploy.sh that TARGET's image ships, when this copy is older. In a clone a
+# release tag already carries it, so the fix is the tag checkout: copying the
+# image's script in instead would leave the checkout differing from the tag,
+# which the host-file guard then refuses. A sha- tag skips the guard, so a clone
+# takes the image's copy into docker/, and a host with no clone keeps the script
+# beside .env, where it always has.
+script_version_fix() {
+    local target=$1 in_checkout=$2 compose_file=$3 previous=$4 dest=deploy.sh
+    if [ "$in_checkout" -eq 1 ] && [ "$(tag_kind "$target")" = release ]; then
+        echo "Move the checkout to the release, which carries the matching script:"
+        echo ""
+        echo "  git fetch --tags && git checkout ${target}"
+        echo "  docker/deploy.sh ${target}"
+        echo ""
+        echo "If docker/deploy.sh holds an edit of your own, git refuses the checkout:"
+        echo "carry the edit over to the release's script by hand. Check the upgrade"
+        echo "notes for any .env keys the release needs."
+        return
+    fi
+    [ "$in_checkout" -eq 1 ] && dest=docker/deploy.sh
+    echo "Take the new script out of the image you just pulled:"
+    echo ""
+    echo "  IMAGE_TAG=${target} COMPOSE_FILE=${compose_file} docker compose run --rm --no-deps -T \\"
+    echo "      --entrypoint cat app /var/www/html/docker/deploy.sh > ${dest}.new"
+    echo "  mv ${dest}.new ${dest} && chmod +x ${dest}"
+    echo ""
+    echo "Read it, check the upgrade notes for any .env keys it needs, then run"
+    echo "this again. (IMAGE_TAG= is needed because .env still names ${previous}.)"
+}
+
 # ---------------------------------------------------------------------------
 # --self-test: every pure helper above, against fixtures. Real registry
 # wording comes from docker manifest inspect and compose pull against GHCR.
@@ -515,6 +561,22 @@ self_test() {
     expect "rollback cmd checkout sha" "docker/deploy.sh sha-ea9a6d3" "$(rollback_command sha-ea9a6d3 1 0)"
     expect "rollback cmd override" "git checkout v0.3.4 && docker/deploy.sh --allow-local-changes v0.3.4" \
         "$(rollback_command v0.3.4 1 1 | head -1)"
+
+    # proceed_command
+    expect "proceed no checkout" "./$(basename "$0") v0.3.4" "$(proceed_command v0.3.4 0 0)"
+    expect "proceed checkout" "docker/deploy.sh v0.3.4" "$(proceed_command v0.3.4 1 0)"
+    expect "proceed override" "docker/deploy.sh --allow-local-changes v0.3.4" "$(proceed_command v0.3.4 1 1)"
+
+    # script_version_fix
+    got=$(script_version_fix v0.3.4 1 compose.yaml v0.3.3)
+    expect_match "script fix checkout release" "git fetch --tags && git checkout v0.3.4" "$got"
+    [[ $got == *"deploy.sh.new"* ]] && { echo "FAIL: script fix checkout release: copies from the image" >&2; fails=$((fails + 1)); }
+    got=$(script_version_fix sha-ea9a6d3 1 compose.yaml v0.3.3)
+    expect_match "script fix checkout sha" "mv docker/deploy.sh.new docker/deploy.sh" "$got"
+    got=$(script_version_fix v0.3.4 0 compose.yaml:compose.mysql.yaml v0.3.3)
+    expect_match "script fix no checkout" "mv deploy.sh.new deploy.sh" "$got"
+    expect_match "script fix no checkout compose" "COMPOSE_FILE=compose.yaml:compose.mysql.yaml" "$got"
+    expect_match "script fix previous" ".env still names v0.3.3" "$got"
 
     # The host-file guard, against a throwaway repository. HOME and XDG point
     # into it so the operator's own git config (signing, hooks) stays out; git
@@ -802,7 +864,7 @@ if [ "$CHECK_ONLY" -eq 1 ]; then
         echo "==> check: ${TAG} is already on this host, though the registry cannot be reached. Nothing was changed."
         exit 0
     fi
-    echo "==> check: ${TAG} can be pulled; './$(basename "$0") ${TAG}' should proceed. Nothing was changed."
+    echo "==> check: ${TAG} can be pulled; '$(proceed_command "$TAG" "$IN_CHECKOUT" "$ALLOW_LOCAL")' should proceed. Nothing was changed."
     exit 0
 fi
 
@@ -886,14 +948,7 @@ if [ "$IMAGE_SCRIPT_VERSION" -gt "$SCRIPT_VERSION" ]; then
     echo "       That release needs deploy steps this copy does not have, so it would" >&2
     echo "       deploy and skip them silently. Nothing has been changed." >&2
     echo "" >&2
-    echo "       Take the new script out of the image you just pulled:" >&2
-    echo "" >&2
-    echo "         IMAGE_TAG=${TAG} COMPOSE_FILE=${COMPOSE_FILE} docker compose run --rm --no-deps -T \\" >&2
-    echo "             --entrypoint cat app /var/www/html/docker/deploy.sh > deploy.sh.new" >&2
-    echo "         mv deploy.sh.new deploy.sh && chmod +x deploy.sh" >&2
-    echo "" >&2
-    echo "       Read it, check the upgrade notes for any .env keys it needs, then run" >&2
-    echo "       this again. (IMAGE_TAG= is needed because .env still names $PREVIOUS.)" >&2
+    script_version_fix "$TAG" "$IN_CHECKOUT" "$COMPOSE_FILE" "$PREVIOUS" | sed 's/^./       &/' >&2
     exit 1
 fi
 

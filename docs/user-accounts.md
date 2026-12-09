@@ -245,6 +245,14 @@ would undo the half that mattered.
 **Sign out** on its own revokes sessions without suspending — the case where the
 account is fine but a device is not.
 
+**The audit line.** A password change, a password reset, the owner's *Sign out everywhere else* and
+the operator's *Sign out* each write one INFO `Signed out elsewhere` line to `auth.log`, with
+`reason` (owner, password_change, password_reset or operator) and the sessions and apps counts,
+through `App\Events\SignedOutElsewhere` and `LogAuthEvent`. A suspension writes none, since
+`Account suspended` already records the act. The line replaced the framework's `OtherDeviceLogout`,
+which only `logoutOtherDevices()` fires. It is never worded like the three WARNING messages the ban
+jails match, because its address is usually the owner's own (`RevocationLogTest`).
+
 Two refusals: you cannot suspend yourself, and you cannot suspend the last
 administrator. A *suspended* administrator does not count toward that roster, so
 the two guards cannot be walked in sequence to leave a deployment nobody can
@@ -260,6 +268,31 @@ docker compose exec app php artisan finuoso:suspend person@example.com
 docker compose exec app php artisan finuoso:suspend person@example.com --reinstate
 docker compose exec app php artisan finuoso:suspend owner@example.com --force
 ```
+
+## Sign-in limits
+
+The login limiter (`FortifyServiceProvider`) returns three limits: email + address and address per
+minute, both already visible as 429s at any edge, and `finuoso.limits.login_per_account_per_hour`
+(default 30), the only defence against one account guessed from many addresses. That third limit
+is also the only one that **tells anyone**, since `AlertOnAuthAnomaly` counts per address and
+cannot see that attack.
+
+Its `->response()` callback defers `AlertOnAuthAnomaly::accountCapReached()` and then throws the
+same `ThrottleRequestsException`, with the same headers, that `ThrottleRequests` builds when a limit
+has no callback. So the reader, the 429 page's *Try again in*, `RecordThrottleStrikes` and the JSON
+path all see the ordinary 429 (`LoginCapAlertTest` compares them byte for byte). Returning a
+response instead would have lost the exception, and with it the page's wait.
+
+The alert runs after the response is sent (`defer(..., always: true)`; deferred work skips a 4xx
+without `always`). It writes at most once per account per hour (`Cache::add` on a hash of the
+normalized address), and only when the address belongs to a user, so neither the existence lookup
+nor the work reaches the answer or its timing. An unknown address writes nothing, or a spray of
+invented ones becomes a log flood. It writes a WARNING `Account login cap reached` (email scrubbed,
+the ip that crossed the cap, the limit), worded unlike the three messages the ban jails match
+because the address may be the owner's. The mail takes the path every anomaly mail takes, so it
+shares `AUTH_ALERT_MAX_PER_HOUR`, but skips the per-address cooldown, which is keyed on the wrong
+thing. It is **not** `Lockout`: that event belongs to every limit, so reviving it would alert on
+every throttled request.
 
 ## Troubleshooting
 

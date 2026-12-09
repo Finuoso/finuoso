@@ -137,7 +137,7 @@ undo.
 | `docs/wizard-rules.md` | the shared guided-flow engine: derived steps, clamping, Back/Next as one action, the hidden step field, carried state, why backfill is not one |
 | `docs/status-reporting.md` | the admin status page and `finuoso:status`: counts-never-rows, stock vs flow, people vs visits, the limit watches, the scheduler |
 | `docs/backup-rules.md` | the nightly dump: asymmetric encryption, the offsite copy, the restore drill, the heartbeat seam, the two thresholds |
-| **`docs/frontend-rules.md`** | modal forms, scroll lock, note popovers, money cells, frozen columns, sticky headers, grid zoom, ledger columns, stacked tables, dashboard widget fit |
+| **`docs/frontend-rules.md`** | page width, page header and footer, modal forms, scroll lock, note popovers, money cells, frozen columns, sticky headers, grid zoom, ledger columns, stacked tables, dashboard widget fit |
 | `docs/user-accounts.md` | sign-in, first-run setup, invitations, the email-change rule, admin 2FA, suspension and the People page |
 | `docs/google-sign-in.md` | Google sign-in: the Cloud console setup and every failure mode |
 | `docs/routes.md` | every page and endpoint, with its controller |
@@ -148,86 +148,67 @@ Everything below this line is cross-cutting: it applies wherever you are working
 
 ## Architecture
 
-- **Auth** (Laravel Fortify, headless, custom Bootstrap views in `resources/views/auth/`):
-  session login at `/login`, invite-only registration (no public /register) after a **first-run `/setup`** that creates
-  the administrator behind a code the `release` container prints (`App\Support\FirstRunSetup`,
-  `docs/user-accounts.md`), optional TOTP 2FA
-  (`Features::twoFactorAuthentication`, challenge page + settings card), Google sign-in
-  (Socialite; identities in `social_identities`, linking rules in
-  `App\Http\Controllers\Auth\SocialAuthController`, Cloud-console setup and every
-  failure mode in `docs/google-sign-in.md`), and passkeys (laravel/passkeys,
-  discoverable credentials). The passkey package **registers its own ceremony routes**
-  (`/passkeys/login`, `/user/passkeys`) — there are no app-side ceremony controllers, and
-  `config/passkeys.php` is where the wiring lives. Three of its defaults are deliberately
-  overridden there and must stay that way: `relying_party_id` from `WEBAUTHN_ID` (never
-  derived from `APP_URL` — see the domain rule above), `allowed_origins` from `WEBAUTHN_ORIGINS`,
-  and `management_middleware` from `password.confirm` to
-  `App\Http\Middleware\RequiresRecentAuthentication`, because a null-password account can
-  never confirm a password and would be locked out of the one feature passwordless sign-in
-  exists to provide. Removal keeps this app's lockout guard by binding
-  `App\Actions\DeletePasskeyWithLockoutGuard` over the package's action, so the single
-  DELETE endpoint cannot strip an account's last way in. It is pinned to `^0.2`: the
-  package is pre-1.0, so treat a minor bump as breaking.
-  **Apps** sign in through the **client API** — Passport's authorization code + PKCE at
-  `/oauth`, endpoints at `/api/v1` behind a bearer token and a per-route scope, off until
-  `FINUOSO_API_ENABLED` — which reuses every web sign-in path above, since the user signs in
-  through the browser. Revoking access is therefore *three* halves, not two (sessions, remember
-  token, tokens); read `docs/api-rules.md` before touching any of it.
-  `App\Support\CurrentUser` wraps `auth()->user()`; every domain table carries `user_id` and
-  models use the `BelongsToUser` trait (`scopeForUser`, auto-fill on create). **`user_id` is
-  deliberately absent from every `$fillable`**, so a `Model::create($request->all())` cannot let
-  a caller choose whose row it writes; it has exactly two ways to be set — the trait's creating
-  hook, or an explicit `forceFill` in a writer that knows the owner is somebody other than
+- **Auth** (Laravel Fortify, headless, custom Bootstrap views in `resources/views/auth/`): session
+  login at `/login`, invite-only registration (no public /register) after a **first-run `/setup`**
+  that creates the administrator behind a code the `release` container prints
+  (`App\Support\FirstRunSetup`), optional TOTP 2FA (`Features::twoFactorAuthentication`), Google
+  sign-in (Socialite; identities in `social_identities`, linking rules in
+  `App\Http\Controllers\Auth\SocialAuthController`) and passkeys (laravel/passkeys, discoverable
+  credentials). `docs/user-accounts.md` and `docs/google-sign-in.md` cover setup and every failure
+  mode.
+  - **Passkeys**: the package registers its own ceremony routes (`/passkeys/login`,
+    `/user/passkeys`); there are no app-side ceremony controllers, and `config/passkeys.php` is the
+    wiring. Three of its defaults are overridden there and must stay that way: `relying_party_id`
+    from `WEBAUTHN_ID` (never derived from `APP_URL`; see the domain rule above), `allowed_origins`
+    from `WEBAUTHN_ORIGINS`, and `management_middleware` set to
+    `App\Http\Middleware\RequiresRecentAuthentication`, because a null-password account can never
+    confirm a password. `App\Actions\DeletePasskeyWithLockoutGuard` is bound over the package's
+    delete action, so the one DELETE endpoint cannot strip an account's last way in. Pinned to
+    `^0.2`: the package is pre-1.0, so treat a minor bump as breaking.
+  - **Null passwords** (Google- or passkey-only accounts) are guarded at
+    `Fortify::authenticateUsing`, at the unlink and remove lockout guards, and in
+    `UpdateUserPassword`, which skips the current password when none is set. `bootstrap/app.php`
+    rebinds the `password.confirm` alias onto `RequiresRecentAuthentication` for the same reason, so
+    the 2FA enrollment routes answer 403 rather than 423, like every other surface it covers.
+  - **Apps** sign in through the **client API**: Passport's authorization code + PKCE at `/oauth`,
+    endpoints at `/api/v1` behind a bearer token and a per-route scope, off until
+    `FINUOSO_API_ENABLED`. The user signs in through the browser, so every path above applies. Read
+    `docs/api-rules.md` before touching it.
+  - `App\Support\CurrentUser` wraps `auth()->user()`. All app routes sit in one `auth` middleware
+    group in `routes/web.php`; console commands authenticate via `Auth::setUser()`; feature tests
+    sign in with `$this->signIn()` (tests/TestCase.php). Google and passkeys work only from the
+    Docker host via `localhost` until LAN HTTPS lands (see ROADMAP). Auth events are audited to
+    `storage/logs/auth.log` (`App\Listeners\LogAuthEvent`).
+  - An address changes only through `App\Services\EmailChanger` (the email-change rule in
+    `docs/user-accounts.md`). `email` is not in `User`'s `#[Fillable]`, so the account's creators
+    set it with `forceCreate`, and it is stored lowercase whoever writes it.
+  - New accounts are seeded with **nothing**, no categories, so category onboarding is the
+    first-run experience rather than an edge case.
+- **Ownership rule**: every domain table carries `user_id`, and models use the `BelongsToUser`
+  trait (`scopeForUser`, auto-fill on create). `user_id` is in no `$fillable`, so a
+  `Model::create($request->all())` cannot let a caller choose whose row it writes. It is set only by
+  the trait's creating hook, or by an explicit `forceFill` in a writer that knows the owner is not
   whoever is signed in (the invite-time `CategorySetInstaller`, `SocialAuthController`,
   `TransferService`, `CsvImportService`, `DebtPlanApplier`, `ImportLayout::remember`,
-  `CategoryAlias::remember`). `MassAssignmentTest` pins it over every model, and a *null* owner
-  needs no guard because `CurrentUser::id()` throws rather than answering null. All app routes sit
-  in one `auth` middleware group in `routes/web.php`. Console commands authenticate via
-  `Auth::setUser()`. Feature tests sign in with `$this->signIn()`
-  (tests/TestCase.php). Google/passkeys only work from the Docker host via `localhost` until
-  mkcert LAN HTTPS lands (see ROADMAP). Auth events are audited to
-  `storage/logs/auth.log` (`App\Listeners\LogAuthEvent`). An account's address changes only
-  through `App\Services\EmailChanger`, confirmed from the new inbox while signed in, with the old
-  address told and its reset tokens deleted (the email-change rule in `docs/user-accounts.md`).
-  `email` is not in `User`'s `#[Fillable]`, so the account's creators set it with `forceCreate`,
-  and it is stored lowercase whoever writes it.
-  New accounts are seeded with
-  **nothing** — no categories — so the category-onboarding rule below is the first-run
-  experience rather than an edge case. Passwords may be null
-  (Google/passkey-only accounts); guards: `Fortify::authenticateUsing` null check, unlink/remove
-  lockout guards, `UpdateUserPassword` skips current-password when unset — and
-  `bootstrap/app.php` **rebinds the `password.confirm` alias** onto
-  `RequiresRecentAuthentication`, because `config/fortify.php` puts that alias on the 2FA
-  enrollment routes and a null-password account can never satisfy it. Those endpoints
-  therefore answer 403 rather than Laravel's 423, which makes them agree with every other
-  surface this guard covers.
+  `CategoryAlias::remember`). `MassAssignmentTest` pins it over every model. A null owner needs no
+  guard, because `CurrentUser::id()` throws rather than answering null.
 - **Suspension rule**: `users.suspended_at` is the operator's lever over an account
-  (`/settings/users`, `App\Services\UserSuspender`). Enforcement is in **three** places and
-  the split is deliberate. `App\Http\Middleware\EnsureNotSuspended` is appended to the
-  **`web` group** in `bootstrap/app.php` — *not* the `auth` route group, which is not the
-  whole authenticated surface: the passkey ceremony runs on `['web']` with no `auth`,
-  Fortify's own routes are outside it, and `/auth/{provider}/callback` writes for a
-  signed-in user from outside every group. **The passkey path has no other coverage at
-  all**, since the package owns the ceremony and `PasskeyVerified` fires after the fact
-  where a listener cannot compose a response; moving this to the `auth` group would break
-  that silently. Not global either, or `/up` gains a user lookup per healthcheck poll. The
-  password and Google paths check for themselves on top, so the reader is told the truth
-  rather than signed in and then thrown out — and the password check runs **after**
-  `Hash::check` succeeds, or `/login` becomes an oracle for which addresses are suspended.
-  Revoking is always three halves: the `sessions` rows, `remember_token` (a remember-me
-  cookie is validated against the column and never against a session row) and the client
-  API's tokens, written only by `App\Services\SessionRevoker` — which a password change, a
-  password reset and the owner's *Sign out everywhere else* call too. Each of those, and the
-  operator's own *sign out everywhere*, writes one INFO `Signed out elsewhere` line to `auth.log`
-  (`reason` owner, password_change, password_reset or operator, with the sessions and apps
-  counts), through `App\Events\SignedOutElsewhere` and `LogAuthEvent`. A suspension writes none,
-  since `Account suspended` already records the act. The line replaced the framework's
-  `OtherDeviceLogout`, which only `logoutOtherDevices()` fires. It is never worded like the three
-  WARNING messages the ban jails match, because its address is usually the owner's own
-  (`RevocationLogTest`).
-  There is one writer that is not the operator — `suspendAutomatically()`, called by the
-  throttle-strike rule below — and it refuses administrators outright; its reason goes to
-  `auth.log`, not a column, for the reason the suspension migration records.
+  (`/settings/users`, `App\Services\UserSuspender`). `App\Http\Middleware\EnsureNotSuspended` is
+  appended to the **`web` group** in `bootstrap/app.php`. **Why:** the `auth` route group is not the
+  whole authenticated surface. The passkey ceremony runs on `['web']` with no `auth`, Fortify's own
+  routes are outside it, and `/auth/{provider}/callback` writes for a signed-in user from outside
+  every group. The passkey path has no other coverage, since the package owns the ceremony and
+  `PasskeyVerified` fires too late for a listener to compose a response. **Not:** the `auth` group,
+  which breaks the passkey path silently, or global middleware, which adds a user lookup to every
+  `/up` poll. The password and Google paths also check for themselves, so the reader is told rather
+  than signed in and thrown out, and the password check runs **after** `Hash::check` succeeds, or
+  `/login` becomes an oracle for which addresses are suspended. Revoking is always three halves: the
+  `sessions` rows, `remember_token` (a remember-me cookie is checked against the column, never a
+  session row) and the client API's tokens, all written only by `App\Services\SessionRevoker`. A
+  password change, a password reset and *Sign out everywhere else* call it too; the audit line each
+  writes is in `docs/user-accounts.md`. The one writer that is not the operator,
+  `suspendAutomatically()` (the throttle-strike rule below), refuses administrators outright and
+  logs its reason to `auth.log` rather than a column.
 - **Admin 2FA rule**: an `is_admin` account must have *confirmed* TOTP before the three
   `can:`-gated groups open (`App\Http\Middleware\RequiresTwoFactorForAdmins`, gated by
   `finuoso.admin.require_two_factor`, default **on**). It **redirects to the enrollment
@@ -237,71 +218,48 @@ Everything below this line is cross-cutting: it applies wherever you are working
   Deliberately not folded into the gates, which can only answer true/false and would also
   make the `@can` navbar entries vanish. A passkey does not substitute; see
   `docs/user-accounts.md`.
-- **Throttle rule**: there are two kinds of expensive and they take different instruments.
-  A **button** whose answer is costly gets a tight per-user budget
-  (`retirement-simulation`, 6/min); a **page** that is costly to draw gets a ceiling loose
-  enough to be invisible to a reader and tight enough to stop a loop (`expensive-page`,
-  20/min, on both Overviews and the offer analyzer). A cooldown on a page load is the
-  mistake to avoid — it breaks the back button and breaks "change a setting and look
-  again". Both live in `config/finuoso.php`'s `limits` block and layer *under* the 300/min
-  `web` backstop rather than replacing it. `resources/views/errors/429.blade.php` is what
-  a reader who trips one actually sees. Above both sits the **throttle-strike rule**: a
-  limiter answers a burst, and none of them notices an account refused *minute after
-  minute* — while `caddy-abuse` bans by IP, so a script rotating one session across proxy
-  addresses slipped between the two. `RecordThrottleStrikes` hands every 429 a signed-in
-  user draws to `App\Services\ThrottleStrikes`, and 10 struck minutes of 15
-  (`finuoso.limits.abuse`) suspends the account, mails the operator and logs each address
-  for the `finuoso-abuse` jail; administrators are alerted, never suspended. An assistant
-  connected over MCP is the exception: its refusals are counted against the *connection*, which
-  a trip disconnects, with no address logged and no owner suspended (the automated-client
-  policy in `docs/mcp-rules.md`). It reads the
-  response **status**, not the exception (the simulation limiter throws
-  `HttpResponseException`), and it sits on the middleware **priority list** ahead of
-  `ThrottleRequests` — appended to the web group alone, the framework sorted the throttle
-  after `auth` and past it, and it never saw a 429. Rates bound nothing over a day, so
-  growth has its own ceiling: the **row-quota rule** (`App\Support\RowQuota`,
-  `finuoso.limits.rows`), asked from `BelongsToUser`'s creating hook and refused as a
-  `ValidationException`, and a 10/min, 20-file ceiling on parked CSV uploads counted
-  inside `StagesCsvUploads` because the preview routes are also re-posted without a file.
-  The **login limiter** (`FortifyServiceProvider`) returns three limits: email+address and
-  address per minute, both already visible as 429s at any edge, and
-  `finuoso.limits.login_per_account_per_hour` (default 30), the only defence against one account
-  guessed from many addresses. That third limit is also the only one that **tells anyone**, since
-  `AlertOnAuthAnomaly` counts per address and cannot see that attack. Its `->response()` callback
-  defers `AlertOnAuthAnomaly::accountCapReached()` and then throws the same
-  `ThrottleRequestsException`, with the same headers, that `ThrottleRequests` builds when a limit
-  has no callback. So the reader, the 429 page's *Try again in*, `RecordThrottleStrikes` and the
-  JSON path all see the ordinary 429 (`LoginCapAlertTest` compares them byte for byte). Returning
-  a response instead would have lost the exception, and with it the page's wait. The alert runs
-  after the response is sent (`defer(..., always: true)`; deferred work skips a 4xx without
-  `always`). It writes at most once per account per hour (`Cache::add` on a hash of the
-  normalized address), and only when the address belongs to a user, so neither the existence
-  lookup nor the work reaches the answer or its timing. An unknown address writes nothing, or a
-  spray of invented ones becomes a log flood. It writes a WARNING `Account login cap reached`
-  (email scrubbed, the ip that crossed the cap, the limit). That message is deliberately unlike
-  the three the ban jails match, because the address may be the owner's. The mail goes through
-  the path every anomaly mail takes, so it shares `AUTH_ALERT_MAX_PER_HOUR`. It skips the
-  per-address cooldown, which is keyed on the wrong thing. It is **not** `Lockout`: that event
-  belongs to every limit, so reviving it would alert on every throttled request.
+- **Throttle rule**: two kinds of expensive take two instruments. A **button** whose answer is
+  costly gets a tight per-user budget (`retirement-simulation`, 6/min). A **page** that is costly to
+  draw gets a ceiling loose enough to be invisible to a reader and tight enough to stop a loop
+  (`expensive-page`, 20/min, on both Overviews and the offer analyzer). **Not:** a cooldown on a
+  page load, which breaks the back button and "change a setting and look again". Both live in
+  `config/finuoso.php`'s `limits` block and layer under the 300/min `web` backstop.
+  `resources/views/errors/429.blade.php` is what a reader who trips one sees.
+- **Throttle-strike rule**: a limiter answers a burst, but none notices an account refused minute
+  after minute, and `caddy-abuse` bans by IP, so a script rotating one session across proxy
+  addresses slipped between the two. `RecordThrottleStrikes` hands every 429 a signed-in user draws
+  to `App\Services\ThrottleStrikes`, and 10 struck minutes of 15 (`finuoso.limits.abuse`) suspends
+  the account, mails the operator and logs each address for the `finuoso-abuse` jail.
+  Administrators are alerted, never suspended. An assistant connected over MCP is counted per
+  *connection*, which a trip disconnects, with no address logged and no owner suspended (the
+  automated-client policy in `docs/mcp-rules.md`). It reads the response **status**, not the
+  exception, because the simulation limiter throws `HttpResponseException`. It sits on the
+  middleware **priority list** ahead of `ThrottleRequests`. **Not:** appending it to the web group,
+  where the framework sorted the throttle after `auth` and past it, so it never saw a 429.
+- **Row-quota rule**: rates bound nothing over a day, so growth has its own ceiling
+  (`App\Support\RowQuota`, `finuoso.limits.rows`), asked from `BelongsToUser`'s creating hook and
+  refused as a `ValidationException`. Parked CSV uploads have a 10/min, 20-file ceiling counted
+  inside `StagesCsvUploads`, because the preview routes are also re-posted without a file.
+- **Login limiter** (`FortifyServiceProvider`): three limits, per email + address, per address, and
+  `finuoso.limits.login_per_account_per_hour` (default 30). The last is the only defence against
+  one account guessed from many addresses and the only one that alerts anyone. Read "Sign-in
+  limits" in `docs/user-accounts.md` before touching its response callback.
 - **Page-expired rule**: a form's CSRF token is a snapshot of the session that rendered it, so a
-  page left open past `SESSION_LIFETIME` (120m) posts a token nothing matches. The stock 419 page
-  is a dead end — no link back, everything typed gone — so `bootstrap/app.php` turns it into a
-  redirect carrying a `page_expired` flash and the old input: guests to `/login`, signed-in users
-  back where they posted from. JSON callers still get the 419, which `apiFetch` already handles by
-  bouncing to `/login`. Two traps, each of which fails *silently*. `Handler::render()` runs
-  `prepareException()` **before** any render callback, and that has already rewritten
-  `TokenMismatchException` into `HttpException(419)` — a callback type-hinted on the original class
-  is never reached and the stock page still renders, exactly as if nothing were registered; hint the
-  `HttpException` and gate on the status. And Laravel 13's `PreventRequestForgery` clears a request
-  on `Sec-Fetch-Site: same-origin` **before** it compares tokens, so over HTTPS (and on localhost)
-  a stale token is never consulted at all and the sign-in simply works. What actually reaches the
-  handler is plain-http-by-hostname dev, genuinely cross-origin posts, and non-browser clients.
-  That asymmetry is why `resources/js/session-expiry.js` — the warning raised *before* a password is
-  spent on a dead form — arms itself only where `isSecureContext` is false: warning on HTTPS would
-  talk the reader out of a form that was going to work. It follows that the warning disarms itself
-  the day LAN HTTPS lands. `partials/page-expired.blade.php` is carried by **both** layouts (the
-  footer's reasoning — the redirect can land anywhere); `PageExpiredTest` and
-  `resources/js/session-expiry.test.js` pin the two halves.
+  page left open past `SESSION_LIFETIME` (120m) posts a token nothing matches. The stock 419 page is
+  a dead end, so `bootstrap/app.php` turns it into a redirect carrying a `page_expired` flash and the
+  old input: guests to `/login`, signed-in users back where they posted from. JSON callers still get
+  the 419, which `apiFetch` handles by bouncing to `/login`. Two traps, both silent.
+  `Handler::render()` runs `prepareException()` **before** any render callback, and that has already
+  turned `TokenMismatchException` into `HttpException(419)`: hint the `HttpException` and gate on the
+  status, because a callback hinted on the original class is never reached. And Laravel 13's
+  `PreventRequestForgery` clears a request on `Sec-Fetch-Site: same-origin` **before** it compares
+  tokens, so over HTTPS (and on localhost) a stale token is never consulted and the sign-in simply
+  works. What reaches the handler is plain-http-by-hostname dev, cross-origin posts and non-browser
+  clients. That is why `resources/js/session-expiry.js`, the warning raised before a password is
+  spent on a dead form, arms itself only where `isSecureContext` is false; warning on HTTPS would
+  talk the reader out of a form that was going to work, and the warning disarms itself the day LAN
+  HTTPS lands. `partials/page-expired.blade.php` is carried by **both** layouts, since the redirect
+  can land anywhere. `PageExpiredTest` and `resources/js/session-expiry.test.js` pin the two halves.
 - **Invitations**: `invitations` table stores sha256 of the token; plaintext only in the emailed
   URL (`/invite/{token}`). Admin UI at `/settings/invitations` gated by `manage-invitations`
   (`users.is_admin`). Accepting creates a verified user in a transaction and signs them in.
@@ -326,58 +284,35 @@ Everything below this line is cross-cutting: it applies wherever you are working
   Never hardcode any of the six words in a view; the tracking CSV export writes headings through
   the enum too, which is safe because import skips all-blank rows by blankness, not by name.
 - **Category-sort rule**: `user_settings.category_sort` (`App\Enums\CategorySort`, Settings →
-  Appearance) picks between the planner's grouped order (default) and alphabetical for **every**
-  category picker, resolved inside `<x-category-options>` through `CurrentUser::categorySort()`
-  rather than passed by its nine callers — the cash-flow wording rule's reasoning, since pickers
-  that disagree about order across pages are worse than either order. A column rather than a
-  `ViewPreference` key for the same reason: it is not how one page draws itself. It reaches
-  pickers only; the planner, worksheet and reports keep their grouped rows, which are their
-  structure rather than a choice in a list. It exists mostly for the browser's own type-ahead,
-  which jumps to the first option starting with the letters typed *in document order* — the
-  cheap half of "the list is hard to pick from", tried before any searchable-select library
-  (Tom Select was sized and deferred; see the category-pickers rule in
-  `docs/frontend-rules.md` for the markup).
+  Appearance) picks the planner's grouped order (default) or alphabetical for **every** category
+  picker, resolved inside `<x-category-options>` through `CurrentUser::categorySort()` rather than
+  passed by its nine callers, for the cash-flow wording rule's reason. It is a column rather than a
+  `ViewPreference` key because it is not how one page draws itself, and it reaches pickers only;
+  the planner, worksheet and reports keep their grouped rows. It exists mostly for the browser's
+  type-ahead, which jumps to the first option starting with the letters typed, in document order.
+  **Not yet:** a searchable-select library (Tom Select was sized and deferred); see the
+  category-pickers rule in `docs/frontend-rules.md`.
 - **View-preference rule**: how *one page* draws itself lives in `user_settings.view_preferences`,
-  a single JSON column behind `App\Support\ViewPreference`. Deliberately the mirror image of the
-  remembered-year rule: the year is **shared** across the planner, worksheet and report because
-  those are three views of one year, while these are **scoped to one view** and never propagate —
-  a user may reasonably want group headings on the planner and off the worksheet. They still live
-  on the user rather than in `localStorage`, so they follow between browsers (the color-mode
-  rule). Two things stay out, and both fail the same test — they are not *how a page draws
-  itself*: `<x-grid-zoom>`'s level, because a zoom level measures the screen in front of you, and
-  the budget report's section `<select>` and its Category by Year cards (`finuoso-report-section`,
-  `finuoso-report-category-cards`, in `resources/js/budget-report.js`), because those record
-  *where you were reading*, which the year selector's full page reload would otherwise discard on
-  every year move. The category cards could not live here anyway: the registry is typed by its
-  default, and a category id is an arbitrary integer whose valid set is per user and changes as
-  categories come and go, so there is no default that declares its type. Both restore through a
-  validate-before-trusting read (`grid-zoom.js`'s `storedLevel()`, `budget-report.js`'s
-  `rememberSelect()` and `restoreCards()`), so a stored value
-  that no longer names a real option falls back to the server's choice rather than selecting
-  nothing. Adding a toggle is **one line in `ViewPreference::KEYS`** — no migration, no model
-  change, no endpoint, since `PUT /settings/view-preference` and `resources/js/view-prefs.js`
-  serve every key. The registry is **typed, not boolean-only**: a key's default *is* its type, so a
-  `bool` declares a toggle and an enum case declares a choice whose class is the whitelist
-  (`rule()` derives the validation from it). `budget.amount_display` is why — it had its own
-  column for a day, and folding it in is what stops one view toggle answering to a different
-  mechanism than the rest. Reads tolerate having no user (console commands, guest error pages) and
-  an unrecognized stored value reads as the default rather than throwing. Values are
-  **server-rendered onto the page** — a class on `#categoryTable`, a selected `<option>` — so
-  there is no before-paint script and no flash, and `view-prefs.js` only carries a *change* back.
-  A class is present exactly when its value is **true**, which is why CSS reads
-  `#categoryTable:not(.show-groups)` rather than carrying a second inverted name.
-  `debt.axis_plans` is the one key that gates **work** rather than styling — each plan series on
-  the Overview's payment axis is a full sweep of whole-portfolio simulations, so the controller
-  reads the preference to decide what to *compute*, not what to show. Its control therefore
-  carries `data-view-pref-reload`, the attribute `view-prefs.js` already provides for exactly this
-  ("a toggle the server renders rather than one CSS can express"): there is no class to flip
-  because the data is simply absent when it is off. `retirement.show_band` used to sit beside it as
-  the mirror image — shading that shipped with every series either way, so one CSS rule hid it and
-  its control needed no reload — and its **removal** is now the sharper lesson. The retirement
-  chart's best/worst-case band became a Monte Carlo fan, which is neither kind: not free to compute,
-  and not composable in the browser, so it is not a preference at all but a button whose answer
-  clears when an input moves. Before adding a key here, check the thing is actually one of the two
-  kinds this registry serves. See the Monte Carlo rule in `docs/retirement-rules.md`.
+  a single JSON column behind `App\Support\ViewPreference`. It is the mirror of the remembered-year
+  rule: the year is **shared** across the planner, worksheet and report, while these are **scoped to
+  one view** and never propagate. They live on the user rather than in `localStorage`, so they
+  follow between browsers (the color-mode rule). Adding a toggle is **one line in
+  `ViewPreference::KEYS`**, since `PUT /settings/view-preference` and `resources/js/view-prefs.js`
+  serve every key. The registry is **typed**: a key's default is its type, so a `bool` declares a
+  toggle and an enum case declares a choice whose class is the whitelist (`rule()` derives the
+  validation). Reads tolerate having no user, and an unrecognized stored value reads as the default.
+  Values are **server-rendered** (a class on `#categoryTable`, a selected `<option>`), so there is
+  no before-paint script and no flash, and `view-prefs.js` only carries a change back. A class is
+  present exactly when its value is true, which is why CSS reads `#categoryTable:not(.show-groups)`.
+  `debt.axis_plans` is the one key that gates **work**: the controller reads it to decide what to
+  compute, so its control carries `data-view-pref-reload`. **Not here:** `<x-grid-zoom>`'s level,
+  which measures the screen in front of you, and the budget report's section `<select>` and
+  Category by Year cards (`finuoso-report-section`, `finuoso-report-category-cards` in
+  `resources/js/budget-report.js`), which record where you were reading; a category id also has no
+  default to type it by. Both restore through a validate-before-trusting read, so a stale value
+  falls back to the server's choice. **Not:** a figure that is costly to compute and cannot be
+  composed in the browser, such as the retirement Monte Carlo fan, which is a button whose answer
+  clears when an input moves (the Monte Carlo rule in `docs/retirement-rules.md`).
 - **Color mode rule**: the preference (`system`/`light`/`dark`) lives on the user, not in
   `localStorage`, so it follows them between browsers. `partials/theme-boot.blade.php` (included by
   both layouts) renders it onto `<html data-theme-pref>` and resolves `data-bs-theme` before first
@@ -386,35 +321,6 @@ Everything below this line is cross-cutting: it applies wherever you are working
   now only a mirror, for guests and cached pages. The navbar toggle is two-state (it saves via
   `apiFetch` to `settings.appearance.update`); `system` is reachable only from the Appearance tab.
   Density is a plain server-rendered `<body data-density>` with one SCSS block — no JS.
-- **Page header rule**: every page opens with `<x-page-header title lead>`
-  (`resources/views/components/page-header.blade.php`); `.page-header` in `app.scss` owns both gaps
-  — `margin-top: 1rem` above the title and `h1 { margin-bottom: 0.25rem }` between title and lead.
-  Never hand-write `<div class="text-center mt-5">` again: that markup was copy-pasted into a dozen
-  views and the spacing had drifted three ways (`mt-5`, `mt-4`, nothing at all), which is why the
-  settings shell used to start flush against the navbar. `body`'s `padding-top: 4.5rem` already
-  clears the fixed navbar; `.page-header`'s margin is air on top of that. Pass a lead containing
-  markup through the **slot** instead of the prop, which is escaped. The three headers that are not
-  this component — the ledger's account switcher, the settings shell, `<x-year-nav>` — hard-code the
-  same `1rem` so every page opens at the same height. Only the dashboard's `<h1>` ever carried the
-  product name; it does not now.
-- **Footer rule**: both layouts close with `partials/footer.blade.php` — one muted centered line,
-  `© <year> Finuoso Labs, LLC. Free software under the GNU AGPL.`, over the configured `about.links`.
-  That line names the *software's* copyright holder, the same on every install; who runs *this*
-  instance is `about.operator_name` (`FINUOSO_OPERATOR_NAME`), which the legal pages name instead. It exists as
-  *spacing*: every page used to end flush against the bottom of the viewport, which reads as a page
-  cut off rather than a page finished, and `.app-footer`'s `padding: 3rem 0 1.5rem` is that missing
-  air spent on something that also says something. Deliberately **not** a margin on `<main>` — the
-  wide-grid rule keeps page width in one place and page spacing belongs there with it, and a bottom
-  margin inside a `container-fluid` grid page is invisible anyway. Links are `array_filter`ed on a
-  non-empty URL exactly as the About page does it, so an unconfigured privacy policy renders as
-  nothing rather than as a dead link, and the whole row disappears with them. `body` is a flex
-  column with `body > main` growing — **in `app.scss`, not as utility classes on the layouts**,
-  since `<main>`'s class attribute is where page *width* is decided and the surfaces' page tests
-  read it literally — so a page too short to scroll still puts the footer at the foot of the viewport. The
-  guest layout's centering gave up its `min-vh-100` row to that column, the row having owned the
-  whole viewport and so pushed the footer a footer's height below the fold; it centers on `h-100`
-  now. Short landscape halves the padding, the one orientation where the screen is the scarce
-  thing. `FooterTest` pins that both layouts carry it.
 - **Landing page rule**: `/` (`SettingsController::home`) is the single post-authentication
   destination — `config('fortify.home')`, the Socialite callback, invite acceptance, the passkey
   login script, and `RedirectIfAuthenticated::redirectUsing()` in `FortifyServiceProvider` all point
@@ -468,25 +374,20 @@ Everything below this line is cross-cutting: it applies wherever you are working
   insurance items take the projector's owed figure into `base_amount`). The General tab renders the
   affected rows into a confirm modal up front, so the flow costs no round trip.
 - **Outbound mail**: `log` in dev, Resend in production (`MAIL_MAILER=resend`). Every user-facing
-  send is queued so no request blocks on the provider — invitations via `App\Mail\InvitationMail`
-  (`ShouldQueue`), password resets via `App\Notifications\ResetPasswordNotification` (the
-  framework's `ResetPassword` is not queued, hence the subclass wired through
-  `User::sendPasswordResetNotification`). Templates are markdown mailables in
-  `resources/views/emails/`. `finuoso:mail-test` sends `App\Mail\TestMail` synchronously — the one
-  deliberate exception, so operators see transport errors in the console, not in `failed_jobs`.
-  A stopped bank feed mails its owner once per run of trouble (`App\BankSync\AttentionNotifier`,
-  opt-out `user_settings.bank_emails` — the attention-mail rule in `docs/bank-sync-rules.md`).
-  The **weekly digest** (`finuoso:send-digest`, off until `FINUOSO_DIGEST_ENABLED`) mails a user who
-  has not signed in for 22 days what guidance and the sign-in prompts would have said, opt-out
-  `user_settings.digest_emails`. See the digest section of `docs/prompt-rules.md`.
+  send is queued so no request blocks on the provider: `App\Mail\InvitationMail` (`ShouldQueue`),
+  and `App\Notifications\ResetPasswordNotification`, a subclass because the framework's
+  `ResetPassword` is not queued, wired through `User::sendPasswordResetNotification`. Templates are
+  markdown mailables in `resources/views/emails/`. The one deliberate exception is
+  `finuoso:mail-test`, which sends `App\Mail\TestMail` synchronously so operators see transport
+  errors in the console, not in `failed_jobs`. The other senders are the bank attention mail (the
+  attention-mail rule in `docs/bank-sync-rules.md`) and the weekly digest (`docs/prompt-rules.md`).
   **Release notes** are the one broadcast: `docker/deploy.sh` runs `finuoso:announce-release` after
-  the health gate, mailing `App\Mail\ReleaseNotesMail` with *this version's* `about.changelog` notes
-  only. `release_announcements.version` is unique, which is what makes a redeploy and a rollback
-  inert; `ANNOUNCE_RELEASES` (prod only) gates it, and the gate being off must never write that row
-  or turning it on later would send nothing. The opt-out is `user_settings.release_emails`, a column
-  rather than a `ViewPreference` key — that registry is for how a page draws itself, and ROADMAP
-  wants an email opt-out kept separate from `guidance.enabled`. Recipients are selected with
-  `whereDoesntHave`, since most users have no settings row at all and the default is opt-in.
+  the health gate, mailing `App\Mail\ReleaseNotesMail` with this version's `about.changelog` notes.
+  `release_announcements.version` is unique, which makes a redeploy or a rollback inert.
+  `ANNOUNCE_RELEASES` gates it, and the gate being off must never write that row, or turning it on
+  later would send nothing. The opt-out is `user_settings.release_emails`, a column rather than a
+  `ViewPreference` key, and kept apart from `guidance.enabled`. Recipients are selected with
+  `whereDoesntHave`, since most users have no settings row and the default is opt-in.
 - **Money** is `DECIMAL(12,2)` with `decimal:2` casts; aggregate in SQL (`SUM`), format with the
   `<x-money>` Blade component (`Number::currency`) — in whole dollars on the dashboard, see the
   widget fit rule in `docs/frontend-rules.md`. Its *plain* form — data attributes, CSV cells, JSON
@@ -529,58 +430,29 @@ Everything below this line is cross-cutting: it applies wherever you are working
   | `App\Support\CategoryRuleMatcher` | the user's own payee rules; the first match in `sort_order` wins | `csv-import-rules.md` (category rule tier) |
   | `App\Support\TransactionClassifier` | a category guessed from the payee, always a suggestion; its labels are one dataset's vocabulary, not a standard | `csv-import-rules.md` (merchant category) |
 
-- **Wide-grid rule**: `<main>` in `layouts/app.blade.php` is still the one place page width is
-  decided, and `@yield('main-class', 'container')` is how a page opts out rather than a second place
-  that caps. Three ceilings, all composed on `container-fluid` so the gutters stay Bootstrap's:
-  `.container-grid` (1800px) for a page that is a grid and little else — worksheet and import
-  preview; `.container-cards` (1400px) for a surface where the grid shares its width with cards
-  that do not want it (the insurance tabs, and the budget report since its rework into charts plus
-  a per-year table); and `.container-columns` for a table whose constraint is
-  column *count* — full viewport below `lg`, then `.container`'s own stock 960/1140/1320 above,
-  because past that a wider box only stretches the auto-sized text columns (the ledger). None is
-  fully fluid: past ~1800px the worksheet's nineteen columns stop being a table. Below 1400px the first
-  two tiers are identical (both are the viewport), which is where the reclaimed space actually
-  matters — a tablet in landscape was getting a 720px container out of 1133px.
-  The phone rules are **two** blocks and the seam is load-bearing: `down(md)` caps the pinned column
-  and takes the worksheet input to its 72px floor, because 576–767px is every phone in *landscape*
-  and used to take the un-capped desktop treatment inside a 540px container; `down(sm)` holds
-  everything that comes off the *type*, because iOS Safari page-zooms the document when a focused
-  field renders under 16px and never zooms back out, and landscape is where the worksheet is edited.
-  A short-landscape block (`orientation: landscape` + `max-height: 500px`) unpins the navbar rather
-  than shrinking it — its height, the logo box, `body`'s padding-top and `.scroll-anchor` are four
-  constants tuned against each other, and static reclaims all 72px instead of 22.
 - **Transactions** store signed amounts (inflow +, outflow −) and a sha256 `fingerprint`
   (`date|amount|normalized payee`, maintained on save for manual rows, **frozen at import** for
   imported ones) used for import dedupe, beside a same-amount/nearby-date near-match tier; see the
   dedupe rule in `docs/csv-import-rules.md`. `status`/`source`/
   `external_id`/`imported_at` exist now so a future bank-sync platform needs no schema change.
-- **Bulk-edit rule**: `POST /accounts/{account}/transactions/bulk`
-  (`TransactionBulkController` → `App\Enums\BulkAction` → `App\Services\TransactionBulkEditor`,
-  answering with `App\Support\BulkEditResult`) applies **one** action to a selection — set
-  category, rename payee, mark cleared, delete. Three things it records. **The selection is
-  resolved to a plain id list before anything else happens**, because there are two modes and
-  only one may exist downstream: a ticked list, or `all` plus the page's own filter re-run
-  through `LedgerFilter` — the *same seed* `LedgerController::index()` and
-  `LedgerExportService` use, which is what makes "the rows written" and "the rows the page
-  showed" one sentence rather than two that can drift. That mode cannot widen anything: every
-  `LedgerFilter` clause is a `where`, so a hand-built filter naming another user's category
-  matches nothing rather than reaching across, and an id from another user or another account
-  simply fails to match instead of 404-ing. **Three of the four actions are a single query and
-  the fourth must not be**, and the inconsistency *is* the rule: the fingerprint's inputs are
-  exactly `date`, `amount` and `payee`, so a query-builder `update()` of `category_id` or
-  `status` skips a `saving()` hook that had nothing to recompute — while a rename must reach
-  that hook, which rehashes a manual row against its new payee and leaves an imported row frozen
-  on the bank's (the dedupe rule); a bare UPDATE gets the manual half wrong with no symptom until
-  the next import. Rename is therefore the one `lazyById()` loop.
-  Delete partitions instead: transfer legs one at a time through `TransferService` (which
-  removes the peer, in whatever account it lives), everything else in one statement — safe
-  because `Transaction` registers no `deleting` hook and `transaction_splits` cascades in the
-  database. Its `$seen` map is what makes "select everything and delete it" safe on a ledger
-  holding an internal transfer, since `transfer_id` is `nullOnDelete` and both legs may be in
-  the same selection. And **partial application is the normal case and is always named**: a
-  transfer's inflow leg carries no category and a split row's own `category_id` has stopped
-  being the operative fact — both already 422 one row at a time — so a batch reports
-  "Categorized 47 · skipped 3 (2 transfers, 1 split)" rather than refusing fifty rows over
-  three, or applying forty-seven while claiming fifty. Eligibility is expressed as **query
-  scopes, not per-row checks**: `isSplit()` is `splits()->exists()`, so asking row by row is
-  one query per row. Front-end half is the ledger bulk-edit rule in `docs/frontend-rules.md`.
+- **Bulk-edit rule**: `POST /accounts/{account}/transactions/bulk` (`TransactionBulkController` →
+  `App\Enums\BulkAction` → `App\Services\TransactionBulkEditor`, answering with
+  `App\Support\BulkEditResult`) applies **one** action to a selection: set category, rename payee,
+  mark cleared, delete. The front-end half is the ledger bulk-edit rule in `docs/frontend-rules.md`.
+  - **The selection becomes a plain id list first.** It is either the ticked rows, or `all` plus the
+    page's filter re-run through `LedgerFilter`, the same seed `LedgerController::index()` and
+    `LedgerExportService` use, so the rows written are the rows the page showed. Every
+    `LedgerFilter` clause is a `where`, so a forged filter or another user's id matches nothing
+    rather than reaching across.
+  - **Three actions are one query; rename must not be.** The fingerprint hashes `date`, `amount` and
+    `payee`, so an `update()` of `category_id` or `status` skips a `saving()` hook with nothing to
+    recompute, while a rename must reach it: it rehashes a manual row and leaves an imported row
+    frozen on the bank's payee (the dedupe rule). Rename is therefore the one `lazyById()` loop.
+    Delete removes transfer legs one at a time through `TransferService`, which removes the peer
+    wherever it lives, and everything else in one statement. That is safe because `Transaction` has
+    no `deleting` hook and `transaction_splits` cascades in the database. Its `$seen` map keeps a
+    selection holding both legs of one transfer safe, since `transfer_id` is `nullOnDelete`.
+  - **Partial application is normal and always named.** A transfer's inflow leg takes no category,
+    and a split row's own `category_id` is no longer the operative fact, so a batch reports
+    "Categorized 47 · skipped 3 (2 transfers, 1 split)" rather than refusing fifty rows over three.
+    Eligibility is a **query scope**, not a per-row check, since `isSplit()` is a query per row.

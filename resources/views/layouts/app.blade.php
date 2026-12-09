@@ -18,7 +18,7 @@
 {{-- Still the one place page width is decided; the yield is what lets a page opt out
      rather than a second place that caps. A page whose content is one of the wide grids
      declares @section('main-class', 'container-fluid container-grid') — or
-     'container-fluid container-cards' — see the wide-grid rule in docs/architecture.md. Everything
+     'container-fluid container-cards' — see the wide-grid rule in docs/frontend-rules.md. Everything
      else takes the fallback and stays at a reading width, and the default lives here, in
      that fallback, so there is nowhere else to keep it. --}}
 <main role="main" class="@yield('main-class', 'container')">

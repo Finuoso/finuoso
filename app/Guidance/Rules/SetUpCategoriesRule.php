@@ -10,7 +10,7 @@ use App\Models\User;
 
 /**
  * The zero-data case. Sign-up seeds nothing at all, so this is the first thing
- * every new account is told — see the category-onboarding rule in docs/architecture.md.
+ * every new account is told — see the category-onboarding rule in docs/budget-planner-rules.md.
  *
  * Not dismissible: an account with no categories cannot budget, track, or report
  * on anything, so there is no version of "not now" that leaves the app usable.

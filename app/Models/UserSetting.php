@@ -49,7 +49,7 @@ class UserSetting extends Model
      * cached per user, so a stale snapshot would keep drawing a nudge whose CTA
      * now 404s behind EnsureAccountsEnabled. This is the one write that changes
      * which rules exist, which is what earns it a hook where the general case
-     * was deliberately rejected — see the guidance cache rule in docs/architecture.md. It is
+     * was deliberately rejected — see the guidance cache rule in docs/guidance-framework.md. It is
      * cheap here in a way it would not be on a domain model: this row is written
      * when somebody visits Settings, not once per autosaved grid cell.
      *

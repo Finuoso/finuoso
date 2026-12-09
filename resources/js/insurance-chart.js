@@ -24,7 +24,7 @@ const NARROW = 560;
  * Anything returned here as `height` must stay in step with .insurance-chart's
  * min-height in app.scss, which reserves the space before this script runs. That
  * reservation is what stops an already-resolved #needs / #plans anchor from landing
- * short when the SVG is injected — see the insurance drill-down rule in docs/architecture.md.
+ * short when the SVG is injected — see the insurance tabs rule in docs/insurance-rules.md.
  */
 function geometry(width) {
     return width < NARROW

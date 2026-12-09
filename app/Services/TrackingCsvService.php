@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Import is a *merge*: a blank cell means "no value supplied", so a partial
  * file can never wipe a year. Clearing an amount stays a deliberate act on the
- * worksheet itself (see the tracking rule in docs/architecture.md) — but an explicit 0 in
+ * worksheet itself (see the tracking rule in docs/tracking-worksheet-rules.md) — but an explicit 0 in
  * the file is a real 0, same as typing it into a cell.
  *
  * The one blank that can write is the one the user *asks* to: a vacated cell

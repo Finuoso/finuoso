@@ -170,7 +170,7 @@ return [
     | It is deliberately short rather than hours, and the reason is the
     | onboarding rules: a user who has just created their first budget must not
     | be told to create one for much longer. There is no write-side invalidation
-    | (see the guidance rule in docs/architecture.md for why that was rejected), so this
+    | (see the guidance cache rule in docs/guidance-framework.md for why that was rejected), so this
     | number *is* the staleness ceiling, and /guidance carries a Refresh button
     | for anyone who wants to skip the wait.
     |

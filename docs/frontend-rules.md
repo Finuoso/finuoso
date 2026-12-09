@@ -882,6 +882,47 @@ one without reading its paragraph first.
   percentage in one call; the off-scale cases invert between the two axes and are tabulated in the
   retirement-axis rule, along with why both are rendered `hidden` rather than withheld.
 
+## Page layout
+
+- **Wide-grid rule**: `<main>` in `layouts/app.blade.php` is the one place page width is decided,
+  and `@yield('main-class', 'container')` is how a page opts out rather than a second place that
+  caps. Three ceilings, all on `container-fluid` so the gutters stay Bootstrap's:
+  `.container-grid` (1800px) for a page that is a grid and little else (worksheet, import preview);
+  `.container-cards` (1400px) for a grid sharing its width with cards that do not want it (the
+  insurance tabs, the budget report); and `.container-columns` for a table constrained by column
+  *count* (the ledger): full viewport below `lg`, then `.container`'s own 960/1140/1320, because past
+  that a wider box only stretches the auto-sized text columns. None is fully fluid: past ~1800px the
+  worksheet's nineteen columns stop being a table. Below 1400px the first two are both the viewport,
+  which is where the reclaimed space matters. The phone rules are **two** blocks and the seam
+  matters: `down(md)` caps the pinned column and takes the worksheet input to its 72px floor,
+  because 576–767px is every phone in *landscape*; `down(sm)` holds everything that comes off the
+  *type*, because iOS Safari zooms the page when a focused field renders under 16px and never zooms
+  back out. A short-landscape block (`orientation: landscape` + `max-height: 500px`) unpins the
+  navbar rather than shrinking it: its height, the logo box, `body`'s padding-top and
+  `.scroll-anchor` are four constants tuned against each other, and static reclaims all 72px
+  instead of 22.
+- **Page header rule**: every page opens with `<x-page-header title lead>`
+  (`resources/views/components/page-header.blade.php`). `.page-header` in `app.scss` owns both gaps,
+  `margin-top: 1rem` above the title and `h1 { margin-bottom: 0.25rem }` between title and lead;
+  `body`'s `padding-top: 4.5rem` already clears the fixed navbar. Pass a lead containing markup
+  through the **slot**, since the prop is escaped. The three headers that are not this component
+  (the ledger's account switcher, the settings shell, `<x-year-nav>`) hard-code the same `1rem`, so
+  every page opens at the same height. **Not:** a hand-written `<div class="text-center mt-5">`,
+  which was copied into a dozen views and drifted three ways.
+- **Footer rule**: both layouts close with `partials/footer.blade.php`, one muted centered line,
+  `© <year> Finuoso Labs, LLC. Free software under the GNU AGPL.`, over the configured
+  `about.links`. That line names the *software's* copyright holder, the same on every install; who
+  runs *this* instance is `about.operator_name` (`FINUOSO_OPERATOR_NAME`), which the legal pages
+  name. It exists as spacing: pages used to end flush against the viewport, which reads as cut off,
+  and `.app-footer`'s `padding: 3rem 0 1.5rem` is that air. Links are `array_filter`ed on a
+  non-empty URL, as the About page does it, so an unconfigured link renders as nothing. `body` is a
+  flex column with `body > main` growing, set **in `app.scss`, not as utility classes on the
+  layouts**, since `<main>`'s class attribute is where page width is decided and page tests read it
+  literally; a page too short to scroll still puts the footer at the foot of the viewport. Short
+  landscape halves the padding. `FooterTest` pins both layouts. **Not:** a margin on `<main>`, which
+  is invisible inside a `container-fluid` grid page; nor the guest layout's `min-vh-100` row, which
+  pushed the footer below the fold, so that layout centers on `h-100`.
+
 ## Dashboard widget empty states
 
 `DashboardController`, `DashboardWidgetController` — the dashboard is user-customizable: `dashboard_widgets` rows (type key + JSON `settings` + `sort_order`) drive which cards render and in what order. Widget types live in `app/Dashboard/Widgets/` (one class each: label/description, per-type settings validation, data builder) registered in `WidgetRegistry`, with a matching Blade partial in `resources/views/dashboard/widgets/`; adding a type = class + partial + registry line. The first visit seeds `WidgetRegistry::DEFAULTS` once, marked by `user_settings.dashboard_seeded_at`; removing every widget used to reseed on the next visit, which undid a deliberate act, so an emptied dashboard now stays empty and shows `#dashboardEmpty` (Add widget / Restore defaults) — outside edit mode only, where the header already carries both buttons. Edit mode (button top-right) enables add (modal with per-type picker), remove, SortableJS drag-reorder and Restore defaults behind a `data-confirm`. `#dashboardHint` is a tip tile, deliberately **not** a widget type — a `WidgetRegistry::TYPES` key can never be removed, and a tip should be able to go — and not `.dashboard-widget` either, so it is neither draggable nor in the order payload; its × shows only in edit mode, and any add, remove, reorder or change removes it from the page as the server records the dismissal. A configurable widget (the three spotlights) carries `data-widget-type` and `data-widget-subject` on its frame and a **Change** button in its header in edit mode; `#configureWidgetModal` copies its choices from the add modal's picker for that type when it opens, so the two lists cannot disagree, and the answer's rendered frame replaces the card where it stands. A spotlight whose subject is deleted or finished passes `choose` to `_empty` and offers the same picker as a *Choose another* button — outside edit mode too, since it is the fix the card is offering rather than an edit. Every "nothing here yet" state goes through `dashboard/widgets/_empty.blade.php`, which renders **its own `card-body`** so it can be the flex container that centers in it — `.card` is `flex/column` and `.card-body` is `flex: 1 1 auto`, so it fills whatever height `h-100` stretched the card to. Each widget's branches therefore open and close their own `card-body`; do not put the empty state inside a shared one, which is what made every placeholder sit pinned to the top of a mostly-blank card

@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 /**
  * /budget/manage — the only place a budget year is created or deleted.
- * See the Manage Budgets rule in docs/architecture.md.
+ * See the Manage Budgets rule in docs/budget-planner-rules.md.
  */
 class BudgetManageTest extends TestCase
 {

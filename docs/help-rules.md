@@ -344,6 +344,24 @@ too, but a pop-out widened past it gets the toggle. Its links are ordinary help 
 re-wrap the article's text on every frame, and `display: none` cannot be transitioned without a
 script to stage it. Revisit only if the instant version reads as abrupt.
 
+## Legal pages share the renderer, not the corpus
+
+`/privacy` and `/terms` are `LegalController` over `resources/legal/*.md`, rendered through
+`App\Support\Markdown`, the renderer `app/Help/` uses. They sit **outside the `auth` group**,
+because an invitee reads a privacy policy while deciding whether to accept, and the whole help
+corpus is behind auth.
+
+- Both carry `{{operator}}`, naming who runs the instance from `about.operator_name`; a blank one
+  says so rather than leaving a gap, the `{{support}}` convention. The terms also carry `{{fees}}`
+  and `{{governing_law}}`, whole sections rendered from `about.fees` and `about.governing_law` and
+  absent while blank.
+- Each document opens with an `updated:` front-matter date, which is what "Last updated" prints.
+  **Change it with the wording.** Never use the file's mtime, which every build resets.
+- `config('finuoso.about.links')` defaults to these pages, so the footer and About link real
+  documents with no configuration.
+- The guest layout's `guest-column` section exists for them: its column is a sign-in card
+  everywhere else, and a policy rendered at 230px is unreadable.
+
 ## Adding a topic
 
 1. Write `resources/help/<key>.md`. Frontmatter: `title`, `summary`, `category` (a

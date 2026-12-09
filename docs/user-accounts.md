@@ -269,6 +269,24 @@ docker compose exec app php artisan finuoso:suspend person@example.com --reinsta
 docker compose exec app php artisan finuoso:suspend owner@example.com --force
 ```
 
+## Your data: export and delete
+
+`/settings/data` (`UserDataController`) takes a copy of everything or closes the account. They are
+on one screen because they are one decision in two steps.
+
+- `App\Support\UserDataManifest` is the single statement of what a user's data *is*, read by
+  **both** formats (`/export.zip`, `/export.json`) so they cannot drift.
+- Every column is **declared**: kept, a ref, remapped, derived, or omitted with a reason
+  (`App\Support\UserDataSection`). `UserDataExportTest` fails on an unclassified one, so a new
+  column cannot slip out of the export unnoticed.
+- Records point at each other by export-local **refs** (`category-3`, `App\Support\UserDataRefs`),
+  never by database id. Ids are a global counter and no use to an import.
+- `App\Services\UserAccountDeleter` handles only what a cascade cannot reach: `sessions` (no
+  foreign key), `password_reset_tokens` (keyed by email) and the parked uploads under
+  `imports/{id}`. It refuses for the **last administrator**.
+- The three actions sit behind `RequiresRecentAuthentication:data`. The page itself deliberately
+  does not, or the guard's fallback would redirect to the page that redirected it.
+
 ## Sign-in limits
 
 The login limiter (`FortifyServiceProvider`) returns three limits: email + address and address per

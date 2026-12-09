@@ -504,6 +504,20 @@ one without reading its paragraph first.
   scanning grid too and keeps its columns, its "Spent / budget" cell arriving at lg rather than
   sm. Rows that are plain flex rather than tables (Security's passkeys, linked accounts, connected apps, sessions) take
   `flex-wrap gap-2` instead, the suggestion review's pattern.
+- **Ledger footer rule**: **Add Transaction lives in the card footer**, right-aligned, sharing the
+  row with the pagination links. Rows read newest-first down the page, so the foot of the list is
+  where you are when you decide to add one, and the header gets its whole row back for the filter
+  bar. `links()` renders nothing on a single page, so the empty div leaves the button at the right
+  edge. Import and Export buttons are labeled **Import** / **Export** app-wide, never "Import CSV":
+  the format is the file picker's business, and these are the tightest rows in the app.
+- **Accounts menu rule**: the navbar's Accounts menu lists each account above **Manage Accounts**,
+  for one-click ledger access. `Account::inMenu()` (visible + active + `show_in_menu`) is the one
+  definition of that list, fed to `partials/nav` by a view composer in `AppServiceProvider` so no
+  controller has to pass it. `accounts.show_in_menu` defaults on and is a checkbox beside Active in
+  the Edit Account modal; a *closed* account leaves the menu regardless, as it leaves the ledger
+  switcher. **Not:** honouring `show_in_menu` in the ledger's own switcher. Hiding an account from
+  the navbar is decluttering, not a second Accounts-off toggle, and the switcher is how you reach
+  the ones you hid.
 - **Toolbar collapse rule**: a toolbar that runs out of room **moves** its controls into a menu
   rather than wrapping them onto a second row or deleting them. Wrapping makes the header *taller*
   exactly when the screen is smallest, and deleting — which is what the ledger did until 2026-09 —

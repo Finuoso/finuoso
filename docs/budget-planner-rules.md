@@ -716,7 +716,7 @@ carry five blank boxes, because no pure-PHP renderer runs JavaScript. dompdf and
 cleanly here and both fail for that reason; porting all five renderers to PHP SVG to feed them is
 the actual cost, and it buys a *worse* result than the browser already has. The headless-browser
 answer (Browsershot, or a Gotenberg sidecar) does render them, and is what to revisit **only if the
-deploy host is resized**: the hosting operator's runbook sizes production at 2 GB / 1 vCPU with ~900 MB of
+deploy host is resized**: a small production host (2 GB / 1 vCPU) with ~900 MB of
 headroom and no `mem_limit` on any compose service, so a Chromium render peaking at 200–400 MB RSS
 is precisely the largest-resident-process the OOM note there warns about, and it adds ~400 MB to an
 image kept per tag for rollback. Meanwhile the browser is already holding the finished page, in

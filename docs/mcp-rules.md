@@ -286,7 +286,7 @@ contradicted here applies.
 
 - **Open before this ships to anyone** (ROADMAP has the full list):
   - The edge jails must tolerate the hosted assistants' egress ranges, and the app's own
-    rule now writes no ban line for them. The jails' configuration is the hosting operator's.
+    rule now writes no ban line for them. The jails' configuration is each operator's.
     `/oauth/token` and `/oauth/register` no longer refuse an address for its neighbours' traffic
     (the two rules above), so a 429 there is one caller's and registration's ceiling answers 503;
     a jail still counting 429s on `/oauth/` per address is counting a vendor.

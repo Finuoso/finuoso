@@ -1,8 +1,6 @@
 # Bank sync rules
 
-Transactions pulled from an aggregator instead of uploaded as a file — 0.3.0's headline, built on
-master from 2026-10-21 while the `0.2.x` line ships (see "A patch line that carries features" in
-the hosting operator's runbook). One adapter today, **SimpleFIN Bridge**, the one a self-hoster
+Transactions pulled from an aggregator instead of uploaded as a file — 0.3.0's headline. One adapter today, **SimpleFIN Bridge**, the one a self-hoster
 needs nothing to offer; the engine is built for several, **one offered at a time**: an
 environment offers exactly one (`BANK_SYNC_PROVIDER`), and on a pivot the other is **drained**
 rather than cut off. A second adapter, Teller, was built for the hosted instance and removed
@@ -77,8 +75,7 @@ CSV importer), `App\Jobs\SyncBankConnection`, the `bank_connections` / `remote_a
   (`BankConnection::quotaQuery()`): a disconnected row is kept for its identities and makes no
   request, and counting it spent a user's ten connections for good on ordinary disconnects.
   This holds only because a disconnected row can never be reconnected (next rule). Whoever holds `APP_KEY` can decrypt every connection; the privacy
-  policy says so in the user's terms ("Who can read a bank credential"), and the hosting operator's hardening checklist
-  in the operator's.
+  policy says so in the user's terms ("Who can read a bank credential").
 - **Connect-flow rule.** How a user obtains `claim()`'s input is the adapter's to state, in
   `connectFlow()` (`App\BankSync\ConnectFlow`): **Paste** (SimpleFIN — a token from the provider's
   own site) or **Widget** (a vendor's link widget, such as Plaid Link — the provider's script runs in our
@@ -644,7 +641,7 @@ CSV importer), `App\Jobs\SyncBankConnection`, the `bank_connections` / `remote_a
   emailed and left in Downloads, and a restored account reconnects. **Rotating `APP_KEY` without
   `APP_PREVIOUS_KEYS` makes every connection unreadable** — they would all need making again.
   With it, `finuoso:rotate-key` moves them onto the new key so the old one can retire, and the
-  status page's key check samples them (the hosting operator's hardening checklist); a new encrypted column anywhere
+  status page's key check samples them; a new encrypted column anywhere
   in bank sync goes into `App\Support\EncryptedColumns` or it is lost at retirement.
   Revoking is best-effort and after the commit, from both `LedgerDataPurger` and
   `UserAccountDeleter`; SimpleFIN has no revoke endpoint, so the user revokes at the Bridge.

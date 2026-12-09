@@ -55,7 +55,7 @@ right) → **Security settings**:
   your password first, the same as enabling 2FA; an account that signs in only
   with Google or a passkey has no password to confirm and is asked for nothing.
   Works from a browser on the Docker host via `localhost`; other LAN machines
-  need the mkcert HTTPS setup tracked in the hosting operator's hardening checklist. In dev this also
+  need the mkcert HTTPS setup in `ROADMAP.md`. In dev this also
   needs `WEBAUTHN_ID`/`WEBAUTHN_ORIGINS` in `.env` (they are in `.env.example` —
   an older `.env` predating them will fail every ceremony as "passkey not
   recognized", because `APP_URL` carries no `:8000`)
@@ -206,8 +206,7 @@ pages are somehow unreachable, both admin jobs have console equivalents:
 
 A passkey does not substitute. In this app `/passkeys/login` is a complete
 sign-in, so a passkey is an additional single-factor door rather than a second
-factor — the opposite of what the policy buys. the hosting operator's hardening checklist records the
-counterpoint and the direction this eventually goes.
+factor — the opposite of what the policy buys.
 
 `ADMIN_REQUIRE_2FA=false` turns it off. It defaults **on**, against the usual
 off-by-default convention for operator settings, because an unset flag must never
@@ -284,6 +283,6 @@ docker compose exec app php artisan finuoso:suspend owner@example.com --force
   (unknown identity, or an invitation address that does not match).
 - **Auth activity audit** — sign-ins, failures, resets, 2FA and passkey events,
   and suspensions are logged to `storage/logs/auth.log` (90-day rotation). The
-  three strings the hosting operator's fail2ban jails matches on must not
+  three strings a fail2ban jail matches on must not
   change; suspension added a fourth rather than reusing one, and
   `Account auto-suspended` — the line `finuoso-abuse.conf` matches — is a fifth.

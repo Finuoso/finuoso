@@ -51,7 +51,7 @@ before changing any of it.
   (`TestCase`). **Rotating the pair ends every connection at once**, by design. Separately,
   Passport encrypts its auth codes and refresh tokens with `APP_KEY` — the *current* key only, never
   `APP_PREVIOUS_KEYS` — so an `APP_KEY` rotation also signs every app out, and `finuoso:rotate-key`
-  has nothing to rescue there. Both are recorded in the hosting operator's hardening checklist.
+  has nothing to rescue there.
 
 - **Gate rule.** `finuoso.api.enabled` is two mechanisms, deliberately. **`/oauth` is never
   registered** while it is off (`Passport::ignoreRoutes()` in `AppServiceProvider::register()`),

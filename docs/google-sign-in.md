@@ -2,8 +2,7 @@
 
 Everything Google-specific lives here — the Cloud console steps, the environment
 variables, and what each failure mode looks like. `docs/user-accounts.md` owns the
-sign-in and invitation *flows*; the hosting operator's runbook owns the deploy that carries the
-credentials. Both point here rather than repeating any of it.
+sign-in and invitation *flows* and points here rather than repeating any of it.
 
 Google sign-in is entirely optional. With `GOOGLE_CLIENT_ID` unset the buttons do not
 render and the app is password/passkey-only — that is a supported configuration, not a
@@ -100,7 +99,7 @@ Google **exactly** — scheme, host, port and path:
 
 **One client per environment, never a shared one** — a test client that can
 authenticate against production erases the boundary the two environments exist to
-maintain. This is the same rule the hosting operator's production env template states beside the variables.
+maintain.
 
 ## Wiring the credentials in
 
@@ -110,7 +109,7 @@ GOOGLE_CLIENT_SECRET=…
 ```
 
 In dev that is `.env`; in the deployed stacks it is the environment's own `.env` on the
-host, which is `chmod 600` and escrowed (see the hosting operator's runbook). The secret is one of
+host, which should be `chmod 600` and escrowed. The secret is one of
 the values that never enters the repo or an image.
 
 Two things about the redirect URI the app sends:
@@ -139,7 +138,7 @@ Google sign-in works in dev **only from a browser on the Docker host, via
 `http://localhost:8000`**. From another LAN machine the app is reached by IP or
 hostname, which is not `localhost` and not `https`, so no redirect URI you can register
 will satisfy Google. Passkeys have the same constraint for the same reason (secure
-context). The fix is the mkcert LAN-HTTPS item tracked in the hosting operator's hardening checklist and
+context). The fix is the mkcert LAN-HTTPS item in
 `ROADMAP.md`; until then, test Google sign-in on the host.
 
 ## Workspace (Google Workspace / company) accounts

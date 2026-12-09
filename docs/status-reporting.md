@@ -28,7 +28,7 @@ already renders them. The operator's questions — how many users, how many
 signed up today, how many signed in — need none of that, so they are answered
 from a structure that could not supply it.
 
-It also preserves a property the hosting operator's hardening checklist states deliberately, and the
+It also preserves a deliberate property, and the
 property has since been **narrowed rather than kept whole** — which is worth
 reading before adding anything here.
 
@@ -61,12 +61,12 @@ silent.
 
 **Dev and production write different filenames.** `config/logging.php` defaults
 the `auth` channel to `daily`, so dev has `auth-2026-09-12.log`.
-the hosting operator's production env template sets `LOG_AUTH_DRIVER=single`, so production has one
+A production host that runs fail2ban sets `LOG_AUTH_DRIVER=single`, so it has one
 `auth.log` — because fail2ban expands its `logpath` exactly once at jail start
-and a daily rename would leave it watching a dead inode (the hosting operator's runbook).
+and a daily rename would leave it watching a dead inode.
 A parser written and tested locally therefore reports **zero** on the deployed
-host, which is the same works-here-does-nothing-there failure class that
-the hosting operator's hardening checklist records for the scheduler.
+host, which is the same works-here-does-nothing-there failure class as
+the missing scheduler.
 
 **`copytruncate` drops lines by design.** The host logrotate stanza uses it
 because php-fpm holds the file open; anything written between the copy and the
@@ -172,7 +172,7 @@ apart, and the page *says which it is looking at* rather than rendering empty
 cards that read as a broken feature.
 
 **Every MySQL query here works with `performance_schema` off**, which is how
-production runs it the hosting operator's production env template to buy back ~200 MB on a 2 GB
+a small production host runs it, to buy back ~200 MB on a 2 GB
 host. `information_schema`, `SHOW GLOBAL STATUS` and `SHOW VARIABLES` are all
 unaffected by that setting. Adding a P_S-dependent figure would silently reopen
 a trade that was made on purpose.
@@ -348,7 +348,7 @@ Watch when values open only under a previous one (a rotation left half-done), wh
 decides whether a rotation is survivable. It joins `overallState()`, so it reaches
 the badge and the digest's subject line. A reading that throws is no reading (null),
 never a 500. It is why `CACHE_VERSION` went to v4. The procedure it points to is
-the hosting operator's hardening checklist key rotation item.
+`finuoso:rotate-key`.
 
 ## Deliberately out of scope
 
@@ -367,15 +367,14 @@ the hosting operator's hardening checklist key rotation item.
 
 Nothing inside the host can tell you the host is down; if the app is down, the
 digest does not send. Three external monitors cover what this page structurally
-cannot. Their setup is in the hosting operator's runbook, "External monitors" (the third is
-under "Backups"):
+cannot; each is set up outside the app:
 
 1. **Uptime:** `https://your-domain/up` polled by Better Stack, alerting
    `ALERT_EMAIL`. `/up` already proves nginx → php-fpm → Laravel → MySQL, and
    sits outside the `throttle:web` limiter precisely so it can be polled. This
    one is set up in Better Stack, not coded.
 2. **TLS expiry:** your domain and its `www` name, checked daily by
-   the hosting operator's TLS-expiry check, which alerts once under a quarter of the
+   a TLS-expiry check, which alerts once under a quarter of the
    certificate's lifetime remains. `.app` is HSTS-preloaded, so a renewal failure
    is a total outage with no HTTP fallback. It is code rather than a SaaS setting
    because no free tier could be confirmed to still alert on expiry, and it

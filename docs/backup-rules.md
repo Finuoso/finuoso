@@ -1,8 +1,7 @@
 # Backup rules
 
-Why the backup path is shaped the way it is. The operator runbook — the B2 account, the keys,
-the restore commands, and the one-time setup — is the hosting operator's runbook; the stack's own reasoning is
-the hosting operator's deployment notes; open items are the hosting operator's hardening checklist.
+Why the backup path is shaped the way it is. The operator's setup — the B2 account, the keys,
+the restore commands — belongs to each deployment, not to this doc.
 
 Read this before changing `docker/backup/`, the `backup` service in `compose.yaml`,
 `App\Services\BackupInspector` or `App\Support\BackupHealth`. Every rule below records a
@@ -108,14 +107,14 @@ Everything **stored** is encrypted. Everything **verified** is verified before e
 inside the same process, from a file that never outlives the run. The drill therefore proves
 what an automatic check can prove — that mysqldump's output loads into MySQL and carries the
 tables it should — and nothing proves the escrowed identity decrypts the archive except a
-person doing it. That is a runbook step in the hosting operator's runbook, done quarterly, not a cron job.
+person doing it. That is a quarterly runbook step for the operator, not a cron job.
 
 ## Local dumps are encrypted too
 
 An earlier draft kept the local copy in plaintext so a fast restore needed no key, and encrypted
 only on the way out. It is a defensible position — a plaintext dump beside a plaintext
-`/var/lib/mysql` gives an attacker nothing new — but it fails the hosting operator's hardening checklist Tier 1
-sentence on its own terms ("a leaked backup file" is in its list of real access paths), and it
+`/var/lib/mysql` gives an attacker nothing new — but a leaked backup file is
+a real access path, and it
 means the format that is restored in a drill is not the format that is restored in an emergency.
 One artifact, one path, one command.
 
@@ -145,18 +144,17 @@ rule's **days from hiding to deleting**, because B2 treats a superseded version 
 as a hidden one.
 
 That number is therefore the real guarantee this section offers: how long an attacker's
-hiding can go unnoticed before it becomes permanent. the hosting operator's runbook sets it to 30 days
-per prefix and says why it must not be the bucket preset of 1. The hiding would be visible
+hiding can go unnoticed before it becomes permanent. Set it to 30 days
+per prefix, never the bucket preset of 1. The hiding would be visible
 sooner than that if the archives are hidden: `remote_copies` on the Backups panel counts only
 current files, so it collapses to one the night after. Overwriting leaves the count unchanged. It is not alerted, though, and a panel nobody opens
 does not help.
 
 B2 **Object Lock** is the stronger answer. It refuses both hiding and overwriting until a
 retention date, whatever key asks. It is not used today. The cost to weigh is that it turns
-retention from a rule you can edit into a date nobody can shorten, including you. It is tracked
-in the hosting operator's hardening checklist.
+retention from a rule you can edit into a date nobody can shorten, including you.
 
-This is also why the acceptance test in the hosting operator's runbook tries the delete with
+This is also why an acceptance test of the key should try the delete with
 `--b2-hard-delete`. A plain `deletefile` succeeds with a correctly scoped key and proves nothing.
 
 ## The empty-dump rule
@@ -307,15 +305,15 @@ review.
 There is deliberately no `AlertOnBackupFailure` listener. `AlertOnFailedJob` and
 `AlertOnAuthAnomaly` exist because they hang off an event that fires *inside* this PHP process;
 a dump failure happens in a container with no PHP in it, so a "listener" would in fact be a
-poller, and the poller already exists. the hosting operator's production env template also argues that `ALERT_EMAIL`
-must be a mailbox this application does not serve, because the failure most likely to need
+poller, and the poller already exists. `ALERT_EMAIL` should also
+be a mailbox this application does not serve, because the failure most likely to need
 alerting is mail itself — and a backup alert mailed from the box that just failed to back up
 meets the same objection. Nothing is gained that the digest does not already cover twelve hours
 later at worst, and mail volume trains the reader to ignore it.
 
 ## The drill's database name is a guard, not a convention
 
-the hosting operator's runbook used to carry the instruction to "read the command twice and never point it
+A runbook once carried the instruction to "read the command twice and never point it
 at `$DB_DATABASE`." The drill runs unattended, so there is no reader: `drill_target()` refuses
 when the computed name equals the live one, and `restore.sh` refuses `--into` the live database
 unless `--yes-overwrite-live` is passed. The live database is a legitimate destination on the
@@ -346,8 +344,8 @@ held only the app credentials.
 It is bounded — the container already dumps every row in the database, and each environment has
 its own `mysql` service — and the narrower alternative is a dedicated MySQL user granted
 `CREATE`/`DROP` on `<db>_drill` only. That needs a manual `GRANT` on an existing deployment,
-because MySQL's init scripts run once on a fresh data directory, so it is tracked in
-the hosting operator's hardening checklist rather than folded in here.
+because MySQL's init scripts run once on a fresh data directory, so it is left to
+each operator rather than folded in here.
 
 ## What is deliberately not reported
 

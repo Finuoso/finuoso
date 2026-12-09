@@ -449,8 +449,8 @@ Everything below this line is cross-cutting: it applies wherever you are working
 - **Guidance** — the registry/rule/nudge model, the snapshot cache (including the `CACHE_VERSION`
   bump obligation), the `/guidance` page and the arrival rule (a CTA that opens that record's
   modal and says afterwards whether it worked) live in `docs/guidance-framework.md`. **Read it
-  before adding a rule or touching `GuidanceEvaluator`**; the catalog of candidate rules is
-  `docs/guidance-catalog.md`.
+  before adding a rule or touching `GuidanceEvaluator`**; unbuilt candidate rules are in
+  `ROADMAP.md`.
 - **Sign-in prompts** — `app/Prompts/`, the fourth thing that speaks to a reader, and the
   line against guidance is the design: a guidance rule is a *condition* re-read from the data,
   a prompt is an *occasion* (a new account, a season, a release) said once per occurrence, so its

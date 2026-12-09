@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Schema;
  * charge forecast both use.
  *
  * `target_source` is its own column rather than a key inside the JSON because
- * it has to be **queryable**. docs/guidance-catalog.md §8 names the missing
+ * it has to be **queryable**. The guidance catalog named the missing
  * datum outright — "Which goal is the emergency fund. 3.8 and 7.6 have to infer
  * the buffer from account types rather than intent. A flag on savings_goals
  * would sharpen both." This column is that flag.

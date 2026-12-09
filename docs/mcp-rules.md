@@ -121,6 +121,12 @@ contradicted here applies.
   beside `api/*`. Without it a client sending `Accept: */*` was redirected to `/login`, where the
   spec wants a 401 whose `WWW-Authenticate` header names the metadata document.
 
+- **Read-only by policy.** Payees and memos are stranger-authored text, so every write tool is a
+  prompt-injection amplifier. If writes ever land, the first are a transaction's category and a
+  nudge's snooze under a `write:*` scope; anything that applies a plan answers with a link to
+  Finuoso's own `preview()` so the person confirms in Finuoso, not in the chat. **No tool will ever
+  move money**: both vendors' directories refuse it, and the app has no transfer rail.
+
 - **A tool is listed and callable only under its scope.** Each tool declares a `SCOPE` and a
   `shouldRegister()` that asks the token for it. laravel/mcp resolves a call against the list,
   so a hidden tool answers "not found" rather than its figures, and `handle()` checks again so

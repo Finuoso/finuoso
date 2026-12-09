@@ -41,7 +41,7 @@ use Illuminate\Support\Number;
  * GoalTargetDriftedRule are kept apart. That rule owns *ongoing* goals — it fires
  * on a fully funded one too, and leads with exactly that — so overlapping here
  * would put two nudges on one goal, which is the volume problem
- * docs/guidance-catalog.md §9 warns about. An ongoing goal also has no moment:
+ * the volume rule in docs/guidance-framework.md warns about. An ongoing goal also has no moment:
  * it is a balance somebody keeps, and "you are done" is not something the app can
  * say about an emergency fund.
  */

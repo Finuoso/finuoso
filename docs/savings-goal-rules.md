@@ -136,9 +136,8 @@ Read this before changing a goal's status, ordering or progress bar.
   read it, so a nudge can never land on a page with nothing to press
   (`DebtBudgetReconciler::MIN_MEANINGFUL_SURPLUS`'s own reasoning).
   **`target_source` is a column and `target_derivation` is JSON, and the split is the point.** The
-  column is queryable, which is what answers the gap `docs/guidance-catalog.md` §8 wrote down —
-  *"Which goal is the emergency fund. 3.8 and 7.6 have to infer the buffer from account types rather
-  than intent."* A `MonthsOfExpenses` goal **is** the buffer, so `thin-cash-buffer` and
+  column is queryable, which is what answers "which goal is the emergency fund" by intent
+  rather than by account type. A `MonthsOfExpenses` goal **is** the buffer, so `thin-cash-buffer` and
   `buffer-before-everything` can read intent when they are built. `isDerived()` therefore reads the
   column, never the blob; the controller writes the pair together, and a blob gone bad leaves a goal
   that is still derived and offers a recalculation rather than pretending the user typed the number.
@@ -168,7 +167,7 @@ Read this before changing a goal's status, ordering or progress bar.
   this number still right?" and can only answer by sending the reader to go and look;
   `goal-target-drifted` asks the same question of a derived goal and answers it with a figure and a
   button. Two nudges about one goal, one strictly weaker, is the volume problem
-  `docs/guidance-catalog.md` §9 warns about, and here it was one `whereNull` away.
+  `docs/guidance-framework.md` warns about, and here it was one `whereNull` away.
   `InsuranceGap` is the one **expensive** basis: it runs a full needs projection, so it is computed
   on the savings page and in guidance and **never in a dashboard widget**. Its pools come from
   `App\Support\InsuranceProjectionPools`, shared with `BuildsInsuranceContext` so a second copy of

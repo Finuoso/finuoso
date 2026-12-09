@@ -32,7 +32,7 @@ use App\Support\GoalTargetNotice;
  * goals carrying a source, because "is this number still right?" is exactly what
  * this one answers, with an actual figure instead of a prompt to go and look.
  * Two rules asking the same question of one goal is the volume problem
- * docs/guidance-catalog.md §9 warns about, and here it was avoidable.
+ * the volume rule in docs/guidance-framework.md warns about, and here it was avoidable.
  */
 class GoalTargetDriftedRule extends GuidanceRule
 {

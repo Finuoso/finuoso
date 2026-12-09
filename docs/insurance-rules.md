@@ -53,9 +53,8 @@ Read this before changing anything on those screens.
   **`first_gap_year` and `plans[]`'s `covers_through` are one fact stated from two sides**, and
   both are kept: `covers_through` goes null the moment the gap opens *today*, which is what lets
   the coverage table print "not today" rather than a year, while `first_gap_year` stays meaningful
-  there (it is simply `current_year`) — which is what a rule and a tile need. Anyone working from
-  `docs/guidance-catalog.md` 6.2 should note its stated signal, `summary['covers_through']`, has
-  never existed. **A cliff after the self-insured year is not a cliff**, and that is arithmetic
+  there (it is simply `current_year`) — which is what a rule and a tile need. `summary['covers_through']`
+  has never existed. **A cliff after the self-insured year is not a cliff**, and that is arithmetic
   rather than a special case: the need is zero from there on, so the gap is too, and `covers_through`
   runs to `end_year` however early the cover stops. That is what makes the Outlook tile's fall-back
   safe — the two answers can never both be live, so they share a slot instead of competing for one.

@@ -349,8 +349,7 @@ class InsuranceNeedsProjector
             // moment the gap opens today, while this stays meaningful there
             // (it is simply current_year). Both are kept — covers_through is
             // per-plan, and is what the coverage table's "through 2031" column
-            // reads. Note for anyone working from docs/guidance-catalog.md 6.2:
-            // covers_through has never been on summary.
+            // reads. covers_through has never been on summary.
             'first_gap_year' => $firstGapYear,
             // Null together with first_gap_year. Equal to end_year when the
             // shortfall runs off the end of the horizon; earlier when it

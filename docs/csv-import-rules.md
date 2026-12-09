@@ -605,6 +605,9 @@ Read this before changing anything it covers.
     names the matched row, because the reader judges this tier rather than trusting it.
   - Consequence for `LedgerExportTest`'s round trip: an imported row renamed before export no
     longer fingerprints as an exact duplicate on re-import. It lands in the near-match tier instead.
+- **A user with Accounts off is not a second-class importer.** They have no ledger to import a
+  transaction file into, so their way in is the worksheet importer plus `/backfill`'s bulk adoption.
+  Any new import front door has to serve both kinds of user.
 - **Importer asymmetry**: on the tracking worksheet an unresolved name is an **error** and blocks
   the row, because `category_id` is the primary key of the write; in the ledger it is simply
   **Uncategorized** and the transaction still imports. Do not unify these. There is a **second

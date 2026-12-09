@@ -62,8 +62,8 @@ abstract class GuidanceRule
      * Being a *pre*-gate is the other half of its job. It runs before the rule's
      * real work, so a projector-backed rule answers "does this user even have
      * debts?" for the price of one exists() rather than a full simulation — the
-     * convention docs/guidance-catalog.md §9 names as the prerequisite for its
-     * later tranches. Put the cheap query here and the expensive one in
+     * pre-gate the volume rule in docs/guidance-framework.md asks of every
+     * projector-backed rule. Put the cheap query here and the expensive one in
      * evaluate(), and gates that mean "not yet" belong here in either case.
      *
      * The string is shown to the user, and the page renders it as "Starts

@@ -281,8 +281,8 @@ class GuidanceEvaluatorTest extends TestCase
     /**
      * The pre-gate guarantee, and the reason dormancy is its own method rather
      * than another null out of evaluate(): a rule backed by a projector must not
-     * run one to discover it had nothing to say. docs/guidance-catalog.md §9
-     * names this as the prerequisite for its later tranches.
+     * run one to discover it had nothing to say. The volume
+     * rule in docs/guidance-framework.md asks it of every projector-backed rule.
      */
     public function test_a_dormant_rule_is_never_evaluated(): void
     {

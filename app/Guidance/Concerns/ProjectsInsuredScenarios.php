@@ -20,7 +20,7 @@ use App\Support\InsuranceProjectionPools;
  * first). Fetched once per call, so projecting three scenarios costs the same
  * handful of queries as projecting one.
  *
- * Each rule still runs its **own** projection. docs/guidance-catalog.md §9 wants
+ * Each rule still runs its **own** projection. The volume rule wants
  * one projection shared across a whole snapshot, and nothing in the app does
  * that yet — the retirement family runs thirteen outlook() calls per snapshot
  * for the same reason. Sharing the loop is not sharing the result, and the

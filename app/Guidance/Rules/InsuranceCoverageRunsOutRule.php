@@ -29,8 +29,7 @@ use Illuminate\Support\Number;
  * to be zero today, `underinsured` requires it to be positive, so a scenario
  * never draws both.
  *
- * The ten-year horizon is not the ~5 years docs/guidance-catalog.md 6.2
- * proposed. A term policy is replaced years ahead of its expiry — premiums rise
+ * The ten-year horizon is not the ~5 years first proposed. A term policy is replaced years ahead of its expiry — premiums rise
  * with age and insurability can change in between — so five years out is already
  * late to be told. Ten is early enough that the answer is still a choice.
  */

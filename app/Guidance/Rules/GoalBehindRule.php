@@ -27,7 +27,7 @@ use Illuminate\Support\Number;
  * ## Disjoint by construction
  *
  * The savings family's fifth, kept apart from the other four the way they are
- * kept apart from each other (docs/guidance-catalog.md §0.1):
+ * kept apart from each other (the volume rule in docs/guidance-framework.md):
  *
  * - `revisit-savings-goal` and `goal-target-drifted` own *ongoing* goals or
  *   derived targets' recipes; this owns dated goals' pace.

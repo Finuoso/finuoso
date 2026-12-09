@@ -1,9 +1,9 @@
 # Guidance framework rules
 
 The load-bearing reasoning behind in-app nudges (`app/Guidance/`, `GuidanceEvaluator`,
-`user_nudges`, the Next Steps widget, `<x-guidance-banner>` and `/guidance`). Moved out of
-`docs/architecture.md` verbatim. Read this before adding a rule or touching the evaluator or its cache.
-The catalog of candidate rules is `docs/guidance-catalog.md`.
+`user_nudges`, the Next Steps widget, `<x-guidance-banner>` and `/guidance`). Read this before
+adding a rule or touching the evaluator or its cache. Candidate rules not yet built are listed in
+`ROADMAP.md` under "Guidance framework".
 
 **Not every message is guidance.** A one-shot message tied to an *occasion* rather than a
 condition (a welcome, a season, a release) is a sign-in prompt, `docs/prompt-rules.md`, and it
@@ -23,7 +23,7 @@ never appears on `/guidance`. That doc carries the test for telling the two apar
   asked. A non-null return is dormancy **and is the reason shown to the user**, so it is written as a
   lowercase `once …` clause the page renders as "Starts watching once three months are tracked."
   The evaluator calls it **before `evaluate()`**, never after, which makes it the cheap **pre-gate**
-  `docs/guidance-catalog.md` §9 requires: a projector-backed rule answers "does this user even have
+  the volume rule below requires: a projector-backed rule answers "does this user even have
   debts?" for one `exists()` instead of a full `simulate()`. Put the cheap query there and the
   expensive one in `evaluate()`; a gate meaning "not yet" belongs there either way. Dormancy also
   **outranks a stored answer** — a dismissed rule that later loses a prerequisite reports Waiting
@@ -68,7 +68,31 @@ never appears on `/guidance`. That doc carries the test for telling the two apar
   inside the evaluator so a new surface cannot forget to ask. A rule whose `channels()` also lists
   `Channel::Email` is in the weekly email digest for a reader who has stopped signing in, read from
   this same snapshot. See the digest section of `docs/prompt-rules.md`.
-  The catalog of ~40 candidate rules is `docs/guidance-catalog.md`; read it before inventing one.
+  Unbuilt candidates are in `ROADMAP.md`; read them before inventing one.
+- **Deficit classes**: a rule recognizes one kind of deficit, and the kind decides how loudly and
+  how often it may speak.
+
+  | Class | Meaning | Severity | Cadence |
+  |---|---|---|---|
+  | A. Data | The app cannot advise; something is missing | Info | Once / Annually |
+  | B. Plan | The plan itself does not add up | Warning | Monthly |
+  | C. Execution | Reality has diverged from the plan | Warning | Monthly |
+  | D. Structural | The plan adds up and still leaves the user exposed | Warning | Annually |
+  | E. Opportunity | Nothing is wrong; money could work harder | Info | Monthly / Annually |
+  | F. Hygiene | Stored figures have gone stale | Info | Annually |
+- **Volume rule**: the cost of a rule is the reader's attention, not the class, and a Next Steps
+  list of twelve cards teaches people to ignore it. Four consequences:
+  - **Never two nudges about one record.** A new rule in a family is made **disjoint by
+    construction** from its siblings (one requires a null column, the other a non-null one, or one
+    steps aside by asking the other's own query), and the argument lives in its docblock. Per-family
+    suppression, the mechanism that would replace those hand-kept arguments, is unbuilt (ROADMAP).
+  - **The honesty test.** A rule that false-positives every time life genuinely changes, or that
+    speaks when nobody is looking at the number, is declined. That is why a standing outlier rule
+    over stored history was rejected.
+  - **Cheap pre-gate, expensive `evaluate()`.** See `dormantReason()` above. Each projector-backed
+    rule still runs its own projection; one projection shared per snapshot is unbuilt (ROADMAP).
+  - **Thresholds live in `config/finuoso.php`**, unless an existing service already says what
+    "over" means (`OverBudgetRule` asks `BudgetVarianceService`).
 - **Guidance cache rule**: `GuidanceEvaluator` returns a `GuidanceSnapshot` — not a list of nudges —
   and caches it per user for `config('finuoso.guidance.cache_ttl')` (300s). Three layers now avoid
   the same work: the banner's composer never asks off the landing route, the container singleton

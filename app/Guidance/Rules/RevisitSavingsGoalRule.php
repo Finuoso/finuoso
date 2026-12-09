@@ -36,7 +36,7 @@ use App\Models\User;
  * answer by asking the user to go and look; GoalTargetDriftedRule asks the same
  * question of a derived goal and answers it with an actual figure and a button.
  * Two nudges about one goal, one of them strictly weaker, is the volume problem
- * docs/guidance-catalog.md §9 warns about — and unlike most instances of it,
+ * the volume rule in docs/guidance-framework.md warns about — and unlike most instances of it,
  * this one is a single whereNull away. It reads target_source, the column,
  * which is what that column being a column rather than a JSON key is for.
  */

@@ -559,8 +559,8 @@ follows a cut and ignores a raise** (`matchFactor()`, `min(1, factor)`): stoppin
 contribution stops the match that depends on it, while contributing more does not raise a match the
 account states as a fixed figure. That is the one exception to "the match is a fact about the job",
 and only downward. It bites only before retirement, and `notices()` says so of one dated after.
-Like every milestone it is invisible to `project()` (see ROADMAP), so the Outlook's health score
-does not yet see a stop — the pot figure beside it does.
+`project()` scores from `outlook()`'s drawdown walk over the situation's milestones, so the
+Outlook's health score sees a stop just as the pot figure beside it does.
 
 `RetirementStrategy::postRetirementReturn()` and `RetirementAssumptions::forCurrentCourse()` both
 decline to model a glide on the grounds of "inventing a glide they never asked for". **That
@@ -1419,7 +1419,7 @@ thing in two rules, where a shared constant would make one rule depend on the ot
 ## Guidance
 
 Thirteen rules, registered in `GuidanceRegistry::TYPES` in the order a user meets them. Eight come
-from `docs/guidance-catalog.md` §2; five are new and only possible because of the drawdown model.
+from the original guidance catalog; five are new and only possible because of the drawdown model.
 
 `retirement-at-risk` was **deliberately not built as its own key** — it is folded into
 `retirement-off-track` as branching copy and severity, as the catalog itself advises. The registry

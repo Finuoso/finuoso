@@ -134,10 +134,11 @@ assumes has left the reader's account — the exact shortfall this feature exist
   signal the app holds. Unlinked adds *"If it comes out of your pay before tax, that is a change
   to make with payroll"* — `FundingGap::Unlinked`'s own reasoning, reused. It stays an "if",
   because the app cannot know.
-- **A rebalance is one item for the whole strategy and is worded as a check.** The app cannot see
-  an allocation, so per-account instructions would be invented precision — the refusal the
-  account-number and payment-day rules both make. Capturing real portfolio contents is on ROADMAP;
-  this is the placeholder that stops the assumption being silent.
+- **A rebalance is one item for the whole strategy and is worded as a check.** The app sees a
+  stated stocks/bonds/cash mix at most, never holdings, so per-account trade instructions would be
+  invented precision — the refusal the account-number and payment-day rules both make. Where every
+  account it touches states a mix, the item says what to move from and to (the allocation rule in
+  `docs/retirement-rules.md`); otherwise it stays a check.
 
 ## The persistence rules
 

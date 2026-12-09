@@ -129,7 +129,7 @@ undo.
 | `docs/savings-goal-rules.md` | goal status, ongoing vs dated, the progress bar, ordering, derived targets and the cross-feature sources |
 | `docs/asset-rules.md` | a home or car beside its loan: its own record the debt points at, the net-worth-only rule, including property as a reader's choice, typed-and-dated values, the close-out sentence |
 | `docs/retirement-rules.md` | the affine basis, strategies, milestones and their timeline, the spend estimate, life stage, the retirement axis, shared capacity |
-| `docs/guidance-framework.md` | the rule registry, nudges, the snapshot cache, `/guidance`, arrivals (a CTA that opens the fix) |
+| `docs/guidance-framework.md` | the rule registry, nudges, the snapshot cache (bump `CACHE_VERSION` when its shape changes), `/guidance`, arrivals (a CTA that opens the fix) |
 | `docs/prompt-rules.md` | sign-in prompts (0.4): occasion vs condition, adding one, one per sign-in on the first page, the three answers and why ignoring is not one |
 | `docs/enactment-rules.md` | follow-ups: the doctrine and emission test, what emits nothing, frozen sentences, `/follow-ups`, why `done` stays unreachable |
 | `docs/explain-rules.md` | "show my math": the narration rule, the three kinds, folding, what gets no link |
@@ -138,6 +138,11 @@ undo.
 | `docs/status-reporting.md` | the admin status page and `finuoso:status`: counts-never-rows, stock vs flow, people vs visits, the limit watches, the scheduler |
 | `docs/backup-rules.md` | the nightly dump: asymmetric encryption, the offsite copy, the restore drill, the heartbeat seam, the two thresholds |
 | **`docs/frontend-rules.md`** | modal forms, scroll lock, note popovers, money cells, frozen columns, sticky headers, grid zoom, ledger columns, stacked tables, dashboard widget fit |
+| `docs/user-accounts.md` | sign-in, first-run setup, invitations, the email-change rule, admin 2FA, suspension and the People page |
+| `docs/google-sign-in.md` | Google sign-in: the Cloud console setup and every failure mode |
+| `docs/routes.md` | every page and endpoint, with its controller |
+| `docs/testing.md` | running the PHP and JavaScript suites, MySQL in CI, the Blade lint |
+| `docs/upgrade-notes.md` | what a self-hoster does when a release changes a host-side file or needs a new `.env` key |
 
 Everything below this line is cross-cutting: it applies wherever you are working.
 
@@ -309,15 +314,6 @@ Everything below this line is cross-cutting: it applies wherever you are working
   Fortify forms all POST → redirect → back. A save must call
   `$request->user()->setRelation('settings', …)` — the saved model is a different instance from the
   one the relation already resolved, and the layout reads the preference later in the same request.
-- **Life insurance** — the tabs, manage-scenarios, insured, active-plan and no-coverage-baseline
-  rules live in `docs/insurance-rules.md`. **Read it before changing any `/life-insurance` screen**
-  or `InsuranceNeedsProjector`; it records why several obvious simplifications are wrong.
-- **Debt advisor** — the plans, tabs, transfer-analyzer, budget-link and debt–savings-contact rules
-  live in `docs/debt-rules.md`. **Read it before changing any `/debt-advisor` screen**, `app/DebtPlanning/`, `DebtPayoffCalculator` or `DebtPlanProjector`.
-- **Health insurance** — comparisons, the one-price and claim-order rules, the accounts and tax
-  arithmetic, the worst case and the reality check live in `docs/health-insurance-rules.md`. **Read
-  it before changing any `/health-insurance` screen** or `HealthPlanCostCalculator`; each rule
-  records what the spreadsheet it replaced got wrong.
 - **Cash-flow wording rule**: `user_settings.cash_flow_terms` (`App\Enums\CashFlowTerms`) picks
   between "Cash In / Cash Out" (default) and "Income / Expense". `CashFlow::sectionHeading()`,
   `totalLabel()` and `label()` resolve it through `CurrentUser::cashFlowTerms()` rather than taking
@@ -419,15 +415,6 @@ Everything below this line is cross-cutting: it applies wherever you are working
   whole viewport and so pushed the footer a footer's height below the fold; it centers on `h-100`
   now. Short landscape halves the padding, the one orientation where the screen is the scarce
   thing. `FooterTest` pins that both layouts carry it.
-- **Budget planner & the year model** — year navigation, the report vantage point, Manage Budgets,
-  Budget Remaining, the remembered year, and category deletion/onboarding/sub-items live in
-  `docs/budget-planner-rules.md`. **Read it before touching `/budget`, `<x-year-nav>` or the report.**
-- **Tracking worksheet** — backfill, single-month mode, the summary, live totals, credits, the
-  ledger→worksheet ghost rule and budget variance live in `docs/tracking-worksheet-rules.md`.
-  **Read it before touching `/tracking`, `/backfill` or `tracking-totals.js`.**
-- **CSV import/export** — the shared seams, category resolution, import aliases and the deliberate
-  asymmetry between the two importers live in `docs/csv-import-rules.md`. **Read it before changing
-  either importer**; unifying them has been considered and rejected.
 - **Landing page rule**: `/` (`SettingsController::home`) is the single post-authentication
   destination — `config('fortify.home')`, the Socialite callback, invite acceptance, the passkey
   login script, and `RedirectIfAuthenticated::redirectUsing()` in `FortifyServiceProvider` all point
@@ -446,11 +433,6 @@ Everything below this line is cross-cutting: it applies wherever you are working
   `GuidanceRule::helpKey()` is how a nudge reaches one. Read `docs/help-rules.md` before adding
   a topic, before writing anything about a third-party export format, or before adding a second
   guided flow.
-- **Guidance** — the registry/rule/nudge model, the snapshot cache (including the `CACHE_VERSION`
-  bump obligation), the `/guidance` page and the arrival rule (a CTA that opens that record's
-  modal and says afterwards whether it worked) live in `docs/guidance-framework.md`. **Read it
-  before adding a rule or touching `GuidanceEvaluator`**; unbuilt candidate rules are in
-  `ROADMAP.md`.
 - **Sign-in prompts** — `app/Prompts/`, the fourth thing that speaks to a reader, and the
   line against guidance is the design: a guidance rule is a *condition* re-read from the data,
   a prompt is an *occasion* (a new account, a season, a release) said once per occurrence, so its
@@ -485,12 +467,6 @@ Everything below this line is cross-cutting: it applies wherever you are working
   reads today and detaches it (goals clamp at 0, the same rule as the `Account::deleting` hook;
   insurance items take the projector's owed figure into `base_amount`). The General tab renders the
   affected rows into a confirm modal up front, so the flow costs no round trip.
-- **Savings goals** — the three-state status enum, ongoing vs dated goals, the fill-and-split
-  progress bar, the ordering trap and the **derived-target rule** live in
-  `docs/savings-goal-rules.md`. **Read it before touching goal status, progress, or
-  `target_amount`**; `isOnTrack()` was removed deliberately, not overlooked, and a derived target
-  is a recipe stored beside the figure rather than a resolver in front of it — the opposite call
-  from `retirement_plans.target_amount`, for reasons the rule states.
 - **Outbound mail**: `log` in dev, Resend in production (`MAIL_MAILER=resend`). Every user-facing
   send is queued so no request blocks on the provider — invitations via `App\Mail\InvitationMail`
   (`ShouldQueue`), password resets via `App\Notifications\ResetPasswordNotification` (the
@@ -519,201 +495,40 @@ Everything below this line is cross-cutting: it applies wherever you are working
   compares two producers' figures **as strings** (see the ledger → worksheet rule); it is the PHP
   mirror of `round2()`'s `|| 0` in `tracking-totals.js`.
 - **Years** are plain small integers clamped by `App\Support\YearParam` (1900 … current+2).
-- **Services** (`app/Services/`) hold the domain logic and are unit-tested:
-  - `YearNavigationService` — budget year discovery, copy-year (including items), blank-year
-  - `BudgetSummaryService` — grouped budget totals; YTD budget-vs-actual with month proration
-  - `RetirementProjector` — FV compounding per account, plus the decumulation half: `simulate()`
-    walks a balance month by month through retirement and out the other side, `basis()` walks the
-    same trajectory as the affine coefficient series the two sliders compose (a month-by-month walk
-    since milestones landed, not a closed form), and `lifeStage()` derives where the user stands.
-    `outlook()` is the **one place** the app asks whether the money lasts — the health score, the
-    required pot, the required contribution and the sustainable spend all come from it, and the
-    target amount is derived rather than typed. See the required-pot and derived-target rules in
-    `docs/retirement-rules.md`. Both take an optional `MilestoneTimeline` and
-    share every handler through `ProjectionState`; they stay independent walks so
-    `RetirementDrawdownTest`'s oracle property still means something. `monthsToRetirement()`,
-    `valueAt()` and `retirementYear()` are the primitives `InsuranceNeedsProjector` reaches through
-    and must not change; it never calls `project()`, which is what left that method free to be
-    rebased on the drawdown
-  - `RetirementAxis` — "what would contributing $C and spending $W buy?", the `PaymentAxis`
-    counterpart. Factors its answer rather than sampling it, which is what makes *two* live sliders
-    affordable. `courses()` is the one definition of what a course *is* — assumptions, its own
-    timeline, its σ — and is shared with the simulation endpoint. Builds a milestone timeline **per
-    series**, since a strategy that moves the retirement age moves a retirement-anchored milestone
-    with it. See the affine-basis, retirement-axis and timeline rules in `docs/retirement-rules.md`
-  - `RetirementMonteCarlo` — the sampled counterpart, and the one thing on the Overview that
-    round-trips: one course run through a thousand `simulate()` walks with a drawn `ReturnSequence`,
-    reduced to a 10–90 percentile fan, a median and a success rate. It replaced the best/worst-case
-    band, which was two fixed-rate paths at expected ± spread — a rate held three points below
-    expectation for forty years, and no claim about probability at all. A percentile is not affine
-    in either slider, so unlike everything else here it cannot be composed in the browser: hence a
-    **button** whose fan clears when an input moves, rather than a view preference of either kind.
-    Its σ comes from the course's stated **mix** wherever there is one — accumulation and drawdown
-    alike — and falls back to `RiskProfile::volatilityForReturn()` only for a course that has not
-    said how it invests, which is a closed-form solve for the mix earning that rate rather than the
-    interpolated curve it was until 2026-08. A **preset** course reads its mix off `Glidepath` at
-    the user's own distance from retiring, so the same preset is a different portfolio at thirty and
-    at sixty-four. The strategy `return_spread_pct` column that used to feed it (via a ×3.3
-    constant, on Custom strategies only) is gone; one risk vocabulary, and it is the mix.
-    **Read the Monte Carlo rule in `docs/retirement-rules.md` before touching it**, in particular
-    the note that `simulate()` must stay independently readable or `RetirementDrawdownTest`'s oracle
-    stops proving anything, and the known limitation that σ is fixed per phase and so does **not**
-    follow a `ReturnChange` milestone
-  - `app/Retirement/` — the milestone registry: `Milestone` (the contract), `MilestoneRegistry`,
-    `MilestoneContext`, `MilestoneTimeline`, and `ProjectionState`, the mutable trajectory both
-    engine walks drive. A handler is written once and obeyed by `simulate()` *and* `basis()`
-    because every operation it performs is affine; that constraint is the rule, not a convention.
-    See the milestone rule in `docs/retirement-rules.md`
-  - `RetirementStrategyApplier` — `preview()` (pure, rendered into the confirm modal) and `apply()`
-    (one transaction) for a retirement strategy, the `DebtPlanApplier` shape. Its
-    `spreadContribution()` is also the one writer the Overview's model commit uses
-  - `App\Support\MarketAssumptions` + `App\Enums\AssetClass` — what a stocks/bonds/cash mix is
-    expected to earn and how much it bounces. **Bundled, dated and cited, never fetched.** `App\Support\Glidepath` is the third of these:
-    how a mix should move as retirement nears, with a preset stating only how far off that path it
-    sits. `RiskProfile`'s four rate tables were deleted in 2026-08 once it emerged they had never
-    been sourced and that the three "risk levels" were three points on one glide path — read
-    "The presets were never three risk levels" in the allocation rule before changing a number,
-    restoring a table or proposing a data feed
-  - `RetirementSpendEstimator` — what retirement will cost, seeded from tracked spend, then the
-    budget, then the user's bare category groups. See the spend rule in `docs/retirement-rules.md`
-  - `RetirementBudgetReconciler` — what the budget says about the contributions, against what the
-    accounts actually take. The twin of `DebtBudgetReconciler` (distinct categories, an input to a
-    derived figure and never an override) with one difference in kind: an **unlinked** account is
-    left out of every figure, because a pre-tax payroll deduction never touches the income a budget
-    can see. See the shared-capacity rule in `docs/retirement-rules.md`
-  - `CloseoutService` — the conclusion neither a savings goal nor a debt had: a goal that has
-    served its purpose is **finished** and a paid-off debt is **closed out**, most often in one act
-    because the goal's money is what cleared the debt. `preview()` is pure and feeds the modal's
-    fetched confirm; `apply()` is one transaction that freezes and detaches a linked goal
-    (`AccountLinkReleaser::releaseGoal()`, shared rather than repeated), records what was spent and
-    what was left over, zeroes the debt keeping `closed_balance`, and writes a follow-up **only**
-    where a payment is still to come. Nothing is deleted and `closed_at` takes the record out of
-    every live query. It is the **fifth** debt–savings contact and the first that writes both sides
-    — allowed because it is a *moment, not a link*: neither record recomputes from the other
-    afterwards, so it owes `AccountLinkReleaser` nothing. `App\Support\CloseoutPartners` is the one
-    place either feature learns about the other. See the close-out rules in
-    `docs/savings-goal-rules.md` and `docs/debt-rules.md`
-  - `StaleFigureReview` — which stored figures have gone quiet, and what the app can honestly offer
-    instead. Asked by both `/balances` and `debt-balances-stale`, so the page and its nudge can never
-    disagree about which records are in question. Reads debts and savings goals but relates neither:
-    the constraint that keeps it a co-location rather than a sixth debt–savings contact is in
-    `docs/debt-rules.md`. See the balance freshness rule there before adding a column to it
-  - `DebtPlanApplier` — makes a plan real: the projector's own month-0 walk written onto the
-    stored debts (cleared debts frozen at their target, derived cards created) plus the plan's
-    payment settings transplanted onto `debt_plan_settings`. `preview()` is pure and is what the
-    confirm modal renders. See the debt plans rule in `docs/debt-rules.md`
-  - `CardChargeObserver` — what a linked credit card is *still* taking on each month, read from its
-    ledger over the last N complete months. The only thing that reads transactions for a debt;
-    `DebtPayoffCalculator` stays query-free on a stored `monthly_charge` column. Returns
-    `App\Support\ChargeObservation` (both a net figure for the forecast and a gross one for the
-    is-this-being-paid-down test, which are not interchangeable). See the charge forecast rule in
-    `docs/debt-rules.md`, including why a percentage is stored with the figure it was taken of
-  - `DebtPayoffCalculator` — month-by-month avalanche/snowball simulation; handles promo APRs
-    (rate steps up when the promo ends; avalanche re-ranks monthly), balance targets (the debt's
-    plan endpoint — its payment stays reserved unless the target is $0), and pay-by dates
-    (computes the required payment and commits `max(minimum, required)`). Options: `$rollover`
-    (default on — freed payments cascade in strategy order; off = they leave the plan) and
-    `$minCascadeApr` (extra + freed payments skip debts whose current promo-aware rate is below
-    it). Results include a per-month `schedule` of payments per debt; `promoPayByRelief()`
-    reports how much an active promo lowers a pay-by payment (that drop shrinks the pool, which
-    is why adding a promo can *raise* plan-wide interest); `yearStartBalances()` (standalone
-    single-debt Jan-1 amortization series) feeds linked insurance rows
-  - `InsuranceNeedsProjector` — life-insurance needs analysis where every horizon year is a
-    candidate death year: `needed[y] = max(0, costsAtDeath[y] + liabilities[y] +
-    Σ ongoing[y..end] − assets[y] − Σ altIncome[y..end])`, plus per-year policy coverage and
-    gap. Line-item values resolve override > series > base×growth > **year window**, where the
-    series is a link (debt payoff schedule / ledger-account balance, carried flat / retirement
-    total / retirement drawdown) or, for a standalone liability with `apr_pct`/`monthly_payment`
-    terms, the item's own amortization schedule. Growth compounds from the previous *resolved*
-    value, so an override re-bases later years. **Which links a kind may use is a matrix**
-    (`InsuranceLineItemLink::kinds()`) resting on one rule — a *balance* can never feed a
-    cumulative kind, since those are suffix-summed — and an out-of-matrix pairing reads as a
-    broken link. `start_year`/`end_year` confine a row to a range of years and are applied last,
-    beating even an override. See `docs/insurance-rules.md`; the pairing and the window each
-    record arithmetic that was wrong on screen. **Growing and accumulating are independent**, and every
-    kind except a liability carries a growth rate: `isCumulative()` decides whether a kind is
-    suffix-summed from the death year, `growth_pct` decides how its per-year value moves, and a
-    cost at death is the case that needs both answers — charged once in whichever year the death
-    falls, and still more expensive in 2045 than in 2026. The needs modal hid the growth field
-    for that kind for a while, which made the second half unreachable from the UI while the
-    projector had always honoured it
-  - `HealthPlanCostCalculator` — what each plan in a health comparison costs over a plan year at
-    low/medium/high care and in the worst case: claims adjudicated in calendar order through each
-    plan's benefits table (embedded vs aggregate deductible, per-person and family maximums), then
-    HRA, FSA and HSA, then the tax saved. Query-free; returns `HealthComparisonResult` of
-    `HealthPlanEstimate`s whose `net()` is the sum of their receipt. IRS figures come from
-    `App\Support\Data\IrsHealthLimits`, bundled and cited. `HealthComparisonCopier` starts next
-    year's comparison from this one; `HealthTrackedSpendReader` is the care tab's reality check.
-    `estimate()` is `prepare()` (read the plan and needs once, into `HealthPreparedYear`) then
-    `run()` (the arithmetic, reading only counts), so a caller that only moves counts prepares
-    once and runs many times. Everything on the Overview runs on it: `HealthCostCurveSampler`
-    walks the break-even curve for a `HealthCurveQuery` (your care, an extra bill, one need),
-    `HealthScenarioRunner` puts each what-if on top of each level, `HealthYearSimulator` draws a
-    thousand per-person years (seeded and cached from the comparison's fingerprint), and
-    `HealthOutlay` projects the result over the years with the HSA invested. See
-    `docs/health-insurance-rules.md`
-  - `TransferService` — account-to-account transfers as two cross-linked transactions
-    (self-FK `transfer_id`); derived payees; optional category on the outflow leg only
-  - `TransactionSummaryService` — ledger rollup to the worksheet grain (per category+month,
-    signed amounts mapped to the worksheet's direction by the category's `cash_flow`, **unclamped**;
-    only an exact-zero net is omitted — see the ledger → worksheet rule)
-  - `CsvImportService` — bank CSV parse/mapping/preview/commit with fingerprint dedupe; its
-    source-agnostic half (category tiers, both dedupe tiers, the owner-stamped insert) is
-    `app/Import/`, shared with bank sync's `App\BankSync\BankSyncer` — see `docs/bank-sync-rules.md`
-  - `TrackingCsvService` — tracking-worksheet CSV export/preview/commit (see `docs/csv-import-rules.md` below)
-  - `CategoryMatcher` (`app/Support/`) — resolves a foreign category name onto one of the user's,
-    backed by the `category_aliases` table; used by both CSV importers. Its guessing half also
-    matches by **meaning** (`App\Support\Data\CategorySynonyms`), which is the only tier that can
-    reach `Restaurants` → `Dining Out`; see the concept rule in `docs/csv-import-rules.md` before
-    adding a synonym, in particular why an ambiguous word is left out and why a tie falls through
-  - `CategoryRuleMatcher` (`app/Support/`) — the user's own payee rules (`category_rules`): "if the
-    payee or memo contains X, it's Y", literal case-insensitive containment, first match in
-    `sort_order` wins. Authored from Settings → Import Memory **and** from a per-row button on the
-    ledger import preview; see the category rule tier and authoring-from-the-preview rules in
-    `docs/csv-import-rules.md`
-  - `TransactionClassifier` (`app/Support/`) — the tier below that one and below the user's own
-    payee rules: guesses a category from the **payee** for a file with no category column, which is
-    most bank exports. Two sources — the user's own past decisions on that merchant, then a bundled
-    merchant table (`App\Support\Data\MerchantLexicon`, generated, MIT-attributed, synthetic) read
-    through `MerchantNormalizer`. Its answers are **always suggestions**, resolved onto the user's
-    categories through the same alias tier every other foreign name uses. Its seventeen labels
-    (`App\Enums\MerchantLabel`) are **one synthetic dataset's vocabulary, not a published
-    standard** — which is why the budget-side pool is anchored to COICOP 2018 instead and named
-    independently, and why the only thing binding the two is a coverage test rather than agreement.
-    See the merchant-category and bundled-merchant-data rules in `docs/csv-import-rules.md`
-  - `BudgetVarianceService` — per-cell tracking-vs-budget deviation (see the budget-variance rule in `docs/tracking-worksheet-rules.md` below)
-  - `PaymentCapacityService` — *how much could this person pay each month*, as five tiers on
-    `App\Support\PaymentCapacity`: `committed` (a floor), `debtBudget`, `unallocated`, then the
-    savings stock in two — what is past every goal's target, and what a goal is still counting on.
-    The first three are flows and the last is one **stock** split at the target line, which is why
-    the tier test takes a month count and why the split is drawn per goal on `SavingsGoal`.
-    A **budget-layer** service consumed by the debt advisor rather than owned by it,
-    and a missing tier is null-with-a-reason, never zero. Two consumers, two floors:
-    `forContributions()` reads `committed` as **zero** (contributing nothing is always available),
-    so its lowest band is the whole of what the linked budget line carries rather than headroom
-    above a minimum. See the payment-capacity rule in `docs/debt-rules.md` and the shared-capacity
-    rule in `docs/retirement-rules.md`
-  - `PaymentAxis` — "what would paying $X/mo buy?", sampled as a real projection at every point:
-    the grid, one series per course, the funding bands, the markers. Runs transient plans through
-    `DebtPlanProjector`, and its floor is the calculator's own committed figure rather than the
-    `minimum_payment` column. Serves **both** the offer analyzer (the ticked balances, two courses,
-    an offer) and the Overview's "What would paying more buy me?" card (every debt, one course, no offer),
-    whose top is set by what the reader could plausibly pay rather than by what the debts could
-    absorb — the reach is not the cap. That two-surface split is what makes
-    "one engine" structural rather than a convention. See the payment-axis rule in
-    `docs/debt-rules.md`
-  - `OfferAnalyzer` — the offer half on top of it: the 2×2, the fee and payment arithmetic, the
-    best affordable move, the verdict, and the same offer against each debt you did *not* tick. One
-    offer may move **several** balances — `sources`, `BalanceTransfer`'s own list spelling — with one
-    fee charged on the aggregate onto one new card, and a lump sum apportioned across them in the
-    plan's own payment order. See the transfer-analyzer and payment-axis rules in
-    `docs/debt-rules.md`, in particular why "scoped to one debt" was the wrong statement of a rule
-    that still holds
-- **Front-end mechanics** live in `docs/frontend-rules.md` — read it before changing anything under
-  `resources/`: the modal-form contract and scroll lock, note popovers, the
-  account-number hint, autosaving money cells, confirm handoff, category pickers, frozen columns,
-  sticky headers, grid zoom and the ledger's responsive column ladder. Every one of them records a
-  simpler implementation that was tried and failed — read the paragraph before simplifying.
+- **Services** hold the domain logic and are unit-tested. Most live in `app/Services/`; the
+  others are named by namespace. One line each here. The rules live in the doc named.
+
+  | Service | What it answers | Rules |
+  |---|---|---|
+  | `YearNavigationService` | which budget years exist; copy a year (with its items), start a blank one | `budget-planner-rules.md` |
+  | `BudgetSummaryService` | grouped budget totals; year-to-date budget vs actual, prorated by month | `budget-planner-rules.md` |
+  | `BudgetVarianceService` | how far each worksheet cell is from its budget | `tracking-worksheet-rules.md` |
+  | `TransactionSummaryService` | the ledger rolled up to category × month, signed by cash flow and unclamped | `tracking-worksheet-rules.md` (ledger → worksheet) |
+  | `PaymentCapacityService` | how much this person could pay each month, as five tiers; a missing tier is null with a reason, never zero | `debt-rules.md` (payment capacity), `retirement-rules.md` (shared capacity) |
+  | `RetirementProjector` | growth per account, the `simulate()` drawdown, the `basis()` affine series, `lifeStage()`. `outlook()` is the one place the app asks whether the money lasts. `monthsToRetirement()`, `valueAt()` and `retirementYear()` are what `InsuranceNeedsProjector` reaches through: do not change them | `retirement-rules.md` |
+  | `RetirementAxis` | what contributing $C and spending $W would buy, factored so both sliders compose live; `courses()` defines a course | `retirement-rules.md` (affine basis, retirement axis) |
+  | `RetirementMonteCarlo` | one course through a thousand `simulate()` walks, as a percentile fan; a button, never a preference | `retirement-rules.md` (Monte Carlo) |
+  | `app/Retirement/` | the milestone registry and `ProjectionState`; every handler operation must be affine | `retirement-rules.md` (milestones, timeline) |
+  | `RetirementStrategyApplier` | `preview()` and `apply()` for a strategy; `spreadContribution()` also serves the model commit | `retirement-rules.md` |
+  | `MarketAssumptions`, `AssetClass`, `Glidepath` | what a stocks/bonds/cash mix earns, how much it bounces, how it moves as retirement nears. Bundled, dated and cited, never fetched | `retirement-rules.md` (allocation) |
+  | `RetirementSpendEstimator` | what retirement will cost, seeded from tracked spend, then the budget, then category groups | `retirement-rules.md` (spend) |
+  | `RetirementBudgetReconciler` | the budget's contributions against the accounts'; an unlinked account is left out | `retirement-rules.md` (shared capacity) |
+  | `DebtPayoffCalculator` | the month-by-month avalanche/snowball walk, with promos, balance targets, pay-by dates, rollover and the cascade gate. Query-free | `debt-rules.md` |
+  | `DebtPlanApplier` | writes a plan's month-0 moves and settings onto the real debts | `debt-rules.md` (debt plans) |
+  | `CardChargeObserver` | what a linked card is still taking on each month; the only thing that reads transactions for a debt | `debt-rules.md` (charge forecast) |
+  | `PaymentAxis` | what paying $X a month would buy, a real projection at every point; serves the offer analyzer and the Overview | `debt-rules.md` (payment axis) |
+  | `OfferAnalyzer` | a transfer or consolidation offer over one or more balances, and the verdict | `debt-rules.md` (transfer analyzer) |
+  | `CloseoutService` | finishing a goal and closing out a debt, often in one act; a moment, not a link | `savings-goal-rules.md`, `debt-rules.md` (close-out) |
+  | `StaleFigureReview` | which stored figures have gone quiet; shared by `/balances` and `debt-balances-stale` | `debt-rules.md` (balance freshness) |
+  | `InsuranceNeedsProjector` | the life-insurance need in every year, each one a candidate death year | `insurance-rules.md` |
+  | `HealthPlanCostCalculator` | a health plan's year at each care level and in the worst case; query-free, `prepare()` once and `run()` many times | `health-insurance-rules.md` |
+  | `TransferService` | a transfer as two cross-linked transactions (`transfer_id`); a category on the outflow leg only | `csv-import-rules.md` |
+  | `CsvImportService` | bank CSV parse, mapping, preview and commit; its source-agnostic half is `app/Import/`, shared with bank sync | `csv-import-rules.md`, `bank-sync-rules.md` |
+  | `TrackingCsvService` | worksheet CSV export and import | `csv-import-rules.md` |
+  | `App\Support\CategoryMatcher` | a foreign category name onto one of the user's: aliases, then names, then meaning | `csv-import-rules.md` (concept) |
+  | `App\Support\CategoryRuleMatcher` | the user's own payee rules; the first match in `sort_order` wins | `csv-import-rules.md` (category rule tier) |
+  | `App\Support\TransactionClassifier` | a category guessed from the payee, always a suggestion; its labels are one dataset's vocabulary, not a standard | `csv-import-rules.md` (merchant category) |
+
 - **Wide-grid rule**: `<main>` in `layouts/app.blade.php` is still the one place page width is
   decided, and `@yield('main-class', 'container')` is how a page opts out rather than a second place
   that caps. Three ceilings, all composed on `container-fluid` so the gutters stay Bootstrap's:

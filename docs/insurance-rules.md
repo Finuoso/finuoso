@@ -142,6 +142,20 @@ Read this before changing anything on those screens.
 
 ## The Needs Analysis tab itself
 
+- **Needs formula**: `InsuranceNeedsProjector` treats every horizon year as a candidate death year,
+  `needed[y] = max(0, costsAtDeath[y] + liabilities[y] + Σ ongoing[y..end] − assets[y] −
+  Σ altIncome[y..end])`, beside each year's policy coverage and gap. A line item's value resolves
+  override > series > base × growth, and its year window applies last, beating even an override.
+  The series is a link (a debt's payoff schedule, a ledger account's balance carried flat, the
+  retirement total or drawdown) or, for a standalone liability with `apr_pct`/`monthly_payment`, the
+  item's own amortization. Growth compounds from the previous *resolved* value, so an override
+  re-bases the years after it. **Growing and accumulating are independent**: `isCumulative()`
+  decides whether a kind is suffix-summed from the death year, `growth_pct` how its yearly value
+  moves, and every kind except a liability carries a growth rate. A cost at death needs both: it is
+  charged once, in whichever year the death falls, and it still costs more in 2045 than in 2026.
+  **Not:** hiding the growth field for that kind. The needs modal once did, which made the second
+  half unreachable from the UI while the projector always honoured it.
+
 - **Link matrix rule**: a link is a *value source with a shape*; a kind is *how a value is counted*.
   Which sources a kind may draw from is declared once, in `InsuranceLineItemLink::kinds()`, and
   everything else reads it: the controller's `Rule::enum()->only(forKind($kind))`, the picker's

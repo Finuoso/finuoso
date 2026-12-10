@@ -128,7 +128,7 @@ undo.
 | `docs/insurance-rules.md` | the three tabs, manage scenarios, insured, active plan, no-coverage baseline |
 | `docs/health-insurance-rules.md` | comparisons and the copy, tabs + Settings modal, one price, claim order, embedded OOP, accounts, HSA, tax, worst case, verdict, reality check, the curve drivers, what-if events, the simulation, the outlay and per-person charts |
 | `docs/giving-rules.md` | the giving tool: causes vs allocations, the year it reads but never writes, the pool recipe, percent of pool, one engine, over-plan is allowed, the budget write, neutral references, copying a year, archiving |
-| `docs/savings-goal-rules.md` | goal status, ongoing vs dated, the progress bar, ordering, derived targets and the cross-feature sources |
+| `docs/savings-goal-rules.md` | goal status, ongoing vs dated, the progress bar, ordering, the pace rule, the balance review, the past-target line, derived targets, the cross-feature sources, close-out, the emergency-fund ladder |
 | `docs/asset-rules.md` | a home or car beside its loan: its own record the debt points at, the net-worth-only rule, including property as a reader's choice, typed-and-dated values, the close-out sentence |
 | `docs/retirement-rules.md` | the affine basis, strategies, milestones and their timeline, the spend estimate, life stage, the retirement axis, shared capacity |
 | `docs/guidance-framework.md` | the rule registry, nudges, the snapshot cache (bump `CACHE_VERSION` when its shape changes), `/guidance`, arrivals (a CTA that opens the fix) |

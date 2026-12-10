@@ -382,6 +382,22 @@ See `docs/enactment-rules.md`.
   can never be removed.
 - **A richer `due_on` source** than `pay_by_date`.
 
+## Show my math
+
+See `docs/explain-rules.md`. Explainers worth building next:
+
+- **The offer-analyzer verdict** (a Rule): `TransferOfferVerdict`'s decision tree plus the level-payment
+  solve behind `OfferAnalyzer::clearingPayment()`.
+- **The payment axis** (a Method): `PaymentAxis`'s grid and zones.
+- **The ongoing-charges figure**: `CardChargeObserver`'s transactor test and gross/net median.
+- **Insurance line-item resolution**, one layer below the receipt: `InsuranceNeedsProjector::resolveSeries()`'s
+  per-kind link dispatch and standalone-liability amortization.
+- **`RetirementSpendEstimator`'s three-source waterfall.**
+- **`retirement.allocation` for a strategy course.** It describes the accounts as they stand, but the
+  Monte Carlo footer offers it from a dialog that may be about a strategy, whose σ comes from
+  `RetirementStrategy::volatility()` and a glidepath-resolved mix. Take the course key as an input and
+  resolve the mix through `RetirementAxis::courses()`, as `retirement.simulation` takes live inputs.
+
 ## Dashboard
 
 - **Widget sizing** (normal/wide, a `settings.size` key).

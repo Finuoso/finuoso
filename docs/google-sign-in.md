@@ -1,105 +1,65 @@
 # Google sign-in: setup and troubleshooting
 
-Everything Google-specific lives here — the Cloud console steps, the environment
-variables, and what each failure mode looks like. `docs/user-accounts.md` owns the
-sign-in and invitation *flows* and points here rather than repeating any of it.
+Google sign-in is optional. With `GOOGLE_CLIENT_ID` blank the buttons do not render and the app
+is password- and passkey-only, which is a supported setup, not a broken one. This doc owns
+everything Google-specific; `docs/user-accounts.md` owns the sign-in and invitation flows.
 
-Google sign-in is entirely optional. With `GOOGLE_CLIENT_ID` unset the buttons do not
-render and the app is password/passkey-only — that is a supported configuration, not a
-broken one.
+**Before you start, you need:**
+
+- the app served over **HTTPS**, with `APP_URL` set to exactly that address (Google refuses
+  `http` everywhere but `localhost`);
+- `TRUSTED_PROXIES` set if anything sits in front of the app, the tls profile's Caddy included
+  (`.env.selfhost.example` explains the value);
+- a Google account to own the Cloud project.
 
 ## What the app does with it
 
-Three entry points, all through `App\Http\Controllers\Auth\SocialAuthController`:
+Three entry points, all in `App\Http\Controllers\Auth\SocialAuthController`:
 
-1. **Sign in** (`/login`) — only for an account that has *already* linked a Google
-   identity (`social_identities`).
-2. **Accept an invitation with Google** (`/invite/{token}` → **Continue with Google**)
-   — creates the account outright, with no password, and marks the email verified.
-3. **Link** (Settings → Security → Linked accounts) — attaches a Google identity to
-   the account you are signed in as.
+1. **Sign in** (`/login`), only for an account that has already linked a Google identity.
+2. **Accept an invitation with Google** (`/invite/{token}` → **Continue with Google**), which
+   creates the account with no password and marks the email verified.
+3. **Link** (Settings → Security → Linked accounts), which attaches a Google identity to the
+   account you are signed in as.
 
-Four rules follow from the controller and are worth knowing before you debug anything:
+Four rules follow, and are worth knowing before you debug anything:
 
-- **A matching email is never enough to sign in.** Finuoso deliberately does *not*
-  auto-link a Google identity to an existing account just because the addresses match —
-  that would hand the account to anyone controlling a matching mailbox, second factor
-  and all. An unknown Google account is turned away with a message telling the user to
-  sign in and link from Settings. Linking is opt-in, always.
-- **An invitation is the one exception**, and only because the invite token proves
-  inbox control. The token is stashed in the session by `/invite/{token}/google` and
-  consumed in the callback.
-- **The Google address must equal the invited address exactly** (case-insensitive).
-  A mismatch bounces back to the invite page naming both addresses.
-- **An enrolled second factor still challenges.** A Google assertion hands off to
-  Fortify's 2FA challenge exactly the way a password does.
+- **A matching email is never enough to sign in.** An existing account is never auto-linked
+  because the addresses match: that would hand it, second factor and all, to whoever controls a
+  matching mailbox. An unknown Google account is turned away and told to link from Settings.
+- **An invitation is the one exception**, because the invite token proves inbox control.
+  `/invite/{token}/google` puts the token in the session and the callback consumes it.
+- **The Google address must equal the invited address exactly** (ignoring case). A mismatch
+  returns to the invite page naming both addresses.
+- **An enrolled second factor still challenges**, exactly as after a password.
 
-The scopes requested are Socialite's Google defaults — `openid`, `profile`, `email`,
-and nothing else. All three are **non-sensitive**, which is what makes the publishing
-step below cheap: no Google app verification, no security assessment, no annual review.
+The scopes are Socialite's Google defaults, `openid`, `profile` and `email`. All three are
+**non-sensitive**, so publishing the app needs no Google verification, security assessment or
+annual review.
 
 ## One-time Google Cloud setup
 
-Google renamed this area to **Google Auth Platform** (it was "APIs & Services → OAuth
-consent screen"); the console gets rearranged periodically, so match on the function
-rather than the exact menu path.
+The area is called **Google Auth Platform** (formerly "APIs & Services → OAuth consent screen").
+Google rearranges the console now and then, so match on the function rather than the menu path.
 
-### 1. A project
-
-One Cloud project is enough for all environments. The *clients* are what must be
-separate, not the projects.
-
-### 2. Audience: External
-
-Google Auth Platform → **Audience** → User type.
-
-- **Internal** admits only accounts inside the Cloud project's own Google Workspace
-  organization. Anyone else — including a user with a Workspace account at a *different*
-  company — is refused by Google with `Error 403: org_internal` before the request ever
-  reaches Finuoso. It is also simply unavailable if the project sits under a personal
-  Gmail account.
-- **External** is the right answer for Finuoso, whose users are invited individuals at
-  whatever mail provider they happen to use.
-
-"External" is not a claim that anyone may sign up. Finuoso is invite-only in its own
-right; External only governs *who Google is willing to authenticate*.
-
-### 3. Publishing status: Production
-
-Same page, below the user type. A new External app starts in **Testing**, where only
-addresses on the *Test users* list can authenticate — everyone else gets
-`Error 403: access_denied`, worded as though the app failed verification. The list caps
-at 100 users.
-
-Press **Publish app** to move it to Production. Because the app requests only
-non-sensitive scopes, this needs no verification submission and shows no "unverified
-app" interstitial. Leaving it in Testing and adding each invitee to the test-user list
-also works, but it is a second invite list to maintain and it silently caps at 100.
-
-### 4. Branding
-
-Google Auth Platform → **Branding**. The app name and support email are what the
-invitee reads on the consent screen, so make the name recognisable — this is the one
-place a user is asked to trust the name.
-
-### 5. An OAuth client per environment
-
-Google Auth Platform → **Clients** → Create client → **Web application**.
-
-Register the environment's own callback under *Authorized redirect URIs*, matched by
-Google **exactly** — scheme, host, port and path:
-
-| Environment | Authorized redirect URI |
-|---|---|
-| Local dev | `http://localhost:8000/auth/google/callback` |
-| Test | `https://test.example.org/auth/google/callback` |
-| Production | `https://your-domain/auth/google/callback` |
-
-`http` is permitted for `localhost` only; everywhere else Google requires `https`.
-
-**One client per environment, never a shared one** — a test client that can
-authenticate against production erases the boundary the two environments exist to
-maintain.
+1. **A project.** One is enough for every environment you run; the *clients* are what must be
+   separate.
+2. **Audience: External** (Google Auth Platform → Audience → User type). **Internal** admits only
+   accounts in the project's own Workspace organization; everyone else gets `Error 403:
+   org_internal`, and it is unavailable to a project under a personal Gmail account. External
+   only governs who Google will authenticate. Finuoso is still invite-only.
+3. **Publishing status: Production** (same page). A new External app starts in **Testing**, where
+   only listed test users (at most 100) can sign in and everyone else gets `Error 403:
+   access_denied`, worded as a failed verification. Press **Publish app**. With these scopes it
+   needs no verification and shows no "unverified app" warning.
+4. **Branding.** The app name and support email are what an invitee reads on the consent screen,
+   so make the name one they will recognize.
+5. **An OAuth client per environment** (Clients → Create client → **Web application**). Under
+   *Authorized redirect URIs* add your `APP_URL` followed by `/auth/google/callback`, for example
+   `https://finance.example.com/auth/google/callback`. Google matches scheme, host, port and path
+   **exactly**. For local development it is `http://localhost:8000/auth/google/callback`.
+   **Never share a client between environments:** a test client that can authenticate against
+   production erases the boundary between the two.
 
 ## Wiring the credentials in
 
@@ -108,105 +68,84 @@ GOOGLE_CLIENT_ID=…apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=…
 ```
 
-In dev that is `.env`; in the deployed stacks it is the environment's own `.env` on the
-host, which should be `chmod 600` and escrowed. The secret is one of
-the values that never enters the repo or an image.
+They go in the install's `.env`, which should be `chmod 600` and kept with your `APP_KEY`. The
+secret never enters the repository or an image. The values are read through the config cache,
+which each container warms when it starts, so a change needs the containers recreated: rerun
+`docker/deploy.sh` with the tag you are already on.
 
-Two things about the redirect URI the app sends:
+- **The redirect URI follows the request, not `APP_URL`.** `config/services.php` sets a relative
+  `'redirect' => '/auth/google/callback'`, which Socialite resolves against the incoming request's
+  scheme and host. That is what makes one image right everywhere, and it is why
+  **`TRUSTED_PROXIES` keeps the scheme right**: without it the app sees the proxy's plain-http
+  hop, sends `http://…/auth/google/callback`, and Google refuses it as `redirect_uri_mismatch`.
+- **`session.same_site` stays `lax`** (the default). The callback is a cross-site top-level GET,
+  and `strict` would withhold the session cookie and the invitation token with it.
 
-- `config/services.php` sets `'redirect' => '/auth/google/callback'` — a **relative**
-  path. Socialite resolves it with `url()->to()`, i.e. against **the incoming request's**
-  scheme and host, not `APP_URL`. That is what makes one image correct in every
-  environment.
-- Which also means that behind the Caddy edge, **`TRUSTED_PROXIES` is what keeps the
-  scheme right**. Without it Laravel sees the proxy's plain-http hop, builds
-  `http://your-domain/auth/google/callback`, and Google refuses it as
-  `redirect_uri_mismatch`. `TRUSTED_PROXIES` is already mandatory for session cookies
-  and HSTS; this is a third thing it silently breaks.
+## Checking it works
 
-`session.same_site` must stay `lax` (the framework default). The callback arrives as a
-cross-site top-level GET, and `strict` would withhold the session cookie — taking the
-invitation token with it.
+Do this once per environment, before inviting anyone real:
 
-Changes to `GOOGLE_CLIENT_ID`/`SECRET` are read through `config()`, so a deployed stack
-needs its containers recreated (`./deploy.sh <same-tag>`) for a new value to take
-effect — `config:cache` is warmed per container at boot.
+1. Open `/login`. A **Continue with Google** button means the credentials are set.
+2. Invite an address you control (`docker compose exec app php artisan finuoso:invite
+   you@example.com`), open the link and take **Continue with Google**. You should land on the
+   dashboard without ever setting a password.
+3. Settings → Security lists Google under Linked accounts.
+4. Sign out, then sign in from `/login` with Google.
+5. `docker compose exec app tail storage/logs/auth.log` shows a `Login` line for it.
 
-## The dev constraint
+## Workspace (company) accounts
 
-Google sign-in works in dev **only from a browser on the Docker host, via
-`http://localhost:8000`**. From another LAN machine the app is reached by IP or
-hostname, which is not `localhost` and not `https`, so no redirect URI you can register
-will satisfy Google. Passkeys have the same constraint for the same reason (secure
-context). The fix is the mkcert LAN-HTTPS item in
-`ROADMAP.md`; until then, test Google sign-in on the host.
+A Workspace account takes the same flow as a Gmail one, but has two gates of its own:
 
-## Workspace (Google Workspace / company) accounts
-
-Nothing in Finuoso treats a Workspace account differently from a consumer Gmail account
-— it is the same OAuth flow and the same `social_identities` row. But Workspace adds two
-external gates that a personal account does not have:
-
-- **Your** consent screen must be External (above), or every Workspace user outside your
-  own organization is refused.
-- **Their** Workspace administrator may block unconfigured third-party apps (Admin
-  console → Security → Access and data control → **API controls**). Then Google refuses
-  with an admin-approval message and nothing in Finuoso can change it: their admin has
-  to allowlist your OAuth **client ID**. Send them the client ID and the app name.
-
-One more thing that bites specifically with Workspace: **aliases**. If the invitation
-went to an alias (`alice@corp-mail.com`) and Google returns the primary address
-(`alice@corp.com`), the exact-match rule rejects it. Re-issue the invitation to whatever
-address Google actually returns — the error message names it.
-
-## Verifying it end-to-end
-
-Do this once per environment, ideally before inviting anyone real:
-
-1. `php artisan tinker --execute="var_dump((bool) config('services.google.client_id'));"`
-   — the buttons render only when this is `true`.
-2. Sign in with an already-linked account from `/login`.
-3. Issue an invitation to an address you control (`finuoso:invite you@example.com`),
-   open the link, and take **Continue with Google**. You should land on the dashboard
-   with no password ever set.
-4. Confirm the new user has a `social_identities` row and a null `password`.
-5. `storage/logs/auth.log` should carry a `Login` line for it.
+- **Your** audience must be External, or every Workspace user outside your organization is refused.
+- **Their** Workspace administrator may block unconfigured third-party apps (Admin console →
+  Security → Access and data control → API controls). Nothing in Finuoso can change that: send
+  their admin your OAuth **client ID** and app name to allowlist.
+- **Aliases** trip the exact-match rule. An invitation sent to `alice@corp-mail.com` fails when
+  Google returns `alice@corp.com`. Re-issue it to the address the error message names.
 
 ## Troubleshooting
 
-**First, notice whose error page you are looking at.** A Google-branded page at
-`accounts.google.com` means the request never reached Finuoso — it is console
-configuration. A Finuoso page means the app made a decision, and the message says which.
-`auth.log` does not disambiguate them: it records a `Login` on success, and a rejected
-callback dispatches no auth event at all, so it logs nothing either way.
+**First, notice whose page you are on.** A Google page at `accounts.google.com` means the request
+never reached Finuoso, so the fix is in the console. A Finuoso page means the app decided, and the
+message says what. `auth.log` cannot tell them apart: it records a `Login` on success and nothing
+for a refused callback.
 
-### Google's errors (console configuration)
-
-| What you see | Cause | Fix |
-|---|---|---|
-| `Error 403: org_internal` | Audience is **Internal**; the user is outside the project's Workspace org | Switch the audience to External |
-| `Error 403: access_denied`, "has not completed the Google verification process" | Publishing status is **Testing** and the address is not a listed test user | Publish the app to Production (no verification needed for these scopes), or add the address as a test user |
-| "Access blocked: your admin has not approved this app" | The *invitee's* Workspace admin blocks unconfigured third-party apps | Their admin allowlists your OAuth client ID — you cannot fix this end |
-| `Error 400: redirect_uri_mismatch` | The URI the app sent is not registered verbatim | Compare the `redirect_uri` in the address bar against the client's list. Behind the edge, suspect `TRUSTED_PROXIES` first (it yields `http://` instead of `https://`) |
-| `Error 401: invalid_client` | Wrong `GOOGLE_CLIENT_SECRET`, or credentials from a different environment's client | Re-copy the pair; confirm you are looking at this environment's client |
-
-### Finuoso's errors (application decisions)
+### Google's errors (console setup)
 
 | What you see | Cause | Fix |
 |---|---|---|
-| No Google button at all | `GOOGLE_CLIENT_ID` is unset in *this* environment | Set both variables and recreate the containers |
-| "That Google account is not connected to Finuoso… otherwise ask for an invitation" | The identity is unknown and no invitation token was in the session — either they used `/login` instead of the invite page's button, or the session was lost (different browser or device between clicking the invite link and finishing at Google, or blocked cookies) | Re-open the invite link and use **Continue with Google** *on that page*, in the same browser. To link an existing account instead: sign in, then Settings → Security → Linked accounts |
-| "Google returned X, but the invitation is for Y" | Exact-match rule; usually a Workspace alias vs. primary address | Re-issue the invitation to the address Google returned |
+| `Error 403: org_internal` | Audience is **Internal** and the user is outside the project's Workspace organization | Switch the audience to External |
+| `Error 403: access_denied`, "has not completed the Google verification process" | Publishing status is **Testing** and the address is not a test user | Publish the app (no verification needed for these scopes), or add the address as a test user |
+| "Access blocked: your admin has not approved this app" | The *invitee's* Workspace admin blocks unconfigured apps | Their admin allowlists your OAuth client ID |
+| `Error 400: redirect_uri_mismatch` | The URI the app sent is not registered verbatim | Compare the `redirect_uri` in the address bar with the client's list. Behind a proxy, suspect `TRUSTED_PROXIES` first: it shows as `http://` where you registered `https://` |
+| `Error 401: invalid_client` | Wrong `GOOGLE_CLIENT_SECRET`, or another environment's client | Re-copy the pair from this environment's client |
+
+### Finuoso's errors (the app's decisions)
+
+| What you see | Cause | Fix |
+|---|---|---|
+| No Google button | `GOOGLE_CLIENT_ID` is blank in this install, or the containers were not recreated | Set both values and rerun `docker/deploy.sh` with your current tag |
+| "That Google account is not connected to Finuoso… otherwise ask for an invitation" | Unknown identity and no invitation in the session: they used `/login` instead of the invite page's button, or the session was lost (another browser or device, or blocked cookies) | Re-open the invite link and use **Continue with Google** on that page, in the same browser. To link an existing account, sign in and use Settings → Security → Linked accounts |
+| "Google returned X, but the invitation is for Y" | The exact-match rule; usually a Workspace alias | Re-issue the invitation to the address Google returned |
+| "That invitation is no longer valid." | The invitation was used or revoked, or has expired (an invitation lasts seven days) | Issue a new invitation |
 | "That Google account is already linked to a different Finuoso user" | The identity belongs to another account | Unlink it there first |
-| "An account for … already exists — sign in instead" | The invited address already has an account | Sign in; link Google from Settings |
-| "Google sign-in failed — please try again" | The token exchange threw — network, clock skew, or a revoked secret | Check `storage/logs/laravel.log` for the underlying exception |
+| "Please sign in again before linking a new account." | Linking needs a recent sign-in, and it lapsed during the round trip to Google | Sign out and in, then link straight away |
+| "An account for … already exists — sign in instead" | The invited address already has an account | Sign in, then link Google from Settings |
+| "This account has been suspended…" | An administrator suspended the account | The People page (`/settings/users`) lifts it |
+| "Google sign-in failed — please try again" | The token exchange threw: network, clock skew or a revoked secret | `docker compose exec app tail storage/logs/laravel.log` has the exception |
 
 ### Removing Google sign-in
 
-Clear `GOOGLE_CLIENT_ID`/`SECRET` and recreate the containers. The buttons disappear,
-but existing `social_identities` rows survive — so restoring the credentials restores
-those sign-ins untouched. The catch is that the unlink lockout guard does not apply
-here: it refuses to remove an account's *last* way in, but pulling the credentials
-takes the whole provider away without consulting it, and any account whose only way in
-was Google is then locked out. Give those accounts a password
-(`finuoso:set-password <email>`) or a passkey **before** clearing the variables.
+Blank both values and rerun `docker/deploy.sh` with your current tag. The buttons disappear but
+the linked identities survive, so restoring the credentials restores those sign-ins. **First give
+every Google-only account a password** (`docker compose exec app php artisan finuoso:set-password
+<email>`) or a passkey. The guard that stops anyone removing an account's last way in does not see
+the credentials being pulled, so those accounts would be locked out.
+
+## Developing locally
+
+In the dev stack Google sign-in works only from a browser on the Docker host, at
+`http://localhost:8000`. From another machine on the LAN the address is neither `localhost` nor
+`https`, so no redirect URI you can register will satisfy Google. Passkeys have the same limit.
+The mkcert LAN-HTTPS item in `ROADMAP.md` would lift both.

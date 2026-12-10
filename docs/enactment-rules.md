@@ -138,7 +138,8 @@ assumes has left the reader's account — the exact shortfall this feature exist
   stated stocks/bonds/cash mix at most, never holdings, so per-account trade instructions would be
   invented precision — the refusal the account-number and payment-day rules both make. Where every
   account it touches states a mix, the item says what to move from and to (the allocation rule in
-  `docs/retirement-rules.md`); otherwise it stays a check.
+  `docs/retirement-rules.md`); otherwise it stays a check. The enactment is built **before** the
+  applier writes, which is what lets the sentence quote the mix being left behind.
 
 ## The persistence rules
 

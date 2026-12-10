@@ -458,7 +458,9 @@ Flags: a run of two or more years over (or under) budget counted back from the l
 year, budgeted but nothing tracked, an unusual year, and **estimated history** (a year used in the
 suggestion holds `TrackingSource::Estimate` rows), shown per line only where an estimate fed the
 figure and not counted among the lines worth a second look. Amounts are annual with the monthly
-figure under each suggestion; no display unit.
+figure under each suggestion; no display unit. While `{year}` is in progress its projected figure
+carries the projection's low–high spread underneath (and Low and High columns in the CSV), on the
+Year-End Forecast's terms: only where the methods differ by a dollar or more.
 
 ### The Category Detail rule
 

@@ -113,7 +113,42 @@ class BudgetPlannerReportTest extends TestCase
 
         $body = $response->streamedContent();
         $this->assertStringContainsString('Suggested 2027', $body);
-        $this->assertStringContainsString('Groceries,Food,7200.00,7800.00,7000.00,,1,11,7800.00,"2026 projected year end",', $body);
+        $this->assertStringContainsString('"2026 Projected","2026 Low","2026 High","2025 Actual"', $body);
+        $this->assertStringContainsString('Groceries,Food,7200.00,7800.00,7700.00,7800.00,7000.00,,1,11,7800.00,"2026 projected year end",', $body);
+    }
+
+    public function test_a_finished_year_exports_no_spread(): void
+    {
+        $this->line('Groceries', [2025 => 7000], [2025 => 7400]);
+
+        $body = $this->get('/reports/budget/2025/export?report=planner')->assertOk()->streamedContent();
+        $this->assertStringNotContainsString('2025 Low', $body);
+        $this->assertStringContainsString('Groceries,Food,7000.00,7400.00,,,0,,7400.00,', $body);
+    }
+
+    /** Pace says $7,800 and the budget's way $7,700: the projection's own spread, under the figure. */
+    public function test_a_projected_line_shows_its_low_high_spread(): void
+    {
+        $this->line('Groceries', [2026 => 7200], [2026 => array_fill(1, 10, 650.0)]);
+        $this->line('Rent', [2026 => 12000], [2026 => array_fill(1, 10, 1000.0)]);
+
+        $this->get('/reports/budget/2026/planner')
+            ->assertOk()
+            ->assertSee('the range under one is where the other')
+            ->assertSeeInOrder(['Groceries', '$7,800.00', '$7,700 – $7,800'])
+            ->assertSee('planner-spread', false)
+            // Every method agrees on Rent, so it has no range to show.
+            ->assertDontSee('$12,000 – $12,000');
+    }
+
+    public function test_a_finished_year_shows_no_spread(): void
+    {
+        $this->line('Groceries', [2025 => 7000], [2025 => array_fill(1, 12, 600.0)]);
+
+        $this->get('/reports/budget/2025/planner')
+            ->assertOk()
+            ->assertDontSee('planner-spread', false)
+            ->assertDontSee('the range under one');
     }
 
     /** A gym that stopped charging in August, on a line with nothing tracked this year. */

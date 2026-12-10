@@ -225,7 +225,6 @@ See `docs/budget-planner-rules.md`.
 
 ## Budget report
 
-- **Planner:** show the per-line low–high spread it already computes.
 - **Recurring charges:** a stored item-to-merchant link (the schema change the first pass avoided);
   the charges in the Planner's CSV; an explainer for the cadence test if asked; DemoSeeder history
   long enough to show one. A guidance rule for a charge that stopped must pass the honesty test.

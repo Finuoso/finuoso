@@ -435,11 +435,6 @@ See `docs/frontend-rules.md`.
 - **Bulk:** memo (nobody has asked); a date shift (relative, and moves rows out of the filter); across
   accounts (really a global search page); undo (needs soft deletes on `transactions`).
 
-## Front-end tests
-
-- **`grid-zoom.js` and `sticky-head.js`** have no tests. Both measure layout, which jsdom does not
-  implement (`docs/testing.md`).
-
 ## Declined — do not propose without new evidence
 
 - **A standing outlier rule over stored history**, or any guidance that false-positives whenever

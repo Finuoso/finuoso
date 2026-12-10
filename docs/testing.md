@@ -76,8 +76,12 @@ OpenAPI description (the compatibility rule in `docs/api-rules.md`).
   `payment-curve.test.js` stubs it with `vi.stubGlobal`.
 - There is no `CSS.escape`, which `modal-form.js`'s `findField()` builds every selector with, so
   `modal-form.test.js` supplies it.
-
-ROADMAP's front-end tests section lists what is still uncovered.
+- There is no `CSS.supports` either. `grid-zoom.test.js` and `sticky-head.test.js` go furthest:
+  they model layout outright, with the scroller's widths in its own zoomed pixels, every rect the
+  module reads, and a captured `ResizeObserver` callback to play a rotation. Both modules keep
+  state at module scope and listen on `document`, so each test imports a fresh copy
+  (`vi.resetModules()`) and removes the last copy's listeners, or a stale one counts every click
+  twice.
 
 ## Blade
 

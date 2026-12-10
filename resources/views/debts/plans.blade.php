@@ -28,7 +28,7 @@
 --}}
 @php($baseline = $comparison['baseline'] ?? null)
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="section-head mb-3">
     <h2 class="h5 mb-0">Payoff plans</h2>
     <span class="d-flex gap-1">
         <a href="{{ route('debt-advisor.analyzer') }}" class="btn btn-sm btn-outline-primary">Analyze an offer</a>
@@ -117,7 +117,7 @@
                 'subject' => $row['name'],
             ])
 
-            <div class="d-flex justify-content-between align-items-center mt-3 mb-2">
+            <div class="section-head mt-3 mb-2">
                 <h6 class="mb-0">What this plan does</h6>
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal"
                         data-bs-target="#actionModal" data-plan="{{ $plan->id }}">Add action</button>

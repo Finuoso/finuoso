@@ -7,7 +7,7 @@
 @section('content')
 @include('debts.partials._header', ['carryStaleNudge' => false])
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="section-head mb-3">
     <h2 class="h5 mb-0">Offer analyzer</h2>
     <a href="{{ route('debt-plans.index') }}" class="btn btn-sm btn-outline-secondary">Back to plans</a>
 </div>

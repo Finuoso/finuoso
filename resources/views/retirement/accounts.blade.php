@@ -9,7 +9,7 @@
 @include('retirement.partials._header')
 
 <div class="card mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center">
+    <div class="card-header section-head">
         Accounts
         <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#accountModal" data-mode="new">Add Account</button>
     </div>

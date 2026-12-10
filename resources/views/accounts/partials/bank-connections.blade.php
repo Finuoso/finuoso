@@ -21,7 +21,7 @@
     $expanded = $bankSync['expanded'];
 @endphp
 <div class="card mb-4" id="bankConnections">
-    <div class="card-header d-flex justify-content-between align-items-center gap-2">
+    <div class="card-header section-head">
         <span>Bank connections <x-help-link key="bank-sync" class="btn-sm p-0 ms-1" /></span>
         <div class="d-flex gap-2">
             @if ($connectWidget)

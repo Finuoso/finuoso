@@ -210,7 +210,7 @@
     <div class="row g-3 mb-4">
         <div class="col-lg-6">
             <div class="card h-100">
-                <div class="card-header d-flex justify-content-between align-items-center gap-2">
+                <div class="card-header section-head">
                     <span>{{ $category->name }} by year</span>
                     <a href="{{ route('reports.budget', ['year' => $year, 'category' => $category->id]) }}#category-by-year"
                        class="small text-decoration-none d-print-none">Compare on the Summary &rarr;</a>

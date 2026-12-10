@@ -16,7 +16,7 @@
 <x-guidance-nudge :nudge="$debtNudge" />
 <x-guidance-nudge :nudge="$staleNudge" />
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="section-head mb-3">
     <span class="text-muted">
         @if ($goals->isNotEmpty())
             <x-goal-status-summary :goals="$goals" />

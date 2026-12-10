@@ -345,7 +345,7 @@
          reader's own set over it and clones the templates below for more. --}}
     {{-- category-by-year is the Category Detail report's "Compare on the Summary"
          target; budget-report.js scrolls it under the sticky band once drawn. --}}
-    <div id="category-by-year" class="d-flex justify-content-between align-items-center gap-2 mt-4 mb-2 scroll-anchor">
+    <div id="category-by-year" class="section-head mt-4 mb-2 scroll-anchor">
         <h2 class="h5 mb-0">Category by Year</h2>
         <button type="button" id="addCategoryChart" class="btn btn-sm btn-outline-primary category-chart-control">Add chart</button>
     </div>

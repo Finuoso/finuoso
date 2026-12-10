@@ -345,7 +345,7 @@
          invest, which is why every course above already includes these. The
          same placement argument the one retirement-spend figure makes. --}}
     <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="card-header section-head">
             <span>What else happens along the way</span>
             <button type="button" class="btn btn-sm btn-outline-primary"
                     data-bs-toggle="modal" data-bs-target="#milestoneModal" data-mode="new">Add milestone</button>

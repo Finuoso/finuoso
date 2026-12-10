@@ -129,7 +129,7 @@ undo.
 | `docs/help-rules.md` | the help corpus and its chapters, the needs-analysis wizard: why help is Markdown and unfiltered, the no-invented-layouts rule, seed-never-invent |
 | `docs/status-reporting.md` | the admin status page and `finuoso:status`: counts-never-rows, stock vs flow, people vs visits, the limit watches, the scheduler |
 | `docs/backup-rules.md` | the nightly dump: asymmetric encryption, the offsite copy, the restore drill, the heartbeat seam, the two thresholds |
-| **`docs/frontend-rules.md`** | chart marker labels, modal forms, scroll lock, note popovers, money cells, frozen columns, sticky headers, grid zoom, ledger columns, stacked tables, dashboard widget fit |
+| **`docs/frontend-rules.md`** | narrow-width wrapping (button labels, `.section-head`), chart marker labels, modal forms, scroll lock, note popovers, money cells, frozen columns, sticky headers, grid zoom, ledger columns, stacked tables, dashboard widget fit |
 
 Everything below this line is cross-cutting: it applies wherever you are working.
 

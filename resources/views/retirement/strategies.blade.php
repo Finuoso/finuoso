@@ -28,7 +28,7 @@
     </p>
 @endif
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="section-head mb-3">
     <h2 class="h5 mb-0">Strategies</h2>
     <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#strategyModal" data-mode="new">Add Strategy</button>
 </div>
@@ -97,7 +97,7 @@
 
                         <hr class="my-3">
 
-                        <div class="d-flex justify-content-between align-items-center mb-1">
+                        <div class="section-head mb-1">
                             <h3 class="h6 mb-0">What this strategy changes along the way</h3>
                             <button type="button" class="btn btn-sm btn-outline-primary"
                                     data-bs-toggle="modal" data-bs-target="#milestoneModal"

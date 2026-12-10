@@ -69,7 +69,7 @@
          markup must carry `collapsed` alongside aria-expanded="false" or the
          Show/Hide label starts inverted. --}}
     <div class="card d-print-none">
-        <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="card-header section-head">
             <span>Done <span class="text-body-secondary">({{ $done->count() }})</span></span>
             <button class="btn btn-sm btn-outline-secondary collapse-toggle collapsed" type="button"
                     data-bs-toggle="collapse" data-bs-target="#doneFollowUps"

@@ -1437,8 +1437,8 @@ h1, h2, h3, h4, h5, h6,
 }
 
 // The chip under the year in the sticky band. Its own line, centered with the
-// title above it, and small — <x-year-nav> already stacks to three lines on a
-// phone in portrait and this is a fourth.
+// title above it, and small: it is the second line of a header that has to stay
+// on screen while the category list scrolls.
 #budgetRemainingChip {
     color: var(--bs-secondary-color);
     margin-top: 0.25rem;

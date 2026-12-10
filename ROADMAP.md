@@ -1416,10 +1416,6 @@ That pass fixed the page-breaking overflow, the flattened phone navbar, the froz
 columns and the hover-only touch targets, and added the web app manifest + icon set.
 Deliberately left, all found while doing it:
 
-- **Year navigation is tall on a phone** — `<x-year-nav>` stacks Previous / title / Next
-  onto three lines at phone width, spending a lot of the first screen before any data.
-  The wide-grid pass shrank the title and the toolbar in *landscape* only; portrait is
-  untouched and is where the three-line stack actually happens.
 - **Documentation drift is roster-shaped** (observed 2026-08-17, during the split of the root agent instructions into `docs/*-rules.md`) — every
   stale claim the audit found was a *count or a roster* ("four grids", "nine modals", "six rules"),
   never a piece of reasoning. New features were documented correctly; what went stale was the older

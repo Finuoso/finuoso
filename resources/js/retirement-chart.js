@@ -69,7 +69,9 @@
 // is the one thing on this chart the browser cannot work out for itself. See
 // the model-commit and Monte Carlo rules in docs/retirement-rules.md.
 
-import { compactMoney, niceScale, svgEl } from './viz';
+import {
+    compactMoney, labelBaseline, measureLabels, niceScale, placeLabels, svgEl,
+} from './viz';
 
 const NARROW = 560;
 
@@ -658,7 +660,17 @@ function draw(el, curve, state) {
     // 3. Retirement lines, one per *distinct* date. Usually that is one; a
     //    strategy that moves the age gets its own, because the kink in its
     //    curve is somewhere else and an unlabelled second bend reads as noise.
-    retirementMarkers(composed).filter((marker) => marker.offset <= end).forEach((marker, i) => {
+    //    Their labels share the payment axis's layout (placeLabels in viz.js),
+    //    held to the two rows the top margin already has room for: the spend
+    //    slider beside the chart is sized to this plot, so the plot cannot give
+    //    up height to a third.
+    const markers = retirementMarkers(composed).filter((marker) => marker.offset <= end);
+    const widths = markerLabels ? measureLabels(el, 'viz-marker-label', markers.map((m) => m.label)) : [];
+    const placed = markerLabels
+        ? placeLabels(markers.map((m, i) => ({ x: x(m.offset), width: widths[i] })), margin.left - 4, width - 2, 2)
+        : [];
+
+    markers.forEach((marker, i) => {
         svg.appendChild(svgEl('line', {
             class: 'viz-marker', x1: x(marker.offset), x2: x(marker.offset),
             y1: margin.top, y2: margin.top + plotH,
@@ -668,8 +680,8 @@ function draw(el, curve, state) {
 
         const label = svgEl('text', {
             class: 'viz-marker-label',
-            x: x(marker.offset), y: margin.top - (i % 2 ? 4 : 15),
-            'text-anchor': x(marker.offset) > margin.left + plotW - 70 ? 'end' : 'middle',
+            x: placed[i].start.toFixed(1), y: labelBaseline(margin.top, placed[i].row),
+            'text-anchor': 'start',
         });
         label.textContent = marker.label;
         svg.appendChild(label);

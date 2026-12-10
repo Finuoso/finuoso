@@ -15,7 +15,9 @@
 // prefers-reduced-motion has nothing to honour. If a crosshair ease is ever
 // added, it needs that query — this note is the reminder.
 
-import { niceScale, svgEl } from './viz';
+import {
+    labelBaseline, labelHeadroom, labelRows, measureLabels, niceScale, placeLabels, svgEl,
+} from './viz';
 
 const NARROW = 560;
 
@@ -149,15 +151,27 @@ function draw(el, curve, state) {
     // A floor against a zero-width measurement (a hidden container), not a
     // design minimum — .payment-curve svg is capped at max-width: 100%.
     const width = Math.max(el.clientWidth || 640, 280);
-    const { height, margin, markerLabels } = geometry(width);
+    const { height, margin: base, markerLabels } = geometry(width);
+    const margin = { ...base };
     const plotW = width - margin.left - margin.right;
+
+    const span = Math.max(0.01, curve.top - curve.floor);
+    const x = (payment) => margin.left + ((payment - curve.floor) / span) * plotW;
+
+    // The marker labels' rows come off the top of the plot (see placeLabels in
+    // viz.js), so they are laid out before anything vertical is decided. The
+    // left bound stops a label short of the y axis's top tick label.
+    const markers = curve.markers ?? [];
+    const widths = markerLabels ? measureLabels(el, 'viz-marker-label', markers.map((m) => m.label)) : [];
+    const placed = markerLabels
+        ? placeLabels(markers.map((m, i) => ({ x: x(m.payment), width: widths[i] })), margin.left - 4, width - 2)
+        : [];
+    margin.top = Math.max(margin.top, labelHeadroom(labelRows(placed)));
     const plotH = height - margin.top - margin.bottom;
 
     const costs = curve.series.flatMap((s) => s.values.filter(Boolean).map((v) => v.total_cost));
     const { top: yMax, ticks } = niceScale(Math.max(100, ...costs));
 
-    const span = Math.max(0.01, curve.top - curve.floor);
-    const x = (payment) => margin.left + ((payment - curve.floor) / span) * plotW;
     const y = (cost) => margin.top + plotH - (cost / yMax) * plotH;
 
     const svg = svgEl('svg', {
@@ -234,18 +248,18 @@ function draw(el, curve, state) {
     yTitle.textContent = 'Total cost';
     svg.appendChild(yTitle);
 
-    // 4. Markers. Their labels alternate height so two close together do not
-    //    overprint; below NARROW they are dropped and the band strip under the
-    //    chart carries the same information as text. A marker carrying a slot
-    //    — a plan's own intended payment — is tinted to that plan's own line
-    //    color, so it reads as "this plan's payment" against its legend
+    // 4. Markers. Their labels are laid into rows so close ones do not
+    //    overprint (placeLabels, above); below NARROW they are dropped and the
+    //    band strip under the chart carries the same information as text. A
+    //    marker carrying a slot — a plan's own intended payment — is tinted to
+    //    that plan's own line color, so it reads as "this plan's payment" against its legend
     //    swatch rather than a third, unrelated dashed rule. `.viz-marker` and
     //    `.viz-marker-label` both set stroke/fill themselves, which as class
     //    rules outrank a same-named presentation attribute — unlike
     //    `.viz-line`/`.viz-dot` below, which deliberately leave stroke/fill to
     //    the element — so the override has to go through `style`, the one
     //    thing that outranks a class selector.
-    (curve.markers ?? []).forEach((marker, i) => {
+    markers.forEach((marker, i) => {
         const tint = marker.slot ? { style: `stroke: var(--viz-s${marker.slot})` } : {};
 
         svg.appendChild(svgEl('line', {
@@ -258,8 +272,9 @@ function draw(el, curve, state) {
 
         const label = svgEl('text', {
             class: 'viz-marker-label',
-            x: x(marker.payment), y: margin.top - (i % 2 ? 4 : 14),
-            'text-anchor': x(marker.payment) > margin.left + plotW - 60 ? 'end' : 'middle',
+            'data-marker': marker.key,
+            x: placed[i].start.toFixed(1), y: labelBaseline(margin.top, placed[i].row),
+            'text-anchor': 'start',
             ...(marker.slot ? { style: `fill: var(--viz-s${marker.slot})` } : {}),
         });
         label.textContent = marker.label;

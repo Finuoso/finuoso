@@ -356,7 +356,7 @@
                          required", which nothing here renders, so the click
                          silently did nothing. --}}
                     <input type="hidden" name="rollover" value="{{ $settings->rollover ? 1 : 0 }}">
-                    <button type="submit" class="btn btn-primary" data-curve-commit>
+                    <button type="submit" class="btn btn-primary btn-wrap" data-curve-commit>
                         Set <x-money :amount="$curve['points'][$curve['selected']]" /> as my monthly amount
                     </button>
                     <p class="form-text mt-2 mb-0">Saves it as <strong>Monthly amount for debt</strong> in

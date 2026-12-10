@@ -27,14 +27,17 @@
 ])
 
 <div {{ $attributes->class('text-center page-header') }}>
-    <div class="row align-items-center justify-content-center g-2">
+    {{-- flex-nowrap, and the title's column may shrink: on a phone a long title
+         ("Budget report 2026") wraps between the arrows rather than the row
+         wrapping and leaving the next-year arrow alone on a line beneath. --}}
+    <div class="row flex-nowrap align-items-center justify-content-center g-2">
         <div class="col-auto">
             <button id="prevYear" class="btn btn-outline-primary year-nav-arrow"
                     data-year="{{ $prevYear ?: ($year - 1) }}" {{ $prevYear ? '' : 'disabled' }}
                     aria-label="Previous year ({{ $prevYear ?: ($year - 1) }})"
                     title="{{ $prevYear ?: ($year - 1) }}">&laquo;</button>
         </div>
-        <div class="col-auto">
+        <div class="col-auto flex-shrink-1">
             <h1 id="yearNavTitle" class="mb-0">
                 {{ $title }}
                 <span class="dropdown year-picker">

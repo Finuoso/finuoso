@@ -10,7 +10,7 @@
 <x-guidance-arrival :arrival="$arrival" />
 
 <div class="card mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center">
+    <div class="card-header section-head">
         Debts
         <span class="d-flex gap-2">
             {{-- Every figure below is held on trust: nothing moves a balance as
@@ -342,7 +342,7 @@
                     @method('PUT')
                     <input type="hidden" name="monthly_pool" value="{{ $budgetedPool }}">
                     <input type="hidden" name="rollover" value="{{ $settings->rollover ? 1 : 0 }}">
-                    <button type="submit" class="btn btn-sm btn-primary">Raise it to your
+                    <button type="submit" class="btn btn-sm btn-primary btn-wrap">Raise it to your
                         <x-money :amount="$budgetedPool" />/mo budget</button>
                     <p class="form-text mt-2 mb-0">Replaces the <x-money :amount="$currentPool" />/mo
                         <strong>Monthly amount for debt</strong> on the Overview. Your debts, budget and
@@ -378,7 +378,7 @@
         @php($s = $strategies['snowball'])
         @php($courseRollover = $settings->rollover)
         <div class="card mb-4" id="payoff-plan">
-            <div class="card-header d-flex justify-content-between align-items-center">
+            <div class="card-header section-head">
                 How to pay these off
                 <x-explain-link key="debt.payoff-order" />
             </div>

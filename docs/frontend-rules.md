@@ -626,6 +626,34 @@ one without reading its paragraph first.
   once the grid outgrows the container `fit-content` resolves to the available width and the auto
   margins collapse to zero, so nothing moves on the screens that were already full.
 
+- **Narrow-width wrapping rule**: on a phone a command moves, it never breaks. A flex row
+  shrinks every item in it before it wraps the row, and a button's label is the thing that gives
+  way, so "New Goal", "Add Plan" and "Connect a bank" each broke over two lines beside a heading
+  squeezed to one word a line. Four parts, all in `app.scss` beside `.page-header`:
+  - **`.btn` is `white-space: nowrap`.** The exceptions keep wrapping because they are not
+    commands: a card-like choice (`.btn.text-start`), a full-width button (`.w-100`, which has
+    nowhere else to go), a link drawn as text (`.btn-link.p-0`, and `.explain-link`), which reads as
+    part of its sentence and sits in narrow table headings, and **`.btn-wrap`**, the opt-out for a
+    sentence-length label. Three carry it today: *Set $X as my monthly amount*, *Raise it to
+    your $X/mo budget* and *Enable two-factor authentication*, each wider than its card at 320px.
+    A new long label needs it too.
+  - **A heading with actions beside it is `.section-head`**, never a hand-written
+    `d-flex justify-content-between align-items-center`. It wraps, with a gap, and pushes its last
+    child right, so where the two do not fit the actions drop beneath the heading. The Next Steps
+    widget's "flex-wrap + text-nowrap" row was this rule written once by hand, which is why the
+    problem kept returning everywhere else. An action row that can outgrow its container is
+    `flex-wrap` for the same reason (the guidance nudge and banner).
+  - **Headings and card headers are `text-wrap: balance`**, so one that must wrap breaks into even
+    lines rather than leaving its last word alone.
+  - **Below `sm` the page title is 1.375rem**, with the two switcher headings that stand in its
+    place. Bootstrap's fluid h1 is still ~27px at 360px. `<x-year-nav>`'s row is `flex-nowrap` and
+    its title column may shrink, so a long title wraps between the arrows rather than leaving the
+    next-year arrow alone on a line.
+
+  **How it was checked:** a sweep of every page at 320, 360, 375, 768 and 1280px for a button,
+  heading or tab whose text takes two lines, a button past its card's edge, and a page wider than
+  the window. Re-run it before adding a long button label. *Not:* `text-nowrap` on the button
+  alone, which turns the wrap into a row that runs off the card.
 - **Chart marker-label rule**: the names over a chart's dashed marker rules (the payment axis, the
   retirement chart) are laid out by `placeLabels()` in `resources/js/viz.js`, never by alternating
   two heights. Alternating keeps *two* neighbours apart, and the debt Overview routinely puts

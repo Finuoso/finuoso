@@ -19,7 +19,7 @@
             <p class="mb-0 small">{{ $nudge->body }}</p>
         </div>
 
-        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+        <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
             <a class="btn btn-sm btn-{{ $nudge->severity->buttonVariant() }}"
                href="{{ $nudge->ctaUrl }}">{{ $nudge->ctaLabel }}</a>
 

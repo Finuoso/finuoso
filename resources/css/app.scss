@@ -241,6 +241,73 @@ body.modal-scroll-lock {
     }
 }
 
+// The phone-width wrapping rules (docs/frontend-rules.md, "Narrow-width
+// wrapping"). A flex row shrinks every item in it before it wraps the row, and a
+// button's label is the one thing that gives way cleanly, so "New Goal",
+// "Add Plan" and "Connect a bank" broke over two lines beside a heading that
+// could have taken them. A command is read as one unit; it moves, it does not
+// break. Buttons that are not a command keep wrapping: a card-like choice
+// (`text-start`, a title and a sentence inside it), a full-width one, which has
+// nowhere else to go, a link drawn as text (`btn-link p-0`, and the explain and
+// help links), which reads as part of the sentence around it and sits in narrow
+// table headings, and `.btn-wrap`, the opt-out for a sentence-length label such
+// as "Set $3,200 as my monthly amount" or "Enable two-factor authentication",
+// which at 320px is wider than the card it sits in.
+.btn {
+    white-space: nowrap;
+}
+
+.btn.text-start,
+.btn.w-100,
+.btn-link.p-0,
+.btn.explain-link,
+.btn-wrap {
+    white-space: normal;
+}
+
+.btn-wrap {
+    text-wrap: balance;
+}
+
+// A heading with its actions beside it. Where they fit they share the line;
+// where they do not, the actions drop beneath the heading and stay right-aligned,
+// rather than shrinking the heading to one word a line and the buttons to two.
+// Replaces the hand-written `d-flex justify-content-between align-items-center`,
+// which cannot wrap.
+.section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+
+    // Unconditional: a card header's title is often a bare text node, which
+    // is no element, so the action is then its only child.
+    > :last-child {
+        margin-left: auto;
+    }
+}
+
+// A heading that does wrap breaks into lines of even length rather than one
+// long line and an orphaned word ("Month in Review — October / 2026").
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6,
+.card-header {
+    text-wrap: balance;
+}
+
+// Bootstrap's fluid h1 is still ~27px at 360px, wide enough to break a
+// three-word title and push <x-year-nav>'s arrow onto a line of its own. The two
+// switcher headings that open their pages in the h1's place come down with it,
+// as they do in the landscape block below.
+@include media-breakpoint-down(sm) {
+    .page-header h1,
+    .dropdown-toggle.h1,
+    .dropdown-toggle.h2 {
+        font-size: 1.375rem;
+    }
+}
+
 // The footer *is* the bottom margin. Every page used to end flush against the
 // viewport edge, which reads as a page cut off rather than a page finished, and
 // the fix is not a margin hung off <main> — that would be a second place page

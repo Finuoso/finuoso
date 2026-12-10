@@ -136,7 +136,7 @@
                         Add a second sign-in step using an authenticator app (such as Google
                         Authenticator, Aegis, or 1Password).
                     </p>
-                    <button type="button" class="btn btn-primary" id="enableTwoFactor">
+                    <button type="button" class="btn btn-primary btn-wrap" id="enableTwoFactor">
                         Enable two-factor authentication
                     </button>
                 @elseif ($twoFactorPending && ! $passwordConfirmed)

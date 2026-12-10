@@ -118,7 +118,7 @@ undo.
 | File | Covers |
 |---|---|
 | `docs/budget-planner-rules.md` | year navigation, report vantage, remembered year, Manage Budgets, Budget Remaining, category deletion/onboarding, sub-items (auto-rollup), the budget report and each of its pages, the year-end projection, recurring charges, report export, the first-run setup, the review walk-through, the next-year wizard |
-| `docs/tracking-worksheet-rules.md` | backfill, single-month mode, summary, live totals, credits, ledger→worksheet ghosts, budget variance |
+| `docs/tracking-worksheet-rules.md` | backfill, the tracking rule (and the planner's blank-amount rule), credits, budget variance, summary, live totals, Avg/mo, single-month mode, month actions, ledger→worksheet ghosts, the provisional-figure rule |
 | `docs/csv-import-rules.md` | the shared CSV seams, the tracking importer (sign convention, summed, kept and vacated cells), category resolution (rules, concepts, the merchant tier, aliases), remembered layouts, dedupe, importer asymmetry, the ledger export (CSV and QIF) |
 | `docs/api-rules.md` | the client API (the mobile app, and the OAuth server MCP shares): why Passport, signing keys, the two-part gate, consent on every sign-in, the consent page's form-action, scopes on every route, the api group, the per-token limiter, the token-endpoint rule, revocation, connections, endpoint shape, the review queue, the edge jails, both envelopes, idempotent capture, the compatibility rule |
 | `docs/mcp-rules.md` | the MCP server (0.4 spike): laravel/mcp for the transport but not OAuth, the audience rule, narrowed and bounded self-registration, loopback redirects, the gate, the mcp group, the automated-client policy, the tools rule and each tool's bounds, the prompts rule |

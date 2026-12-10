@@ -23,7 +23,7 @@
     {{-- The inputs every figure below rests on live in a modal, not in the
          results — the spreadsheet this replaced mixed the two on one sheet. --}}
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h2 class="h5 mb-0">Which plan costs least <x-help-link key="health-insurance" label="How it works" class="small" /></h2>
+        <h2 class="h5 mb-0">Which plan costs least <x-help-link key="health-insurance" label="How it works" collapse="sm" class="small" /></h2>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal"
                 data-bs-target="#healthSettingsModal">Settings</button>
     </div>

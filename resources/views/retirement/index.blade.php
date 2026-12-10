@@ -23,14 +23,14 @@
     @php($runsOut = $current && $current['depleted_index'] !== null ? $curve['years'][$current['depleted_index']] : null)
 
     <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="card-header section-head">
             Outlook
             {{-- One link for the whole card, not one per figure: the modal's own
                  footer reaches the pot and the sustainable spend through the
                  explainer's related() list. See the explain-modal rule. --}}
             <div class="d-flex align-items-center gap-3">
                 @if ($projection['health_score'] !== null)
-                    <x-explain-link key="retirement.health" />
+                    <x-explain-link key="retirement.health" collapse="sm" />
                 @endif
                 <span class="badge text-bg-secondary" title="{{ $stage->description() }}">{{ $stage->label() }}</span>
             </div>
@@ -193,7 +193,7 @@
                      off the page at the moment the dialog opens rather than
                      freezing the positions the page loaded with. --}}
                 <x-explain-link key="retirement.simulation" data-explain-live="retirement"
-                                label="What is this?" class="me-1" />
+                                label="What is this?" collapse="sm" class="me-1" />
                 <label class="visually-hidden" for="simulationCourse">Course to simulate</label>
                 <select class="form-select form-select-sm w-auto" id="simulationCourse">
                     @foreach ($curve['series'] as $series)

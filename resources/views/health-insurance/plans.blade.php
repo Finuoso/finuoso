@@ -14,7 +14,7 @@
      plans read as their differences. Every figure comes from the plan's Summary
      of Benefits and Coverage, entered once in the modal below. --}}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h2 class="h5 mb-0">Plans on offer <x-help-link key="health-insurance-plan-terms" label="Reading a plan's terms" class="small" /></h2>
+    <h2 class="h5 mb-0">Plans on offer <x-help-link key="health-insurance-plan-terms" label="Reading a plan's terms" collapse="sm" class="small" /></h2>
     <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#healthPlanModal"
             data-mode="new">Add Plan</button>
 </div>

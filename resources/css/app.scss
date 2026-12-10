@@ -4046,6 +4046,34 @@ $widget-tight: 19rem;
     vertical-align: -0.1em;
 }
 
+// An explain or help link in a header gives up its label below the caller's
+// breakpoint (the `collapse` prop) and keeps its ?, rather than breaking over
+// three lines beside the title. It moves, never goes: the explainer is the only
+// route to the math. The label is visually hidden rather than display: none, so
+// a screen reader still announces what the bare ? is for, and the button grows
+// a square hit area because a lone glyph is a 15px target. See the explain-link
+// collapse clause of the narrow-width wrapping rule.
+@each $bp in sm, md, lg {
+    .explain-link-collapse-#{$bp} {
+        @include media-breakpoint-down($bp) {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 2rem;
+            min-height: 2rem;
+
+            .explain-link-label {
+                @include visually-hidden;
+            }
+
+            .explain-link-icon {
+                margin-right: 0;
+                vertical-align: 0;
+            }
+        }
+    }
+}
+
 .explain-body {
     font-size: 1rem;
     line-height: 1.5;

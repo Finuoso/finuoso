@@ -363,7 +363,7 @@
         <div class="card mb-4" id="payoff-plan">
             <div class="card-header section-head">
                 How to pay these off
-                <x-explain-link key="debt.payoff-order" />
+                <x-explain-link key="debt.payoff-order" collapse="sm" />
             </div>
             <div class="card-body">
             <p class="text-muted">Pay every debt its minimum each month, then put everything left over against

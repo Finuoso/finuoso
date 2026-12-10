@@ -352,6 +352,11 @@ class LifeInsurancePageTest extends TestCase
             ->assertSee('insurance-grid', false)
             ->assertSee('2030')
             ->assertSee('Add Line Item')
+            // On a phone the header's two adds fold into one Add and a chooser, and
+            // the explain link keeps only its ? (the action chooser rule).
+            ->assertSee('data-bs-target="#needsAddChooser"', false)
+            ->assertSee('data-chooser-action="Add common items"', false)
+            ->assertSee('explain-link-collapse-md', false)
             // The tab strip carries the trip back, so the card header does not.
             ->assertSee(route('life-insurance.index', $scenario), false)
             ->assertDontSee('data-summary=', false);

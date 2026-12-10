@@ -53,7 +53,7 @@
             @php($preview = $previews[$strategy->id] ?? null)
             <div class="col-12 col-xl-6">
                 <div class="card card-subordinate h-100">
-                    <div class="card-header d-flex justify-content-between align-items-center">
+                    <div class="card-header section-head">
                         <span>
                             {{ $strategy->name }}
                             @if ($strategy->isApplied() && $strategy->driftedSinceApplied())

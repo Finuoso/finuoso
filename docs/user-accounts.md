@@ -24,14 +24,10 @@ Invitations page. The rule is `App\Support\FirstRunSetup`.
 **Addresses are stored lowercase**, whoever writes them: `User`'s `email` mutator lowercases and
 trims every write. Fortify lowercases what is typed at `/login` and on Forgot password
 (`lowercase_usernames`), and SQLite compares case-sensitively, so an address stored as typed is
-one no password sign-in or reset can find again. `/setup` used to do exactly that, and an owner
-who typed `Me@Example.com` could not sign back in once their first session ended (MySQL's
-case-insensitive collation hid it). The mutator also makes the case-sensitive unique index mean
-what it should. Its consequence for new code: **a lookup by address lowercases its input
-first**, as the console commands and invitation checks do. `/setup` lowercases before it
-validates, so `unique` compares the stored form. The migration
-`2026_12_08_000001_lowercase_user_emails` lowercased the rows written before this, leaving any
-row whose lowercase form another row already held, which it logs by id.
+one no password sign-in or reset can find again (MySQL's collation hides this). The mutator also
+makes the case-sensitive unique index mean what it should. For new code: **a lookup by address
+lowercases its input first**, and a form lowercases before it validates, so `unique` compares the
+stored form.
 
 **In development** the entrypoint runs `migrate --seed`, which creates
 `owner@finuoso.local` with a random, unusable password instead, so setup is
@@ -75,10 +71,9 @@ dev the reset email lands in `storage/logs/laravel.log` (mail driver is
 
 Settings → Security's **Email address** card (`EmailChangeController` over
 `App\Services\EmailChanger`, the one writer of `users.email` after sign-up; pending changes in
-`email_changes`). Before it existed, an account whose address changed could never receive a
-password reset again. `email` is not fillable (`MassAssignmentTest`), so nothing arriving in a
-request can reach the column by another route: the three creators (`/setup`, an invitation by
-password or by Google) set it with `forceCreate`, and only `EmailChanger` changes it. Six decisions:
+`email_changes`). Without it, an account whose address changed could never receive a password
+reset again. Nothing else may change the column (the ownership notes in `docs/architecture.md`).
+Six decisions:
 
 - **The link goes to the new address, and only the account that asked can use it.** Opening it
   is what proves that inbox is the reader's, the proof an invitation link gives at sign-up, so
@@ -126,32 +121,6 @@ share it like a password.
 3. The table shows every invitation's status (Pending / Accepted / Expired)
    with a **Revoke** button for pending ones.
 
-### Automatic suspension
-
-An account can also be suspended with nobody pressing the button: the
-throttle-strike rule (`App\Services\ThrottleStrikes`, thresholds in
-`finuoso.limits.abuse`). When a signed-in account draws a 429 from any of the
-rate limiters in **10 of the last 15 minutes** — not something a person can do by
-using the app — it is suspended exactly as above (sessions and remember token
-revoked, nothing deleted), `ALERT_EMAIL` is mailed with the account and the
-addresses the refusals came from, and each address is logged as
-`Account auto-suspended`, which the `finuoso-abuse` fail2ban jail bans for 12h.
-
-It shows on `/settings/users` as an ordinary suspension. The reason is in
-`auth.log` (`"automatic":true` on the `Account suspended` line) rather than in a
-column, for the reason the suspension migration gives. **Reinstate** it from the
-same page if it was a real person with a runaway tab; they sign in again.
-
-An **assistant connected over MCP** that is rate-limited this persistently is disconnected
-instead. Its owner is not suspended, no address is logged, and no mail is sent; the owner
-reconnects it from the assistant by signing in and approving it again. See the automated-client
-policy in `docs/mcp-rules.md`.
-
-**Administrators are never suspended automatically**, and no ban line is written
-for their addresses — the alert still goes out. An automatic lever that could
-close the operator's own door would turn one noisy browser tab into a lockout.
-`FINUOSO_ABUSE_SUSPEND=false` turns the whole rule off.
-
 ### From the console
 
 ```bash
@@ -193,16 +162,14 @@ App\Models\User::where('email','person@example.com')->first()
 
 ### Administrators must have two-factor authentication
 
-As of 2026-09-21 an `is_admin` account cannot reach `/settings/status`,
+An `is_admin` account cannot reach `/settings/status`,
 `/settings/invitations` or `/settings/users` until TOTP is enrolled and
 *confirmed*. A half-finished enrollment does not count.
 
-Nobody is locked out by this. The refusal is a redirect to the two-factor card in
-Settings → Security with a line saying why, never a 403 — and the account keeps
-working normally everywhere else, because the requirement is about the surface
-that can invite strangers onto the platform, not about the person. If both admin
-pages are somehow unreachable, both admin jobs have console equivalents:
-`finuoso:invite` and `finuoso:status`.
+Nobody is locked out by this: the refusal is a redirect to the two-factor card,
+never a 403 (the admin 2FA rule in `docs/architecture.md`), and the account works
+normally everywhere else. If the admin pages are unreachable anyway, the console
+has `finuoso:invite`, `finuoso:status` and `finuoso:suspend`.
 
 A passkey does not substitute. In this app `/passkeys/login` is a complete
 sign-in, so a passkey is an additional single-factor door rather than a second
@@ -226,16 +193,11 @@ decision. The user's own export and delete under Settings → Your data are
 untouched by it; if somebody needs their data back, reinstate them and point them
 there, because this page deliberately cannot read it.
 
-What suspending does:
-
-- stamps `users.suspended_at`;
-- deletes every one of that user's `sessions` rows, so three open browsers all
-  stop at the next request from any of them;
-- cycles `remember_token`, without which a remember-me cookie would quietly mint
-  a new session and the suspension would be a suggestion;
-- writes one line to `storage/logs/auth.log`. There is no reason column — a
-  reason shown to the user is a support conversation this app has no channel
-  for, and the operator's reason belongs in the audit trail.
+Suspending stamps `users.suspended_at`, revokes all three halves of every
+sign-in (the `sessions` rows, `remember_token` and every connected app's tokens:
+the suspension rule in `docs/architecture.md`), and writes one line to `auth.log`.
+There is no reason column: a reason shown to the user is a support conversation
+this app has no channel for, and the operator's reason belongs in the audit trail.
 
 **Reinstating is reversible, not transparent.** The column is cleared and nothing
 else: sessions stay gone and the token stays cycled, so the user signs in fresh.
@@ -249,8 +211,8 @@ account is fine but a device is not.
 the operator's *Sign out* each write one INFO `Signed out elsewhere` line to `auth.log`, with
 `reason` (owner, password_change, password_reset or operator) and the sessions and apps counts,
 through `App\Events\SignedOutElsewhere` and `LogAuthEvent`. A suspension writes none, since
-`Account suspended` already records the act. The line replaced the framework's `OtherDeviceLogout`,
-which only `logoutOtherDevices()` fires. It is never worded like the three WARNING messages the ban
+`Account suspended` already records the act. **Not:** the framework's `OtherDeviceLogout`, which
+only `logoutOtherDevices()` fires. It is never worded like the three WARNING messages the ban
 jails match, because its address is usually the owner's own (`RevocationLogTest`).
 
 Two refusals: you cannot suspend yourself, and you cannot suspend the last
@@ -268,6 +230,25 @@ docker compose exec app php artisan finuoso:suspend person@example.com
 docker compose exec app php artisan finuoso:suspend person@example.com --reinstate
 docker compose exec app php artisan finuoso:suspend owner@example.com --force
 ```
+
+### Automatic suspension
+
+The throttle-strike rule (`App\Services\ThrottleStrikes`, `finuoso.limits.abuse`)
+suspends an account that draws a 429 in **10 of the last 15 minutes**, which no
+person does by using the app. It is suspended exactly as above, `ALERT_EMAIL` is
+mailed the account and the addresses, and each address is logged as
+`Account auto-suspended`, which the `finuoso-abuse` jail bans for 12h. It shows on
+`/settings/users` as an ordinary suspension, with `"automatic":true` on its
+`auth.log` line; **Reinstate** it if it was a real person with a runaway tab.
+
+An **assistant connected over MCP** is disconnected instead: its owner is not
+suspended, no address is logged and no mail is sent (the automated-client policy
+in `docs/mcp-rules.md`). The owner reconnects it by approving it again.
+
+**Administrators are never suspended automatically** and no ban line is written
+for them, though the alert goes out: an automatic lever that could close the
+operator's own door turns one noisy tab into a lockout.
+`FINUOSO_ABUSE_SUSPEND=false` turns the rule off.
 
 ## Your data: export and delete
 
@@ -317,12 +298,10 @@ every throttled request.
 - **Invite link 404s** — it expired (7 days), was revoked, was already used,
   or the URL was truncated. Issue a new one; expired rows can be revoked and
   re-sent from the Invitations page.
-- **"Too many requests"** — throttling: 10/min on invite endpoints, 5/min on
-  login per email+IP, 6/min on the passkey endpoints, 20/min on the debt and
-  retirement Overviews and the offer analyzer, 6/min on the retirement
-  simulation, 10/min on CSV uploads, and 300/min across all web routes per
-  signed-in user. Wait a minute — but an account that keeps hitting these for
-  ten minutes out of fifteen is suspended automatically (see above).
+- **"Too many requests"** — a rate limit (the throttle rule and login limiter in
+  `docs/architecture.md`, sign-in limits above). Wait a minute; but an account
+  that keeps hitting them for ten minutes out of fifteen is suspended
+  automatically (see above).
 - **"This account has been suspended"** — somebody with admin access suspended
   it; see above. Nothing has been deleted.
 - **Google/passkey buttons missing** — Google buttons render only when
@@ -334,6 +313,6 @@ every throttled request.
   (unknown identity, or an invitation address that does not match).
 - **Auth activity audit** — sign-ins, failures, resets, 2FA and passkey events,
   and suspensions are logged to `storage/logs/auth.log` (90-day rotation). The
-  three strings a fail2ban jail matches on must not
-  change; suspension added a fourth rather than reusing one, and
-  `Account auto-suspended` — the line `finuoso-abuse.conf` matches — is a fifth.
+  messages the fail2ban jails match (the three WARNING lines `LogAuthEvent` names,
+  and `Account auto-suspended` for `finuoso-abuse`) must never change: changing
+  one disables its jail silently. A new event gets a new message.

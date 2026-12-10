@@ -140,7 +140,7 @@ undo.
 | `docs/status-reporting.md` | the admin status page and `finuoso:status`: counts-never-rows, stock vs flow, people vs visits, the limit watches, the scheduler |
 | `docs/backup-rules.md` | the nightly dump: SQLite mode, asymmetric encryption, the offsite copy and what its key cannot stop, the restore drill, the empty-dump check, the heartbeat file, blank as the off switch, the two thresholds, rollback |
 | **`docs/frontend-rules.md`** | page width, page header and footer, modal forms, scroll lock, note popovers, money cells, frozen columns, sticky headers, grid zoom, ledger columns, stacked tables, dashboard widget fit |
-| `docs/user-accounts.md` | sign-in, first-run setup, invitations, the email-change rule, admin 2FA, suspension and the People page |
+| `docs/user-accounts.md` | sign-in, first-run setup, invitations, the email-change rule, admin 2FA, suspension (by hand and automatic) and the People page, export and delete, sign-in limits |
 | `docs/google-sign-in.md` | Google sign-in: the Cloud console setup and every failure mode |
 | `docs/routes.md` | every page and endpoint, with its controller |
 | `docs/testing.md` | running the PHP and JavaScript suites, MySQL in CI, the Blade lint |

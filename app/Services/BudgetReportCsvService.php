@@ -379,8 +379,11 @@ class BudgetReportCsvService
         yield ['Amounts', 'Per year'];
         yield ['Months tracked in '.$year, (string) $plan['trackedMonths']];
 
+        // A year still in progress carries its projection's spread, as the page does.
+        $spread = ! $plan['complete'];
         $columns = [
             'Category', 'Group', "{$year} Budget", $plan['complete'] ? "{$year} Actual" : "{$year} Projected",
+            ...($spread ? ["{$year} Low", "{$year} High"] : []),
             ($year - 1).' Actual', 'Average', 'Average years', 'Change vs '.($year - 1).' %',
             "Suggested {$planYear}", 'Why', 'Notes',
         ];
@@ -402,6 +405,7 @@ class BudgetReportCsvService
                 foreach ($group as $row) {
                     $line = [
                         $row->name, $row->group_name, Money::plain($row->annual_budget), $money($row->current),
+                        ...($spread ? [$money($row->current_low), $money($row->current_high)] : []),
                         $money($row->last), $money($row->average), (string) $row->average_years,
                         $row->trend === null ? '' : (string) $row->trend['pct'],
                         $money($row->suggested), (string) $row->reason,
@@ -419,6 +423,7 @@ class BudgetReportCsvService
             $total = $plan['totals'][$flow->value];
             $line = [
                 $flow->totalLabel(), '', Money::plain($total['budget']), Money::plain($total['current']),
+                ...($spread ? ['', ''] : []),
                 '', '', '', '', Money::plain($total['suggested']), '', '',
             ];
             if ($plan['hasNextBudget']) {

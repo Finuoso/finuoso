@@ -522,6 +522,10 @@ in the suggestion holds `TrackingSource::Estimate` rows. That last one is the an
 long-open "report caveating an estimated year" question, for this report: per line, only where an
 estimate actually fed the figure, and not counted among the lines worth a second look. Amounts are
 annual with the monthly figure printed under each suggestion; the report takes no display unit.
+While `{year}` is in progress its projected figure carries the projection's **low–high spread**
+underneath (and Low and High columns in the CSV), the same spread the Year-End Forecast prints, and
+shown on the same terms: only where the methods differ by a dollar or more. A finished year has one
+figure and no spread.
 
 ## The Category Detail rule
 

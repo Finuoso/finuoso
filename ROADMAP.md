@@ -590,8 +590,7 @@ the over-budget nudge's destination for a single line. What is left is follow-up
 - **Planner follow-ups** — "Use this figure" writing a suggestion into next year's budget (itemized
   lines are locked and need their own answer; a bulk "start next year from these" is the same
   question at scale and overlaps `copyBudgetFromYear`); `PlanNextYearRule`'s nudge still opens the
-  planner for next year directly and could name this report in its body; the projection's
-  low–high spread is computed per line and not yet shown.
+  planner for next year directly and could name this report in its body.
 - **Recurring-charge follow-ups** — the reader, the itemize popup's offer and the Planner's
   pointer are built (the recurring-charge rule in `docs/budget-planner-rules.md`). Left out on
   purpose: a **guidance rule** for a budgeted line whose repeating charge has had none since,

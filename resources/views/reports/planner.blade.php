@@ -51,7 +51,8 @@
             {{ $year }} is complete, so its figures are what was tracked.
         @elseif ($plan['currentUsable'])
             {{ $year }} figures are projected to year end from {{ $plan['trackedMonths'] }} tracked
-            {{ Str::plural('month', $plan['trackedMonths']) }}.
+            {{ Str::plural('month', $plan['trackedMonths']) }}; the range under one is where the other
+            ways of projecting it land.
         @elseif ($plan['hasHistory'])
             {{ $year }} has too little tracked to plan from yet, so suggestions lean on earlier years.
         @endif
@@ -154,6 +155,11 @@
                                     <span class="text-muted">&mdash;</span>
                                 @else
                                     <x-money :amount="$row->current" />
+                                    {{-- Where the other ways of projecting the line land;
+                                         the Year-End Forecast prints the same spread. --}}
+                                    @if (! $plan['complete'] && $row->current_low !== null && abs($row->current_high - $row->current_low) >= 1)
+                                        <div class="small text-secondary planner-spread">{{ $money0($row->current_low) }} – {{ $money0($row->current_high) }}</div>
+                                    @endif
                                 @endif
                             </td>
                             @if ($showLast)

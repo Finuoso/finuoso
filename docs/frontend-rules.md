@@ -429,6 +429,21 @@ one without reading its paragraph first.
   use to assert the pair stayed matched. And the toggle carries no `.dropdown-toggle`; the ⋯ is
   already the affordance. The row's yielding child takes `.toolbar-shrink`, whose `flex: 1 1 0`
   matters more than it looks — see its comment in `app.scss`.
+- **Action chooser rule**: when a page's **primary** command has two paths, they fold into one
+  **Add** below a breakpoint, and Add opens a chooser: a modal of big `list-group-item-action`
+  rows, each a title and a sentence, in the category setup modal's style. The Needs Analysis
+  header is the first caller: *Add common items* (the guided setup) and *Add Line Item*.
+  `<x-action-chooser>` (`resources/views/components/action-chooser.blade.php`) uses the toolbar's
+  trick: each action is declared once and rendered twice, with `collapse` (default `sm`) as a
+  prop that reaches both halves. **Not** `<x-toolbar-actions>`. Its ⋯ suits secondary commands,
+  but folding the page's main command behind a bare ellipsis hides it, and a dropdown item has
+  no room for the sentence that tells the two paths apart. A `modal` row hands over through
+  Bootstrap's own data API, which hides the open chooser before it shows the target. The row is
+  the show event's `relatedTarget`, so a `data-mode` in the action's `attrs` reaches the target's
+  handler exactly as it did from the inline button, and the component carries no script. The
+  dialog is pushed to the layout's `modals` stack, since its usual place is a card header. The
+  same trap as the toolbar applies: query `data-chooser-action="<label>"`, never an `id`.
+  `ActionChooserTest` pins the pair.
 - **Ledger filter ladder rule**: the filter bar sheds **one control per breakpoint** rather than
   wrapping or vanishing wholesale, and `App\Support\LedgerFilterLadder` is the single declaration of
   which *unset* fields a given width can still afford to draw. What renders on the bar, before any
@@ -632,7 +647,7 @@ one without reading its paragraph first.
 - **Narrow-width wrapping rule**: on a phone a command moves, it never breaks. A flex row
   shrinks every item in it before it wraps the row, and a button's label is the thing that gives
   way, so "New Goal", "Add Plan" and "Connect a bank" each broke over two lines beside a heading
-  squeezed to one word a line. Four parts, all in `app.scss` beside `.page-header`:
+  squeezed to one word a line. Five parts, all in `app.scss` beside `.page-header`:
   - **`.btn` is `white-space: nowrap`.** The exceptions keep wrapping because they are not
     commands: a card-like choice (`.btn.text-start`), a full-width button (`.w-100`, which has
     nowhere else to go), a link drawn as text (`.btn-link.p-0`, and `.explain-link`), which reads as
@@ -640,6 +655,14 @@ one without reading its paragraph first.
     sentence-length label. Three carry it today: *Set $X as my monthly amount*, *Raise it to
     your $X/mo budget* and *Enable two-factor authentication*, each wider than its card at 320px.
     A new long label needs it too.
+  - **An explain or help link in a header takes `collapse`** (`sm`, `md` or `lg`) instead of
+    wrapping. Below that breakpoint its label is visually hidden and the ? stands alone, with a
+    2rem hit area and the label as its `title`. It still reads aloud, and it moves rather than
+    going, since the explainer is the only route to the math. "How is this worked out?" broke over
+    three lines beside the Needs Analysis title. A link inside a sentence never takes it, because
+    there the label *is* the text. Where the link is a header's only action, its title takes
+    `.toolbar-shrink`, so the title wraps beside the ? rather than leaving the ? alone on a row
+    (the health Care tab). `HeaderLinkCollapseTest` pins it.
   - **A heading with actions beside it is `.section-head`**, never a hand-written
     `d-flex justify-content-between align-items-center`. It wraps, with a gap, and pushes its last
     child right, so where the two do not fit the actions drop beneath the heading. The Next Steps
@@ -655,7 +678,9 @@ one without reading its paragraph first.
 
   **How it was checked:** a sweep of every page at 320, 360, 375, 768 and 1280px for a button,
   heading or tab whose text takes two lines, a button past its card's edge, and a page wider than
-  the window. Re-run it before adding a long button label. *Not:* `text-nowrap` on the button
+  the window. Re-run it before adding a long button label. The header-link and chooser
+  breakpoints came from a second sweep at 320–1280px: Needs Analysis collapses its explain link
+  below `md` and its pair below `sm`, and every other header link below `sm`. *Not:* `text-nowrap` on the button
   alone, which turns the wrap into a row that runs off the card.
 - **Chart marker-label rule**: the names over a chart's dashed marker rules (the payment axis, the
   retirement chart) are laid out by `placeLabels()` in `resources/js/viz.js`, never by alternating

@@ -16,8 +16,10 @@
      both trips. The header is now just a title and the page's own action, which
      is also what stops it stacking into three rows on a phone. --}}
 <div class="card mb-4">
-    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span>Needs Analysis <span class="text-muted">(one column per year of the plan)</span></span>
+    <div class="card-header section-head">
+        {{-- The aside goes below sm: on a phone the year headings say it, and it
+             was what wrapped the title onto a second and third line. --}}
+        <span>Needs Analysis <span class="text-muted d-none d-sm-inline">(one column per year of the plan)</span></span>
         {{-- Paired so the zoom control does not land in the middle of the header's
              justify-content-between. --}}
         <div class="d-flex align-items-center gap-2">
@@ -26,17 +28,29 @@
                  appears is the caller's business — see x-explain-link. The year
                  is left to the explainer, which opens on the current one. --}}
             @if ($lineItems->isNotEmpty())
-                <x-explain-link key="insurance.needed" :params="['scenario' => $scenario->id]" class="me-1" />
+                <x-explain-link key="insurance.needed" :params="['scenario' => $scenario->id]" collapse="md" class="me-1" />
             @endif
             <x-grid-zoom />
             {{-- The guided setup, offered here too rather than only on the empty
                  state: a scenario built one row at a time is exactly the one most
                  likely to be missing a whole kind, and this is a second pass over
                  the five rather than a first-run-only flow. Outranked by Add Line
-                 Item once there is a grid, hence the outline treatment. --}}
-            <a class="btn btn-sm btn-outline-secondary"
-               href="{{ route('insurance.wizard.start', $scenario->id) }}">Add common items</a>
-            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#itemModal" data-mode="new">Add Line Item</button>
+                 Item once there is a grid, hence the outline treatment. Below sm
+                 the pair is one Add and a chooser (the action chooser rule). --}}
+            <x-action-chooser id="needsAddChooser" collapse="sm" title="Add to the needs analysis" :actions="[
+                [
+                    'label' => 'Add common items',
+                    'description' => 'The guided setup: it walks the five kinds of line item and fills in what it can from your debts, accounts and budget.',
+                    'href' => route('insurance.wizard.start', $scenario->id),
+                ],
+                [
+                    'label' => 'Add Line Item',
+                    'description' => 'One row you already know: a cost at death, a debt, an ongoing cost, an asset or an income.',
+                    'modal' => '#itemModal',
+                    'primary' => true,
+                    'attrs' => ['data-mode' => 'new'],
+                ],
+            ]" />
         </div>
     </div>
     <div class="card-body p-0">

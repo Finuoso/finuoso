@@ -14,7 +14,7 @@
     @endphp
     <div class="card mb-4">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <span>If your care costs more, or less <x-help-link key="health-insurance-break-even" label="How this chart works" class="small" /></span>
+            <span>If your care costs more, or less <x-help-link key="health-insurance-break-even" label="How this chart works" collapse="sm" class="small" /></span>
             <select class="form-select form-select-sm w-auto mw-100" id="healthCurveDriver" aria-label="What changes along the chart">
                 @if ($hasCare)
                     <optgroup label="Your care">

@@ -62,9 +62,11 @@
 
 @if ($comparison->members->isNotEmpty())
     <div class="card mb-4">
-        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <span>The care you expect next year</span>
-            <x-help-link key="health-insurance-care-estimate" label="How to estimate" class="small p-0" />
+        {{-- The title yields (toolbar-shrink), so on a phone it wraps beside the
+             bare ? rather than pushing the ? onto a row of its own. --}}
+        <div class="card-header section-head">
+            <span class="toolbar-shrink">The care you expect next year</span>
+            <x-help-link key="health-insurance-care-estimate" label="How to estimate" collapse="sm" class="small p-0" />
         </div>
         <div class="card-body">
             <p class="small text-muted">

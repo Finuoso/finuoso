@@ -92,6 +92,11 @@
     </script>
 @endif
 
+{{-- Dialogs a component owns but must not render where it is placed: a modal
+     written inside a card header would inherit the header's type settings.
+     x-action-chooser pushes its chooser here. --}}
+@stack('modals')
+
 @stack('scripts')
 </body>
 </html>

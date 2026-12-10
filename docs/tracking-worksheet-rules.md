@@ -95,8 +95,9 @@ Read this before changing anything it covers.
     *down*, the honest reading of a year with a refund in it.
   - `upsertCell` returns the whole row's recomputed variance (`App\Support\TrackingPayload::make()`),
     since an edit shifts the running YTD every later month's hint quotes; the math stays server-side.
-    The `title` is the budget hint alone; the ledger's "Tracked · Transactions" figures live in the
-    ledger popover's header, where a phone can read them.
+    The hint rides on the input's `data-budget-hint`. Where the cell has a ledger button, the
+    popover's header carries it beside the ledger's own figures and the cell has no `title`;
+    elsewhere the `title` is the hint alone (`refreshTitle`, and `$title` in the grid).
 
 ## The totals
 

@@ -130,9 +130,10 @@
                             @php($isGhost = $entry === null && $actual !== null)
                             @php($isVariance = $entry !== null && $actual !== null && $stored !== $actual)
                             @php($budget = $variance[$category->id.'_'.$month] ?? null)
-                            {{-- The title carries the budget hint only. What the ledger says
-                                 lives behind .cell-ledger-btn below, as a list, not a sum. --}}
-                            @php($title = $budget['hint'] ?? '')
+                            {{-- The title carries the budget hint, and only where there is no
+                                 .cell-ledger-btn below: that button's popover heads its list of
+                                 transactions with the same hint (refreshTitle keeps this in step). --}}
+                            @php($title = $actual === null ? ($budget['hint'] ?? '') : '')
                             <td class="position-relative" data-month="{{ $month }}">
                                 <input type="text" inputmode="decimal"
                                        @class(['form-control', 'currency-input', 'has-ghost' => $isGhost, 'variance' => $isVariance,

@@ -302,11 +302,13 @@ function applyVariance(row, variance) {
     }
 }
 
-// The title is the budget hint alone. The ledger's figure used to share it as
-// "Tracked: X · Transactions: Y"; that is now the ledger popover's header, with
-// the transactions themselves under it (resources/js/ledger-cell-popover.js).
+// The title is the budget hint alone, and only on a cell with no ledger button:
+// where there is one, the popover's header carries the hint, read from
+// data-budget-hint at every open (resources/js/ledger-cell-popover.js). The
+// ledger's own figure left the title for that header first.
 function refreshTitle(input) {
-    input.title = input.dataset.budgetHint ?? '';
+    const popover = input.parentElement?.querySelector('.cell-ledger-btn');
+    input.title = popover ? '' : (input.dataset.budgetHint ?? '');
 }
 
 // "18 of 24 entered", recounted from the DOM after every save. Counted the way

@@ -241,7 +241,8 @@ See `docs/tracking-worksheet-rules.md` and `docs/csv-import-rules.md`.
 - **Copy a month onto other months.** The selection strip makes the UI cheap. It must write
   `TrackingSource::Estimate` (a seed to edit, not a record), and its confirm must name overwrites
   apart from writes. Designed for a partly tracked year; an empty one is the backfill wizard's.
-- **The budget half of the variance tooltip** in the cell's ledger popover, replacing its `title`.
+- **A budget hint a phone can read on a cell with no ledger activity.** The ledger popover carries
+  it where there is one; elsewhere it is still only the hover `title`.
 - **The numbers behind the charts:** CSVs of the debt payoff schedule, the retirement series
   (including the fan) and the insurance needs grid, all already computed.
 - **A ledger PDF statement** through the browser print pipeline, as the report does it.

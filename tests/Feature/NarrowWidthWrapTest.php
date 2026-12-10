@@ -34,6 +34,9 @@ class NarrowWidthWrapTest extends TestCase
             'budget report' => ['reports/budget.blade.php', 1],
             'category detail' => ['reports/category.blade.php', 1],
             'import memory' => ['settings/import-mappings.blade.php', 1],
+            'assets' => ['assets/index.blade.php', 1],
+            'giving causes' => ['giving/index.blade.php', 1],
+            'connect an assistant' => ['settings/security.blade.php', 1],
         ];
     }
 

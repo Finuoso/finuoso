@@ -282,7 +282,7 @@
              since they change without us (the third-party rule in docs/help-rules.md). --}}
         @if (config('finuoso.mcp.enabled'))
             <div class="card mb-4" id="connect-assistant">
-                <div class="card-header d-flex justify-content-between align-items-center">
+                <div class="card-header section-head">
                     <span>Connect an AI assistant</span>
                     <x-help-link key="connect-an-assistant" class="btn-sm p-0" />
                 </div>

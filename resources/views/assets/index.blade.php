@@ -17,7 +17,7 @@
 <x-flash-errors />
 
 <div class="card mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center">
+    <div class="card-header section-head">
         Assets
         <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#assetModal" data-mode="new">Add Asset</button>
     </div>

@@ -94,7 +94,7 @@
 
 @if ($giving->causes->isNotEmpty())
     <div class="card mt-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="card-header section-head">
             <span>Causes in {{ $year }}</span>
             <a href="{{ route('giving.causes', $year) }}" class="btn btn-sm btn-outline-primary">Edit causes</a>
         </div>

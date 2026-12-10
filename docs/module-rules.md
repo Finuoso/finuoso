@@ -31,7 +31,7 @@ the same points the accounts flag uses:
 - **The guidance snapshot** is cached per user and built from `available()`, so the toggle drops
   it (`GuidanceEvaluator::forget()`), the same as the accounts toggle does.
 
-Help is **never** filtered (the help rule in `docs/help-rules.md`): somebody reads about a tool
+Help is **never** filtered (the no-filter rule in `docs/help-rules.md`): somebody reads about a tool
 while deciding whether to turn it on. The **data export** always includes a tool's data whether
 it is on or not. Turning a tool off is not a way to make the account forget it.
 

@@ -148,22 +148,9 @@ git checkout v1.2.0
 docker/deploy.sh v1.2.0
 ```
 
-The checkout comes first because the compose files and `deploy.sh` itself live in it, and a
-release can change them. git's "detached HEAD" warning is expected here too. Then the script
-checks that the release's images exist, pulls them, runs its migrations, waits until it is
-healthy, and records the new tag in `.env`. If an image cannot be pulled it says why (the tag
-isn't built yet, or a stale `ghcr.io` login on this host is in the way) and changes nothing.
-`docker/deploy.sh --check v1.2.0` runs only that check. If the deploy fails after that, it
-prints the commands that put the previous release back: the same checkout and deploy, with
-the older tag.
-
-Before it changes anything, the script compares this checkout's host files (the compose files
-in `COMPOSE_FILE`, `docker/deploy.sh` and `deploy/caddy/Caddyfile`) with the release being
-deployed. If they differ, because the checkout is still on another release, on `master`, or
-holds an edit of your own, it stops, names the files and prints the checkout that fixes it.
-A change of your own to a compose file belongs in a separate file added to `COMPOSE_FILE`.
-If you changed a host file on purpose, add `--allow-local-changes` to deploy it as it is.
-Before skipping several releases at once, read `docs/upgrade-notes.md`.
+Take a backup first, and read `docs/upgrade-notes.md` before every upgrade: it covers what the
+script checks, rolling back, keeping your own compose changes, and what each release needs from
+you.
 
 ## Developing
 

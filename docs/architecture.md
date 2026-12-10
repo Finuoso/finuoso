@@ -144,7 +144,7 @@ undo.
 | `docs/google-sign-in.md` | Google sign-in: what it needs first, the Cloud console setup, checking it works, and every failure mode |
 | `docs/routes.md` | every page and endpoint, with its controller |
 | `docs/testing.md` | running the PHP and JavaScript suites, MySQL in CI, the Blade lint |
-| `docs/upgrade-notes.md` | what a self-hoster does when a release changes a host-side file or needs a new `.env` key |
+| `docs/upgrade-notes.md` | how a self-hoster upgrades and rolls back, keeping their own compose changes, and what each release needs from them |
 
 Everything below this line is cross-cutting: it applies wherever you are working.
 

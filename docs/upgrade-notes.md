@@ -1,39 +1,49 @@
 # Upgrade notes
 
-What a release needs from you beyond the usual upgrade. Most releases need nothing more. The notes
-your users see are in the app, under Settings → About.
+How to upgrade a self-hosted install, and what each release needs from you beyond that. Most
+releases need nothing more. A version with no section below needed nothing. The notes your users
+see are in the app, under Settings → About.
 
 ## How to upgrade
 
-```bash
-git fetch --tags
-git checkout vX.Y.Z
-docker/deploy.sh vX.Y.Z
-```
+1. **See what you run now**: Settings → About, or the `IMAGE_TAG` line in `.env`. If you are
+   skipping versions, read every section below between that one and the one you are moving to,
+   oldest first.
+2. **Take a backup** (`docker compose exec backup bash /backup.sh --once`). The nightly one may be
+   a day old, and a rollback does not undo a migration (below).
+3. **Check out the release and deploy it**, from the checkout beside your `.env`:
 
-Always check out the release's tag, and never `git pull`: `master` holds the next version while it
-is being written. git warns that the checkout is a "detached HEAD"; that is expected.
+   ```bash
+   git fetch --tags
+   git checkout vX.Y.Z
+   docker/deploy.sh vX.Y.Z
+   ```
 
-`deploy.sh` checks that the release's images exist, pulls them, runs the database migrations, waits
-until the app is healthy and records the version in `.env`. If something fails it says what, and
-prints the commands that put the previous release back.
+Check out the release's tag, never `git pull`: `master` holds the next version while it is being
+written. git warns that the checkout is a "detached HEAD", which is expected. The checkout comes
+first because the compose files and `deploy.sh` itself live in it, and a release can change them.
 
-Skipping versions? Read each section below between the version you run and the one you are moving
-to, oldest first.
+`deploy.sh` checks that the release's images exist, pulls them, runs the migrations, waits until
+the app is healthy and records the new tag in `.env`. If an image cannot be pulled it says why
+(the tag is not built yet, or a stale `ghcr.io` login on this host is in the way) and changes
+nothing. `docker/deploy.sh --check vX.Y.Z` runs only that check. If the deploy fails after it,
+the script prints the commands that put the previous release back.
 
 ## Rolling back
 
 Run the upgrade above with the older tag. That rolls back the code but not the database: a
-migration that already ran stays. That is normally safe, and a release where it is not says so in
-its section.
+migration that already ran stays. That is normally safe, and a release where it is not says so
+in its section. To undo a migration, restore the backup from step 2 (README.md, "Backups").
 
 ## Keeping your own compose changes
 
-`deploy.sh` refuses to deploy if your checkout's host files (the compose files in `COMPOSE_FILE`,
-`docker/deploy.sh` and `deploy/caddy/Caddyfile`) differ from the release's, and names the ones that
-do. That way a release always runs with its own files.
+Before it changes anything, `deploy.sh` compares your checkout's host files (the compose files in
+`COMPOSE_FILE`, `docker/deploy.sh` and `deploy/caddy/Caddyfile`) with the release's. If they
+differ, because the checkout is on another release, on `master`, or holds an edit of your own,
+it stops, names the files and prints the checkout that fixes it. So a release always runs with
+its own files.
 
-To change a setting in a compose file, put only the change in a file of your own, such as
+To change a compose setting, put only the change in a file of your own, such as
 `compose.local.yaml`, and name it last in `COMPOSE_FILE` in `.env`
 (`COMPOSE_FILE=compose.yaml:compose.local.yaml`). Leave that file untracked, and undo the edit in
 the original with `git checkout -- compose.yaml`. `docker compose config` shows the result. To
@@ -51,7 +61,8 @@ another machine with a public address.
 - A proxy with a public address is not covered: with `*`, every visitor would look like that one
   address and share one sign-in limit. List its address in `TRUSTED_PROXIES` instead
   (comma-separated). `.env.selfhost.example` explains both. To check after the deploy, sign in and
-  look for your own address as the `ip` on the `Login` line in `storage/logs/auth.log`.
+  look for your own address as the `ip` on the `Login` line of
+  `docker compose exec app tail storage/logs/auth.log`.
 
 **Good to know:**
 

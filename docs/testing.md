@@ -55,8 +55,12 @@
   the same treatment for a different absence — jsdom has **no `ResizeObserver`**, and `mount()`
   constructs one unconditionally, so it throws before the readout it is testing is ever written;
   `vi.stubGlobal` supplies it. So does `modal-form.test.js` for a third: jsdom has **no
-  `CSS.escape`**, which `findField()` builds every selector with. ROADMAP's front-end-tests
-  section carries what is still uncovered.
+  `CSS.escape`**, which `findField()` builds every selector with. `grid-zoom.test.js` and
+  `sticky-head.test.js` go furthest: jsdom has no `CSS.supports` either, and they model layout
+  outright — the scroller's widths in its own zoomed pixels, every rect the module reads, and a
+  captured `ResizeObserver` callback to play a rotation. Both modules keep state at module scope
+  and listen on `document`, so each test imports a fresh copy (`vi.resetModules()`) and removes
+  the last copy's listeners, or a stale one counts every click twice.
 - **Blade is not covered by any of it, and `view:cache` does not lint.** The suite renders only
   the templates a test happens to hit, and `php artisan view:cache` compiles a malformed one
   without complaint — it 500s at runtime instead. Compile the lot and run PHP's own linter over

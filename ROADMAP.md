@@ -1559,16 +1559,3 @@ that predate `modal-form.js` call the `applyFormErrors()`/`clearFormErrors()` pa
   it turned out to hide itself even on a rejected save, discarding the note. It now stays open
   with the server's message under the textarea, and the tracking worksheet's `#noteModal`, which
   stayed open but said nothing, does the same.
-
-## Front-end tests (follow-ups to the vitest leg added 2026-08-24)
-
-`resources/js/` had no test of any kind until the money-cell duplicate-save fix needed one:
-the PHP suite renders Blade but never runs a line of the JS it loads. `npm test` (vitest +
-jsdom, its own CI job) now covers `money-cell.js` (including the changed-value queue) and a handful of others. Still open:
-
-- **The other load-bearing modules are still uncovered** — `grid-zoom.js` and `sticky-head.js`.
-  Each records a failed simpler implementation in `docs/frontend-rules.md` and has no test; both
-  measure layout, which jsdom does not implement (the money-cell suite already has to define
-  `offsetParent` by hand), so they will fight it hardest. `modal-form.js`, `note-popover.js` and
-  `modal-scroll-lock.js` got theirs **2026-11-13** on `0.2.x` — note that jsdom also lacks
-  `CSS.escape`, which `modal-form.test.js` stubs — and `payment-curve.js` has one.

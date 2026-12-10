@@ -133,7 +133,7 @@ undo.
 | `docs/retirement-rules.md` | the affine basis, strategies, milestones and their timeline, the spend estimate, life stage, the retirement axis, shared capacity |
 | `docs/guidance-framework.md` | the rule registry, nudges, the snapshot cache (bump `CACHE_VERSION` when its shape changes), `/guidance`, arrivals (a CTA that opens the fix) |
 | `docs/prompt-rules.md` | sign-in prompts (0.4): occasion vs condition, adding one, one per sign-in on the first page, the three answers and why ignoring is not one |
-| `docs/enactment-rules.md` | follow-ups: the doctrine and emission test, what emits nothing, frozen sentences, `/follow-ups`, why `done` stays unreachable |
+| `docs/enactment-rules.md` | follow-ups: the doctrine and emission test, actions not diff rows, what emits nothing, the voice rules, frozen sentences, `/follow-ups`, why `done` stays unreachable, print and Markdown export |
 | `docs/explain-rules.md` | "show my math": the narration rule, the three kinds, folding, what gets no link |
 | `docs/help-rules.md` | the help corpus and its chapters, the needs-analysis wizard: why help is Markdown and unfiltered, the no-invented-layouts rule, seed-never-invent |
 | `docs/wizard-rules.md` | the shared guided-flow engine: derived steps, clamping, Back/Next as one action, the hidden step field, carried state, why backfill is not one |

@@ -15,8 +15,7 @@ on an account payroll is still funding at $400. Every projection downstream — 
 date, the health score, the required pot — then treats that as fact.
 
 `DebtPlanUnappliedRule`'s own nudge body says *"Applying writes its payments onto your real
-debts."* It writes them onto the **rows**. That gap existed from the day `DebtPlanApplier`
-replaced "Make active", and this feature closes it.
+debts."* It writes them onto the **rows**, and this feature closes the gap between the two.
 
 ## The doctrine rule
 
@@ -103,14 +102,11 @@ Half the design is refusal. Something that cannot honestly be ticked is worse th
 `EnactmentItem::SOURCE_CLOSEOUT` covers finishing a savings goal, marking a debt paid off, or both
 at once (the close-out rules in `docs/savings-goal-rules.md` and `docs/debt-rules.md`). It writes
 one `PayLumpSum` when a debt is named and the payment has **not** gone out yet, and nothing
-otherwise. A close-out whose payment has already gone out is the ordinary case and has no errand
-left. **A goal closing on its own emits nothing even when the money has not moved**, and there the
-voice rules and the emission test agree: a goal spent on the thing it was saved for has *no
-counterparty*, so `whoWith()` could say nothing honest — *"Spend $8,400 from New Car Fund"* names no
-institution and no person — and `savings_goals.closed_at` is exactly the data that can say *did this
-happen?*. The consequence reaches the UI rather than being hidden in the translator: the modal only
-asks about timing when a debt is named. `source_id` is the **debt's** id for the same reason, which
-is what keeps the recorder's superseding rule meaningful for this source.
+otherwise (a payment already made leaves no errand). **A goal closing on its own emits nothing even
+when the money has not moved**: spent on the thing it was saved for, it has *no counterparty*, so
+`whoWith()` could say nothing honest, and `savings_goals.closed_at` is the data that answers *did
+this happen?*. So the modal asks about timing only when a debt is named, and `source_id` is the
+**debt's** id, which keeps the recorder's superseding rule meaningful for this source.
 
 **The spill is the mirror case and must stay included.** An over-large lump sum cascades onto the
 other debts rather than evaporating, so the money the plan spent is larger than the targets typed.
@@ -191,8 +187,8 @@ opportunity missed, this is figures already resting on something untrue. It wait
 a plan this morning is quite possibly on the phone about it.
 
 **It offers snooze and dismiss but no `done`, and that is a finding rather than an omission.**
-The `done` answer is fully built, routed and tested, and **nothing in the app has ever sent it**.
-This looks like the place to finally reach it and is not:
+The `done` answer is fully built, routed and tested, and **nothing in the app sends it**. This
+looks like the place to reach it and is not:
 
 - Making `done` also tick the items would have `PUT /guidance/{key}` mutate domain data, against
   the framework's foundation — the behavior is code, only the answer is data.
@@ -206,16 +202,12 @@ itself, which is precisely the condition `GuidanceRule`'s docblock says `done` i
 The per-item tick is the completion the framework wanted, at a grain the registry could not
 express. `EnactmentGuidanceTest` pins the absence of the button so nobody "fixes" it.
 
-**This paragraph used to nominate catalog §5.3 `goal-reached` as the rule that would genuinely
-reach `done`, and the close-out feature has settled that the other way.** A finished savings goal
-is now a stored fact (`savings_goals.closed_at`), so `goal-reached`'s condition stops being true
-the moment the reader acts and `evaluate()` returns null — the ordinary path, not a special state.
-`done` remains fully built, routed, tested and **sent by nothing**, and that is now a stronger
-finding rather than a pending one: *the answer to "the condition stays true for ever" is usually a
-missing verb in the domain, not a missing state in the registry.* Catalog §6.10
-`self-insured-year-reached` is the remaining candidate and should be read in that light before it
-is built — the question to ask is what act the reader is taking that nothing records, not whether
-the registry needs another answer.
+`goal-reached` looked like the rule that would genuinely reach `done`, and the close-out settled it
+the other way: a finished goal is a stored fact (`savings_goals.closed_at`), so its condition stops
+being true when the reader acts and `evaluate()` returns null, the ordinary path. *The answer to "the
+condition stays true for ever" is usually a missing verb in the domain, not a missing state in the
+registry.* Read any future candidate (`self-insured-year-reached` is one, in ROADMAP) that way: ask
+what act the reader is taking that nothing records, not whether the registry needs another answer.
 
 One consequence: dormancy outranks a stored answer, so an emptied list reports *Waiting* with its
 `user_nudges` row untouched, and a dismissal made about last month's batch still stands when the
@@ -228,33 +220,25 @@ next apply wakes the rule. Correct here, but it reads like a bug if met without 
 The tick stays a real `<input type="checkbox">` in print, with a stated border in `app.scss`,
 because ticking it with a pen is most of the point of taking the list off the screen.
 
-ICS was chosen and then cut on sizing. `VTODO` is the semantically right component for an undated
-errand, but **Google Calendar ignores VTODO entirely and Google Tasks cannot import ICS at all**,
-so the largest share of readers would get a file that imports as *silent nothing* — the exact
-failure mode this feature exists to remove. `VEVENT` would mean inventing a date for items that
-have none, which nearly all of these are (`due_on` has one real source: a `LumpSum` whose target
-carries a `pay_by_date`). Against that, an `IcsWriter` is ~350 lines of RFC 5545 conformance —
-CRLF, 75-**octet** folding that must not split a multibyte character, escaping the commas
-`Number::currency` puts in every title — serving nothing else in the app.
+**Not iCalendar.** `VTODO` is the right component for an undated errand, but **Google Calendar
+ignores VTODO and Google Tasks cannot import ICS at all**, so the largest share of readers would get a
+file that imports as *silent nothing*, the failure this feature exists to remove. `VEVENT` would
+invent dates for items that nearly all have none (`due_on`'s one real source is a `LumpSum` whose
+target carries a `pay_by_date`). And an RFC 5545 writer is ~350 lines of conformance serving nothing
+else in the app.
 
-`- [ ]` Markdown pastes into Todoist, Apple Notes, Obsidian, Things, Notion, Linear or a text
-file, costs no server code and no conformance tests, and behaves the same everywhere. It falls
+`- [ ]` Markdown pastes into any to-do app, notes app or text file, costs no server code, and
+behaves the same everywhere. It falls
 back to a hidden-textarea selection when `navigator.clipboard` is absent, which is this app's own
 plain-http dev mode until LAN HTTPS lands.
 
 **CSV is also declined**, despite `CsvWriter::downloadRows()` making it nearly free: a six-row
 checklist is not ticked in a spreadsheet, and every extra format is another surface to keep in step.
 
-Two plain buttons rather than an Export modal — the report needed one because Export was a single
+Two plain buttons rather than an Export modal: the report needed one because Export was a single
 control in a crowded toolbar, and there is nothing to choose between here. Nothing chains, so this
 does **not** count towards the confirm-handoff rule's third-instance trigger.
 
-## The `@page` note
-
-Fixing this feature's print output uncovered a latent bug worth remembering: `@page` takes no
-selector and applies **document-wide**, so the bare one inside `app.scss`'s *"budget report's own
-print rules"* block had put every page in the app into landscape. It is now `@page report` plus
-`main.print-landscape { page: report }`, opted into through the report's `main-class` — the seam
-the wide-grid rule already established for a page saying something about its own box.
-Nothing pins that no other page opts in any more: `GridLayoutTest`, which did, was removed
-2026-08-31 with the other markup-only tests.
+The list prints portrait. `@page` takes no selector and applies document-wide, so the budget
+report's landscape is a *named* page (`@page report`, opted into through `main-class`; the comment
+in `app.scss` says why), and no other page may use a bare one.

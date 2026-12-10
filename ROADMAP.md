@@ -116,7 +116,7 @@ Each names the signal it would read. Class letters are the deficit classes.
 | `scenario-on-no-coverage-baseline` | A/D | Plans exist but none is active, need > 0 | phrase as a question |
 | `insurance-link-broken` | F | Any projector row with `link_broken` | |
 | `over-insured` | E | No gap all horizon and cover well above the peak need | needs a generous floor |
-| `self-insured-year-reached` | E | Self-insured year passed while premiums are paid | needs the `done` state |
+| `self-insured-year-reached` | E | Self-insured year passed while premiums are paid | ask first what act goes unrecorded, not for a `done` state (`docs/enactment-rules.md`) |
 | `surplus-unassigned` / `next-best-dollar` | E | Unassigned Budget Remaining, ranked buffer → high-APR debt → retirement gap → goals | one nudge naming one destination |
 | `income-up-plan-unchanged` | E | Income YTD above budget while transfers are flat | |
 

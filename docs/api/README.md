@@ -9,22 +9,28 @@ Everything a client needs to talk to `/api/v1` without reading the server. Three
 | this file | How to sign in, and the rules a client must follow for the contract to hold. |
 
 The server's side of this — why each rule exists — is `docs/api-rules.md`. The contract test that keeps
-the fixtures honest against the server is `tests/Feature/ApiContractTest.php` (regenerate them with
-`UPDATE_API_FIXTURES=1 php artisan test --filter=ApiContractTest`), and `tests/js/api-contract.test.js`
-validates every fixture against `openapi.yaml`, so the three cannot drift apart without CI failing.
+the fixtures honest against the server is `tests/Feature/ApiContractTest.php`, and
+`tests/js/api-contract.test.js` validates every fixture against `openapi.yaml`, so the three cannot
+drift apart without CI failing. Regenerate the fixtures in the developer stack (`docs/testing.md`)
+with `docker compose exec -e UPDATE_API_FIXTURES=1 app php artisan test --filter=ApiContractTest`.
 
 ## Availability
 
 The API is off unless the instance sets `FINUOSO_API_ENABLED=true`. While it is off, every
-`/api/v1` route answers **404** and `/oauth` does not exist — treat a 404 on `/me` as "this server
-offers no API", not as an empty account.
+`/api/v1` route answers **404**: treat a 404 on `/me` as "this server offers no API", not as an
+empty account. `/oauth` may still answer, because the instance's MCP server for AI assistants
+shares it, so do not probe `/oauth` to decide whether the API is on.
+
+The lifetimes, the rate limit and the idempotency window below are defaults, and an operator can
+change each. Rely on the headers and status codes, not on the numbers.
 
 ## Signing in
 
 OAuth 2 **authorization code with PKCE** (RFC 7636 / RFC 8252); no client secret, no password grant.
 
-1. The operator registers the app once: `php artisan finuoso:api-client "<name>" --redirect=<uri>`,
-   which prints the client id. A native app's redirect is a private-use scheme such as
+1. The operator registers the app once with
+   `docker compose exec app php artisan finuoso:api-client "<name>" --redirect=<uri>`, which prints
+   the client id. A native app's redirect is a private-use scheme such as
    `myapp://auth`, or an https URL the app claims.
 2. Open the **system browser** (ASWebAuthenticationSession, Custom Tabs — never an embedded web
    view) at `GET /oauth/authorize` with `client_id`, `redirect_uri`, `response_type=code`, `scope`
@@ -51,6 +57,12 @@ Send `Authorization: Bearer <access_token>` and `Accept: application/json` on ev
 
 `/me` needs no scope and reports the scopes the token carries.
 
+The server knows more scopes than these (`read:budget`, `read:goals`, `read:debts`,
+`read:retirement`, `read:insurance`, `read:giving`). They are offered to AI assistants over MCP, and
+no `/api/v1` route needs them yet, so do not request them. Because MCP shares the scopes, the consent
+screen may word one more broadly than this table: `read:guidance` also mentions follow-ups, which
+only MCP serves.
+
 ## The rules of the contract
 
 **Additive only within v1.** New fields, enum values, error codes and endpoints may appear in v1
@@ -75,6 +87,7 @@ is present on `validation_failed` only. Codes:
 | Status | `code` | Meaning |
 |---|---|---|
 | 401 | `unauthenticated` | No token, or it has expired or been revoked (sign-out everywhere, suspension). Refresh **once**; if that fails, sign in again. Never retry a 401 in a loop. |
+| 401 | `invalid_token` | The token was issued to an AI assistant's MCP connection, not to an app. Sign in again through your own client id. |
 | 403 | `missing_scope` | The token lacks this route's scope. Do not retry; sign in asking for it. |
 | 403 | `forbidden`, `not_dismissible` | Refused for this user or this item. |
 | 404 | `not_found` | No such record **for this user** — another user's id answers the same. Also every `/accounts` route while the user has the ledger turned off (`/me.accounts_enabled` false). |

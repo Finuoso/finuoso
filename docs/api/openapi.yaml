@@ -484,7 +484,7 @@ components:
         code:
           type: string
           description: Stable. New codes may be added; treat an unknown one by its HTTP status.
-          examples: [unauthenticated, missing_scope, forbidden, not_dismissible, not_found, method_not_allowed, request_in_progress, validation_failed, category_not_editable, idempotency_mismatch, invalid_idempotency_key, unprocessable, upgrade_required, rate_limited, server_error]
+          examples: [unauthenticated, invalid_token, missing_scope, forbidden, not_dismissible, not_found, method_not_allowed, request_in_progress, validation_failed, category_not_editable, idempotency_mismatch, invalid_idempotency_key, unprocessable, upgrade_required, rate_limited, server_error]
         errors:
           type: object
           description: On `validation_failed` only. Field name to messages.

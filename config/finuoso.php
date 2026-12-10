@@ -1239,11 +1239,11 @@ return [
     |--------------------------------------------------------------------------
     |
     | `/api/v1` and Passport's `/oauth` routes, for the mobile app and for any
-    | later client of the same token system (the MCP server ROADMAP plans takes
-    | its own `mcp.enabled` rather than this one). Off by default, the
-    | off-by-default convention for anything an operator opts into: with it off
-    | `/oauth` is never registered — which is also what lets an install with no
-    | signing keys boot — and `/api/v1` answers 404. Read docs/api-rules.md
+    | later client of the same token system (the MCP server takes its own
+    | `mcp.enabled` rather than this one, and either switch registers `/oauth`). Off by default, the
+    | off-by-default convention for anything an operator opts into: with it and
+    | MCP both off `/oauth` is never registered — which is also what lets an
+    | install with no signing keys boot — and `/api/v1` answers 404. Read docs/api-rules.md
     | before changing any of it.
     |
     | Lifetimes are short access tokens over a longer refresh token, rotated on

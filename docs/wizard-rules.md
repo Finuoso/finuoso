@@ -2,9 +2,7 @@
 
 The shared engine behind the app's step-by-step guided flows: `app/Wizards/` (`WizardSequence`,
 `WizardStep`, `Carry`) and `resources/views/wizards/` (`_progress`, `_next-step`, `_back`,
-`_carry`). Extracted 2026-11-29 from the life-insurance needs-analysis setup, at the moment the
-next-year budget wizard became the second flow of its kind. It was shaped by both. Read this
-before adding a guided flow.
+`_carry`). Use it for any new guided flow.
 
 Four flows use it today:
 
@@ -16,9 +14,9 @@ Four flows use it today:
 | Budget review walk-through (`BudgetWalkthroughController`, `App\BudgetPlanning\BudgetWalkthrough`) | `ReviewStop::cases()`, less Where to Focus for an unbudgeted year | the walk-through rule in `docs/budget-planner-rules.md` |
 
 `/backfill`'s estimate → review is **not** one of them, and is not a candidate. It is a
-two-screen form with its own routes and a `formaction` Back. It has no step index, no progress
-bar and no step field, and the only thing it shares with these flows is the posted-state idea
-below. Moving it onto the engine would add a progress bar to a form that does not need one.
+two-screen form with its own routes and a `formaction` Back, and no step index, progress bar or
+step field. It shares only the posted-state idea below. Not: moving it onto the engine, which adds
+a progress bar to a form that does not need one.
 
 ## A flow says what its steps are; the engine owns how they move
 
@@ -47,15 +45,13 @@ given, and n+1 is the review.
   overrides it.** PHP takes the last of a repeated key, and a submit button's value is appended
   after the field, which is how Back wins when it is pressed.
 - **Enter presses the form's first submit button, so that button is a nameless, visually hidden
-  one in `_next-step`.** The needs wizard was written believing Enter submits "with no button
-  value at all", and in a real browser it does not. Implicit submission clicks the *default
-  button*, the first submit button in the form, which in a step screen was Back. Enter in a
-  figure box went backwards in both flows until the browser drive of 2026-11-29 caught it. The
-  hidden button has no name, so it submits only the hidden field: forward. It is
-  `visually-hidden` rather than `display: none` (an unrendered default button is not reliably
+  one in `_next-step`.** Implicit submission clicks the *default button*, the first submit button
+  in the form, not "no button at all". In a step screen that was Back, so Enter in a figure box
+  went backwards. The hidden button has no name, so it submits only the hidden field: forward. It
+  is `visually-hidden` rather than `display: none` (an unrendered default button is not reliably
   clicked), `tabindex="-1"` and `aria-hidden`, since it duplicates the visible Next. A feature test
-  cannot see this, because it is browser behaviour; `BudgetPlanWizardTest` pins only the markup
-  order. **Include `_next-step` before any other button in the form.**
+  cannot see browser behaviour, so `BudgetPlanWizardTest` pins only the markup order. **Include
+  `_next-step` before any other button in the form.**
 - **`wizards/_back` is `formnovalidate`**, so going back is never blocked by something
   half-typed. It takes a `formaction` when the form's own action is the final write, as on both
   reviews.

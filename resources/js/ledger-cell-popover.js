@@ -19,6 +19,12 @@
 // The list is fetched on first open and kept for the page's life: the ledger
 // does not change under this page. The header is not cached — it reads the
 // cell's tracked value at every open, since that is what the reader is editing.
+//
+// The header also carries the cell's budget hint, read from the input's
+// data-budget-hint at open as well: an autosave rewrites it (applyVariance on
+// the worksheet), since an edit moves the running year-to-date figure. A cell
+// with this button carries no `title` for that reason; the popover says it
+// where a phone can read it too, and a cell without one keeps the title.
 
 import { apiFetch } from './api';
 import { formatMoney } from './money-input';
@@ -68,6 +74,13 @@ function trackedFor(trigger) {
     return value === '' || ! Number.isFinite(amount) ? null : amount;
 }
 
+/** The cell's budget hint as its lines ("Budget/mo: …", "YTD: …"), or [] where it has none. */
+function budgetLinesFor(trigger) {
+    const hint = trigger.closest('td')?.querySelector('.currency-input')?.dataset.budgetHint ?? '';
+
+    return hint.split('\n').map((line) => line.trim()).filter((line) => line !== '');
+}
+
 function buildHeader(trigger, total) {
     const header = document.createElement('div');
     header.className = 'ledger-popover-header';
@@ -76,6 +89,14 @@ function buildHeader(trigger, total) {
     const tracked = trackedFor(trigger);
     if (tracked !== null && Math.abs(tracked - Number(total ?? 0)) >= 0.005) {
         header.append(text('div', 'text-body-secondary', `You tracked ${formatMoney(tracked)}`));
+    }
+
+    const budget = budgetLinesFor(trigger);
+    if (budget.length > 0) {
+        const block = document.createElement('div');
+        block.className = 'ledger-popover-budget text-body-secondary small';
+        for (const line of budget) block.append(text('div', null, line));
+        header.append(block);
     }
 
     return header;

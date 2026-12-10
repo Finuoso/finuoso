@@ -240,8 +240,11 @@ one without reading its paragraph first.
   first build did, and the popover faded out half a second after opening, in a real browser only
   (the vitest fake now reproduces it). The list
   is **cached per page** (failures are not), since the ledger cannot change under the worksheet; the
-  header — what the ledger totals and, if different, what the reader tracked — is rebuilt at every
-  open from the cell's input, which *can*. And because the note popover claims its click in the
+  header — what the ledger totals, what the reader tracked if different, and the cell's budget hint
+  from `data-budget-hint` — is rebuilt at every open from the cell's input, which *can* (an autosave
+  rewrites the hint, since an edit moves the running YTD figure). That hint is why a cell with this
+  button carries no `title`: the popover is where it reads, on a phone too, and a hover tooltip
+  over an open popover only repeats it. A cell without the button keeps the `title`. And because the note popover claims its click in the
   capture phase and stops it, "one open at a time" across the two kinds is kept by closing on any
   other popover's `show.bs.popover`, which still reaches the document.
 - **Account-number rule**: the app offers **no field for an account number anywhere**, and that is a

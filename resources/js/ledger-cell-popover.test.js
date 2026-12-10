@@ -68,7 +68,7 @@ beforeEach(() => {
 
     document.body.innerHTML = `
         <table><tbody><tr>
-            <td><input class="currency-input" value="80.00">
+            <td><input class="currency-input" value="80.00" data-budget-hint="Budget/mo: 50.00 · +60%&#10;YTD: 230.00 of 150.00">
                 <button id="a" data-ledger-popover data-url="/tracking/2026/1/3/transactions">l</button></td>
             <td><input class="currency-input" value="">
                 <button id="b" data-ledger-popover data-url="/tracking/2026/1/4/transactions">l</button></td>
@@ -102,6 +102,40 @@ describe('the ledger popover', () => {
         expect(links[1].textContent).toContain('Bulk');
         expect(links[1].textContent).toContain('Checking · split');
         expect(document.getElementById('a').getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it("heads the list with the cell's budget hint, line by line", async () => {
+        apiFetch.mockResolvedValue({ total: '60.00', rows: [row()], more: 0 });
+
+        click('a');
+        await settle();
+
+        const lines = [...tips()[0].querySelectorAll('.ledger-popover-budget > div')].map((el) => el.textContent);
+        expect(lines).toEqual(['Budget/mo: 50.00 · +60%', 'YTD: 230.00 of 150.00']);
+    });
+
+    it("reads the budget hint at open, so an autosave's new figure shows", async () => {
+        apiFetch.mockResolvedValue({ total: '60.00', rows: [row()], more: 0 });
+        const input = document.querySelector('#a').closest('td').querySelector('.currency-input');
+
+        click('a');
+        await settle();
+        click('a');
+        input.dataset.budgetHint = 'Budget/mo: 50.00 · +80%\nYTD: 240.00 of 150.00';
+        click('a');
+        await settle();
+
+        expect(tips()[0].querySelector('.ledger-popover-budget').textContent).toContain('+80%');
+        expect(apiFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('has no budget block on a cell without a budget', async () => {
+        apiFetch.mockResolvedValue({ total: '60.00', rows: [row()], more: 0 });
+
+        click('b');
+        await settle();
+
+        expect(tips()[0].querySelector('.ledger-popover-budget')).toBeNull();
     });
 
     it('stays open when the list arrives, filled into the tip already on screen', async () => {

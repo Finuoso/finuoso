@@ -844,10 +844,10 @@ the over-budget nudge's destination for a single line. What is left is follow-up
   different things it does. No schema change: the endpoint is one more sibling of the clear
   pair and its impact class is `TrackingClearImpact`'s shape.
 
-- **Per-cell variance popover** — the tint's `title` tooltip carries month target, percent and YTD.
-  The ledger half of that tooltip became its own popover on 2026-12-08 (0.3.7: `.cell-ledger-btn`,
-  the transactions behind the figure); the budget half is still a hover-only `title`, and could
-  join the same popover as a header line.
+- **Per-cell variance popover** — the ledger popover (0.3.7) now heads its list with the budget
+  hint, so a cell with ledger activity reads it on a phone. A budgeted cell with **no** ledger
+  activity still has only the hover `title`; giving it a popover means a button on every tinted
+  cell, which the grid's density has not been asked to carry.
 
 ## Debt advisor
 

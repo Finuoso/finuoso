@@ -1989,6 +1989,11 @@ td:focus-within > .cell-ledger-btn,
     font-weight: 600;
 }
 
+// The cell's budget hint, set a little apart from the ledger's own figures.
+.ledger-popover .ledger-popover-budget {
+    margin-top: 0.25rem;
+}
+
 .ledger-popover .ledger-popover-list {
     max-height: 14rem;
     overflow-y: auto;

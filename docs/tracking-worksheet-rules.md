@@ -274,9 +274,10 @@ Read this before changing anything it covers.
   honest reading of a year with a refund in it. That exclusion is also what leaves the cell
   background free for `.credit` (see the credit rule). `upsertCell` returns the whole row's
   recomputed variance via `App\Support\TrackingPayload::make()` — an edit shifts the running YTD
-  figure every later month's hint quotes — which keeps the math server-side only. The `title` is
-  the budget hint alone (`refreshTitle` in the page's JS); the ledger's "Tracked: X · Transactions:
-  Y" moved out of it into the ledger popover's header, where a phone can read it too.
+  figure every later month's hint quotes — which keeps the math server-side only. The hint rides
+  on the input's `data-budget-hint`; where the cell has a ledger button, the popover's header
+  carries it (the ledger popover rule in `docs/frontend-rules.md`) and the cell has no `title`, and
+  elsewhere the `title` is the hint alone (`refreshTitle` in the page's JS, `$title` in the grid).
 
 ## The worksheet page itself
 

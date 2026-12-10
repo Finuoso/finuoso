@@ -101,6 +101,32 @@ class TrackingGhostTest extends TestCase
             ->assertDontSee('placeholder="80.00"', false); // stored value stays authoritative
     }
 
+    /**
+     * A budgeted cell with a ledger button carries its budget hint for the
+     * popover's header and no title; one without a button keeps the title.
+     */
+    public function test_the_budget_hint_moves_into_the_ledger_popover_where_there_is_one(): void
+    {
+        \App\Models\Budget::factory()->for($this->user)->create([
+            'category_id' => $this->category->id, 'year' => 2026, 'amount' => 1200,
+        ]);
+        Transaction::factory()->for($this->user)->for($this->account)->create([
+            'category_id' => $this->category->id, 'date' => '2026-03-10', 'amount' => -80,
+        ]);
+        foreach ([2 => 150, 3 => 150] as $month => $amount) {
+            TrackingEntry::factory()->for($this->user)->for($this->category)->create([
+                'year' => 2026, 'month' => $month, 'amount' => $amount,
+            ]);
+        }
+
+        $html = $this->get('/tracking/2026')->assertOk()->getContent();
+
+        // March has the ledger button: the hint rides on data-budget-hint only.
+        $this->assertMatchesRegularExpression('/data-month="3"\s+data-actual="80.00"\s+data-budget-hint="Budget\/mo: 100.00[^"]*"\s+value=/', $html);
+        // February has none, so it keeps the hover title.
+        $this->assertMatchesRegularExpression('/data-month="2"\s+data-budget-hint="([^"]*)"\s+title="\1"/', $html);
+    }
+
     public function test_page_is_unchanged_when_no_transactions_exist(): void
     {
         $this->get('/tracking/2026')

@@ -132,7 +132,7 @@ undo.
 | `docs/asset-rules.md` | a home or car beside its loan: its own record the debt points at, the net-worth-only rule, including property as a reader's choice, typed-and-dated values, the close-out sentence |
 | `docs/retirement-rules.md` | the affine basis, strategies, milestones and their timeline, the spend estimate, life stage, the retirement axis, shared capacity |
 | `docs/guidance-framework.md` | the rule registry, dormancy, the surfaces, deficit classes, the volume rule, the snapshot cache (bump `CACHE_VERSION` when its shape changes), re-arming, `/guidance`, arrivals (a CTA that opens the fix), the Next Steps carousel |
-| `docs/prompt-rules.md` | sign-in prompts (0.4): occasion vs condition, adding one, one per sign-in on the first page, the three answers and why ignoring is not one |
+| `docs/prompt-rules.md` | sign-in prompts (0.4): occasion vs condition, adding one, one per sign-in on the first page, the three answers and why ignoring is not one, the weekly email digest |
 | `docs/enactment-rules.md` | follow-ups: the doctrine and emission test, actions not diff rows, what emits nothing, the voice rules, frozen sentences, `/follow-ups`, why `done` stays unreachable, print and Markdown export |
 | `docs/explain-rules.md` | "show my math": the narration rule (figures, prose and seams), the three kinds, readable formulas, folding, freshness, what gets no link, the disclosure note |
 | `docs/help-rules.md` | the help corpus and its chapters, the needs-analysis wizard: why help is Markdown and unfiltered, the no-invented-layouts rule, seed-never-invent |

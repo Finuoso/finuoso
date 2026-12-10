@@ -2,24 +2,22 @@
 
 One-shot messages shown on the first page after a sign-in: `app/Prompts/`, `user_prompts`,
 `App\Services\PromptInbox`, `App\Listeners\QueueSignInPrompt`, `<x-sign-in-prompt>` and
-`PUT /prompts/{key}`. Built 2026-11-28 for 0.4, off until `FINUOSO_PROMPTS_ENABLED`. Read this
-before adding a prompt, and before deciding whether something is a prompt or a guidance rule.
+`PUT /prompts/{key}`. Off until `FINUOSO_PROMPTS_ENABLED`.
 
 ## A prompt is an occasion; guidance is a condition
 
-This is the rule the whole framework stands on, and the test to apply to every new scenario.
+The rule the framework stands on, and the test for every new scenario.
 
 | | Speaks when | Goes away when | State |
 |---|---|---|---|
 | **Guidance** (`docs/guidance-framework.md`) | a condition about the user's data holds | the data changes, or the user answers and the cadence allows | worked out again from the data; `user_nudges` holds only the answer |
 | **Prompt** | an *occasion* is due — a new account, a season, a release | the user answers it, once, for that occurrence | the delivery row in `user_prompts` **is** the state |
 
-So "your 2027 budget does not exist yet" is guidance (true until the budget exists, and gone the
-moment it does), while "planning season is here, want a guided walk through it?" is a prompt
-(nothing in the data says it has been handled). A prompt never appears on `/guidance`, and a
-guidance rule never answers to `/prompts`. If a scenario can be read back out of the data, it is
-guidance. Building it as a prompt would let it be dismissed while still true, and the app would
-then stop saying something that is still the case.
+So "your 2027 budget does not exist yet" is guidance (gone the moment the budget exists), while
+"planning season is here, want a guided walk through it?" is a prompt (nothing in the data says it
+was handled). A prompt never appears on `/guidance`, and a guidance rule never answers to
+`/prompts`. **If a scenario can be read back out of the data, it is guidance.** Not: a prompt,
+which could be dismissed while still true, so the app would stop saying something still the case.
 
 ## Adding one is a class and a registry line
 
@@ -30,15 +28,15 @@ A class in `app/Prompts/Library/` extending `App\Prompts\Prompt`, and its key in
   Otherwise it names *which time* this is: `''` for a prompt that happens once in an account's
   life, a year for a seasonal one, a version for a release one. Twenty characters at most.
   `user_prompts` is unique on (user, key, occurrence), so an answer is final for one occurrence
-  and the next one starts clean, which is how something annual stays one-shot.
-  It is asked of every available prompt at every sign-in, so keep it to cheap reads.
+  and the next starts clean. It is asked of every available prompt at every sign-in, so keep it
+  to cheap reads.
 - **`message(User): PromptMessage`** gives a title, a body and one link. It is a readonly value
   object with no model in it, for `Nudge`'s reason: a later email or push channel renders the
   same message.
 - **`priority()`, `requiresAccounts()`, `module()`, `remindDays()`** are optional. The registry's
-  `available()` filters on the last three's siblings exactly as every other registry does. It
-  filters at the consumer and never removes a key, so an answer posted from a page rendered
-  before a tool was switched off still resolves.
+  `available()` filters on `requiresAccounts()` and `module()` as every other registry does, at
+  the consumer and never by removing a key, so an answer posted from a page rendered before a tool
+  was switched off still resolves.
 
 ## One per sign-in, on the first page, and only then
 
@@ -71,49 +69,47 @@ back at all.
 ## Shipped prompts
 
 - **`welcome`**: an account younger than `finuoso.prompts.welcome_days` (14) is greeted once and
-  pointed at Getting started, or at the first-run setup while the account has no categories (whose
-  last step offers the optional tools, which is why the body names them). The
-  age limit is what keeps an account that predates the feature
-  from being greeted as a stranger. It does not replace `set-up-categories`, which is guidance
-  and is not dismissible.
+  pointed at Getting started, or at the first-run setup while the account has no categories (its
+  last step offers the optional tools, which is why the body names them). The age limit keeps an
+  account that predates the feature from being greeted as a stranger. It does not replace
+  `set-up-categories`, which is guidance and is not dismissible.
 - **`month-review`**: once the month that has just closed has tracking, offer the budget review
   walk-through for it. The occurrence is the month (`2026-10`). Reviewing writes nothing, so
-  nothing in the data could ever say it was done. That is what makes it an occasion rather than a
-  condition, and why `track-last-month` (guidance) owns the untracked case instead. Priority 50,
-  after `welcome`.
+  nothing in the data could say it was done: an occasion, while `track-last-month` (guidance) owns
+  the untracked case. Priority 50, after `welcome`.
 
 ## The email digest: a channel, not a source
 
 `finuoso:send-digest` (`App\Console\Commands\SendDigest`, `App\Services\DigestComposer`,
-`App\Mail\DigestMail`), weekly on Mondays at 14:30 UTC, off until `FINUOSO_DIGEST_ENABLED`.
-Built 2026-11-29. It serves guidance and prompts both, which is why it lives here and in
-`App\Guidance\Channel`, shared by the two.
+`App\Mail\DigestMail`), weekly on Mondays at 14:30 UTC, off until `FINUOSO_DIGEST_ENABLED`. It
+serves guidance and prompts both, which is why it lives here and in `App\Guidance\Channel`, shared
+by the two.
 
 - **It never decides anything the app has not.** Guidance comes from the very snapshot the
   banner draws, so `guidance.enabled`, a dismissal and a snooze silence the email too. Prompts
   come from the same `occurrence()` and delivery rows as the card, so an answered or held-back
   prompt is not mailed. All the digest adds is the opt-in and a memory of what it sent.
 - **Opting in is listing `Channel::Email`** in `channels()`, on a rule or a prompt. Today that is
-  `track-last-month`, `plan-next-year`, `promo-ending`, `deferred-interest-deadline` and the
-  `month-review` prompt: the ones about a date, where three weeks of silence costs something. A rule
-  that is only true while you look (an over-budget line) is better left to the app.
+  `track-last-month`, `plan-next-year`, `promo-ending`, `deferred-interest-deadline`,
+  `debt-goal-deadline` and the `month-review` prompt: the ones about a date, where three weeks of
+  silence costs something. A rule that is only true while you look (an over-budget line) is left
+  to the app.
 - **Only to a reader who has gone quiet**: no web sign-in for `finuoso.digest.quiet_days` (22),
   read from `users.last_sign_in_at` (`App\Listeners\StampLastSignIn`, stamped whether or not the
   digest is on). Anyone signing in already sees all of it. An account that has not signed in
   since the column existed counts by its age, so yesterday's account is not "quiet". Not
   suspended, not the honey account, and not opted out (`user_settings.digest_emails`, on
   Settings → General while the digest is on; matched with `whereDoesntHave` for the
-  release-notes reason). An account with nothing to say gets no email. **Why 22 and not 30**:
-  the clock is the last sign-in, not the month, so a reader last seen on the 31st (that month not
-  yet due) and quiet since is first mailed `quiet_days` plus up to a week later. At 30 that lands
-  at the next month's end, two months untracked; at 22 it lands inside the month that is owed.
-  Fewer than that pesters a reader on a three-week rhythm, and a weekly run is what keeps the
-  worst case near the threshold. A month-anchored run (mail on the 8th anyone not back since the
-  1st) was considered and set aside, since it mails a habitual mid-month reader every month.
+  release-notes reason). An account with nothing to say gets no email. **Why 22:** the clock is
+  the last sign-in, so a reader last seen on the 31st is first mailed `quiet_days` plus up to a
+  week later. At 30 that lands at the next month's end, two months untracked; at 22 it lands
+  inside the month that is owed. Fewer pesters a reader on a three-week rhythm. Not: a
+  month-anchored run (mail on the 8th anyone not back since the 1st), which mails a habitual
+  mid-month reader every month.
 - **Never sooner than the app would repeat itself.** A guidance rule is mailed once per its
   cadence period, the span a dismissal holds (`user_nudges.emailed_at`): once a month for a
-  monthly rule, once ever for a `Cadence::Once` one. Its "Not now" period was the first
-  candidate and is wrong, since a monthly rule's is a week and every digest would repeat it. A
+  monthly rule, once ever for a `Cadence::Once` one. Not: its "Not now" period, which for a monthly
+  rule is a week, so every digest would repeat it. A
   prompt is mailed once per occurrence (`user_prompts.emailed_at`), and mailing it is **not an
   answer**: the card still shows at the next sign-in, because a reader who came back after the
   email should still be able to act on it there.
@@ -122,9 +118,9 @@ Built 2026-11-29. It serves guidance and prompts both, which is why it lives her
   `--dry-run` composes, to say what would go, and records nothing. The schedule entry is
   registered only while the gate is on.
 - The mail carries each item's title, body and link, which can name the user's own figures. The
-  privacy policy says so. Push, with the phone app, is a **third channel added with its sender**,
-  never declared ahead of one: `Channel::Email` sat declared and unsent for two years, and its
-  first sender had to check every rule that listed it.
+  privacy policy says so. Push, with the phone app, is a **third channel added with its sender**.
+  Not: declaring a channel ahead of its sender, which left `Channel::Email` listed but unsent for
+  two years, so its first sender had to check every rule that listed it.
 
 ## What is deliberately not here yet
 

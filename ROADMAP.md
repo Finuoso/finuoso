@@ -414,8 +414,6 @@ See `docs/explain-rules.md`. Explainers worth building next:
 
 See `docs/frontend-rules.md`.
 
-- **Year navigation on a phone in portrait.** Check whether `<x-year-nav>` still stacks onto three
-  lines; the glyph arrows may have fixed it.
 - **An `auto` fit mode** for `<x-grid-zoom>` that re-fits on rotation. A computed level cannot be
   server-rendered, so it flashes on load.
 - **Safe-area inset** in landscape on notched phones (`viewport-fit=cover`). Measure on a device

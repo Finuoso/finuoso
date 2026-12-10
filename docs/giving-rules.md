@@ -1,18 +1,16 @@
 # Giving
 
 The giving tool (0.4.0) answers two questions a year at a time: how much to give, and how to
-split it. It is an optional tool (`App\Modules\GivingModule`, `docs/module-rules.md`), and it was
-the first one built on that contract from the start rather than moved onto it. It needed no
-change to `Module`. Read this before changing anything under `app/Giving/`, the three `giving_*`
-tables, or `resources/views/giving/`.
+split it. It is an optional tool (`App\Modules\GivingModule`, `docs/module-rules.md`). It covers
+`app/Giving/`, the three `giving_*` tables and `resources/views/giving/`.
 
 ## The shape
 
 - **A cause is a lasting record; an allocation is one year's.** `giving_causes` names who or
   what the money goes to. `giving_allocations` (unique on cause + year) says what it gets that
-  year. A cause given to every year is entered once, and its history reads down the years. This
-  was chosen over copying a whole plan into each year (the health comparison copy), which would
-  duplicate the cause every year and scatter its history.
+  year. A cause given to every year is entered once, and its history reads down the years. Not:
+  copying a whole plan into each year (the health comparison copy), which duplicates the cause
+  every year and scatters its history.
 - **A plan is the year's pool** (`giving_plans`, unique on user + year). It has three tabs:
   Overview, How much and Causes, declared once in `giving/partials/_header`.
 - **The year is read from the budget's remembered year and never written to it.** Giving is
@@ -117,6 +115,5 @@ money. Deleting removes every year's amounts, and the confirm says so.
 
 ## Not built yet
 
-These are in ROADMAP: giving actually made, read from the ledger and worksheet per cause; pace
-through the year; a year-end tax summary; a dashboard widget; guidance rules; an explainer for
-the pool; and mapping causes onto a budget line's sub-items.
+Giving actually made per cause, pace, a year-end summary, a widget, guidance and an explainer are
+in `ROADMAP.md`, "Optional tools".

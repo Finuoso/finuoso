@@ -60,97 +60,66 @@ one without reading its paragraph first.
 - **Modal form rule**: a Bootstrap modal posting a Blade form carries `data-modal-form` on its
   `<form class="modal-content">`, and `resources/js/modal-form.js` (wired once from `app.js`) takes
   the submit over: it posts the form's own body with `Accept: application/json` and `X-Modal-Form: 1`,
-  so a rejection comes back as a 422 (`shouldRenderJsonWhen` in `bootstrap/app.php` already honours
-  that Accept header — **no controller knows about any of this**) and is painted onto the fields of
-  the **still-open modal** instead of reloading the page and discarding everything typed. Five things
-  are load-bearing. The `submit` listener is **delegated from `document`**, never bound per form, so a
-  page's own form-level handler — the needs page packs `#itemLink` into two hidden fields in one —
-  has already run when `FormData` is read. Nothing is prevented ahead of the **browser's own
-  constraint validation**: a `submit` event only fires once the form is valid, which is why no rule
-  is reimplemented in JS and why pushing one into the markup (the insured picker's `required`) stops
-  the round trip outright — the server rule stays the backstop, never the only check. Success is
-  still a **redirect, not a payload**: `App\Http\Middleware\RedirectAsJson` hands the target back as
-  `{redirect: url}` for a request carrying that header, which keeps controllers on one shape
-  (`redirect()->back()`/`->route()` `->with('status', …)`) and leaves the flash **unspent** — a
-  followed 302 burns it on a page nobody sees, and `redirect: 'manual'` cannot read the target at
-  all, which the forms redirecting somewhere other than back need (a new scenario goes to its own
-  URL, a line item to the needs tab). It is *appended* to the `web` group so it rewrites the response
-  inside `StartSession`. The client navigates with `assign()` for a different page, and for the **same
-  document** calls `replace(target)` **then** `reload()` — in that order, and both are needed when the
-  target carries a fragment: a fragment change never loads, while `reload()` restores whatever scroll
-  position the page was at and **ignores the fragment**, so reloading first drops the user at the top.
-  With **no** fragment — which is every form since the insurance anchors were retired — it is a bare
-  `reload()`, and restoring the scroll position is exactly what you want: a save from deep in the
-  needs grid comes back where you were. Keep the fragment branch anyway; the ordering is subtle and
-  costs nothing. Injected messages carry `.invalid-feedback.d-block`,
-  because Bootstrap only reveals that class as a *sibling* of `.is-invalid` and every money field
-  sits inside an `.input-group`; an error whose field is unmatched or currently collapsed goes to a
-  summary alert atop the `.modal-body` rather than nowhere. The pages' top-of-page
-  error alerts stay, as `<x-flash-errors>` (dismissible, with an X; `FlashErrorsTest` fails on a
-  hand-written copy) — they still serve the ordinary non-modal posts on those pages,
-  and never made the modals work without JS, which they never did (`#policyForm` has no `action` in
-  markup, and every edit action is set from `data-*`). `ModalFormTest` carries the roster of pages
-  whose modals must keep the attribute; the AJAX modals listed under the next rule are **not**
-  candidates, since their success paths patch the DOM rather than navigate. They do share the
-  *error* half: `apiFetch` throws an `ApiError` carrying `status`/`errors`/`message`
-  (`resources/js/api.js`), and those modals call `applyFormErrors()`/`clearFormErrors()` through
-  `window` — the page scripts are inline `<script type="module">` blocks Vite never sees and so
-  cannot import them. A rejection therefore lands on the field that caused it wherever a modal
-  posts. Two consequences: an `apiFetch` caller may now print `err.message` directly, and a form
-  opting into `applyFormErrors` must clear its own marks when it reopens, since `modal-form.js`'s
-  `show.bs.modal` listener only does that for forms carrying `data-modal-form`. Only a **4xx**
-  body is allowed to speak — a 500 renders HTML and its message is a stack trace. Error copy
-  states the failure and stops (*"This name already exists."*); no "try again", which a red box
-  already says.
+  so a rejection comes back as a 422 (`shouldRenderJsonWhen` in `bootstrap/app.php` — **no
+  controller knows about any of this**) and is painted onto the fields of the **still-open modal**
+  instead of reloading the page and discarding everything typed. Five things are load-bearing.
+  The `submit` listener is **delegated from `document`**, never bound per form, so a page's own
+  form-level handler (the needs page packs `#itemLink` into two hidden fields in one) has already
+  run when `FormData` is read. Nothing is prevented ahead of the **browser's own constraint
+  validation**: `submit` fires only once the form is valid, so no rule is reimplemented in JS, and
+  pushing one into the markup (the insured picker's `required`) stops the round trip outright; the
+  server rule stays the backstop. Success is still a **redirect, not a payload**:
+  `App\Http\Middleware\RedirectAsJson` hands the target back as `{redirect: url}`, which keeps
+  controllers on one shape (`redirect()->…->with('status', …)`) and leaves the flash **unspent** — a
+  followed 302 burns it on a page nobody sees, and `redirect: 'manual'` cannot read the target. It is
+  *appended* to the `web` group so it rewrites the response inside `StartSession`. The client
+  navigates with `assign()` for a different page; for the **same document** it calls
+  `replace(target)` **then** `reload()` when the target carries a fragment (a fragment change never
+  loads, and `reload()` alone ignores the fragment), and a bare `reload()` otherwise, which restores
+  the scroll position — a save from deep in the needs grid comes back where you were. Injected
+  messages carry `.invalid-feedback.d-block`, because Bootstrap reveals that class only as a
+  *sibling* of `.is-invalid` and every money field sits inside an `.input-group`; an error whose
+  field is unmatched or collapsed goes to a summary alert atop the `.modal-body`.
+  The top-of-page error alerts stay, as `<x-flash-errors>` (`FlashErrorsTest` fails on a
+  hand-written copy), for the ordinary non-modal posts. `ModalFormTest` carries the roster of pages
+  whose modals must keep the attribute. The AJAX modals are **not** candidates, since their success
+  paths patch the DOM, but they share the *error* half: `apiFetch` throws an `ApiError` carrying
+  `status`/`errors`/`message` (`resources/js/api.js`), and those modals call
+  `applyFormErrors()`/`clearFormErrors()` through `window`, because the page scripts are inline
+  modules Vite never sees. A form opting into `applyFormErrors` must clear its own marks when it
+  reopens, since `modal-form.js`'s `show.bs.modal` listener only does that for `data-modal-form`.
+  Only a **4xx** body may speak — a 500's message is a stack trace. Error copy states the failure
+  and stops (*"This name already exists."*); no "try again".
 - **Explain-modal rule**: the "show my math" dialog (`#explainModal`, rendered once by
   `layouts/app.blade.php` as `<x-explain-modal>`, filled by `resources/js/explain.js`) is
-  **one dialog per page, not one per figure**, and its body is fetched when it opens. The
-  server half and the whole design — the narration rule, the three kinds, folding — is
-  `docs/explain-rules.md`; what follows is only the browser's share. Six things.
-  It is **not** a `data-modal-form`: that attribute is for a POST whose redirect comes back
-  as JSON so the dialog survives a rejection, and this posts nothing at all. It is the
-  fourth exemption, alongside the ledger's filter and export modals and the budget report's
-  Export — and the first that is neither a download nor a GET form, so do not look for
-  either reason here. **Fetched on open rather than rendered into the page**, which is not
-  about page weight: the retirement Overview's two sliders recompose their figures live, and
-  a modal is *modal* — the handles sit behind the backdrop and cannot move while it is up,
-  so that instant is the one at which a fetched answer is exactly what the reader is looking
-  at. Anything else means a second copy of the compose loop `RetirementAxis` and
-  `retirement-chart.js` already pay a pinned test to keep in agreement.
+  **one dialog per page, not one per figure**, and its body is fetched when it opens. The server
+  half and the design are `docs/explain-rules.md`; this is the browser's share.
+  It is **not** a `data-modal-form`, since it posts nothing. **Fetched on open rather than rendered
+  into the page**: a modal holds the retirement Overview's sliders still behind its backdrop, so
+  that instant is the one at which a fetched answer is exactly what the reader is looking at;
+  anything else means a second copy of the compose loop `RetirementAxis` and `retirement-chart.js`
+  already keep in agreement.
   **Live handle positions are read off the page at open, never from the link's own data
-  attributes** — a value rendered into `data-explain-params` is the one the page *loaded*
-  with, so an explanation opened after a drag would describe a course nobody is looking at.
-  `data-explain-live="retirement"` opts a link into that, and the names collected are the
-  ones `RetirementController@simulation` validates, read from the very hidden inputs that
-  endpoint posts (`[data-curve-contribution]`, `[data-curve-spend]`). **Every node is built
-  with `textContent`**: an insurance line item's name is user input and reaches this module
-  through the receipt, which is why nothing here assembles markup from a string.
-  **A failure toasts rather than opening an empty dialog** — a reader who pressed *how is
-  this worked out?* and got a blank box cannot tell whether the app broke or the answer is
-  genuinely nothing. And the **formula is always rendered**, with no switch gating it: the
-  footer used to carry a `ViewPreference` control (`explain.show_formulas`) that hid it by
-  default, and that is gone — an explainer only carries a formula where the formula says
-  something its rows do not, so the toggle defaulted to hiding the one part of the dialog
-  that answers the question the link was pressed to ask. Do not reintroduce it as a CSS
-  class on the dialog; the reasoning is in docs/explain-rules.md under "The arithmetic is
-  always shown", and it is a rule about what to *offer*, not about how to wire it.
+  attributes** — `data-explain-params` holds the values the page *loaded* with.
+  `data-explain-live="retirement"` opts a link in, and the names collected are the ones
+  `RetirementController@simulation` validates, read from the hidden inputs that endpoint posts
+  (`[data-curve-contribution]`, `[data-curve-spend]`). **Every node is built with
+  `textContent`**: an insurance line item's name is user input and reaches this module.
+  **A failure toasts rather than opening an empty dialog**, since a blank box cannot say whether
+  the app broke. The **formula is always rendered**, with no switch: see "The arithmetic is always
+  shown" in `docs/explain-rules.md` before reintroducing a toggle in any form.
   `initExplain()` returns a `destroy()` because both listeners are delegated from `document`,
-  which outlives a jsdom test's DOM; `app.js` calls it once and never disposes.
-  `resources/js/explain.test.js` pins the parameter collection, the failure path, the
-  escaping and the cache.
+  which outlives a jsdom test's DOM; `app.js` calls it once. `resources/js/explain.test.js` pins the
+  parameter collection, the failure path, the escaping and the cache.
 - **Page-module rule**: `app.js` publishes its `window.*` helpers **before** it calls any
-  page-specific initialiser, and every initialiser owns ids that cannot collide with another
-  page's. Both halves come from one failure. `debt-advisor.js` is wired from `app.js` on *every*
-  page, and `initPlanModal()` guarded on `#planModal` — an id the insurance Coverage Plans page
-  also uses. On that page it found the wrong modal, threw on the first control that modal does not
-  have, and because a throw during module evaluation **abandons the rest of the module**, every
-  `window.*` export below the call — `apiFetch`, `applyFormErrors`, `showToast`,
-  `releaseModalScrollLock` — was never assigned. The visible symptom was two features away from
-  the cause: inline page scripts on an unrelated page failing with *"window.showToast is not a
-  function"*. So the debt modal's ids are prefixed (`#debtPlanModal`, `#debtPlanForm`, …), and the
-  assignments moved above the init block. A guard on the *right* element is still the first line of
-  defense; the ordering only means the next one to get it wrong breaks one page instead of all of
-  them. `ModalFormTest` carries the id roster, so a rename has to be made there too.
+  page-specific initialiser, and every initialiser owns ids that cannot collide with another page's.
+  A throw during module evaluation **abandons the rest of the module**: `debt-advisor.js`, wired on
+  every page, once found the insurance page's `#planModal`, threw, and left `apiFetch`,
+  `applyFormErrors`, `showToast` and `releaseModalScrollLock` unassigned on an unrelated page. So
+  the debt modal's ids are prefixed (`#debtPlanModal`, `#debtPlanForm`, …) and the assignments sit
+  above the init block. A guard on the *right* element is still the first defense; the ordering
+  means the next mistake breaks one page instead of all of them. `ModalFormTest` carries the id
+  roster, so a rename is made there too.
 - **Guest bundle rule**: `layouts/guest.blade.php` loads `resources/js/guest.js`, never
   `app.js`. A security scan of `/login` listed 25 `window` globals — `renderInsuranceChart`,
   `recomputeTrackingTotals`, `initRetirementChart` — because the sign-in page was shipping the
@@ -187,44 +156,31 @@ one without reading its paragraph first.
   two that agree only in theory. `.modal`'s `overscroll-behavior: contain` is the CSS half — a
   scroll that runs out of dialog must not chain to a page that cannot move.
 - **Note popover rule**: a note is written once and read many times, so clicking a note icon that
-  **has** a note opens a dismissible popover showing it, carrying an **Edit** button that goes on
-  to wherever that icon already went. `resources/js/note-popover.js` (wired once from `app.js`)
-  serves all seven sites — the ledger's Memo icon (`.note-btn` in `ledger/index.blade.php`, whose
-  Edit hand-off re-fires its own click into the transaction's own autosaving `#memoModal`, the
-  planner's `#noteModal` pattern re-targeted at `PUT /transactions/{id}/memo`) is the newest;
-  `<x-note-badge>` renders the icon on cards and table rows, replacing four
-  copies of a bare `<span class="text-info" title>` — which was hover-only, i.e. **unreadable on a
-  phone**, and truncated by the browser on notes that run to 2000 characters. The contract is three
+  **has** a note opens a dismissible popover showing it, with an **Edit** button that goes on to
+  wherever that icon already went. `resources/js/note-popover.js` (wired once from `app.js`) serves
+  every site — `<x-note-badge>` on cards and table rows, the planner and needs-grid note buttons, and
+  the ledger's Memo icon (`.note-btn`, whose Edit opens `#memoModal`). **Not:** a `title` tooltip,
+  which is hover-only, so unreadable on a phone, and truncated on long notes. The contract is three
   attributes resolved at click time, so a repainted row needs no re-wiring: `data-note-popover`
-  opts a `<button>` in, the text is `data-note` on the trigger *or on the nearest ancestor
-  carrying it* (which is how the planner's row serves its own button), and `data-note-edit` is a
-  selector for the element the Edit button clicks — **absent means "click me again"**, with a
-  one-shot pass-through flag, so the planner's and the needs cell's own handlers open their editors
-  and **no page's click handler was modified**. Six things are load-bearing. **Empty text falls
-  straight through**, which is what lets a trigger carry the opt-in attribute unconditionally while
-  "Add a note" stays one click — the icon's two duties are split by data, not by markup. The
-  trigger listener is on `document` in the **capture** phase, the one deliberate inversion of the
-  bubble convention `modal-form.js` and `modal-scroll-lock.js` follow: both pages owning a note
-  button delegate from something much closer to it (`#categoryTable`, `.insurance-grid tbody`), so
-  on the way up they have already fired and opened their modal, and only capturing can still claim
-  the click. `trigger: 'manual'`, **not** Bootstrap's documented `.popover-dismiss`
-  `trigger: 'focus'` — a focus-triggered popover cannot hold a button, since pressing Edit blurs
-  the trigger and `focusout` removes the popover before the click lands; dismissal is therefore
-  ours (outside click, Escape, `show.bs.modal`, `pagehide`). `container: 'body'`, because every
-  grid trigger sits inside a `.table-responsive` that would clip it, and body containment also
-  leaves it un-scaled inside a `<x-grid-zoom>`-zoomed grid. `content` is a **function returning a
-  fresh element**, evaluated per show, so the planner's autosave repaint needs no `setContent()`
-  bookkeeping, and the note is written with `textContent`, which is what makes `sanitize: false`
-  safe. And **a note never sits in a trigger's `title`** — Bootstrap moves `title` into the
-  popover's *header*, so it would appear twice; triggers are named by `aria-label`, and the module
-  strips any stray `title` before constructing. Two markup consequences: the needs grid's line-item
-  badge had to move **out** of `.item-name-btn` (a nested `<button>` is invalid and the item
-  modal's toggle would swallow its click) into an `.item-name-cell` flex span — flexed on a span
-  rather than on the cell, which must stay a table-cell for the frozen column to line up; and the
-  plans/policy/scenario Edit buttons carry `id`s purely so a popover can name them.
+  opts a `<button>` in, the text is `data-note` on the trigger *or the nearest ancestor carrying it*,
+  and `data-note-edit` is a selector for the element Edit clicks — **absent means "click me
+  again"**, with a one-shot pass-through flag, so pages' own handlers open their editors unmodified.
+  Six things are load-bearing. **Empty text falls straight through**, so a trigger carries the
+  attribute unconditionally while "Add a note" stays one click. The listener is on `document` in the
+  **capture** phase, the one inversion of the bubble convention: the pages delegate from something
+  closer (`#categoryTable`, `.insurance-grid tbody`), so only capturing can still claim the click.
+  `trigger: 'manual'`, **not** Bootstrap's `trigger: 'focus'` — pressing Edit blurs the trigger and a
+  focus popover vanishes before the click lands; dismissal is therefore ours (outside click, Escape,
+  `show.bs.modal`, `pagehide`). `container: 'body'`, because grid triggers sit inside a clipping
+  `.table-responsive`, and body containment keeps it un-scaled in a zoomed grid. `content` is a
+  **function returning a fresh element**, evaluated per show, and the note is written with
+  `textContent`, which is what makes `sanitize: false` safe. And **a note never sits in a
+  trigger's `title`** — Bootstrap moves `title` into the popover's header; triggers are named by
+  `aria-label`, and the module strips any stray `title`. The needs grid's badge sits **outside**
+  `.item-name-btn` (nested buttons are invalid), in an `.item-name-cell` flex span rather than a
+  flexed cell, which must stay a table-cell for the frozen column.
   Deliberately excluded: the planner's `.note-preview` in `.detail-col`, and the ledger's
-  `.memo-preview` at `≥xl` (see the ledger columns rule), both of which already show the note, so a
-  popover revealing the same text would only add a step — clicking either goes straight to its
+  `.memo-preview` at `≥xl`, which already show the note; clicking either goes straight to its
   editor.
 - **Ledger popover rule**: the tracking grid's `.cell-ledger-btn` (`resources/js/ledger-cell-popover.js`,
   wired once from `app.js`) lists the transactions behind a cell's ledger figure, each linking to
@@ -274,49 +230,32 @@ one without reading its paragraph first.
   **already stored**, which is most of the point. The ledger CSV import path is deliberately not
   covered (see ROADMAP): bank memos routinely carry check numbers, and those are bank-generated
   rather than a user choosing to store one.
-- **Autosaving currency cells**: `resources/js/money-cell.js` (`createMoneyCells`) owns the
-  debounce → save → toast loop for every inline money grid — debounced `input`, flush on blur,
-  Enter to commit + advance, Escape to revert, numeric no-op check so reformatting costs no
-  request, and one refcounted `createAutosaveIndicator()` per page (a failed save reports the
-  failure rather than "All changes saved"). Callers supply `save`/`onResult` and a `blank`
+- **Money-cell rule**: `resources/js/money-cell.js` (`createMoneyCells`) owns the debounce → save →
+  toast loop for every inline money grid — debounced `input`, flush on blur, Enter to commit and
+  advance, Escape to revert, a numeric no-op check so reformatting costs no request, and one
+  refcounted `createAutosaveIndicator()` per page. Callers supply `save`/`onResult` and a `blank`
   policy: `'revert'` (budget planner) or `'null'` (tracking's delete rule). The insurance grid
-  still hand-rolls its own copy. The ledger's `.category-select`
-  is a **deliberately lighter sibling**, not a generalization of this module: a `<select>` has no
-  debounce, blur-commit, Enter/Escape or numeric-formatting question, just a `change` event and a
-  revert-on-failure, so it follows the ledger's own `.cleared-toggle` handler instead — forcing it
-  through `createMoneyCells` would mean stubbing out most of what that factory does.
-  **The indicator speaks for the *save*, never for the repaint**: `onResult` is called through
-  a `repaint()` wrapper, so a throw in a caller's callback is logged and the save still reports
-  success — the data did land, and claiming otherwise invites the user to retype what is
-  already stored (the page may show a stale total until a reload; the console says why). Both
-  branches now `console.error`, which is the only record of a failure that does not reproduce.
-  And **every `end()` must carry `{ failed }`** — the parameter defaults to `false`, so an
-  omitted flag toasts "All changes saved" over a rejected request, which `toast.js` itself calls
-  worse than saying nothing. The needs grid and the ledger's cleared toggle each shipped that
-  omission for a while; `budget/index.blade.php` and both settings tabs always passed it.
-  **One cell never has two saves on the wire at once**, and the guard is a tracked in-flight
-  value rather than the `saved` baseline, because that baseline only moves when the response
-  lands — so for the whole round trip it still reads as the *old* value and the no-op check
-  waves a re-entry straight through. Re-entering mid-flight is the normal case, not an edge
-  one: **Enter commits and then moves focus, moving focus fires blur, and blur commits again**,
-  all before the first response returns. That put two identical writes on the wire for every
-  Enter. It looked harmless and was not: in dev they also raced SQLite's single writer through
-  the rate limiter's own `cache` table, and the loser came back a 500 that toasted a failure
-  over data that had in fact saved — the failure mode the `{ failed }` rule above exists to
-  prevent, arrived at from the other side.
-  A genuinely **newer** value committed mid-flight is the other half, fixed 2026-10-20: it is
-  **queued as a value** (`queued` in `attach()`) and sent when the save on the wire lands, the
-  newest commit replacing an older queued one. Two things about that are load-bearing. The queue
-  holds the *value* and never re-reads the box — the obvious fix, await the first save and then
-  read the cell, was written, measured losing the edit and reverted, because while the cell is
-  unfocused the caller's repaint owns that box and has already overwritten it with the value that
-  just landed (`applyBudgetResponse` calls `rebase` alongside), so the newer edit read as a no-op.
-  And a response a queued value is about to supersede **does not repaint**, or the planner paints
-  the stale figure into the box for a round trip. Mid-flight, a commit is measured against what
-  the server *will* hold (`queued ?? inFlightValue`), not `saved`, so retyping the original value
-  writes it back rather than reading as a no-op; a failed first save still sends the queued one.
-  `resources/js/money-cell.test.js` pins all of it — the first JS test in the repo; its two
-  Enter cases fail against the unguarded module and its six queue cases against the unqueued one.
+  still hand-rolls its own copy. The ledger's `.category-select` is a **deliberately lighter
+  sibling**: a `<select>` has no debounce, blur, Enter/Escape or formatting question, just `change`
+  and revert-on-failure, so it follows the ledger's `.cleared-toggle` handler instead.
+  **The indicator speaks for the *save*, never for the repaint**: `onResult` runs through a
+  `repaint()` wrapper, so a throw in a caller's callback is logged (`console.error`) and the save
+  still reports success — the data did land, and claiming otherwise invites a retype. And **every
+  `end()` must carry `{ failed }`**: the flag defaults to `false`, so an omitted one toasts "All
+  changes saved" over a rejected request.
+  **One cell never has two saves on the wire at once**, guarded by a tracked in-flight value rather
+  than the `saved` baseline, which only moves when the response lands. Re-entry mid-flight is the
+  normal case: **Enter commits and moves focus, moving focus fires blur, and blur commits again**.
+  Unguarded, that put two identical writes on the wire for every Enter, and in dev they raced
+  SQLite's single writer into a 500 that toasted failure over saved data.
+  A genuinely **newer** value committed mid-flight is **queued as a value** (`queued` in `attach()`)
+  and sent when the save on the wire lands, the newest replacing an older queued one. The queue
+  holds the *value* and never re-reads the box: while the cell is unfocused the caller's repaint
+  owns it and has already written the value that just landed. A response a queued value is about to
+  supersede **does not repaint**, or the stale figure flashes into the box. Mid-flight, a commit is
+  measured against what the server *will* hold (`queued ?? inFlightValue`), not `saved`, so
+  retyping the original value writes it back; a failed first save still sends the queued one.
+  `resources/js/money-cell.test.js` pins all of it.
 - **Cell-history rule**: Ctrl+Z / Ctrl+Shift+Z (⌘, and Ctrl+Y) step back and forth through a
   page's *saved* cell edits — `resources/js/cell-history.js`, opted into per instance with
   `createMoneyCells({ history: true })`, today on the tracking worksheet and the planner's amount
@@ -368,41 +307,29 @@ one without reading its paragraph first.
   slide under the first, and a second fixed offset is one more thing every width rule would have to
   know about.
 - **Sticky-header rule** (`resources/js/sticky-head.js`): a grid opts in by carrying `.sticky-head`
-  beside `.zoomable-grid` (the worksheet, the report, the insurance needs analysis and the tracking
-  import preview do; the debt payoff schedule deliberately does not — it is a capped-height box
-  mid-card, so a plain sticky `thead` pins against its own scroller, see the comment in
-  `debts/partials/_schedule.blade.php`). They keep their
-  column headings on screen, parked under the navbar, via a **copy** of the `thead` in its own
-  fixed-position table (`.grid-head-clone`), shown only while the real one is out of view. The real
-  header stays in the document and keeps the semantics; the copy is `aria-hidden`,
-  `pointer-events: none`, and exists to be looked at. Why a copy, since two simpler things were
-  tried first and both failed: `position: sticky` on the real `thead` **cannot** work, because
-  `.table-responsive` is `overflow-x: auto` and the spec computes the other axis to `auto` when one
-  is not `visible` — so the scroller is a scroll container in *both* directions and the header pins
-  to the table's own scrollport, riding off the top of the screen with it (measured, not assumed).
-  Attempt one capped the scroller's height so it became the vertical scroller: correct, but it stops
-  the chrome above from scrolling away and so spends the very screen space the headings were meant
-  to make useful. Attempt two dropped `overflow` to `visible` whenever the table happened to fit:
-  correct, but only on screens wide enough not to need it — below ~1380px the feature silently did
-  nothing, which is indistinguishable from being broken. The copy works whether or not the table
-  fits and whether or not it is scrolled sideways. Details that matter: the park offset is the
-  navbar's **measured** `getBoundingClientRect().bottom`, never a hardcoded 3.5rem — `body`'s
-  4.5rem padding is that plus air, and a navbar rendered taller than the guess parks the copy
-  *behind* it (z-index 1030 vs 1020), invisibly; it is 0 when the navbar is static, the
-  short-landscape case. The copy carries the grid's `zoom`, so every length written to it is in
-  *its* pixels and device measurements are divided back out, while `offsetWidth` and `scrollLeft`
-  are already local and are not. `table-layout: fixed` plus per-column widths copied from the real
-  cells is what stops the copy renegotiating widths against its own much shorter content. And it
-  draws its own border and shadow, because `border-collapse: collapse` leaves the cell borders with
-  the table the copy was lifted out of.
-  The horizontal half is `bar.scrollLeft = grid.scrollLeft` — the copy is **scrolled**, never
-  dragged with a `transform`, and on these grids the difference is the whole frozen column.
-  `.grid-head-clone` is `overflow: hidden`, which is still a scrollport, so scrolling it reproduces
-  the real scroller exactly and the copied `.sticky-col` heading pins at the left edge as the real
-  one does. A transform moves that cell too: `position: sticky` then resolves against a scrollport
-  that never scrolls, so the frozen heading slid away with everything else and every remaining
-  heading sat one frozen-column-width out of line with its data — invisible until a grid is
-  scrolled sideways, which is *always* on the forty-column needs analysis.
+  beside `.zoomable-grid` (the worksheet, the report, the needs analysis and the tracking import
+  preview; not the debt payoff schedule, a capped-height box whose plain sticky `thead` pins against
+  its own scroller — see `debts/partials/_schedule.blade.php`). It keeps the column headings on
+  screen, parked under the navbar, via a **copy** of the `thead` in its own fixed-position table
+  (`.grid-head-clone`), shown only while the real one is out of view. The real header keeps the
+  semantics; the copy is `aria-hidden` and `pointer-events: none`.
+  **Not:** `position: sticky` on the real `thead`, which cannot work — `.table-responsive` is
+  `overflow-x: auto`, the spec computes the other axis to `auto` too, and the header pins to the
+  table's own scrollport, riding off the screen with it. **Not:** capping the scroller's height,
+  which stops the chrome above from scrolling away and spends the screen the headings were meant to
+  save. **Not:** dropping `overflow` to `visible` when the table fits, which works only on screens
+  that do not need it.
+  Details that matter: the park offset is the navbar's **measured** `getBoundingClientRect().bottom`,
+  never a hardcoded 3.5rem (a taller navbar would hide the copy behind it, z-index 1030 vs 1020), and
+  0 when the navbar is static. The copy carries the grid's `zoom`, so lengths written to it are in
+  *its* pixels and device measurements are divided back out, while `offsetWidth` and `scrollLeft` are
+  already local. `table-layout: fixed` plus per-column widths copied from the real cells stops the
+  copy renegotiating widths, and it draws its own border and shadow, since `border-collapse` leaves
+  them with the original table.
+  The horizontal half is `bar.scrollLeft = grid.scrollLeft` — the copy is **scrolled**, never moved
+  with a `transform`. `.grid-head-clone` is `overflow: hidden`, still a scrollport, so the copied
+  `.sticky-col` heading pins at the left edge as the real one does; a transform would slide it away
+  and leave every other heading a frozen-column-width out of line with its data.
   It binds **one grid per page** — a bare `querySelector`, not a loop.
 - **Sticky year header**: `<x-year-nav class="sticky-year-nav">` follows the reader down a long
   page so the year cannot be lost track of — the budget planner's category list while it is being
@@ -415,95 +342,57 @@ one without reading its paragraph first.
   parks a cloned `thead` under the navbar (the sticky-header rule), and a second sticky band above
   it would spend the very screen the column headings were pinned to make useful. Anything filling
   the slot on a sticky band takes its natural width, never `w-100`.
-- **Ledger columns rule**: the ledger is the app's other wide table, and its problem is column
-  *count* rather than container width — nine columns of which four were auto-sized text, so the
-  browser starved Payee (the one column anybody scans) to feed Memo. It therefore drops columns,
-  cheapest-per-pixel last, so **every tier fits with no horizontal scroll**: `<576` Date (`n/j/y`) ·
-  Payee (its category and any memo icon on a line beneath) · Amount · icon actions; `≥576` + Balance,
-  ✓ and Memo (icon);
-  `≥768` + Category and the full `M j, Y` date; `≥992` Amount splits back into Debit/Credit.
-  Memo is **not** part of that ladder any more — it used to be the last column restored, `≥lg`
-  text only, invisible below 992px. An icon costs a fraction of a text column's width, so it is
-  present from 576px (`.note-btn`, the note-popover rule's affordance) and only
-  trades up to an inline, ellipsis-truncated preview (`.memo-preview`) once the viewport reaches
-  `≥xl` (1200px) — the one point in the ladder driven by *want*, not *need*: every tier below it
-  already has Memo, just as an icon. It still takes `.container-columns`,
-  because a page that pays for width in *columns* cannot also afford `.container`'s margin: at 852px
-  the box was 720 and Category was being cut to fit a container the screen was not asking for.
-  Full-bleed below `lg` buys that column back and roughly doubles Payee; above `lg` the tier is
-  `.container` exactly, since a wider box there would only stretch Payee — Memo's preview is capped
-  at a fixed width, not fluid — which is the claim that made this page look like it did not want
-  width at all. Three things about that ladder. Every
-  step is a `d-none d-*-table-cell` pair that must stay matched between `<th>` and `<td>` — a head
-  dropping one tier off its body shifts every cell in the row and the page still renders, so
-  `LedgerTest` pins the counts. The Debit/Credit merge is drawn at **lg**, not sm, because 768–991px
-  is where `.container` caps at 720 and the columns have to give even though the viewport has not.
-  And Balance is the last to go and only in portrait, because the page header already carries this
-  account's balance in type twice the size — it is the one figure duplicated rather than lost.
-  `.payee-col`'s `min-width: 9rem` is the floor that stops the starving; the rest of the last 20px
-  comes off type and button padding in `down(sm)`, which is safe here in a way it is not on the
-  worksheet, since the only field in this table is a checkbox.
-  **Below sm, Cleared and Memo give up their columns too**, and that was measured rather than
-  chosen: on a real 375px phone the table still scrolled sideways by ~80px, and taking ✓ alone
-  bought 22 of them. Without both columns, an 8rem Payee floor in `down(sm)` and 0.3rem action
-  padding, it fits at 360, 375 and 390px with nothing to spare at 360 — re-measure before adding
-  anything to this tier. Neither fact is lost. A note that exists is an always-visible info-tinted
-  icon at the end of the payee's subline (`.ledger-subline-memo`), opening the same popover, whose
-  Edit names the row's own Edit button through `data-note-edit` — adding a note on a phone is the
-  Edit dialog's memo field. It is deliberately **not** a second `.note-btn`: the memo dialog's save
-  finds its icon by `.note-btn[data-id]`, and a second match earlier in the row would take the
-  repaint. Cleared is set from bulk edit's **Mark**.
-  **A dropped column's fact may come back as a subline inside a column that stays**, and
-  Category does: below md the payee cell carries `.ledger-subline` (`d-md-none`), one small line
-  naming the category, *Uncategorized* in the warning tint, or `Split · N categories`, and nothing
-  on a transfer's inflow leg. It adds no cell, so the th/td counts above are untouched. Two things
-  about it. It is **line-clamped, never `nowrap`** — the `.category-name` reasoning: a nowrap
-  line's min-content is the whole string, and a long category name would push the table past the
-  screen to honor it. And it is a **doorway rather than a second picker**: a tap opens the bulk
-  category dialog for that one row (the bulk-edit rule below), and a split opens the split editor
-  as the cell's own summary link does — an inline `<select>` here would be another
+- **Ledger columns rule**: the ledger's problem is column *count* rather than container width —
+  auto-sized text columns let the browser starve Payee (the one column anybody scans) to feed Memo.
+  It therefore drops columns, cheapest-per-pixel last, so **every tier fits with no horizontal
+  scroll**: `<576` Date (`n/j/y`) · Payee (its category and any memo icon on a line beneath) · Amount
+  · icon actions; `≥576` + Balance, ✓ and Memo (icon); `≥768` + Category and the full `M j, Y` date;
+  `≥992` Amount splits into Debit/Credit. Memo is an icon (`.note-btn`) from 576px and trades up to an
+  ellipsis-truncated `.memo-preview` at `≥xl`, the one tier driven by *want* rather than need.
+  The page takes `.container-columns` (the wide-grid rule): full-bleed below `lg` buys Category back
+  and roughly doubles Payee, and above `lg` it is `.container` exactly, since a wider box would only
+  stretch Payee. Three things about the ladder. Every step is a `d-none d-*-table-cell` pair that
+  must stay matched between `<th>` and `<td>` — a mismatch shifts every cell and still renders, so
+  `LedgerTest` pins the counts. Debit/Credit merges at **lg**, because 768–991px is where `.container`
+  caps at 720. And Balance is the last to go and only in portrait, since the page header carries this
+  account's balance in large type. `.payee-col`'s `min-width: 9rem` is the floor; the last 20px comes
+  off type and button padding in `down(sm)`, safe here because the only field is a checkbox.
+  **Below sm, Cleared and Memo give up their columns too**, measured: at 375px the table still
+  scrolled by ~80px. With both gone, an 8rem Payee floor and 0.3rem action padding, it fits at 360,
+  375 and 390px with nothing spare at 360 — re-measure before adding to this tier. A note that exists
+  is an info-tinted icon at the end of the payee's subline (`.ledger-subline-memo`), opening the same
+  popover with Edit naming the row's own Edit button. It is deliberately **not** a second `.note-btn`:
+  the memo dialog finds its icon by `.note-btn[data-id]`. Cleared is set from bulk edit's **Mark**.
+  **A dropped column's fact may come back as a subline inside a column that stays.** Below md the
+  payee cell carries `.ledger-subline` (`d-md-none`) naming the category, *Uncategorized* in the
+  warning tint, or `Split · N categories`, and nothing on a transfer's inflow leg; it adds no cell. It
+  is **line-clamped, never `nowrap`**, since a nowrap line's min-content is the whole string. And it
+  is a **doorway rather than a second picker**: a tap opens the bulk category dialog for that row (the
+  bulk-edit rule), and a split opens the split editor — an inline `<select>` would be another
   category-options render per row, which `CategoryOptionsTest` counts.
 - **Table-stack rule**: a table with no `table-layout: fixed` is never narrower than the sum of
-  its columns' *narrowest* widths, so one cell that cannot wrap — a `text-nowrap` row of
-  buttons, a `min-width` figure cell, a `<select>` sized to its widest option — sets that sum on
-  its own. On a phone it outruns the screen, the table scrolls sideways inside its
-  `.table-responsive`, and every prose column is cut to its longest word: one word per line.
-  Review held transactions showed it worst (three answer buttons, ~290px, beside two text
-  columns). `.table-stack` in `app.scss` is the fix, below **md** rather than sm because
-  576–767px is every phone in landscape (the wide-grid rule's seam) and `/bank-review` was
-  measured squeezing there by 104px exactly as in portrait: each row becomes a wrapping
-  flex row of full-width cells, the heading row is visually hidden, a `data-label` on a cell
-  restores the one heading its meaning depends on, `.stack-actions` lets its buttons wrap across
-  the width (its one-button forms are `display: contents` so the button is the flex item), and a
-  `.stack-lead` cell — a row's confirm checkbox — keeps its place beside the next cell. Today on
-  `/bank-review` (both tables), `/settings/users`, Import Memory's Saved File Layouts, both
-  `/balances` tables, `/settings/invitations`, `/accounts`, the life-insurance Coverage Plans
-  tables, the debt Overview's plan comparison, the retirement Overview's course comparison and
-  the health results grid — the last four found by a crawl measuring every page at 375 and
-  667px, which is the way to find the next one. Stacking also put Minimum payment back on a
-  phone (it had been `d-none` below sm and could not be edited there at all), and it does the
-  same for any table that answered the squeeze with a column ladder: Coverage Plans' Years and
-  premium and the debt comparison's Interest and Fees came back once their rows stacked, so a
-  stacked table drops its ladder rather than keeping both. A labelled figure among several
-  takes `.stack-half`, half a line, so six figures read as three pairs rather than six lines;
-  a row's `<th scope="row">` stacks as its first line like any cell. `.table-stack-lg` is the
-  same treatment below lg, for a table with more columns than a tablet's 720px container
-  holds — the retirement account list's nine, whose sortable headings also wrap there,
-  since `.sort-btn`'s nowrap alone kept it wider than 1140px. Both are one mixin,
-  `table-stack-rows`. And **a script repainting a stacked cell toggles its classes, never
-  assigns `className`**: the course comparison's "Money lasts until" lost `.stack-half` to
-  `retirement-chart.js` writing `runs.className` on every slider move. Three things. **One copy of the
-  markup**, restyled — not a card list rendered beside the table, which would be the
-  toolbar-collapse trick's double rendering spent on content that can drift rather than on a
-  label. **A width that needs releasing is a class, not a `style` attribute**, since a stacked
-  row has to be able to let go of it (the `/balances` figure cells' `min-width` moved out of
-  inline styles for exactly that). And it is **not for a scanning grid**: the ledger answers
-  the same pressure with its column ladder and sublines, and the ledger import preview keeps its
-  columns and caps the one `<select>` that was deciding its width at 10rem below md — the filter
-  width rule's cap, for the filter width rule's reason. Where to Focus is a ranked
-  scanning grid too and keeps its columns, its "Spent / budget" cell arriving at lg rather than
-  sm. Rows that are plain flex rather than tables (Security's passkeys, linked accounts, connected apps, sessions) take
-  `flex-wrap gap-2` instead, the suggestion review's pattern.
+  its columns' *narrowest* widths, so one cell that cannot wrap — a `text-nowrap` row of buttons, a
+  `min-width` figure cell, a `<select>` sized to its widest option — sets that sum on its own. On a
+  phone the table then scrolls sideways and every prose column is cut to one word per line.
+  `.table-stack` in `app.scss` is the fix, below **md** rather than sm because 576–767px is every
+  phone in landscape (the wide-grid rule's seam): each row becomes a wrapping flex row of full-width
+  cells, the heading row is visually hidden, a `data-label` on a cell restores the one heading its
+  meaning depends on, `.stack-actions` lets its buttons wrap (one-button forms are `display:
+  contents`), a `.stack-lead` cell (a row's confirm checkbox) keeps its place beside the next cell,
+  and `.stack-half` gives a labelled figure half a line, so six figures read as three pairs. A row's
+  `<th scope="row">` stacks as its first line. `.table-stack-lg` is the same below lg, for a table
+  with more columns than a tablet's 720px holds (the retirement account list). Both are one mixin,
+  `table-stack-rows`. Grep `table-stack` for where it is used; the way to find the next one is a crawl
+  measuring every page at 375 and 667px.
+  A stacked table drops any column ladder it had, since stacking puts those columns back. **A script
+  repainting a stacked cell toggles its classes, never assigns `className`** — the course comparison
+  once lost `.stack-half` to `retirement-chart.js` on every slider move. Three more things. **One copy
+  of the markup**, restyled — not a card list beside the table, which would be content that can drift.
+  **A width that needs releasing is a class, not a `style` attribute**, since a stacked row has to let
+  go of it. And it is **not for a scanning grid**: the ledger answers the same pressure with its column
+  ladder and sublines, the ledger import preview caps its one wide `<select>` at 10rem below md (the
+  filter width rule's cap), and Where to Focus keeps its columns. Rows that are plain flex rather than
+  tables (Security's passkeys, linked accounts, connected apps, sessions) take `flex-wrap gap-2`.
 - **Ledger footer rule**: **Add Transaction lives in the card footer**, right-aligned, sharing the
   row with the pagination links. Rows read newest-first down the page, so the foot of the list is
   where you are when you decide to add one, and the header gets its whole row back for the filter
@@ -520,33 +409,27 @@ one without reading its paragraph first.
   the ones you hid.
 - **Toolbar collapse rule**: a toolbar that runs out of room **moves** its controls into a menu
   rather than wrapping them onto a second row or deleting them. Wrapping makes the header *taller*
-  exactly when the screen is smallest, and deleting — which is what the ledger did until 2026-09 —
-  left Import and Export not merely hidden below `md` but unreachable. `<x-toolbar-actions>`
-  (`resources/views/components/toolbar-actions.blade.php`) is the shared half: it takes a list of
-  `['label' => …, 'href' | 'modal' => …]` and a `collapse` breakpoint, and renders **each action
-  twice** — an inline `.btn` carrying `d-none d-{bp}-inline-block`, and a `.dropdown-item` inside a
-  `.dropdown` carrying `d-{bp}-none`. CSS cannot move a DOM node, so rendering both *is* what
-  collapsing means here; it is the ledger Date column's own trick, where `Mar 1, 2026` and `3/1/26`
-  are both in the markup and the viewport picks. A module that measured the row and moved the
-  overflow was rejected twice over — it paints once at the wrong layout before it runs, and jsdom
-  implements no layout, so it could not be covered the way every module under `resources/js` is.
-  Five things. The breakpoint is a **prop**, stated once and reaching both halves, because a pair
-  drawn at two different breakpoints leaves a band of widths showing both or neither. It is also
-  **measured, not chosen** — the ledger's is `md` because at 992–1199 the header has 902px inside
-  it and the bar plus two inline buttons leaves 165px against a 159px readout, and because at 768
-  with every filter set that readout gets squeezed past reading. Whether an action appears at all
-  is the **caller's** business (the ledger's Export is behind a has-rows check), so there is no
-  `when` key to get wrong and no way for a menu entry to name a modal the page did not render.
-  Every action exists twice, so **a page script must never reach one by `id`** —
-  `data-toolbar-action="<label>"` is on both copies for that, and is also what lets
-  `LedgerTest`/`ToolbarActionsTest` assert the pair stayed matched, which nothing else would catch.
-  And the toggle carries no `.dropdown-toggle`: that class exists to draw a caret, and the ⋯ is
-  already the affordance. The row's own yielding child takes `.toolbar-shrink`, whose `flex: 1 1 0`
+  exactly when the screen is smallest, and deleting left the ledger's Import and Export unreachable
+  below `md`. `<x-toolbar-actions>` (`resources/views/components/toolbar-actions.blade.php`) takes a
+  list of `['label' => …, 'href' | 'modal' => …]` (or neither, for a plain button) and a `collapse`
+  breakpoint, and renders **each action twice** — an inline `.btn` carrying `d-none d-{bp}-inline-block`,
+  and a `.dropdown-item` in a `.dropdown` carrying `d-{bp}-none`. CSS cannot move a DOM node, so
+  rendering both *is* collapsing (the ledger Date column's trick). **Not:** a module that measures
+  the row and moves the overflow, which paints once at the wrong layout and cannot be tested in jsdom.
+  Five things. The breakpoint is a **prop**, reaching both halves, because a pair at two breakpoints
+  leaves widths showing both or neither. It is **measured, not chosen** — the ledger's is `md` because
+  at 992–1199 the header has 902px, and the bar plus two inline buttons leaves 165px against a 159px
+  readout. Whether an action appears at all is the **caller's** business (the ledger's Export is
+  behind a has-rows check), so there is no `when` key and no menu entry naming a modal the page did not
+  render. Every action exists twice, so **a page script must never reach one by `id`** —
+  `data-toolbar-action="<label>"` is on both copies, and is what `LedgerTest`/`ToolbarActionsTest`
+  use to assert the pair stayed matched. And the toggle carries no `.dropdown-toggle`; the ⋯ is
+  already the affordance. The row's yielding child takes `.toolbar-shrink`, whose `flex: 1 1 0`
   matters more than it looks — see its comment in `app.scss`.
-- **Ledger filter ladder rule**: the filter bar sheds **one control per breakpoint**
-  rather than wrapping or vanishing wholesale, and `App\Support\LedgerFilterLadder` is the
-  single declaration of which *unset* fields a given width can still afford to draw. What
-  renders on the bar at each width, before any field is active:
+- **Ledger filter ladder rule**: the filter bar sheds **one control per breakpoint** rather than
+  wrapping or vanishing wholesale, and `App\Support\LedgerFilterLadder` is the single declaration of
+  which *unset* fields a given width can still afford to draw. What renders on the bar, before any
+  field is active:
 
   | width | on the bar |
   |---|---|
@@ -555,53 +438,31 @@ one without reading its paragraph first.
   | md | category |
   | <md | *(nothing — the bar is a button)* |
 
-  Status never appears there (`ALWAYS_HIDDEN`) at any width — see below. Neither does the sixth
-  field, **review** (synced rows with no category yet, `Transaction::scopeNeedsCategory()`): it is
-  a checkbox in the modal, usually set by the header's "N need a category" link rather than by
-  hand, and where bank sync is off it is carried as a hidden input instead of drawn, so the roster
-  stays whole in both forms without offering a filter about a feature the server does not have.
-
-  **A field's own bar control disappears the moment it is active, at every width, not just
-  a narrow one** — see the chip row below, which is a separate concern from the ladder
-  above. This is what stops a live filter's dropdown from being edited on the bar without a
-  submit: before 2026-09, a reader could open an active Category `<select>`, pick a
-  different value, and the page would *look* filtered to it although nothing had been
-  posted yet. Once an active field draws no control anywhere on the bar, that ambiguity
-  cannot arise; changing an active filter's value goes through `#ledgerFilterModal` instead,
-  which always draws every field. `resources/views/ledger/partials/_filter-fields.blade.php`
-  computes this per field, straight off the current `$filters` array — `from`/`to` count as
-  one field for this purpose, same as they are one chip.
-
-  Four things are load-bearing. **Cutting a control is not cutting a filter**: every field is
-  rendered into *both* forms at every width, hidden ones with `d-none`, and a display:none field
-  still posts — so a filter the width could not afford (or one that is simply active) keeps its
-  value and rides along on the next submit. Never "optimize" that into rendering only the visible
-  fields; the ones hidden would silently reset, which is the failure this whole page's rules exist
-  to prevent. **Status is off the bar at every width** (`ALWAYS_HIDDEN`) because it is a mode a
-  reader sets once and leaves, so a control earns none of the ~130px it costs on the tightest row
-  in the app — which is also why the funnel button into `#ledgerFilterModal` carries no
-  breakpoint: with something permanently behind the modal there is no width at which that button
-  is dead weight. **The bar's class and the collapsed button's are complements drawn from the same
-  method** (`barClass()`/`collapsedClass()`); they were written down separately once, drifted a
-  breakpoint apart, and left 576–767px with no bar *and* no button — a ledger that could not be
-  filtered at all, and only there. And **search is cut first, not last**: it is the field you
-  arrive at meaning to type a sentence into, which suits a dialog better than a 128px box between
-  two date pickers, and it is the widest single control on the bar — cutting it first is what pays
-  for Import/Export keeping their inline reach down to md. That trade is the point of the ladder:
-  the bar gives a control up early so the row keeps something else.
+  Status never appears there (`ALWAYS_HIDDEN`). Neither does **review** (synced rows with no category
+  yet, `Transaction::scopeNeedsCategory()`): a checkbox in the modal, usually set by the header's
+  "N need a category" link, and carried as a hidden input where bank sync is off.
+  **A field's own bar control disappears the moment it is active, at every width.** Otherwise a reader
+  could change an active filter's `<select>` on the bar and the page would *look* filtered to it with
+  nothing posted. Changing an active filter goes through `#ledgerFilterModal`, which always draws every
+  field. `ledger/partials/_filter-fields.blade.php` computes this per field off `$filters`; `from`/`to`
+  count as one field, as they are one chip.
+  Four things are load-bearing. **Cutting a control is not cutting a filter**: every field is rendered
+  into *both* forms at every width, hidden ones with `d-none`, and a display:none field still posts, so
+  a filter the width cannot afford keeps its value on the next submit. Never render only the visible
+  fields; the hidden ones would silently reset. **Status is off the bar at every width**, because it is
+  a mode set once and left, not worth the ~130px it costs on the tightest row in the app — which is also
+  why the funnel button into the modal carries no breakpoint. **The bar's class and the collapsed
+  button's are complements drawn from one method** (`barClass()`/`collapsedClass()`); written
+  separately they once drifted a breakpoint apart and left 576–767px with neither. And **search is cut
+  first**: it is the field you arrive at meaning to type a sentence, which suits a dialog, and it is the
+  widest control — cutting it first pays for Import/Export keeping their inline reach down to md.
 - **Ledger filter chip rule**: every active filter is listed as its own clearable chip
-  (`App\Support\LedgerFilter::chips()`), unconditionally — not gated by width the way the
-  ladder above is, and not folded into one sentence the way a single collapsed-button summary
-  used to be. A chip's clear link is `queryParamsWithout()` the chip's own fields, so clicking
-  one drops exactly that filter and leaves the rest of the query string untouched; from/to are
-  one chip, matching how `describe()` already phrases the range as one clause and how the
-  ladder above treats them as one field. The row lives on its own line under the toolbar
-  (`w-100` inside `.card-header`'s own `flex-wrap`), deliberately **not** squeezed into the
-  tight `nowrap` bar row — a reader can have four filters active at once now that a control's
-  disappearance is unconditional, and a single-line ellipsis (the old `.toolbar-summary`, since
-  removed) cannot hold four. Chip wording reuses `describe($categories, $fields)` per group,
-  the same method the Export modal's "Current filter" line calls, so a chip can never say
-  something that line would disagree with.
+  (`App\Support\LedgerFilter::chips()`), unconditionally — not gated by width, and not folded into one
+  sentence. A chip's clear link is `queryParamsWithout()` its own fields, so it drops exactly that
+  filter; from/to are one chip, as `describe()` phrases the range as one clause. The row lives on its
+  own line under the toolbar (`w-100` inside `.card-header`'s `flex-wrap`), **not** in the `nowrap` bar
+  row, since four filters can be active at once. Chip wording reuses `describe($categories, $fields)`
+  per group, the method the Export modal's "Current filter" line calls, so the two cannot disagree.
 - **Ledger filter width rule**: `.ledger-filter` is a plain flex row with `flex-wrap: nowrap` and
   `flex-shrink: 0`, so the bar keeps its size rather than wrapping — a squeezed date input or a
   wrapped filter row is the header growing taller, which is what the ladder exists to stop. It is
@@ -613,26 +474,18 @@ one without reading its paragraph first.
   this page are **measured, not chosen** — the binding width is 992–1199, where `.container-columns`
   clamps to 960 and the header has 902px inside it, *less* than the fluid band below it.
 - **Ledger filter modal rule**: `#ledgerFilterModal` renders the whole field set unconditionally,
-  which is what makes every rung of the ladder safe **and** is the one place left to change an
-  already-active filter's value in place, now that the bar drops that control entirely once a
-  field is set (see the ladder rule above). The fields are **one partial rendered twice**
+  which is what makes every rung of the ladder safe **and** is the one place to change an active
+  filter's value. The fields are **one partial rendered twice**
   (`ledger/partials/_filter-fields.blade.php`, `$stacked` picking labels-vs-`aria-label` and
-  `$idPrefix` keeping the two sets of ids apart — sharing a `name` across two `<form>`s is fine,
-  sharing an `id` is not). That partial exists because a sixth filter added to
-  `App\Support\LedgerFilter` and wired to only one of the forms would work at one viewport width
-  and silently vanish at another; `LedgerTest` drives its assertion off `LedgerFilter::rules()` and
-  `LedgerFilterLadderTest` off the ladder, for the same reason. It is deliberately **not** a
-  `data-modal-form` — that attribute is for a POST whose redirect comes back as JSON so the dialog
-  can survive a rejection, and this is a GET form whose whole job is to navigate. It is the page's
-  third exemption and the first that is not a file download, so do not go looking for that reason
-  here. Nothing releases the scroll lock before it submits and nothing should: the navigation is to
-  a new URL and lands at the top whatever position was filed away, and `modal-scroll-lock.js`'s
-  `pagehide` backstop clears the lock anyway. The summary comes from
-  `LedgerFilter::describe($categories, $only)`, whose `$only` argument is what lets one sentence
-  serve both this page and the Export modal's "Current filter" — passing nothing describes the lot
-  and says "Everything" when nothing is set, while passing the hidden fields describes only those
-  and returns **empty** when none of *them* is set, since "Everything" would be a claim about the
-  whole filter made by a line that speaks for part of it.
+  `$idPrefix` keeping the two sets of ids apart — a shared `name` across two `<form>`s is fine, a
+  shared `id` is not), because a filter wired to only one form would work at one width and vanish at
+  another; `LedgerTest` drives its assertion off `LedgerFilter::rules()` and `LedgerFilterLadderTest`
+  off the ladder for the same reason. It is **not** a `data-modal-form`: it is a GET form whose job is
+  to navigate. Nothing releases the scroll lock before it submits, since the navigation lands at the
+  top anyway and the `pagehide` backstop clears the lock. Its summary is
+  `LedgerFilter::describe($categories, $only)`: passing nothing describes the lot and says
+  "Everything" when nothing is set; passing the hidden fields describes only those and returns
+  **empty** when none of them is set, since "Everything" would be a claim about the whole filter.
 - **Ledger status rule**: the filter is `App\Enums\LedgerStatusFilter` (All / Cleared / Uncleared),
   not the `uncleared` boolean it replaced in 2026-09 — a checkbox could only ask one of the two
   questions a reader has, and "show me only what settled" had no way to be said. It is deliberately
@@ -644,149 +497,89 @@ one without reading its paragraph first.
   bookmark would come back as an unfiltered page with nothing saying the filter had been
   discarded — four lines against a silent wrong answer. It can go once no such link can plausibly
   survive.
-- **Ledger bulk-edit rule**: selecting rows is a **mode you enter and leave**, and that is
-  why it is a class on `#ledgerCard` rather than a key in `ViewPreference`. That registry is
-  for *how a page draws itself* and persists per user across browsers, so a bulk toggle
-  stored there would greet a reader next week with a checkbox column they asked for once,
-  in a session that ended. It fails the registry's own test — see the view-preference rule's
-  two exclusions, which this joins. The entry point is instead a third
-  `<x-toolbar-actions>` action, and the component grew a **plain-button form** (neither
-  `href` nor `modal`) to carry it; the old `@else` rendered `data-bs-target=""`, a toggle
-  wired to nothing, which fails by *doing nothing when pressed* and so hides in a menu
-  until somebody tries it. Select sits behind the same has-rows check as Export and
-  collapses into the ⋯ menu with it, so the tightest row in the app pays nothing.
-  Four things are load-bearing. **Both columns are always in the markup** and `.bulk-mode`
-  picks between them — `.bulk-col` shown, `.row-actions` hidden — the same "CSS cannot move
-  a DOM node" trick the toolbar itself uses. It buys a class flip instead of a round trip,
-  so entering the mode cannot lose the filter, the page or the scroll position; and because
-  the two columns **trade one for one**, no tier of the column ladder gives anything up,
-  which is the only reason a tenth column is affordable here at all. Neither carries a
-  `d-*-table-cell` class and neither may: they are not rungs of that ladder, `LedgerTest`
-  counts those exactly, and it now also counts *these* two, since a `<th>`/`<td>` pair that
-  drifts apart is as invisible here as it is there. **The bulk bar is its own strip between
-  the card header and the table**, never inside the header — that row is already measured
-  to the pixel (see the toolbar collapse and filter width rules) and a mode's controls have
-  no business bidding against the filter for it. It is **sticky** at the same measured
-  `--navbar-height` and z-index `.sticky-year-nav` uses, and that is load-bearing rather
-  than polish: a bulk edit is something you scroll *down* to do, so a bar parked at the
-  top of the card is off screen by the time the rows are ticked. Scrolling back up to
-  reach Categorize then leaves the page at the top, the reload lands there, and the rows
-  that did change are below the fold — a write that worked, read as a write that did
-  nothing. It needs an opaque background of its own, since `.card-body` is transparent
-  and the rows would scroll through it. **The category picker is cloned from
-  `#txnCategory`, never rendered**: a fourth `<x-category-options>` on this page breaks
-  `CategoryOptionsTest`, which counts grouped labels exactly — the same reason the split
-  editor's rows clone — and if the source picker is missing the action disables itself
-  rather than offering an empty list. And a write **reloads rather than patches**: the
-  running balances, the pagination totals, the filter summary and the row set itself all
-  move, and this page's `.cleared-toggle` / `.category-select` handlers are bound per
-  element at load, so a patch would have to rewire them. The success message is therefore
-  stashed in `sessionStorage` and flushed by `flushBulkMessage()` on the page that comes
-  back — a toast shown to a document about to be replaced is a toast nobody reads. **The
-  mode rides across on the same one-shot note**, which is not a contradiction of the
-  transience above: `sessionStorage`, read once and spent, survives exactly the reload
-  this module caused and nothing else — a preference would follow the reader between
-  browsers, and this does not outlive a tab. It earns its place twice over. Dropping out
-  of the mode removes the bar, so the *restored* scroll position is then off by the bar's
-  height and the rows that just changed sit a little above the fold — the same "did that
-  do anything?" the scroll lock caused, in miniature. And one batch is rarely the only
-  batch. The selection is still cleared; only the mode carries. For the
-  same reason the module stays **in flight after a success**: the buttons do not come back,
-  because a second batch fired into a reloading page is a write whose result nobody sees.
-  A *rejected* batch is the opposite and keeps the mode and the selection — fifty ticks are
-  not something a failed request gets to spend, and the lock stays **on** there, since the
-  modal is still open for the retry.
-  That reload must **release the modal scroll lock first**, and this shipped without it.
-  The dialog pins `<body>` out of flow, so `window.scrollY` reads 0 and that zero is what
-  the browser files away to restore: the ledger came back at the *top*. Everything about
-  the write was correct and every test still passed — but a bulk edit is something you
-  **scroll down to do**, so the reader landed on fifty rows they had not touched and read a
-  write that had in fact landed as one that did nothing. It is the exact failure the
-  scroll-lock rule above already describes and `modal-form.js`'s `navigate()` already
-  avoids; the lesson is that this module reloads *without* going through `navigate()`, so
-  it has to do that release itself. `ledger-bulk.test.js` asserts the **ordering**, not
-  just the call, because release-after-reload would read as correct in a diff.
-  The same reload has a second trap: a browser **restores form controls** on a reload of
-  the same history entry, so every row's `.category-select` came back on the category the
-  batch had just replaced — and a manual refresh did the same, while applying a filter (a
-  navigation, not a reload) showed what was stored. Every row control on this page — the
-  category picker, the cleared toggle and both bulk checkboxes — therefore carries
-  `autocomplete="off"`, which is how Blink and Gecko are told not to restore it.
-  `LedgerTest` pins all four, since dropping the attribute leaves the write correct and the
-  page wrong.
-  **The category dialog has a one-row entry** that is not the mode: below md a row's
-  category subline (the ledger columns rule) opens `#bulkCategoryModal` with that row's id
-  standing in for the selection — same endpoint, same skip report, same reload. Three
-  edges are pinned in `ledger-bulk.test.js`: it posts that one id whatever is ticked, it is
-  ignored while the mode is on (the subline is also `pointer-events: none` there), and it
-  does **not** set the mode-carry note, since a reader who never entered the mode must not
-  come back in it. The dialog's `hidden` event hands it back to the selection.
-  Server half, including why three of the four actions are a single query and rename is
-  not, is the bulk-edit rule in the root `docs/architecture.md`.
+- **Ledger bulk-edit rule**: selecting rows is a **mode you enter and leave**, so it is a class on
+  `#ledgerCard` rather than a `ViewPreference` key, which would greet a reader next week with a
+  checkbox column they asked for once (it joins that rule's exclusions). The entry point is a
+  plain-button `<x-toolbar-actions>` action behind the same has-rows check as Export, collapsing into
+  the ⋯ menu with it, so the tightest row in the app pays nothing.
+  **Both columns are always in the markup** and `.bulk-mode` picks between them — `.bulk-col` shown,
+  `.row-actions` hidden — so entering the mode is a class flip that cannot lose the filter, the page or
+  the scroll position, and because the two **trade one for one**, no tier of the column ladder gives
+  anything up. Neither carries a `d-*-table-cell` class; `LedgerTest` counts both pairs.
+  **The bulk bar is its own strip between the card header and the table**, never in the header, whose
+  row is measured to the pixel. It is **sticky** at the measured `--navbar-height` and
+  `.sticky-year-nav`'s z-index, because a bulk edit is something you scroll *down* to do; it has an
+  opaque background of its own, since `.card-body` is transparent.
+  **The category picker is cloned from `#txnCategory`, never rendered** — a fourth
+  `<x-category-options>` breaks `CategoryOptionsTest` — and the action disables itself if the source is
+  missing.
+  A write **reloads rather than patches**: balances, totals, the filter summary and the row set all
+  move, and the row handlers are bound per element at load. The success message is stashed in
+  `sessionStorage` and flushed by `flushBulkMessage()` on the page that comes back, and **the mode
+  rides across on the same one-shot note** — read once and spent, so it survives exactly this reload
+  and not the tab. Without it the bar vanishes and the restored scroll is off by its height. The
+  selection is cleared; only the mode carries. The module stays **in flight after a success**, since a
+  second batch fired into a reloading page is a write nobody sees. A *rejected* batch keeps the mode,
+  the selection and the scroll lock, since the modal is still open for the retry.
+  **That reload releases the modal scroll lock first.** This module reloads without `modal-form.js`'s
+  `navigate()`, so it has to: a locked page reports `scrollY` as 0, and the ledger came back at the
+  top, above fifty rows the reader had not touched (the scroll-lock rule). `ledger-bulk.test.js`
+  asserts the **ordering**, since release-after-reload reads as correct in a diff.
+  **Every row control carries `autocomplete="off"`** — the category picker, the cleared toggle and
+  both bulk checkboxes — because a browser restores form controls on a reload of the same history
+  entry, and every `.category-select` came back on the category the batch had just replaced.
+  `LedgerTest` pins all four.
+  **The category dialog has a one-row entry** that is not the mode: below md a row's category subline
+  (the ledger columns rule) opens `#bulkCategoryModal` with that row's id standing in for the
+  selection. `ledger-bulk.test.js` pins that it posts that one id whatever is ticked, is ignored while
+  the mode is on (the subline is `pointer-events: none` there), and does **not** set the mode-carry
+  note. The dialog's `hidden` event hands it back to the selection.
+  The server half is the bulk-edit rule in `docs/architecture.md`.
 - **Ledger export rule**: Export's modal is `#ledgerExportModal` (prefixed ids, per the
   page-module rule) and is likewise not a `data-modal-form` — a file download is neither a redirect
   nor JSON, the same exemption the budget report's Export modal takes. Its button *and* its modal
   are behind the has-rows check, which is why `initLedgerExport()` guards rather than assuming, and
   why the `<x-toolbar-actions>` action list is built with `array_filter` rather than written out:
   an empty ledger must not name a modal that was never rendered.
-- **Ledger transfer link and inline category rule**: the Category column no longer badges a
-  transfer — the badge's label was always `'Transfer '.direction.' '.peer`, byte-for-byte what
-  `App\Services\TransferService` already writes into `payee` on both legs (regenerated on every
-  edit), so it was a pure repeat with nowhere it could drift from Payee. Payee carries that signal
-  now instead: a transfer's Payee is a link to the peer account's ledger, at `?highlight={peerId}`
-  plus a `#txn-{peerId}` anchor, with a small muted `⇆` as the only remaining visual flag — quieter
-  than a colored badge by design. `LedgerController::index()` resolves which page the target row is
-  on (transactions paginate 50/page and the peer is rarely on page 1) by counting newer rows in that
-  account's own unfiltered set — this link is always a fresh navigation, never carrying the viewer's
-  own filters — and forces `paginate()` there; `highlight` is deliberately kept **out of** the
-  `$filters` array so it never trips `$filtered`/the Clear link. The page's own inline script reads
-  `?highlight=` on load, scrolls the row into view and flashes it via the `.row-highlight` keyframe
-  in `app.scss` (themed off `--bs-warning-bg-subtle`, so no separate dark-mode rule is needed). The
-  Category cell itself is now a live `<x-category-options>` `<select>` (`.category-select`) for
-  every editable leg, saving on `change` to `PUT /transactions/{id}/category` and reverting on
-  failure — see the next rule for why it is not built on `money-cell.js`. A transfer's inflow leg is
-  locked to null server-side, so it renders a plain `—` rather than a picker with nothing to pick.
+- **Ledger transfer link and inline category rule**: a transfer's Payee is a link to the peer
+  account's ledger, at `?highlight={peerId}` plus a `#txn-{peerId}` anchor, with a small muted `⇆` as
+  the only flag. **Not:** a Category badge, which only repeated the payee `TransferService` writes
+  onto both legs. `LedgerController::index()` resolves which page the target row is on (50 per page)
+  by counting newer rows in that account's unfiltered set, since the link is always a fresh navigation;
+  `highlight` is kept **out of** `$filters` so it never trips `$filtered` or the Clear link. The page's
+  inline script scrolls the row into view and flashes it via `.row-highlight` (themed off
+  `--bs-warning-bg-subtle`). The Category cell is a live `<x-category-options>` `<select>`
+  (`.category-select`) for every editable leg, saving on `change` to `PUT /transactions/{id}/category`
+  and reverting on failure (the money-cell rule says why it is not built on `money-cell.js`). A
+  transfer's inflow leg is locked to null server-side and renders a plain `—`.
 - **Split editor rule**: splitting a transaction happens **inside `#transactionModal`**, in the
   Category slot — a **Split** button beside the picker (Add *and* Edit), and a row already split
   opens straight into the editor. `resources/js/ledger-splits.js` owns the slot; the row's
   "— Split —" option and `.split-summary` link open the same modal with that row's Edit button as
-  `relatedTarget` and `data-open-split` set. There used to be a separate `#splitModal`, reached by
-  an **Edit split…** handoff, and it was retired (2026-09) because the handoff was a dead end:
-  closing the split modal left no way back to the edit form. **Why the editor could not live here
-  before, and why it can now**: `#splitModal` committed its batch through `apiFetch` on its *own*
-  Save, while `#transactionForm` (`data-modal-form`) writes nothing until Save, so nesting the two
-  would have left split rows written behind a *cancelled* transaction edit. The rows are now plain
-  fields of the form — `split_mode` plus `splits[n][id|category_id|amount]` — posted with the
-  transaction and written with it in one `DB::transaction` (`TransactionController` +
-  `App\Services\TransactionSplitWriter`), so Cancel writes nothing and the reason is gone rather
-  than worked around. The JSON split endpoints and `TransactionSplitPayload` went with the modal.
-  Six things are load-bearing. **`transactions.category_id` is dormant, not absent**, while split
-  rows exist — splitting never writes it and un-splitting brings it back — so in split mode
-  `#txnCategory` is **disabled** (a disabled field is not posted) and the server unsets
-  `category_id` anyway. **`#txnCategory` is hidden, never removed**: its wrapper
-  `#txnCategoryField` carries the `d-none`, because the split rows and `ledger-bulk.js`'s
-  `seedCategoryPicker()` clone its `innerHTML` rather than render a picker, and a further
-  `<x-category-options>` here would be another copy of every grouped label, which
-  `CategoryOptionsTest` counts exactly. **`split_mode` has three states on the server, and absent
-  is not `0`**: `1` replaces the rows with the posted set, `0` is an explicit un-split (rows
-  deleted, the picker's category written — "Remove split"), and *absent* — a stale form, a
-  hand-rolled post — leaves the split alone, dropping `category_id` and refusing an amount edited
-  below the allocated total, naming the figure. The form always posts `0` or `1`; the third reading
-  is what stops a post that never heard of splits from un-splitting a row by omission. **The rows
-  are judged as a final set against the amount posted beside them**, never the stored one, so
-  rebalancing two rows is never refused over a total reached mid-edit, and editing the amount and
-  the split in one save just works; over-allocation is refused (keyed `splits`, so it lands in the
-  modal's summary alert) and the live "Over by" readout says so before Save. **A row with no amount
-  loses its `name`s rather than being disabled**, so it is not posted and can still be typed into,
-  and **row indexes only grow within a sitting**, so an error keyed `splits.3.amount` still lands on
-  the row it is about (`modal-form.js`'s `findField()`). And the module's `show.bs.modal` handler
-  **reads the trigger's dataset, never a form field**: `app.js` is a head module and normally binds
-  before the page's inline script, so its handler runs first and the form still holds the previous
-  row — which is also why the picker's value is set by the module and nowhere else. The Edit button
-  carries the rows as `data-splits` JSON and is never rewritten in place, since every split change is
-  now a save of the form and the page reloads. The row's own summary sentence keeps its PHP owner,
-  `Transaction::splitSummarySentence()`. `ledger-splits.test.js` pins the posted names, the three
-  open paths and the readout; `TransactionSplitTest` pins the three server states.
+  `relatedTarget` and `data-open-split` set. **Not:** a separate split modal reached by a handoff,
+  which left no way back to the edit form. The rows are plain fields of the form — `split_mode` plus
+  `splits[n][id|category_id|amount]` — posted with the transaction and written with it in one
+  `DB::transaction` (`TransactionController` + `App\Services\TransactionSplitWriter`), so Cancel
+  writes nothing.
+  Six things are load-bearing. **`transactions.category_id` is dormant, not absent**, while split rows
+  exist — splitting never writes it and un-splitting brings it back — so in split mode `#txnCategory`
+  is **disabled** and the server unsets `category_id` anyway. **`#txnCategory` is hidden, never
+  removed** (its wrapper `#txnCategoryField` carries the `d-none`), because the split rows and
+  `ledger-bulk.js`'s `seedCategoryPicker()` clone its `innerHTML`; another `<x-category-options>`
+  would break `CategoryOptionsTest`'s exact count. **`split_mode` has three states on the server, and
+  absent is not `0`**: `1` replaces the rows with the posted set, `0` is an explicit un-split ("Remove
+  split"), and *absent* — a stale form, a hand-rolled post — leaves the split alone, dropping
+  `category_id` and refusing an amount edited below the allocated total. **The rows are judged as a
+  final set against the amount posted beside them**, never the stored one, so editing the amount and
+  the split in one save just works; over-allocation is refused (keyed `splits`, landing in the modal's
+  summary alert) and the live "Over by" readout says so first. **A row with no amount loses its
+  `name`s rather than being disabled**, so it is not posted and can still be typed into, and **row
+  indexes only grow within a sitting**, so an error keyed `splits.3.amount` lands on the right row.
+  And the module's `show.bs.modal` handler **reads the trigger's dataset, never a form field**:
+  `app.js` binds first, so the form still holds the previous row — which is also why the picker's
+  value is set by the module alone. The Edit button carries the rows as `data-splits` JSON. The row's
+  summary sentence is `Transaction::splitSummarySentence()`. `ledger-splits.test.js` pins the posted
+  names, the three open paths and the readout; `TransactionSplitTest` pins the three server states.
 - **Grid zoom rule**: `<x-grid-zoom>` + `resources/js/grid-zoom.js` let the reader shrink a grid to
   fit; on a phone in landscape it is the *only* thing that fits twelve months on screen, since the
   per-column budget there is 57px and "9999.99" is ~49px of glyphs before padding. CSS `zoom` on the
@@ -833,68 +626,33 @@ one without reading its paragraph first.
   once the grid outgrows the container `fit-content` resolves to the available width and the auto
   margins collapse to zero, so nothing moves on the screens that were already full.
 
-- **Range-input rule**: the app has **four** `<input type="range">`s; three share one contract
-  and the fourth is the stated exception. The health Overview's `#healthCurveReach` picks a zoom
-  level rather than pointing at a curve, so it is **index-based** over the server's ladder of round
-  reaches (`HealthCostCurve::reaches()`), one step per stop — its `max`/`value` are still
-  server-rendered, and its `aria-valuetext` still names the dollars. Everything below is about the
-  other three, whose handles sit on a curve's own axis.
-  The offer analyzer's `#paymentSlider`, owned by `resources/js/payment-curve.js`, is where it was
-  written; `/retirement`'s `#contributionSlider` and `#spendSlider`, owned by
-  `resources/js/retirement-chart.js`, obey all of it. Each one's `min`/`max`/`value` is
-  **server-rendered**, the no-flash half of the view-preference rule applied to an analysis input —
-  the handle is in the right place before the module runs. Four things are load-bearing. It is
-  **value-based, not index-based**, because the chart's x axis is linear in dollars while the
-  sampled grid is not evenly spaced (the payments whose figures get printed are inserted as exact
-  samples), and an index-based slider's handle would drift away from the curve it is pointing at;
-  every `input` **snaps to the nearest sampled point and writes that back**, which is what keeps
-  every printed figure a real simulation rather than an interpolation. Arrow keys are handled
-  **manually and move by one sample**, not by the `step` of one dollar — without that a keyboard
-  user presses Right repeatedly and nothing happens until the value crosses the midpoint between
-  two points. `aria-valuetext` is rewritten on every change, or a screen reader announces a bare
-  number with no unit. And the `aria-live` readout is **debounced ~400ms** while everything else
-  updates immediately: a polite region re-read on every arrow-key repeat is unusable, and a drag
-  should announce once, when it stops — which is exactly why that paragraph **must not name the
-  payment**. It opened with "$2,500 a month." for a while, one line under an impact row printing the
-  same figure live, so every drag showed the two disagreeing until the debounce caught up; the
-  amount is the impact row's job on screen and `aria-valuetext`'s for a screen reader, and the
-  readout is left saying only the thing nothing else says — which pool pays for it. That
-  sentence names **one headroom, and it is always the headroom of the pool the payment is currently
-  in** — the unspent remainder of the debt budget below the budget ceiling, the unallocated income
-  left before savings above it. Naming every pool at every level piles three clauses onto something
-  read aloud; naming none is what left `debt_budget` as the only tier carrying no figure at all.
-  Which pool comes *next* is not a constant: with no savings goals `tierAt()` returns `Unfunded`
-  rather than `Savings` above the funded ceiling, so the sentence checks `capacity.savings` before
-  promising savings next. `resources/js/payment-curve.test.js` pins every tier's copy. There is deliberately **no transition or animation** in that
-  module, so `prefers-reduced-motion` has nothing to honour — a comment in the file says so, since
-  the first person to ease the crosshair will need to add the query.
-  Two things are true of `#contributionSlider` alone. Its **track carries the funding bands** as a
-  gradient, because that chart's x axis is time and the slider is the only contribution axis there
-  is; every position on it — the gradient's stops and the marker scale both — is inset by half a
-  thumb (`--range-thumb`, Bootstrap's own `$form-range-thumb-width`), since a handle's center never
-  reaches 0% or 100% and a boundary drawn as if it did puts the tier chip and the band under the
-  handle in visible disagreement. And its **marker labels are packed from measured widths**, up to
-  three rows, dropping words rather than overlapping them. Both are documented in full in
-  `docs/retirement-rules.md`; `resources/js/retirement-chart.test.js` pins the chip and the key.
-  Neither retirement slider is owned by the page that commits it: `retirement-chart.js` holds the
-  two handles, `retirement-model.js` holds the form and its pending state, `retirement-spend.js`
-  holds the guided worksheet, `retirement-simulation.js` holds the Run button, and the four meet at
-  `retirement:change` / `retirement:set-spend` / `retirement:reset` / `retirement:simulation` on
-  `document` rather than reaching into each other. That contract — including why a pushed figure is
-  *inserted* as an exact sample rather than snapped to the nearest one, and why the chart answers
-  `retirement:simulation` with `draw()` rather than `apply()` (which would echo a change back at the
-  module that just sent the fan, clearing it) — is in the model-commit and Monte Carlo rules.
-  `retirement:simulation` is the one event on this page carrying **values** rather than something to
-  compose, because a Monte Carlo percentile fan is the one thing on the chart the browser cannot
-  work out for itself. Two ticks are also **live** rather than server-fixed — "Makes the money
-  last" on each slider is a fact about the *opposing* handle, so it tracks that handle as it moves;
-  the retirement-axis rule carries the cancellation algebra that makes recomputing it in the browser
-  exact, and it is the one place in the app where a marker may move at all. Each of the two is a
-  *threshold*, so it also shades the losing side of itself — a translucent fill on the bare spend
-  track, diagonal stripes on the contribution track where red already means `unfunded` and the
-  funding bands have to read through. The line and the region are two elements written from one
-  percentage in one call; the off-scale cases invert between the two axes and are tabulated in the
-  retirement-axis rule, along with why both are rendered `hidden` rather than withheld.
+- **Range-input rule**: the app has **four** `<input type="range">`s; three share one contract and
+  the fourth is the stated exception. The health Overview's `#healthCurveReach` picks a zoom level
+  rather than pointing at a curve, so it is **index-based** over the server's ladder of round reaches
+  (`HealthCostCurve::reaches()`); its `max`/`value` are still server-rendered and its
+  `aria-valuetext` still names the dollars. The other three sit on a curve's own axis: the offer
+  analyzer's `#paymentSlider` (`resources/js/payment-curve.js`), where the contract was written, and
+  `/retirement`'s `#contributionSlider` and `#spendSlider` (`resources/js/retirement-chart.js`).
+  Each one's `min`/`max`/`value` is **server-rendered**, so the handle is in place before the module
+  runs. Four things are load-bearing. It is **value-based, not index-based**, because the chart's x
+  axis is linear in dollars while the sampled grid is not evenly spaced (printed figures are inserted
+  as exact samples); every `input` **snaps to the nearest sampled point and writes that back**, so
+  every printed figure is a real simulation. Arrow keys are handled **manually and move by one
+  sample**, not by the one-dollar `step`. `aria-valuetext` is rewritten on every change, or a screen
+  reader announces a bare number. And the `aria-live` readout is **debounced ~400ms** while everything
+  else updates immediately, so a drag announces once — which is why that paragraph **must not name the
+  payment**: it would disagree with the live impact row above it until the debounce caught up. It
+  names only which pool pays: **one headroom, always that of the pool the payment is currently in** —
+  the debt budget's remainder below the budget ceiling, unallocated income before savings above it.
+  With no savings goals `tierAt()` returns `Unfunded` rather than `Savings` above the funded ceiling,
+  so the sentence checks `capacity.savings` before promising savings next.
+  `resources/js/payment-curve.test.js` pins every tier's copy. There is deliberately **no transition
+  or animation**, so `prefers-reduced-motion` has nothing to honour; a comment in the file says so.
+  The retirement sliders add their own mechanics — the funding bands on the contribution track, the
+  half-thumb inset, measured marker packing, the four-event contract and the live "makes the money
+  last" ticks with their shaded regions. All of it is in `docs/retirement-rules.md` (the
+  model-commit rule, the retirement-axis rule and its funding-bands rule);
+  `resources/js/retirement-chart.test.js` pins the chip and the key.
 
 ## Page layout
 
@@ -939,7 +697,29 @@ one without reading its paragraph first.
 
 ## Dashboard widget empty states
 
-`DashboardController`, `DashboardWidgetController` — the dashboard is user-customizable: `dashboard_widgets` rows (type key + JSON `settings` + `sort_order`) drive which cards render and in what order. Widget types live in `app/Dashboard/Widgets/` (one class each: label/description, per-type settings validation, data builder) registered in `WidgetRegistry`, with a matching Blade partial in `resources/views/dashboard/widgets/`; adding a type = class + partial + registry line. The first visit seeds `WidgetRegistry::DEFAULTS` once, marked by `user_settings.dashboard_seeded_at`; removing every widget used to reseed on the next visit, which undid a deliberate act, so an emptied dashboard now stays empty and shows `#dashboardEmpty` (Add widget / Restore defaults) — outside edit mode only, where the header already carries both buttons. Edit mode (button top-right) enables add (modal with per-type picker), remove, SortableJS drag-reorder and Restore defaults behind a `data-confirm`. `#dashboardHint` is a tip tile, deliberately **not** a widget type — a `WidgetRegistry::TYPES` key can never be removed, and a tip should be able to go — and not `.dashboard-widget` either, so it is neither draggable nor in the order payload; its × shows only in edit mode, and any add, remove, reorder or change removes it from the page as the server records the dismissal. A configurable widget (the three spotlights) carries `data-widget-type` and `data-widget-subject` on its frame and a **Change** button in its header in edit mode; `#configureWidgetModal` copies its choices from the add modal's picker for that type when it opens, so the two lists cannot disagree, and the answer's rendered frame replaces the card where it stands. A spotlight whose subject is deleted or finished passes `choose` to `_empty` and offers the same picker as a *Choose another* button — outside edit mode too, since it is the fix the card is offering rather than an edit. Every "nothing here yet" state goes through `dashboard/widgets/_empty.blade.php`, which renders **its own `card-body`** so it can be the flex container that centers in it — `.card` is `flex/column` and `.card-body` is `flex: 1 1 auto`, so it fills whatever height `h-100` stretched the card to. Each widget's branches therefore open and close their own `card-body`; do not put the empty state inside a shared one, which is what made every placeholder sit pinned to the top of a mostly-blank card
+The dashboard is `dashboard_widgets` rows (type key, JSON `settings`, `sort_order`); a widget type
+is a class, a partial and a `WidgetRegistry` line (`docs/routes.md`).
+
+- **The defaults are seeded once**, on the first visit, marked by `user_settings.dashboard_seeded_at`.
+  An emptied dashboard stays empty and shows `#dashboardEmpty` (Add widget / Restore defaults),
+  outside edit mode only, where the header already carries both. **Not:** reseeding on the next
+  visit, which undid a deliberate act. Edit mode enables add (a modal with a per-type picker), remove,
+  SortableJS drag-reorder and Restore defaults behind a `data-confirm`.
+- **`#dashboardHint` is a tip tile, not a widget type** — a `WidgetRegistry::TYPES` key can never be
+  removed, and a tip should be able to go — and not `.dashboard-widget` either, so it is neither
+  draggable nor in the order payload. Its × shows only in edit mode, and any add, remove, reorder or
+  change removes it as the server records the dismissal.
+- **A configurable widget** (the spotlights) carries `data-widget-type` and `data-widget-subject` on
+  its frame and a **Change** button in edit mode. `#configureWidgetModal` copies its choices from the
+  add modal's picker for that type, so the two lists cannot disagree, and the rendered answer replaces
+  the card where it stands. A spotlight whose subject is deleted or finished passes `choose` to
+  `_empty` and offers the same picker as *Choose another*, outside edit mode too, since it is the fix
+  the card is offering.
+- **Every "nothing here yet" state goes through `dashboard/widgets/_empty.blade.php`**, which renders
+  **its own `card-body`** so it can be the flex container that centers in it (`.card` is a flex column
+  and `.card-body` is `flex: 1 1 auto`, filling the height `h-100` gave the card). Each widget's
+  branches open and close their own `card-body`; an empty state inside a shared one sits pinned to the
+  top of a mostly blank card.
 
 ## Dashboard widget fit
 

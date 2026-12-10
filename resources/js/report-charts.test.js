@@ -1,7 +1,7 @@
 // The stacked group-totals chart's expand/collapse: a group carrying
 // `categories` can swap its one segment for its categories' own segments, in
-// place, without moving the year's total or its axis — see the legend rule
-// in docs/frontend-rules.md and docs/budget-planner-rules.md. The PHP suite
+// place, without moving the year's total or its axis — see the Budget report
+// section of docs/budget-planner-rules.md. The PHP suite
 // renders the Blade that loads this module and never runs a line of it, so
 // this file is the only cover for the swap itself.
 

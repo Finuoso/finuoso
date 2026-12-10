@@ -192,3 +192,55 @@ describe('a blind capacity', () => {
         expect(el.textContent).toBe('');
     });
 });
+
+describe('the marker labels', () => {
+    // The debt Overview's own case: today's payment, a plan's own payment and
+    // the funded ceiling within $75, and a fourth plan $400 on. The labels
+    // alternated between two heights, so the first three printed over each
+    // other. Widths here are viz.js's jsdom estimate, since jsdom measures no
+    // text; the browser measures the real ones.
+    const markers = [
+        { key: 'minimum', payment: 3200, label: 'What you pay now' },
+        { key: 'plan-2', payment: 3250, label: 'Move the Visa to a 0% card', slot: 3 },
+        { key: 'funded', payment: 3275, label: 'What your budget covers' },
+        { key: 'plan-1', payment: 3600, label: 'Avalanche, another $400 a month', slot: 2 },
+    ];
+    const close = { floor: 3145, top: 6300, points: [3145, 3200, 3250, 3275, 3600, 6300], markers };
+
+    function labels() {
+        return [...document.querySelectorAll('#paymentCurve text.viz-marker-label')].map((node) => ({
+            start: Number(node.getAttribute('x')),
+            end: Number(node.getAttribute('x')) + node.textContent.length * 6.3,
+            y: Number(node.getAttribute('y')),
+        }));
+    }
+
+    test('no two in one row overprint', () => {
+        initPaymentCurve(curve(close));
+
+        const drawn = labels();
+        expect(drawn).toHaveLength(4);
+        drawn.forEach((a, i) => drawn.slice(i + 1).forEach((b) => {
+            if (a.y !== b.y) return;
+            expect(a.end <= b.start || b.end <= a.start).toBe(true);
+        }));
+        expect(new Set(drawn.map((d) => d.y)).size).toBeGreaterThan(1);
+    });
+
+    test('every row sits above the plot, inside the drawing', () => {
+        initPaymentCurve(curve(close));
+
+        const plotTop = Number(document.querySelector('#paymentCurve line.viz-marker').getAttribute('y1'));
+        for (const label of labels()) {
+            expect(label.y).toBeLessThan(plotTop);
+            expect(label.y).toBeGreaterThan(8);
+        }
+    });
+
+    test('keeps the drawing its reserved height however many rows it takes', () => {
+        // app.scss reserves .payment-curve's 300px; the rows come out of the plot.
+        initPaymentCurve(curve(close));
+
+        expect(document.querySelector('#paymentCurve svg').getAttribute('height')).toBe('300');
+    });
+});

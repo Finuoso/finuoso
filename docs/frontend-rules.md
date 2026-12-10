@@ -819,6 +819,18 @@ one without reading its paragraph first.
   once the grid outgrows the container `fit-content` resolves to the available width and the auto
   margins collapse to zero, so nothing moves on the screens that were already full.
 
+- **Chart marker-label rule**: the names over a chart's dashed marker rules (the payment axis, the
+  retirement chart) are laid out by `placeLabels()` in `resources/js/viz.js`, never by alternating
+  two heights. Alternating keeps *two* neighbours apart, and the debt Overview routinely puts
+  today's payment, a plan's own payment and the funded ceiling within $75 of each other, so three
+  labels printed as one smudge. Each label is measured in the chart's own CSS (cached per chart,
+  since both charts redraw on every slider step), then laid left to right into the lowest row
+  where it clears its neighbours. The first row tries centered on its rule, then starting at it,
+  then ending at it. Higher rows prefer *starting* at the rule, so stacked labels form a staircase,
+  each opening on its own rule. The rows come **off the top of the plot**, never onto the drawing,
+  because the SVG's height is reserved in `app.scss`. The retirement chart is held to the **two**
+  rows its margin already had, because its spend slider is sized to the plot.
+  `viz.test.js` and `payment-curve.test.js` pin it.
 - **Range-input rule**: the app has **four** `<input type="range">`s; three share one contract
   and the fourth is the stated exception. The health Overview's `#healthCurveReach` picks a zoom
   level rather than pointing at a curve, so it is **index-based** over the server's ladder of round

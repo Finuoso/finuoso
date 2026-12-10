@@ -228,7 +228,7 @@ contradicted here applies.
   amount already answers. Both Monte Carlo runners stay off this server altogether.
 
 - **What pays for an amount is `PaymentCapacityService`'s answer, never a new sum.**
-  `payment_capacity` restates its tiers for the whole portfolio (the reconciler rule in
+  `payment_capacity` restates its tiers for the whole portfolio (the payment-capacity rule in
   `docs/debt-rules.md`), each missing one with its reason, and places one amount in a tier with
   `tierAt()` over the months that course takes to clear. `debt_payoff_at` carries the same
   `funding` block for its new amount. A blind capacity answers `funding: null`, never a tier,

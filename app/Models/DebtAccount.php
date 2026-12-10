@@ -85,7 +85,7 @@ class DebtAccount extends Model
 
     /**
      * The ledger account this debt's balance is drawn from, when the two are
-     * the same credit card. Optional; see the account-link rule in
+     * the same credit card. Optional; see the debt account link rule in
      * docs/debt-rules.md and App\Services\AccountLinkReleaser.
      */
     public function account(): BelongsTo

@@ -101,7 +101,7 @@ class DebtAdvisorTest extends TestCase
             ->assertSee('Car Loan')
             // The foot of the page instructs rather than offering a choice: the
             // order is named, and the two strategies survive only as the reason
-            // for it. See the debt-strategy rule in docs/debt-rules.md.
+            // for it. See the strategy rule in docs/debt-rules.md.
             ->assertSee('How to pay these off')
             ->assertSee('Your payoff order')
             ->assertSee('highest rate first')

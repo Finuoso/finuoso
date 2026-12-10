@@ -29,7 +29,7 @@ use Illuminate\Support\Collection;
  * One simulation each, the same cost as the page.
  *
  * **What pays for a monthly amount is PaymentCapacityService's answer**, asked
- * of the whole portfolio as every page asks it (the reconciler rule in
+ * of the whole portfolio as every page asks it (the payment-capacity rule in
  * docs/debt-rules.md), and restated tier by tier. A savings tier is described
  * and never called affordable: only the two income tiers are funded(), the line
  * the offer analyzer's best move is drawn on.

@@ -20,7 +20,7 @@ use Illuminate\Support\Carbon;
  *
  * **A linked debt is no fresher than a manual one, and that is the surprise.**
  * `DebtAccountController` substitutes `$account->owedBalance()` on save, but
- * nothing reads the ledger afterwards — the account-link rule in
+ * nothing reads the ledger afterwards — the debt account link rule in
  * docs/debt-rules.md is explicit that the balance is "as fresh as the last save,
  * not continuously live". What a link buys is a trustworthy *suggestion* rather
  * than a live figure, which is exactly how this class uses it.

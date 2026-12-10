@@ -1,12 +1,9 @@
 # Optional tools (modules)
 
-0.4.0 made some planning tools things an account **turns on** rather than things that simply
-exist: Settings → Tools, `App\Modules`, the `module:<key>` route middleware. Life insurance and
-health insurance were the first two, moved onto the contract; giving (`docs/giving-rules.md`) is
-the first built on it from the start, and needed no change to `Module`. The budget, tracking worksheet, reports, accounts, savings
-goals, debt advisor and retirement planner are the **core** and are always on. Read this before
-adding a module, moving a feature into or out of the core, or making anything outside `app/`
-depend on the contract.
+Since 0.4.0 some planning tools are things an account **turns on**: Settings → Tools,
+`App\Modules`, the `module:<key>` route middleware. The tools are life insurance, health insurance
+and giving (`docs/giving-rules.md`). The budget, tracking worksheet, reports, accounts, savings
+goals, debt advisor and retirement planner are the **core** and are always on.
 
 ## The module rule
 
@@ -35,11 +32,11 @@ Help is **never** filtered (the no-filter rule in `docs/help-rules.md`): somebod
 while deciding whether to turn it on. The **data export** always includes a tool's data whether
 it is on or not. Turning a tool off is not a way to make the account forget it.
 
-## Two layers
+## The two-layer rule
 
-The **operator** decides what the instance offers: `FINUOSO_MODULES` →
-`finuoso.modules.offered`, a comma list, with unset meaning every module and `none` meaning
-nothing. Each **user** enables what they want from that set. `ModuleRegistry::enabledFor()` is
+The **operator** decides what the instance offers: `FINUOSO_MODULES` in `.env`
+(`.env.selfhost.example` shows it) → `finuoso.modules.offered`, a comma list, with unset meaning
+every module and `none` meaning nothing. Each **user** enables what they want from that set. `ModuleRegistry::enabledFor()` is
 the intersection, and it is the one question every enforcement point asks
 (`CurrentUser::moduleEnabled()`). A module the operator stops offering is off for everyone, and
 its rows and data are left alone. Offering it again restores each person's own choice, which
@@ -54,12 +51,10 @@ first-run setup rule in `docs/budget-planner-rules.md`). Every account that exis
 nothing for anybody already signed up. The migration names its keys literally rather than
 reading the registry, because a migration has to mean the same thing forever.
 
-`UserFactory` enables every module by default, so the existing insurance tests did not each have
-to say so; that is the migrated state, not the sign-up state. A test of a new account or of a
-tool being off uses `User::factory()->coreOnly()`. It is a callback rather than a flag, because
-a factory rebuilds itself on every `state()` and only callbacks survive. `ModuleTest` pins that
-a real sign-up (`/setup`) gets no rows. The demo seeder turns everything on for the sample
-household.
+`UserFactory` enables every module (the migrated state, not the sign-up state). A test of a new
+account or of a tool being off uses `User::factory()->coreOnly()`, a callback rather than a flag
+because a factory rebuilds itself on every `state()` and only callbacks survive. `ModuleTest`
+pins that a real sign-up (`/setup`) gets no rows. The demo seeder turns everything on.
 
 ## Releasing what reads from a tool
 

@@ -5,13 +5,8 @@ the restore commands — belongs to each deployment, not to this doc.
 
 Read this before changing `docker/backup/`, the `backup` service in `compose.yaml`,
 `App\Services\BackupInspector` or `App\Support\BackupHealth`. Every rule below records a
-simpler-looking arrangement that is wrong, and three of them record bugs that were live in the
-first draft of this work.
-
-Before this, the whole thing was twelve lines: `mysqldump | gzip` into a local Docker volume
-on a `sleep 86400` loop, with `dump_once || true` swallowing every failure. It was unencrypted,
-local-disk only, unverified, and silent. `ROADMAP.md` called the silence "the loudest gap on
-this list."
+simpler-looking arrangement that is wrong. The one it replaced was a `mysqldump | gzip` loop into a
+local volume that swallowed every failure: unencrypted, local only, unverified and silent.
 
 ## SQLite mode
 
@@ -24,11 +19,10 @@ both. Five things differ, and each is a simpler arrangement that is wrong.
 
 - **`sqlite3 .backup`, never a file copy.** The application runs the file in WAL mode, so recent
   commits live in the `-wal` file until a checkpoint, and a `cp` or `tar` of `database.sqlite`
-  misses them. Measured twice under a live writer that held its connection open: thousands of rows
-  existed only in the `-wal` file while `database.sqlite` itself was still the size it had been
-  before the writer started, and `.backup` captured every one of them. `.backup` is SQLite's online backup API: one
-  read transaction, one committed state, and the app keeps writing beside it. The README used to
-  tell people to stop the app and tar the volume; that was correct, and it was a step.
+  misses them (measured under a live writer: thousands of rows existed only in the `-wal` file, and
+  `.backup` captured every one). `.backup` is SQLite's online backup API: one read transaction, one
+  committed state, and the app keeps writing beside it. **Not:** stopping the app to tar the volume,
+  which is correct and is a step nobody takes.
 - **The database volume is mounted read-write.** A WAL reader has to be able to create the
   `-shm` file, so a read-only mount fails with "unable to open database file" whenever nothing
   else holds the database open. The widening is bounded the same way root on MySQL is: this
@@ -53,11 +47,10 @@ both. Five things differ, and each is a simpler arrangement that is wrong.
   application is about to write.
 
 **Unencrypted by default, and said so.** With `BACKUP_AGE_RECIPIENTS` unset the copies are kept
-in plaintext and never replicated, which is the lesser-of-two-failures branch below ("Local
-dumps are encrypted too" is the rule; this is the state before anyone has configured it). It is
-not a quiet default, and it cannot rely on the failure machinery to say so — a run with no key
-is a *success*, `consecutive_failures` stays zero, and "no key yet" is now the ordinary first
-state of every install rather than a misconfiguration somebody chose. So the heartbeat carries an
+in plaintext and never replicated ("Local dumps are encrypted too" is the rule; this is the state
+before anyone has configured it). It must not be a quiet default, and the failure machinery cannot
+say so: a run with no key is a *success*, `consecutive_failures` stays zero, and "no key yet" is the
+ordinary first state of every install. So the heartbeat carries an
 explicit `encrypted` boolean (an additive key, so `schema` stays 1), and
 `BackupHealth::keptUnencrypted()` turns an explicit `false` into a warning with its own
 headline. Only `false` counts: an absent key is a sidecar older than it, and reading absence as
@@ -111,12 +104,10 @@ person doing it. That is a quarterly runbook step for the operator, not a cron j
 
 ## Local dumps are encrypted too
 
-An earlier draft kept the local copy in plaintext so a fast restore needed no key, and encrypted
-only on the way out. It is a defensible position — a plaintext dump beside a plaintext
-`/var/lib/mysql` gives an attacker nothing new — but a leaked backup file is
-a real access path, and it
-means the format that is restored in a drill is not the format that is restored in an emergency.
-One artifact, one path, one command.
+One artifact, one path, one command. **Not:** a plaintext local copy so a fast restore needs no key.
+That is defensible (a plaintext dump beside a plaintext `/var/lib/mysql` gives an attacker nothing
+new), but a leaked backup file is a real access path, and the format restored in a drill would not be
+the format restored in an emergency.
 
 ## Nothing prunes the remote
 
@@ -164,20 +155,19 @@ well-formed file with a header and no tables. That file gzips, encrypts and uplo
 and is worth nothing. A privilege change would otherwise turn into fourteen days of
 valid-looking empty backups, discovered on the day they are needed.
 
-So a run checks its own output for at least one `CREATE TABLE` before keeping it, and the drill
-independently refuses a restore that produced no tables. Both were written after a test run
-produced a 449-byte "successful" backup.
+So a run checks its own output for at least one `CREATE TABLE` before keeping it (a test run once
+produced a 449-byte "successful" backup), and the drill independently refuses a restore that
+produced no tables.
 
-The check (`dump_has_tables`) reads the **whole** dump with `grep -c`. Do not change it to
-`grep -q`. `grep -q` stops at the first match, and that match is a few lines in. On any dump
-bigger than a pipe buffer, that kills `gunzip` with SIGPIPE, and under `pipefail` the check then
-reports that a full database has no tables. 0.2.0 shipped with `grep -q`, and production's first
-run refused its own good dump. The 449-byte fixture had been too small to show the problem. The
-self-test now carries a fixture large enough to.
+The check (`dump_has_tables`) reads the **whole** dump with `grep -c`. **Do not change it to
+`grep -q`**, which stops at the first match a few lines in: on any dump bigger than a pipe buffer
+that kills `gunzip` with SIGPIPE, and under `pipefail` the check reports a full database as having no
+tables. That shipped once and refused production's first good dump; the self-test carries a fixture
+large enough to catch it.
 
 ## `set -e` is not a safety net in this script
 
-Three of the first draft's bugs were the same bug. `with_lock` calls the run as
+`with_lock` calls the run as
 `"$@" || status=$?`, and **an `||` context disables `errexit` for the entire call tree** — so a
 failed `age` fell through to a failed `mv` and then recorded a success. `if ! replicate` does
 the same thing to `replicate`'s body, so a failed upload set an offsite-success timestamp.
@@ -193,13 +183,10 @@ that is kept.
 
 ## The timer is a wall clock, not a sleep
 
-`sleep 86400` fires 24 hours after the container started, so every deploy moved the "nightly"
-dump to whatever time the deploy happened. `routes/console.php` picks a time 40 minutes after it for the status
-snapshot explicitly to dodge the nightly mysqldump — and was describing a time nothing actually
-ran at.
-
-`seconds_until "$BACKUP_AT"` sleeps to the next occurrence of a fixed UTC hour instead, so the
-hour survives restarts, and the two jobs are genuinely 40 minutes apart.
+`seconds_until "$BACKUP_AT"` sleeps to the next occurrence of a fixed UTC hour, so the hour
+survives restarts and the status snapshot, scheduled in `routes/console.php` 40 minutes later to
+dodge the dump, really is 40 minutes apart from it. **Not:** `sleep 86400`, which fires 24 hours
+after the container started, so every deploy moved the "nightly" dump to the deploy's hour.
 
 ## The heartbeat is a file, and why it is not a database row
 
@@ -242,16 +229,11 @@ whose meaning changes does.**
 `BACKUP_STATE_FILE` empty means this deployment does not claim to back anything up, and every
 surface says nothing at all. Dev, CI and a fresh clone land here.
 
-This is the same shape as `ALERT_EMAIL`, `STATUS_DIGEST` and `ANNOUNCE_RELEASES`, and for the
-same reason: a permanent red banner about a sidecar that was never meant to exist teaches the
-reader to ignore banners, which costs more than the thing it reports. Setting it is this
-deployment *declaring* that it backs up — after which silence is an error and is loud.
-
-The residual gap is real and is worth knowing: a production host whose `.env` is never updated
-reports nothing and says nothing, which is the exact failure class this feature exists to
-catch. It is mitigated in two places rather than by changing the default — the runbook makes it
-a step, and the Build card on `/settings/status` prints `Backups — not reported`
-unconditionally, so the omission is visible on the page rather than absent from it.
+The shape of `ALERT_EMAIL`, `STATUS_DIGEST` and `ANNOUNCE_RELEASES`: a permanent red banner about a
+sidecar never meant to exist teaches the reader to ignore banners. Setting it *declares* that this
+deployment backs up, after which silence is an error and is loud. `compose.yaml` sets it, so a stock
+install declares; the residual gap is a host whose `.env` blanks it, which the Build card on
+`/settings/status` still shows by printing `Backups — not reported` unconditionally.
 
 ## Two thresholds, and why neither is 24 hours
 
@@ -274,19 +256,12 @@ numbers that have to be kept equal.
 ## No LimitWatch when there is no figure
 
 `StatusReporter::limits()` emits the backup watch **only when a real age exists**.
-`LimitWatch::$value` is a non-nullable float, and both ways of inventing one are wrong: zero is
-the greenest possible reading for the worst possible state, and a sentinel is a fabricated
-number the page would then print back at the reader.
-
-The consequence is that `worstLimitState()` stays `Ok` on a host that reports no backup at all,
-which is why `StatusReport::overallState()` exists and why `StatusDigestMail` reads *that* for
-its subject line. The whole value of a daily mail is that the ordinary ones can be skimmed, and
-a missing backup is the one thing that must never be skimmable.
-
-This is the same structural split the scheduler check already uses: some failures are a bar
-approaching a ceiling, and some are the absence of a reading altogether. `StatusReporterTest`
-pins it, so that "fixing" the missing watch with a sentinel fails a test rather than passing
-review.
+`LimitWatch::$value` is a non-nullable float, and both ways of inventing one are wrong: zero is the
+greenest reading for the worst state, and a sentinel is a fabricated number printed back at the
+reader. So `worstLimitState()` stays `Ok` on a host reporting no backup, and
+`StatusReport::overallState()` is what `StatusDigestMail`'s subject reads: ordinary daily mails can be
+skimmed, and a missing backup must never be (the banner-not-LimitWatch split in
+`docs/status-reporting.md`). `StatusReporterTest` pins it, so a sentinel "fix" fails a test.
 
 ## Three layers, and no `ALERT_EMAIL` listener
 
@@ -302,19 +277,16 @@ review.
 2. **The daily operator digest** — severity-led, so a dead backup leads the subject line.
 3. **`/settings/status`** — the detail, on demand, with the banner.
 
-There is deliberately no `AlertOnBackupFailure` listener. `AlertOnFailedJob` and
-`AlertOnAuthAnomaly` exist because they hang off an event that fires *inside* this PHP process;
-a dump failure happens in a container with no PHP in it, so a "listener" would in fact be a
-poller, and the poller already exists. `ALERT_EMAIL` should also
-be a mailbox this application does not serve, because the failure most likely to need
-alerting is mail itself — and a backup alert mailed from the box that just failed to back up
-meets the same objection. Nothing is gained that the digest does not already cover twelve hours
-later at worst, and mail volume trains the reader to ignore it.
+**Not:** an `AlertOnBackupFailure` listener. `AlertOnFailedJob` and `AlertOnAuthAnomaly` hang off
+events fired *inside* this PHP process; a dump fails in a container with no PHP, so a "listener" would
+be a poller, and the poller exists. A backup alert mailed from the box that just failed is also the
+weakest channel (`ALERT_EMAIL` should be a mailbox this app does not serve), and the digest covers it
+within a day at worst.
 
 ## The drill's database name is a guard, not a convention
 
-A runbook once carried the instruction to "read the command twice and never point it
-at `$DB_DATABASE`." The drill runs unattended, so there is no reader: `drill_target()` refuses
+"Never point it at `$DB_DATABASE`" cannot be an instruction, because the drill runs unattended and
+there is no reader: `drill_target()` refuses
 when the computed name equals the live one, and `restore.sh` refuses `--into` the live database
 unless `--yes-overwrite-live` is passed. The live database is a legitimate destination on the
 worst day; it simply cannot be reached by a typo or by a variable that went empty.
@@ -329,9 +301,8 @@ grace run out, about 25 hours later. This is the one case where the layer built 
 is gone" is also the only layer that notices anything, so do not pause the check around a
 rollback.
 
-A separate tag for the sidecar would avoid the regression, but it would cost more than it saves.
-It would be a fourth thing that has to be kept in step on the host, and a rollback is an emergency path that
-should be one command. The upgrade notes' rollback paragraph covers the one practical
+**Not:** a separate tag for the sidecar, a fourth thing to keep in step on the host when a rollback
+is an emergency path that should be one command. The upgrade notes' rollback paragraph covers the one practical
 consequence: restoring an `.age` archive needs a `restore.sh` from 0.2.0 or later, whatever the
 host is running.
 
@@ -349,8 +320,6 @@ each operator rather than folded in here.
 
 ## What is deliberately not reported
 
-**`disk_free_bytes`.** `docs/status-reporting.md` states the absence of a days-until-disk-full
-figure as a decision, partly on the grounds that the app container cannot see the MySQL volume.
-The backup sidecar can, so a field in this file would quietly overturn that paragraph. It may
-well be worth having — but as an amendment to that rule, made on purpose, not as a key that
-appears in a JSON blob. It is in `ROADMAP.md`.
+**`disk_free_bytes`.** The sidecar can see the database volume, so a field in this heartbeat would
+quietly overturn the no-countdown decision in `docs/status-reporting.md`. Add it only as an amendment
+to that decision, made on purpose (it is on `ROADMAP.md`).

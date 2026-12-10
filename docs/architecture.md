@@ -100,10 +100,12 @@ layered files). The self-hoster's template is `.env.selfhost.example`; `.env.exa
 stays the dev/CI template. A deployment layer (extra edge, logging or resource settings) is another `COMPOSE_FILE` entry. Nothing is
 built on a deploy host; images come from GHCR and `docker/deploy.sh` pulls and gates on health.
 
-**Read `docs/backup-rules.md` before changing anything under `docker/backup/`.** The domain rule
-(each environment needs its own registrable domain, which keeps WebAuthn RP IDs and cookies apart),
-`TRUSTED_PROXIES` and the cache-warming split are load-bearing, and each has a failure mode that is
-silent.
+**Read `docs/backup-rules.md` before changing anything under `docker/backup/`.** Three deployment
+facts are load-bearing, and each fails silently: the **domain rule** (each environment needs its own
+registrable domain, which keeps WebAuthn RP IDs and cookies apart); `TRUSTED_PROXIES`, which must
+name the proxy in front of the app (`.env.selfhost.example`, and the upgrade notes on `*`); and the
+**cache-warming split**, where caches are warmed per container in `docker/php/entrypoint.sh`, never
+in the one-shot `release` service or the image (the comment there says why).
 
 ## Rules by surface
 
@@ -136,7 +138,7 @@ undo.
 | `docs/help-rules.md` | the help corpus and its chapters, the needs-analysis wizard: why help is Markdown and unfiltered, the no-invented-layouts rule, seed-never-invent |
 | `docs/wizard-rules.md` | the shared guided-flow engine: derived steps, clamping, Back/Next as one action, the hidden step field, carried state, why backfill is not one |
 | `docs/status-reporting.md` | the admin status page and `finuoso:status`: counts-never-rows, stock vs flow, people vs visits, the limit watches, the scheduler |
-| `docs/backup-rules.md` | the nightly dump: asymmetric encryption, the offsite copy, the restore drill, the heartbeat seam, the two thresholds |
+| `docs/backup-rules.md` | the nightly dump: SQLite mode, asymmetric encryption, the offsite copy and what its key cannot stop, the restore drill, the empty-dump check, the heartbeat file, blank as the off switch, the two thresholds, rollback |
 | **`docs/frontend-rules.md`** | page width, page header and footer, modal forms, scroll lock, note popovers, money cells, frozen columns, sticky headers, grid zoom, ledger columns, stacked tables, dashboard widget fit |
 | `docs/user-accounts.md` | sign-in, first-run setup, invitations, the email-change rule, admin 2FA, suspension and the People page |
 | `docs/google-sign-in.md` | Google sign-in: the Cloud console setup and every failure mode |

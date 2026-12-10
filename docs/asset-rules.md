@@ -2,20 +2,19 @@
 
 What a household owns beyond its accounts: a home, a vehicle, anything else with a resale value.
 Assets exist so that net worth counts what a loan paid for and not only what is still owed on it.
-A mortgage of $250k with no house beside it reads as −$250k. Read this before changing
-`App\Models\Asset`, `/assets`, the debt modal's *What this loan pays for* block, or anything that
-totals net worth.
+A mortgage of $250k with no house beside it reads as −$250k. This covers `App\Models\Asset`,
+`/assets`, the debt modal's *What this loan pays for* block, and anything that totals net worth.
 
-## The shape
+## The asset rule
 
 - **An asset is its own record, and the debt points at it.** `assets` holds `name`, `kind`
   (`App\Enums\AssetKind`: home, vehicle, other), `value` and `valued_on`. `debt_accounts.asset_id`
   is nullable, **not unique** (a mortgage and a home-equity line share one house) and
   `nullOnDelete`.
 - **This is what makes paying a loan off safe.** The close-out rule in `docs/debt-rules.md`
-  takes a closed debt out of every reader through `open()`. A value stored on the debt itself
-  would leave net worth on the day the house became fully yours. Because the value lives on its
-  own row, closing the debt removes the liability and leaves the asset exactly where it was.
+  takes a closed debt out of every reader through `open()`, so closing it removes the liability
+  and leaves the asset where it was. Not: a value stored on the debt, which would leave net worth
+  on the day the house became fully yours.
   Deleting the debt touches the asset not at all. Deleting the asset leaves the loan standing and
   only blanks its *Pays for* line.
 - **Two doors, one set of rules.** The debt modal's optional block can pick an existing asset or
@@ -34,9 +33,9 @@ totals net worth.
 If an asset reached `PaymentCapacityService`, `EmergencyLadder`, a savings-goal target or the
 retirement pot, the app would start suggesting someone clear their car loan with their house.
 
-`AssetTest::test_only_the_known_surfaces_read_assets` holds this structurally. It lists every file
-under `app/` that names the model, and fails on a new one. Adding a reader means editing that
-list, which is the moment to read this paragraph. A runtime check beside it confirms the capacity
+`AssetTest::test_only_the_known_surfaces_read_assets` holds this structurally: it lists every
+file under `app/` that names the model, and fails on a new one, so adding a reader means editing
+that list. A runtime check beside it confirms the capacity
 service answers identically with and without a $900k asset.
 
 Readers today are the net worth widget (`NetWorthWidget::data()`, which `GlanceSnapshot` and the

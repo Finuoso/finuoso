@@ -15,8 +15,8 @@ use Illuminate\Validation\Rule;
  *
  * **It feeds net worth and nothing else.** A house is not money anyone can pay
  * a debt with, so no capacity tier, savings figure, goal target or retirement
- * pot reads this table — `AssetIsolationTest` holds that. See the asset rule in
- * docs/asset-rules.md.
+ * pot reads this table — `AssetTest::test_only_the_known_surfaces_read_assets`
+ * holds that. See the net-worth-only rule in docs/asset-rules.md.
  */
 class Asset extends Model
 {

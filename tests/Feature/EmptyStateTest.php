@@ -58,7 +58,7 @@ class EmptyStateTest extends TestCase
 
         $html = $this->get('/tracking/2026')->assertOk()
             // Neither of the no-budget banners, only the categories one.
-            ->assertDontSee('No budget data exists')
+            ->assertDontSee('has no budget yet')
             ->assertDontSee('has no budget, so there is nothing here to compare')
             ->assertSee('data-bs-toggle="modal" data-bs-target="#categorySetupModal">Set up categories</button>', false)
             ->assertSee('id="categorySetupModal"', false)
@@ -67,13 +67,31 @@ class EmptyStateTest extends TestCase
         $this->assertSame(1, substr_count($html, 'No categories exist yet'));
     }
 
-    public function test_the_no_budget_banner_returns_once_categories_exist(): void
+    public function test_the_no_budget_note_returns_once_categories_exist_and_links_this_years_planner(): void
     {
+        $this->travelTo('2026-06-15');
         $user = $this->signIn();
         Category::factory()->for($user)->create();
 
         $this->get('/tracking/2026')->assertOk()
-            ->assertSee('No budget data exists for 2026')
+            ->assertSee('2026 has no budget yet. You can track figures here anyway;')
+            ->assertSee('<a href="'.route('budget.index', ['year' => 2026]).'" class="alert-link">add a 2026 budget</a>', false)
+            ->assertDontSee('No budget data exists')
+            ->assertDontSee('Please create a budget')
+            ->assertDontSee(route('backfill.index').'"', false)
             ->assertDontSee('No categories exist yet');
+    }
+
+    public function test_a_past_years_no_budget_note_links_add_past_years_instead(): void
+    {
+        $this->travelTo('2026-06-15');
+        $user = $this->signIn();
+        Category::factory()->for($user)->create();
+
+        $this->get('/tracking/2024')->assertOk()
+            ->assertSee('2024 has no budget yet. You can track figures here anyway;')
+            ->assertSee('add a 2024 budget to compare against it.')
+            ->assertSee('<a href="'.route('backfill.index').'" class="alert-link">Add past years</a>', false)
+            ->assertDontSee('href="'.route('budget.index', ['year' => 2024]).'" class="alert-link"', false);
     }
 }

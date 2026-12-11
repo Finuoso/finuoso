@@ -28,10 +28,19 @@
          exactly the wrong moment. The variance tints are the only thing actually
          missing, so that is what the note names. --}}
     @if ($entries->isEmpty())
-        <div class="alert alert-warning text-center my-4" role="alert">
-            <strong>No budget data exists for {{ $year }}.</strong>
-            Please create a budget for this year on the
-            <a href="{{ route('budget.index', ['year' => $year]) }}" class="alert-link">Budget Planning page</a> first.
+        {{-- Nothing tracked either. Once this was a yellow "please create a budget
+             first", which the paragraph above says is wrong; now it is the
+             sibling's soft note. A past year points at Add past years, the page
+             for filling in a year that has gone by, rather than the planner. --}}
+        <div class="alert alert-secondary text-center my-4" role="alert">
+            {{ $year }} has no budget yet. You can track figures here anyway;
+            @if ($year < now()->year)
+                add a {{ $year }} budget to compare against it.
+                <a href="{{ route('backfill.index') }}" class="alert-link">Add past years</a>
+            @else
+                <a href="{{ route('budget.index', ['year' => $year]) }}" class="alert-link">add a {{ $year }} budget</a>
+                to compare against it.
+            @endif
         </div>
     @else
         <div class="alert alert-secondary text-center my-4" role="alert">

@@ -243,6 +243,13 @@ Read this before changing anything it covers.
 - **Pinned**: the category column and the section headings (`.tracking-table .sticky-col`, and a sticky
   inline-block for a heading, since a `colspan` cell has nothing to slide within). Compact density drops
   the month inputs' borders, keeping them where the border *is* the signal (`:not(.variance):not(:focus)`).
+- **The worksheet's banners speak in one voice and never stack.** A year with no budget gets a grey
+  `alert-secondary` note in either case. With figures it names the missing comparison; without, it says
+  "{year} has no budget yet. You can track figures here anyway; add a {year} budget to compare against
+  it.", linking the planner, or **Add past years** (`/backfill`) for a year before the current one,
+  since that page is for filling in a year gone by. **Not:** the yellow "Please create a budget …
+  first", which contradicted the worksheet working without a budget. While there are no categories
+  only the categories banner shows (the category-onboarding rule).
 - **Group headings are a rendered row**, not a CSS toggle as on the planner, because the section running
   totals accumulate as rows are emitted. `Category::ordered()` already sorts by `group_name` before
   `sort_order`, so the rows arrive clustered either way and only the heading is added.

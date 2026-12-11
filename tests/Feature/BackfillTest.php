@@ -393,7 +393,7 @@ class BackfillTest extends TestCase
         $this->category('Groceries');
 
         $this->get(route('tracking.index', $this->year))
-            ->assertSee('Please create a budget for this year');
+            ->assertSee($this->year.' has no budget yet.');
     }
 
     public function test_typing_over_an_estimated_cell_promotes_it_to_manual(): void

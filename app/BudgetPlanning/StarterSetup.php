@@ -16,6 +16,7 @@ use App\Support\BudgetRemaining;
 use App\Support\CurrentUser;
 use App\Support\NumericInput;
 use App\Wizards\WizardSequence;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -40,11 +41,26 @@ use Illuminate\Support\Facades\DB;
  * unticked: a new account still starts with the core only (docs/module-rules.md),
  * and a tool is on only because the reader ticked it and pressed Create. The step
  * is out of the sequence when there is nothing to offer.
+ *
+ * From November the budget is written into next year as well (years()), with
+ * no question asked: see NEXT_YEAR_FROM_MONTH.
  */
 class StarterSetup
 {
     /** How many account rows the Accounts screen offers. More are added on the Accounts page. */
     public const ACCOUNT_ROWS = 3;
+
+    /**
+     * From this month on, the budget is written into next year too, the same
+     * monthly figure twelve times over in each. The launch wave joins in December
+     * and January: a budget for the current year alone has a few weeks left to
+     * run, and on January 1 the dashboard and worksheet move to a year with no
+     * budget. Next year alone would leave December's tracking with nothing to
+     * compare against. The same month PlanNextYearRule starts asking about next
+     * year, so a newcomer is never told to plan a year the setup could have
+     * written.
+     */
+    public const NEXT_YEAR_FROM_MONTH = 11;
 
     /** The largest monthly figure whose twelve-fold budgets.amount (DECIMAL(12,2)) holds. */
     private const MAX_MONTHLY = 833333333.33;
@@ -53,6 +69,12 @@ class StarterSetup
     public readonly array $categories;
 
     public readonly WizardSequence $steps;
+
+    /** The calendar year: the planner the setup lands on, and the first year it budgets. */
+    public readonly int $year;
+
+    /** @var list<int> */
+    private readonly array $years;
 
     /**
      * The optional tools the Tools step offers: what this instance offers, less
@@ -66,8 +88,10 @@ class StarterSetup
     public function __construct(
         private CategorySetInstaller $installer,
         ModuleRegistry $registry,
-        public readonly int $year,
+        CarbonInterface $today,
     ) {
+        $this->year = $today->year;
+        $this->years = $today->month >= self::NEXT_YEAR_FROM_MONTH ? [$this->year, $this->year + 1] : [$this->year];
         $this->categories = config('finuoso.sample_categories');
         $this->modules = array_diff_key($registry->offered(), $registry->enabledFor(CurrentUser::get()));
         $this->steps = WizardSequence::of(array_values(array_map(
@@ -78,6 +102,23 @@ class StarterSetup
                 default => true,
             }),
         )));
+    }
+
+    /**
+     * The years the budget is written into: this one, and from November next
+     * year too (NEXT_YEAR_FROM_MONTH).
+     *
+     * @return list<int>
+     */
+    public function years(): array
+    {
+        return $this->years;
+    }
+
+    /** Next year, when the setup budgets it too; null before November. */
+    public function nextYear(): ?int
+    {
+        return $this->years[1] ?? null;
     }
 
     /**
@@ -192,8 +233,9 @@ class StarterSetup
     }
 
     /**
-     * Create the categories, a budget row for each in `$year` (a typical month
-     * twelve times over, the planner's annual figure), and the accounts, in one
+     * Create the categories, a budget row for each in every one of years() (a
+     * typical month twelve times over, the planner's annual figure, the same in
+     * each year), and the accounts, in one
      * transaction. False when it was refused: nothing kept, or categories
      * appeared since the setup began (a second tab).
      */
@@ -212,11 +254,13 @@ class StarterSetup
 
             foreach ($kept as $index => $category) {
                 $model = $made->get($category['cash_flow']->value.'|'.$category['group_name'].'|'.$category['name']);
-                Budget::query()->create([
-                    'category_id' => $model->id,
-                    'year' => $this->year,
-                    'amount' => round($this->monthly($state['amounts'][$index]) * 12, 2),
-                ]);
+                foreach ($this->years as $year) {
+                    Budget::query()->create([
+                        'category_id' => $model->id,
+                        'year' => $year,
+                        'amount' => round($this->monthly($state['amounts'][$index]) * 12, 2),
+                    ]);
+                }
             }
 
             foreach ($this->accounts($state) as $row) {

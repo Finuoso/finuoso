@@ -13,9 +13,14 @@
     @include('wizards._next-step')
     @include('wizards._carry', ['fields' => $carry])
 
-    <h2 class="h5">A first budget for {{ $setup->year }}</h2>
+    {{-- From November it budgets next year too (StarterSetup::NEXT_YEAR_FROM_MONTH). --}}
+    @if ($next = $setup->nextYear())
+        <h2 class="h5">A first budget for the rest of {{ $setup->year }} and for {{ $next }}</h2>
+    @else
+        <h2 class="h5">A first budget for {{ $setup->year }}</h2>
+    @endif
     <p class="text-body-secondary">What does a typical month look like? Enter what you expect each category to
-        bring in or cost in a month; it is saved as twelve times that for the year. Leave any you are unsure of
+        bring in or cost in a month; it is saved as twelve times that for {{ $setup->nextYear() ? 'each year' : 'the year' }}. Leave any you are unsure of
         blank. Once a few months are tracked, the reports show how close the guesses were.</p>
 
     @if ($kept === [])

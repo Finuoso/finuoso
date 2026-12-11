@@ -69,8 +69,9 @@ before changing anything it covers.
   (`BudgetYearController@manage`, `budget/manage.blade.php`) and nowhere else.
   - The **next-year wizard** is not an exception: it is the Add modal's fourth option made into a
     flow, lives under this page and takes only a year that does not exist yet. The **first-run
-    setup** writes the current year's rows for the categories it creates, which is no more than typing
-    into the planner does (`BudgetEntryController` creates a row on the first figure).
+    setup** writes the current year's rows for the categories it creates (and from November next
+    year's), which is no more than typing into the planner does (`BudgetEntryController` creates a row
+    on the first figure).
   - There is **no Edit**: a year is not a record, only the key `budgets` rows are grouped under.
     Rewriting a year's figures is **Reset Budget**, on the planner, where the year is the one on
     screen.
@@ -653,7 +654,18 @@ the `welcome` sign-in prompt, whose link points here while the account is empty.
   as the Accounts page does it. A name already taken is skipped and the review says so, rather than
   failing at Create. The step is out of the sequence while Accounts is off, and Create ignores posted
   rows.
-- **It writes the current year**, which the Manage Budgets rule allows.
+- **It writes the current year, and from November next year too**, which the Manage Budgets rule
+  allows. From `StarterSetup::NEXT_YEAR_FROM_MONTH` on, `years()` holds both, each written with the
+  same typical month twelve times over, and nobody is asked which. The budget step and the review name
+  both ("for the rest of 2026 and for 2027"). Create still lands on the current year's planner, since
+  the worksheet and dashboard read December until January, and its flash says next year is ready.
+  **Why:** the launch wave joins in December and January. **Not:** the current year alone, which
+  strands a December newcomer on January 1 in a year with no budget. **Not:** next year alone, which
+  leaves December's tracking with no budget to compare against. **Not:** a year picker, a question the
+  newcomer cannot yet answer well. The cutoff is `PlanNextYearRule`'s month, so that nudge never asks
+  a new account to plan a year the setup could have written. A December newcomer is never offered the
+  next-year wizard for that year either, since it refuses a year that has a budget (the next-year
+  wizard rule). That is accepted: there is no history yet for its suggestions to read.
 - **The optional tools are offered last, every box unticked.** A new account starts with the core
   only (`docs/module-rules.md`), and this step is where it hears the tools exist. A tool is on only if
   ticked at Create (a missing box reads as *off*), written through `ModuleController`'s own
@@ -690,7 +702,9 @@ the budget, takes the suggestion or types a figure, and one transaction writes t
 
 - **It creates a year and never rewrites one.** It is Manage Budgets' Add made into a flow, so a year
   that already has a budget is refused with a pointer to Reset Budget, at the start and again inside
-  the save transaction (a second tab may have made it). Revising a year is the planner's job.
+  the save transaction (a second tab may have made it). Revising a year is the planner's job. So an
+  account set up from November, which the first-run setup budgets for next year too, is never offered
+  it for that year, and that is accepted: it has no history for the suggestions to read.
 - **It reads the Next-Year Planner and never re-derives it.** Suggestions and sentences come from
   `BudgetPlannerReportService::report({year}−1)`, so the two cannot disagree. Every figure on offer is
   the user's budget, their own history with its reason, or one they typed (seed-never-invent,

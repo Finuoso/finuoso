@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\AccountType;
+use App\Guidance\Rules\PlanNextYearRule;
 use App\Models\Account;
 use App\Models\Budget;
 use App\Models\Category;
@@ -276,5 +277,97 @@ class StarterSetupTest extends TestCase
 
         $this->assertFalse(Category::forUser()->where('name', 'Theirs')->exists());
         $this->assertSame(count(config('finuoso.sample_categories')), Category::forUser()->count());
+    }
+
+    // ------------------------------------------------- from November, two years
+
+    /** A December save with two figures, every sample category kept. */
+    private function createInDecember(): \Illuminate\Testing\TestResponse
+    {
+        return $this->post(route('budget.setup.save'), [
+            'keep' => $this->everyKept(),
+            'amounts' => [$this->index('Paycheck') => '5000', $this->index('Groceries') => '650'],
+        ]);
+    }
+
+    public function test_before_november_the_budget_is_written_into_this_year_alone(): void
+    {
+        $this->travelTo(Carbon::create(2026, 10, 31, 23, 59));
+
+        $this->post(route('budget.setup.step'), ['step' => 3])
+            ->assertOk()
+            ->assertSee('A first budget for 2026')
+            ->assertSee('twelve times that for the year')
+            ->assertDontSee('2027');
+
+        $this->post(route('budget.setup.save'), ['keep' => $this->everyKept()])
+            ->assertRedirect(route('budget.index', 2026))
+            ->assertSessionHas('status', fn (string $status) => ! str_contains($status, '2027'));
+
+        $this->assertSame([2026], Budget::forUser()->distinct()->pluck('year')->all());
+    }
+
+    public function test_from_november_first_to_new_years_eve_it_is_written_into_this_year_and_the_next(): void
+    {
+        foreach ([Carbon::create(2026, 11, 1), Carbon::create(2026, 12, 31, 23, 59)] as $day) {
+            $this->travelTo($day);
+            $this->user = $this->signIn();
+
+            $this->createInDecember()->assertRedirect(route('budget.index', 2026));
+
+            $byYear = Budget::forUser()->with('category')->get()->groupBy('year')
+                ->map(fn ($rows) => $rows->mapWithKeys(fn (Budget $budget) => [$budget->category->name => (float) $budget->amount])->sortKeys()->all());
+
+            $this->assertSame([2026, 2027], $byYear->keys()->sort()->values()->all(), $day->toDateString());
+            $this->assertCount(count(config('finuoso.sample_categories')), $byYear[2027]);
+            $this->assertSame($byYear[2026], $byYear[2027]);
+            $this->assertEquals(60000, $byYear[2027]['Paycheck']);
+            $this->assertEquals(7800, $byYear[2027]['Groceries']);
+        }
+    }
+
+    public function test_the_budget_step_and_the_review_name_both_years_from_november(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 4));
+
+        $this->post(route('budget.setup.step'), ['step' => 3])
+            ->assertOk()
+            ->assertSee('A first budget for the rest of 2026 and for 2027')
+            ->assertSee('twelve times that for each year');
+
+        $this->post(route('budget.setup.step'), ['keep' => $this->everyKept(), 'step' => 4])
+            ->assertOk()
+            ->assertSee('Review')
+            ->assertSee('A 2026 and a 2027 budget for each');
+    }
+
+    public function test_from_november_it_lands_on_this_years_planner_and_says_next_year_is_ready(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 4));
+
+        $this->createInDecember()
+            ->assertRedirect(route('budget.index', 2026))
+            ->assertSessionHas('status', "You're set up. These are your categories and your 2026 budget; change anything here. Your 2027 budget is ready too, with the same figures.");
+
+        // Next year already has a budget, so the rule that would ask for one
+        // two minutes into the account stays quiet.
+        $this->assertNull(app(PlanNextYearRule::class)->evaluate($this->user));
+    }
+
+    public function test_a_refused_write_from_november_writes_neither_year(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 4));
+        $this->get(route('budget.setup.start'))->assertOk();
+
+        // A second tab made a category while this one was on the review.
+        Category::factory()->for($this->user)->create();
+        $this->createInDecember()->assertRedirect(route('budget.index'));
+
+        // And with nothing kept.
+        Category::forUser()->delete();
+        $this->post(route('budget.setup.save'), ['keep' => array_fill(0, count(config('finuoso.sample_categories')), '0')])
+            ->assertRedirect(route('budget.setup.start'));
+
+        $this->assertSame(0, Budget::query()->count());
     }
 }

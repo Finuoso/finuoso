@@ -24,6 +24,10 @@ use Illuminate\View\View;
  * one action, nothing written until the review's Create. Refused once any
  * category exists — from then on the planner is where categories and budgets
  * are changed, and a second pass here could only duplicate them.
+ *
+ * From November it budgets next year as well (StarterSetup::years()), and still
+ * lands on this year's planner, since the worksheet and dashboard read this
+ * year until January.
  */
 class StarterSetupController extends Controller
 {
@@ -72,8 +76,12 @@ class StarterSetupController extends Controller
         // filters on them (the ModuleController write does the same).
         $guidance->forget($request->user());
 
-        return redirect()->route('budget.index', $setup->year)
-            ->with('status', "You're set up. These are your categories and your {$setup->year} budget; change anything here.");
+        $status = "You're set up. These are your categories and your {$setup->year} budget; change anything here.";
+        if ($next = $setup->nextYear()) {
+            $status .= " Your {$next} budget is ready too, with the same figures.";
+        }
+
+        return redirect()->route('budget.index', $setup->year)->with('status', $status);
     }
 
     private function guard(): ?RedirectResponse
@@ -85,7 +93,7 @@ class StarterSetupController extends Controller
 
     private function setup(): StarterSetup
     {
-        return new StarterSetup($this->installer, $this->modules, (int) now()->year);
+        return new StarterSetup($this->installer, $this->modules, today());
     }
 
     /**

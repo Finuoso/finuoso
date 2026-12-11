@@ -51,6 +51,13 @@ COPY --from=assets /app/public/build public/build
 COPY docker/php/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
+# The tag or commit this image is built from, which the footer's Source Code
+# link names (App\Support\SourceCode). release.yml passes it; a hand build
+# without it links the version's tag instead. Last in the stage on purpose:
+# it changes on every commit, and every layer after it would rebuild with it.
+ARG SOURCE_REF=""
+ENV FINUOSO_SOURCE_REF=${SOURCE_REF}
+
 ENTRYPOINT ["entrypoint.sh"]
 CMD ["php-fpm"]
 

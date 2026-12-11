@@ -35,8 +35,12 @@
         @endif
         {{-- The software's copyright holder, the same on every install — not who
              runs this one, which the legal pages name (about.operator_name).
-             Free software rather than "All rights reserved": under the AGPL
-             most of those rights are given away, and the line said otherwise. --}}
-        <p class="mb-0">&copy; {{ now()->year }} Finuoso Labs, LLC. Free software under the GNU AGPL.</p>
+             Never "All rights reserved", which the AGPL makes untrue, and no
+             longer "Free software under the GNU AGPL" either, which read as a
+             statement about the hosted service's price: the license is stated
+             on About's License card. The link is the AGPL's offer of this
+             version's source (App\Support\SourceCode), so it is on every page,
+             signed in or not. --}}
+        <p class="mb-0">&copy; {{ now()->year }} Finuoso Labs, LLC. &middot; <a href="{{ App\Support\SourceCode::url() }}" class="link-secondary" target="_blank" rel="noopener noreferrer">Source Code</a></p>
     </div>
 </footer>

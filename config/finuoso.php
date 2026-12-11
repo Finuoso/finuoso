@@ -515,6 +515,14 @@ return [
         'version' => env('APP_VERSION', '0.3.7'),
         'prerelease' => true,
 
+        // The "Source Code" link in the page and mail footers and on About,
+        // resolved by App\Support\SourceCode. source_url is the operator's:
+        // anyone serving changed code must point it at their own source (the
+        // AGPL's section 13). source_ref is the image's, set by release.yml's
+        // build to the tag or commit it built; never set it by hand.
+        'source_url' => env('FINUOSO_SOURCE_URL', ''),
+        'source_ref' => env('FINUOSO_SOURCE_REF', ''),
+
         // The first two default to the documents this app serves itself
         // (resources/legal/*.md, App\Http\Controllers\LegalController), so the
         // About page and the footer link them with no configuration at all —

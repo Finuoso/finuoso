@@ -166,7 +166,9 @@ Copyright © 2026 Finuoso Labs, LLC.
 
 Finuoso is free software under the [GNU Affero General Public License v3.0](LICENSE)
 (`AGPL-3.0-only`). If you run a modified version as a network service, the AGPL requires you to
-offer its users the corresponding source.
+offer its users the corresponding source. Every page's footer links the source of the running
+version, and Settings → About carries the license notice; a modified install sets
+`FINUOSO_SOURCE_URL` to its own published source (`.env.selfhost.example`).
 
 To report a vulnerability, follow [SECURITY.md](SECURITY.md). Contributions are covered by
 [CONTRIBUTING.md](CONTRIBUTING.md).

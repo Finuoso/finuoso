@@ -24,6 +24,29 @@
             </div>
         </div>
 
+        {{-- The license notice the footer no longer carries. It describes the
+             software, the same on every install, and says nothing about what
+             running this one costs, which is the terms' business. --}}
+        <div class="card mb-4" id="aboutLicense">
+            <div class="card-header">License</div>
+            <div class="card-body">
+                <p>
+                    Finuoso is free software: you can use, study, share and change it under the
+                    terms of the GNU Affero General Public License, version 3
+                    (<code>AGPL-3.0-only</code>). Copyright &copy; {{ now()->year }} Finuoso Labs, LLC.
+                </p>
+                <p>
+                    It comes with no warranty, to the extent the law allows. Finuoso is built on
+                    other open-source software, each part under its own license; those notices
+                    are kept with the source code.
+                </p>
+                <ul class="list-unstyled mb-0">
+                    <li><a href="{{ App\Support\SourceCode::url() }}" target="_blank" rel="noopener noreferrer">Source code for this version</a></li>
+                    <li><a href="{{ App\Support\SourceCode::LICENSE_URL }}" target="_blank" rel="noopener noreferrer">The full license text</a></li>
+                </ul>
+            </div>
+        </div>
+
         @php
             $links = array_filter($about['links'], fn ($link) => $link['url'] !== '');
         @endphp

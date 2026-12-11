@@ -755,16 +755,24 @@ one without reading its paragraph first.
   every page opens at the same height. **Not:** a hand-written `<div class="text-center mt-5">`,
   which was copied into a dozen views and drifted three ways.
 - **Footer rule**: both layouts close with `partials/footer.blade.php`, one muted centered line,
-  `© <year> Finuoso Labs, LLC. Free software under the GNU AGPL.`, over the configured
-  `about.links`. That line names the *software's* copyright holder, the same on every install; who
-  runs *this* instance is `about.operator_name` (`FINUOSO_OPERATOR_NAME`), which the legal pages
-  name. It exists as spacing: pages used to end flush against the viewport, which reads as cut off,
+  `© <year> Finuoso Labs, LLC. · Source Code`, over the configured `about.links`. That line names
+  the *software's* copyright holder, the same on every install; who runs *this* instance is
+  `about.operator_name` (`FINUOSO_OPERATOR_NAME`), which the legal pages name. **Source Code** is
+  the AGPL's section 13 offer, so it is on every page, signed in or not, and names the running
+  version's source rather than the repository: `App\Support\SourceCode` answers with
+  `FINUOSO_SOURCE_URL` (an operator running changed code, whose source is not upstream's), else the
+  tag or commit `release.yml` bakes into the image as `FINUOSO_SOURCE_REF`, else the `v<version>`
+  tag. Every Markdown mail carries the same line, through the framework's `message` layout
+  published to `resources/views/vendor/mail/` for that alone. **Not:** "All rights reserved", which
+  the AGPL makes untrue; nor "Free software under the GNU AGPL", the line before this one, which read
+  as a statement about what the hosted service costs. The license notice itself (license, no
+  warranty, the full text) is About's License card. It exists as spacing: pages used to end flush against the viewport, which reads as cut off,
   and `.app-footer`'s `padding: 3rem 0 1.5rem` is that air. Links are `array_filter`ed on a
   non-empty URL, as the About page does it, so an unconfigured link renders as nothing. `body` is a
   flex column with `body > main` growing, set **in `app.scss`, not as utility classes on the
   layouts**, since `<main>`'s class attribute is where page width is decided and page tests read it
   literally; a page too short to scroll still puts the footer at the foot of the viewport. Short
-  landscape halves the padding. `FooterTest` pins both layouts. **Not:** a margin on `<main>`, which
+  landscape halves the padding. `FooterTest` pins both layouts, `MailDeliveryTest` the mail footer. **Not:** a margin on `<main>`, which
   is invisible inside a `container-fluid` grid page; nor the guest layout's `min-vh-100` row, which
   pushed the footer below the fold, so that layout centers on `h-100`.
 

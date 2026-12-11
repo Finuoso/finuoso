@@ -109,6 +109,24 @@ class MailDeliveryTest extends TestCase
             ->assertSeeInText('This invitation expires Dec 25, 2026.');
     }
 
+    /**
+     * Every Markdown mail shares the page footer's line, through the published
+     * message layout: the copyright holder and this version's source, never the
+     * framework's "All rights reserved".
+     */
+    public function test_the_mail_footer_names_the_holder_and_links_the_source(): void
+    {
+        config()->set('finuoso.about.source_ref', 'v0.4.0');
+        [$invitation] = Invitation::issue('friend@example.com');
+
+        $mail = new InvitationMail($invitation, 'https://example.test/invite/abc123');
+        $mail->assertSeeInHtml('Finuoso Labs, LLC.');
+        $mail->assertSeeInHtml('href="https://github.com/Finuoso/finuoso/tree/v0.4.0"', false);
+        $mail->assertSeeInText('Source Code: https://github.com/Finuoso/finuoso/tree/v0.4.0');
+        $mail->assertDontSeeInHtml('All rights reserved');
+        $mail->assertDontSeeInText('All rights reserved');
+    }
+
     public function test_mail_test_command_sends_a_message(): void
     {
         Mail::fake();

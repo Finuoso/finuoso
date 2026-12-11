@@ -111,6 +111,10 @@ jobs:
           # tell a superseded manifest from a live child.
           provenance: false
           sbom: false
+          # What the footer's Source Code link names: the tag on a tag push,
+          # the commit on a master push, so a sha- image links its own source.
+          build-args: |
+            SOURCE_REF=${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
           # Scoped per target so the app and web legs don't evict each other's
           # layers; web is built FROM app, so its scope is mostly a cheap re-use.
           cache-from: type=gha,scope=${{ matrix.target }}

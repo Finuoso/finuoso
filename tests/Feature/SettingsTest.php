@@ -80,6 +80,24 @@ class SettingsTest extends TestCase
     }
 
     /**
+     * The license notice the footer gave up lives here: the license, the
+     * warranty disclaimer, this version's source and the full license text.
+     */
+    public function test_about_carries_the_license_notice(): void
+    {
+        config()->set('finuoso.about.source_ref', 'v0.4.0');
+
+        $this->get('/settings/about')
+            ->assertOk()
+            ->assertSee('id="aboutLicense"', false)
+            ->assertSee('GNU Affero General Public License, version 3')
+            ->assertSee('AGPL-3.0-only')
+            ->assertSee('no warranty')
+            ->assertSee('href="https://github.com/Finuoso/finuoso/tree/v0.4.0"', false)
+            ->assertSee('href="https://www.gnu.org/licenses/agpl-3.0.html"', false);
+    }
+
+    /**
      * A user who has never opened Settings has no row at all — the defaults come
      * from the model, so nothing may assume one exists.
      */

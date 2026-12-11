@@ -43,4 +43,27 @@ class FooterTest extends TestCase
             ->assertSee('Finuoso Labs, LLC')
             ->assertDontSee('All rights reserved');
     }
+
+    /**
+     * The license notice moved to About; what stays is the AGPL's offer of this
+     * version's source, on both layouts, so a visitor who is not signed in
+     * reaches it too.
+     */
+    public function test_it_links_this_versions_source_on_both_layouts(): void
+    {
+        config()->set('finuoso.about.source_ref', 'v0.4.0');
+        $link = 'href="https://github.com/Finuoso/finuoso/tree/v0.4.0"';
+
+        $this->get('/login')->assertOk()
+            ->assertSee($link, false)
+            ->assertSee('Source Code')
+            ->assertDontSee('Free software under the GNU AGPL');
+
+        $this->signIn();
+
+        $this->get('/dashboard')->assertOk()
+            ->assertSee($link, false)
+            ->assertSee('Source Code')
+            ->assertDontSee('Free software under the GNU AGPL');
+    }
 }

@@ -664,7 +664,11 @@ whose link points here while the account is empty (the category-onboarding rule)
   unnamed row is not created. Each row's placeholder and starting type are one entry in
   `StarterSetup::ACCOUNT_ROWS` (Checking, Credit Card, Savings), and a row posted with no type takes its
   own. **Not:** placeholders in the view and every type falling back to Checking, which made "Visa" in
-  the *Credit card* row a checking account with its balance read backwards. A card's figure is what is owed, entered positive and stored negative,
+  the *Credit card* row a checking account with its balance read backwards. While
+  `CurrentUser::canConnectBank()`, one line under the rows names bank sync, the first mention before
+  Accounts, and says a bank "can make its own ledgers". **Not:** "it can fill these ledgers": a
+  feed's first link pre-picks only a same-named ledger, and a first feed into a ledger opened at
+  today's balance counts its history twice (ROADMAP, bank sync). A card's figure is what is owed, entered positive and stored negative,
   as the Accounts page does it. A name already taken is skipped and the review says so, rather than
   failing at Create. The step is out of the sequence while Accounts is off, and Create ignores posted
   rows.

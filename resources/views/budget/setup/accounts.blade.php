@@ -54,6 +54,14 @@
     </div>
     <p class="small text-body-secondary">For a credit card, enter what you owe today, as the Accounts page asks
         for it; enter it as negative if the card is in credit instead.</p>
+    {{-- Not "it can fill these ledgers": a feed's first link pre-picks only a
+         ledger of the same name, and a first feed into a ledger opened at
+         today's balance brings its history in on top of that balance (ROADMAP,
+         bank sync). Creating its own ledger is the path that agrees with the bank. --}}
+    @if (\App\Support\CurrentUser::canConnectBank())
+        <p class="small text-body-secondary" id="setupBankHint">Prefer your transactions to arrive on their own?
+            Connect a bank from Accounts once you finish; it can make its own ledgers.</p>
+    @endif
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 my-4">
         @include('wizards._back')

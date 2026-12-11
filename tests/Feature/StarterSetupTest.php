@@ -163,6 +163,19 @@ class StarterSetupTest extends TestCase
         $this->assertSame(AccountType::Savings, $accounts['Rainy day']->type);
     }
 
+    public function test_the_accounts_screen_names_bank_sync_only_while_it_is_on(): void
+    {
+        config()->set('finuoso.bank_sync.enabled', true);
+        $this->post(route('budget.setup.step'), ['step' => 2])->assertOk()
+            ->assertSee('Prefer your transactions to arrive on their own?')
+            ->assertSee('Connect a bank from Accounts once you finish; it can make its own ledgers.');
+
+        config()->set('finuoso.bank_sync.enabled', false);
+        $this->post(route('budget.setup.step'), ['step' => 2])->assertOk()
+            ->assertSee('Your accounts')
+            ->assertDontSee('id="setupBankHint"', false);
+    }
+
     public function test_the_accounts_screen_is_skipped_while_accounts_are_off(): void
     {
         UserSetting::query()->forceCreate(['user_id' => $this->user->id, 'accounts_enabled' => false]);

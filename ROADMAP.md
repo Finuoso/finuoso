@@ -149,6 +149,14 @@ a reason not to try the planning half. Export (ledger CSV and QIF) and remembere
   - **MCC as a category hint** beside `category_hint` in `ImportCategoryResolver`.
   - **A queue worker of its own** (`queue:work --queue=bank-sync`, `onQueue()` on
     `SyncBankConnection`) once volume makes syncs delay mail.
+  - **A first feed into a ledger opened at today's balance counts its history twice.** The
+    own-history rule (`BankConnector::ownHistoryStart()`) starts a feed into a ledger with no rows of
+    its own at everything received, up to 90 days, but `Account::currentBalance()` is
+    `starting_balance` plus every transaction and `started_on` bounds nothing. A ledger made by the
+    first-run setup or the Accounts page with today's balance therefore ends that far off the bank.
+    *Create a new ledger* is right because `createLedgerFor()` opens at the bank's balance less the
+    staged rows. The fix belongs in the start the page suggests for such a ledger (or in rebasing its
+    opening balance on link). The setup's accounts step points at a new ledger until then.
   - **Readiness-review leftovers:** posted dates are UTC dates; synced transfers are never paired;
     a new ledger's type is guessed from its name; staging is one SELECT per row.
 - **The worksheet's view of pending rows.** Bank sync keeps pending rows in staging, so nothing

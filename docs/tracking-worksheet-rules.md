@@ -250,6 +250,14 @@ Read this before changing anything it covers.
   since that page is for filling in a year gone by. **Not:** the yellow "Please create a budget …
   first", which contradicted the worksheet working without a budget. While there are no categories
   only the categories banner shows (the category-onboarding rule).
+  - **A budgeted year with nothing tracked gets the start hint** (`#trackingStartHint`): type a month,
+    *import from another app or a spreadsheet* (the `bringing-data-in` help topic, which routes to the
+    right importer, never the toolbar's Import…, which takes only the worksheet CSV) or *connect a bank*
+    (Accounts, only while `CurrentUser::canConnectBank()`; otherwise the clause goes). It clears itself
+    with the first stored figure, an explicit `0` included, so no dismissal is stored.
+  - **One banner per page.** Categories, then the no-budget note, then the start hint: each condition
+    excludes the ones after it (no categories; no budget; budget and no figures), so two never stack.
+    **Not:** a general banner component, which ROADMAP holds for later.
 - **Group headings are a rendered row**, not a CSS toggle as on the planner, because the section running
   totals accumulate as rows are emitted. `Category::ordered()` already sorts by `group_name` before
   `sort_order`, so the rows arrive clustered either way and only the heading is added.

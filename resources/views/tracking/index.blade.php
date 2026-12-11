@@ -71,6 +71,25 @@
     </div>
     <x-category-setup-modal />
 @else
+    {{-- A year with a budget and nothing tracked yet: one line on the three ways
+         figures arrive. It clears itself with the first figure, so nothing is
+         stored to dismiss it. A year with no budget has the note above instead,
+         and the page shows one banner, never both. The import link is the help
+         topic that routes to the right importer, not this page's Import…, which
+         takes only the worksheet's own CSV. --}}
+    @if ($budgetExists && $entries->isEmpty())
+        <div class="alert alert-info text-center my-3" role="note" id="trackingStartHint">
+            @if (\App\Support\CurrentUser::canConnectBank())
+                Type what each category came to in a month,
+                <a href="{{ route('help.show', 'bringing-data-in') }}" class="alert-link">import from another app or a spreadsheet</a>,
+                or <a href="{{ route('accounts.index') }}" class="alert-link">connect a bank</a>.
+            @else
+                Type what each category came to in a month, or
+                <a href="{{ route('help.show', 'bringing-data-in') }}" class="alert-link">import from another app or a spreadsheet</a>.
+            @endif
+        </div>
+    @endif
+
     <div class="grid-stack">
         <div class="grid-toolbar">
             <x-grid-zoom class="me-auto" />

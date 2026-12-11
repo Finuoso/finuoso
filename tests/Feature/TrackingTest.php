@@ -44,6 +44,45 @@ class TrackingTest extends TestCase
             ->assertSee('nothing here to compare against');
     }
 
+    public function test_a_budgeted_year_with_nothing_tracked_gets_a_start_hint_that_clears_itself(): void
+    {
+        config()->set('finuoso.bank_sync.enabled', false);
+        Budget::factory()->for($this->user)->create(['category_id' => $this->category->id, 'year' => 2026, 'amount' => 1200]);
+
+        $this->get('/tracking/2026')->assertOk()
+            ->assertSee('id="trackingStartHint"', false)
+            ->assertSee('Type what each category came to in a month, or')
+            ->assertSee('href="'.route('help.show', 'bringing-data-in').'"', false)
+            ->assertDontSee('connect a bank')
+            ->assertDontSee('has no budget yet');
+
+        TrackingEntry::factory()->for($this->user)->create([
+            'category_id' => $this->category->id, 'year' => 2026, 'month' => 3, 'amount' => 0,
+        ]);
+        $this->get('/tracking/2026')->assertOk()->assertDontSee('id="trackingStartHint"', false);
+    }
+
+    public function test_the_start_hint_offers_a_bank_only_with_bank_sync_and_accounts_both_on(): void
+    {
+        Budget::factory()->for($this->user)->create(['category_id' => $this->category->id, 'year' => 2026, 'amount' => 1200]);
+        config()->set('finuoso.bank_sync.enabled', true);
+
+        $this->get('/tracking/2026')->assertOk()
+            ->assertSee('<a href="'.route('accounts.index').'" class="alert-link">connect a bank</a>', false);
+
+        $this->user->settings->forceFill(['accounts_enabled' => false])->save();
+        $this->get('/tracking/2026')->assertOk()
+            ->assertSee('id="trackingStartHint"', false)
+            ->assertDontSee('connect a bank');
+    }
+
+    public function test_a_year_with_no_budget_shows_the_note_and_never_the_start_hint(): void
+    {
+        $this->get('/tracking/2026')->assertOk()
+            ->assertSee('2026 has no budget yet.')
+            ->assertDontSee('id="trackingStartHint"', false);
+    }
+
     public function test_cell_upsert_creates_and_updates(): void
     {
         $this->putJson("/tracking/2026/{$this->category->id}/4", ['amount' => 100.5])

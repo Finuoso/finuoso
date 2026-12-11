@@ -38,6 +38,19 @@ class CurrentUser
     }
 
     /**
+     * Whether a newcomer's page may say "connect a bank": bank sync is on for
+     * this instance (BANK_SYNC_ENABLED, which draws the Accounts page's bank
+     * panel) and this user keeps the ledger it fills. The empty worksheet's hint,
+     * the setup's accounts step and the planner's arrival banner all ask this,
+     * and each drops its mention rather than pointing at a page that will not
+     * offer it.
+     */
+    public static function canConnectBank(): bool
+    {
+        return (bool) config('finuoso.bank_sync.enabled') && static::accountsEnabled();
+    }
+
+    /**
      * Whether an optional tool (App\Modules) is on for this user: offered by the
      * operator *and* enabled by them. Tolerates no user, answering false, since the
      * registries that ask can be reached from guest error pages and the console.

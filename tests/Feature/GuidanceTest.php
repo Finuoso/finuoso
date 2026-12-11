@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Enums\CashFlow;
 use App\Enums\GoalTargetSource;
+use App\Guidance\Cadence;
+use App\Guidance\GuidanceRegistry;
 use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
 use App\Guidance\Rules\BackfillHistoryRule;
@@ -217,11 +219,36 @@ class GuidanceTest extends TestCase
         }
 
         // ... and, over the whole registry, exactly the ones whose rearms() is overridden.
-        foreach (app(\App\Guidance\GuidanceRegistry::class)->all() as $rule) {
+        foreach (app(GuidanceRegistry::class)->all() as $rule) {
             $promises = str_contains($evaluator->suppressionChoices($rule->key())['dismiss']['text'], 'comes back sooner');
 
-            $this->assertSame($rule->rearmsEarly() && $rule->cadence() !== \App\Guidance\Cadence::Once, $promises, $rule->key());
+            $this->assertSame($rule->rearmsEarly() && $rule->cadence() !== Cadence::Once, $promises, $rule->key());
+
+            // A rule that re-arms names what brings it back, rather than the
+            // generic line, and the Got it row carries that sentence.
+            if ($rule->rearmsEarly()) {
+                $this->assertNotNull($rule->rearmsWhen(), $rule->key().' re-arms but does not say when.');
+                $this->assertStringEndsWith($rule->rearmsWhen(), $evaluator->suppressionChoices($rule->key())['dismiss']['text'], $rule->key());
+            }
         }
+    }
+
+    public function test_each_re_arming_rule_names_its_own_trigger(): void
+    {
+        $registry = app(GuidanceRegistry::class);
+
+        $this->assertSame(
+            'It comes back sooner if a different debt is the costly one, your emergency fund moves to another stage, or the money you could put toward the debt grows by at least $250 and 25%.',
+            $registry->get('high-apr-vs-savings')->rearmsWhen(),
+        );
+        $this->assertSame(
+            'It comes back sooner if your emergency fund moves to another stage, or a different debt is the costly one.',
+            $registry->get('emergency-cushion')->rearmsWhen(),
+        );
+        $this->assertSame(
+            'It comes back sooner as the promotion ends (30, 14 and 7 days out), when the goal comes to cover the debt, or if the goal or the date changes.',
+            $registry->get('debt-goal-deadline')->rearmsWhen(),
+        );
     }
 
     public function test_a_non_dismissible_nudge_cannot_be_dismissed(): void

@@ -250,9 +250,13 @@ still read as interchangeable, because neither said what it was for.
   "checked again from" for an answer).
 - ***Got it* never says *done***, for the reason the guidance rule in `docs/enactment-rules.md` gives:
   nothing sends that answer, and the copy must not read as if it had.
-- **A rule that re-arms says so** on the *Got it* row ("It comes back sooner if the figures behind it
-  change enough to matter"), and only on that row, since a snooze is never re-armed.
-  `GuidanceRule::rearmsEarly()` reads it off whether `rearms()` is overridden, so it cannot drift.
+- **A rule that re-arms says what brings it back** on the *Got it* row, and only on that row, since a
+  snooze is never re-armed. The sentence is the rule's own `rearmsWhen()`, written from its
+  `rearms()` and built from the same constants ("It comes back sooner as the promotion ends (30, 14
+  and 7 days out)…"). **Not:** one generic "if the figures change enough to matter", which told the
+  reader nothing they could watch for. `GuidanceRule::rearmsEarly()` reads re-arming off whether
+  `rearms()` is overridden, so it cannot drift, and `GuidanceTest` refuses a re-arming rule whose
+  `rearmsWhen()` is null (the generic line stays only as the evaluator's fallback).
 - **One chooser per page** (`<x-guidance-dismiss-modal>`, in the layout beside the explain and help
   modals), its copy carried as data on each button (`<x-guidance-dismiss>`), because a page can hold a
   banner, a widget and a dozen `/guidance` rows whose dates differ. **Not:** a chooser per nudge, a dozen

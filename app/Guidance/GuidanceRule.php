@@ -194,6 +194,17 @@ abstract class GuidanceRule
         return (new \ReflectionMethod($this, 'rearms'))->getDeclaringClass()->getName() !== self::class;
     }
 
+    /**
+     * What brings a dismissal back early, as the Got it row says it: one
+     * sentence written from this rule's own rearms(), starting "It comes back
+     * sooner". Null keeps the generic sentence, and GuidanceTest refuses that
+     * for any rule that re-arms, so the reader is told *what* change counts.
+     */
+    public function rearmsWhen(): ?string
+    {
+        return null;
+    }
+
     /** How long "not now" lasts, in days from today. See Cadence::defaultSnoozeDays(). */
     public function snoozeDays(): int
     {

@@ -161,6 +161,15 @@ class DebtGoalDeadlineRule extends GuidanceRule
         );
     }
 
+    /** What the Got it row says brings a dismissal back early; see rearms(). */
+    public function rearmsWhen(): ?string
+    {
+        $windows = array_slice(self::WINDOWS, 1);
+
+        return 'It comes back sooner as the promotion ends ('.implode(', ', array_slice($windows, 0, -1)).' and '.end($windows)
+            .' days out), when the goal comes to cover the debt, or if the goal or the date changes.';
+    }
+
     /**
      * The debts this goal is racing, and the date: those of its debts whose
      * promotion is still running and ends within the window. A goal naming no

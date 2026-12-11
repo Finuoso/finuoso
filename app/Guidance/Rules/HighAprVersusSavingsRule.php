@@ -94,6 +94,14 @@ class HighAprVersusSavingsRule extends GuidanceRule
         return 90;
     }
 
+    /** What the Got it row says brings a dismissal back early; see rearms(). */
+    public function rearmsWhen(): ?string
+    {
+        return 'It comes back sooner if a different debt is the costly one, your emergency fund moves to another stage, '
+            .'or the money you could put toward the debt grows by at least $'.number_format(self::REARM_DOLLARS)
+            .' and '.(int) round(self::REARM_SHARE * 100).'%.';
+    }
+
     /**
      * Two cheap existence checks rather than one, so the wording names whichever
      * half is missing, and neither runs a projection. The stored rate rather than

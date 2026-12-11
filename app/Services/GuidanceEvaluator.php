@@ -478,7 +478,7 @@ class GuidanceEvaluator
         // The re-arm rule: a dismissal can lapse on an event as well as the clock.
         // A snooze never does, so only this row says so.
         if ($rule->rearmsEarly() && $rule->cadence() !== Cadence::Once) {
-            $dismiss['text'] .= ' It comes back sooner if the figures behind it change enough to matter.';
+            $dismiss['text'] .= ' '.($rule->rearmsWhen() ?? 'It comes back sooner if the figures behind it change enough to matter.');
         }
 
         return [

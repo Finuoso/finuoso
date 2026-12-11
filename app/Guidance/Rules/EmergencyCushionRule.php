@@ -150,6 +150,12 @@ class EmergencyCushionRule extends GuidanceRule
         );
     }
 
+    /** What the Got it row says brings a dismissal back early; see rearms(). */
+    public function rearmsWhen(): ?string
+    {
+        return 'It comes back sooner if your emergency fund moves to another stage, or a different debt is the costly one.';
+    }
+
     /**
      * Back when the stage or the debt changes. A shortfall that merely shrinks
      * is progress, not news; one that reappears after the fund was drawn down

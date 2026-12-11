@@ -9,6 +9,14 @@ use Illuminate\Support\Str;
 
 class Invitation extends Model
 {
+    /**
+     * How long an invitation stays open. Two weeks rather than one: the invitee
+     * has no account yet and nothing reminds them, so a week lapsed for anyone
+     * who was away when it arrived. HoneyAccount's decoy uses it too, so a
+     * fabricated invitation looks like a real one.
+     */
+    public const LIFETIME_DAYS = 14;
+
     protected $fillable = ['email', 'token', 'invited_by', 'expires_at', 'accepted_at'];
 
     protected function casts(): array
@@ -33,7 +41,7 @@ class Invitation extends Model
             'email' => Str::lower($email),
             'token' => hash('sha256', $plainToken),
             'invited_by' => $inviter?->id,
-            'expires_at' => now()->addDays(7),
+            'expires_at' => now()->addDays(self::LIFETIME_DAYS),
         ]);
 
         return [$invitation, $plainToken];

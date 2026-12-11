@@ -138,7 +138,7 @@ class HoneyAccount extends Command
             // Accepted, so scopeValid() never matches it; the plaintext never existed.
             'token' => hash('sha256', Str::random(40)),
             'invited_by' => $invitedBy,
-            'expires_at' => $invitedAt->copy()->addDays(7),
+            'expires_at' => $invitedAt->copy()->addDays(Invitation::LIFETIME_DAYS),
             'accepted_at' => $acceptedAt,
         ]);
 

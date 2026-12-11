@@ -106,7 +106,7 @@ Six decisions:
 
 ## Inviting new users
 
-Invitations are single-use, expire after **7 days**, and are revocable until
+Invitations are single-use, expire after **14 days** (`Invitation::LIFETIME_DAYS`), and are revocable until
 accepted. The invite link is the secret (the database stores only a hash), so
 share it like a password.
 
@@ -295,7 +295,7 @@ every throttled request.
 
 ## Troubleshooting
 
-- **Invite link 404s** — it expired (7 days), was revoked, was already used,
+- **Invite link 404s** — it expired (14 days), was revoked, was already used,
   or the URL was truncated. Issue a new one; expired rows can be revoked and
   re-sent from the Invitations page.
 - **"Too many requests"** — a rate limit (the throttle rule and login limiter in

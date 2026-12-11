@@ -66,6 +66,47 @@ class MailDeliveryTest extends TestCase
         $mail->assertSeeInHtml('https://example.test/invite/abc123', false);
         $mail->assertSeeInHtml('Ada');
         $mail->assertSeeInHtml('friend@example.com');
+        $mail->assertSeeInText('Finuoso is a personal-finance planner.');
+        $mail->assertSeeInText('a short guided setup');
+    }
+
+    public function test_the_invitation_says_beta_only_on_a_prerelease_install(): void
+    {
+        [$invitation] = Invitation::issue('friend@example.com');
+
+        config()->set('finuoso.about.prerelease', true);
+        $mail = new InvitationMail($invitation, 'https://example.test/invite/abc123');
+        $mail->assertSeeInText('Finuoso is in beta, so expect some rough edges.');
+        $mail->assertSeeInText('reaches the people who run it.');
+
+        config()->set('finuoso.about.prerelease', false);
+        $mail = new InvitationMail($invitation, 'https://example.test/invite/abc123');
+        $mail->assertDontSeeInText('beta');
+        $mail->assertDontSeeInText('Feedback');
+    }
+
+    public function test_the_invitation_mentions_google_only_where_it_is_configured(): void
+    {
+        [$invitation] = Invitation::issue('friend@example.com');
+
+        config()->set('services.google.client_id', 'client-id');
+        (new InvitationMail($invitation, 'https://example.test/invite/abc123'))
+            ->assertSeeInText('You choose a password, or sign in with Google, and a short guided setup');
+
+        config()->set('services.google.client_id', null);
+        $mail = new InvitationMail($invitation, 'https://example.test/invite/abc123');
+        $mail->assertSeeInText('You choose a password, and a short guided setup');
+        $mail->assertDontSeeInText('Google');
+    }
+
+    public function test_an_invitation_lasts_fourteen_days_and_says_so(): void
+    {
+        $this->travelTo('2026-12-11 09:00:00');
+        [$invitation] = Invitation::issue('friend@example.com');
+
+        $this->assertTrue($invitation->expires_at->equalTo(now()->addDays(14)));
+        (new InvitationMail($invitation, 'https://example.test/invite/abc123'))
+            ->assertSeeInText('This invitation expires Dec 25, 2026.');
     }
 
     public function test_mail_test_command_sends_a_message(): void

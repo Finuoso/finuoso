@@ -92,16 +92,23 @@ class AnnounceRelease extends Command
     }
 
     /**
-     * Everyone except the users who turned release emails off.
+     * Everyone except the users who turned release emails off, and any honey
+     * account.
      *
      * whereDoesntHave rather than whereRelation(..., true) because User::settings()
      * is a hasOne()->withDefault(): a user who has never opened Settings has no row
      * at all, and the default is opt-in. Matching on the column directly would
      * silently exclude exactly those users.
+     *
+     * A honey account's address must appear in no mail (AlertOnHoneyAccount), and
+     * it is left out here rather than opted out in user_settings because nobody can
+     * sign in as it to do that, and a settings row on an account that has never
+     * signed in is the kind of oddity that marks a decoy in a copied table.
      */
     private function recipients(): Builder
     {
         return User::query()
+            ->whereNotIn('email', config('finuoso.alerts.honey_emails', []))
             ->whereDoesntHave('settings', fn (Builder $query) => $query->where('release_emails', false));
     }
 

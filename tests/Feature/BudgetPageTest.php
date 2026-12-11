@@ -96,6 +96,9 @@ class BudgetPageTest extends TestCase
         $this->get('/budget/2026')
             ->assertOk()
             ->assertSee('Set up categories')
+            // The banner keeps its one button, which opens the modal (whose
+            // first card is the step-by-step setup).
+            ->assertSee('data-bs-toggle="modal" data-bs-target="#categorySetupModal">Set up categories</button>', false)
             ->assertSee('id="categorySetupModal"', false)
             // Edit Categories is the way into building from scratch, so it stays;
             // resetting a budget with no categories does nothing, so it goes.

@@ -66,11 +66,11 @@ class SetUpCategoriesRule extends GuidanceRule
                 .'everything else in Finuoso hangs off them. Start from a ready-made set '
                 .'and rename what does not fit, or build your own.',
             ctaLabel: 'Set up categories',
-            // The planner's empty state hosts the setup modal; that is the only
-            // place a first category is created (the /categories page is
-            // deprecated and unlinked). No year: the planner resolves the
-            // remembered one, and a user with no categories has no year to lose.
-            ctaUrl: route('budget.index'),
+            // Straight to the first-run setup, which refuses once any category
+            // exists — the one state this rule is quiet in. A page, not a modal,
+            // so a plain route rather than an Arrival (the arrival rule), and
+            // the setup's Create drops the snapshot, so the nudge goes at once.
+            ctaUrl: route('budget.setup.start'),
         );
     }
 }

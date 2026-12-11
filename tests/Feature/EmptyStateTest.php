@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -49,5 +50,30 @@ class EmptyStateTest extends TestCase
         ] as $path) {
             $this->get($path)->assertOk();
         }
+    }
+
+    public function test_an_empty_worksheet_shows_only_the_categories_banner_and_its_modal(): void
+    {
+        $this->signIn();
+
+        $html = $this->get('/tracking/2026')->assertOk()
+            // Neither of the no-budget banners, only the categories one.
+            ->assertDontSee('No budget data exists')
+            ->assertDontSee('has no budget, so there is nothing here to compare')
+            ->assertSee('data-bs-toggle="modal" data-bs-target="#categorySetupModal">Set up categories</button>', false)
+            ->assertSee('id="categorySetupModal"', false)
+            ->getContent();
+
+        $this->assertSame(1, substr_count($html, 'No categories exist yet'));
+    }
+
+    public function test_the_no_budget_banner_returns_once_categories_exist(): void
+    {
+        $user = $this->signIn();
+        Category::factory()->for($user)->create();
+
+        $this->get('/tracking/2026')->assertOk()
+            ->assertSee('No budget data exists for 2026')
+            ->assertDontSee('No categories exist yet');
     }
 }

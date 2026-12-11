@@ -270,6 +270,28 @@ class ReportTest extends TestCase
             ->assertSee('No budget data for 2024');
     }
 
+    public function test_with_no_categories_the_empty_report_sends_to_the_setup(): void
+    {
+        $this->get('/reports/budget/2026')
+            ->assertOk()
+            ->assertSee('A budget starts with categories')
+            ->assertSee('href="'.route('budget.setup.start').'"', false)
+            ->assertDontSee('Budget Planning page');
+    }
+
+    public function test_with_categories_but_no_budget_the_report_does_not_offer_the_setup(): void
+    {
+        Category::factory()->for($this->user)->create();
+
+        // Every category is a row, budgeted or not, so this is the report's
+        // own empty states rather than the no-categories one.
+        $this->get('/reports/budget/2026')
+            ->assertOk()
+            ->assertSee('Needs a 2026 budget and some tracked months.')
+            ->assertDontSee('A budget starts with categories')
+            ->assertDontSee('href="'.route('budget.setup.start').'"', false);
+    }
+
     /**
      * The per-year table is detail you open on purpose. The trigger has to precede
      * the region it controls and carry `.collapsed` from the server, because the

@@ -140,9 +140,15 @@ before changing anything it covers.
     category goes.
 - **Category-onboarding rule**: **sign-up seeds nothing**, so every account begins with zero
   categories and this is the first-run path, not a recovery path.
-  - A user with none gets a **Set up categories** modal
-    (`resources/views/components/category-setup-modal.blade.php`) from the planner's and worksheet's
-    empty states, never the deprecated `/categories` page and never opened automatically. Its ways in:
+  - **The guided setup is never more than two clicks from anywhere.** A page without the modal goes
+    **straight to the first-run setup**: the `set-up-categories` nudge (Next Steps), the welcome
+    prompt and the Summary report's empty state. **Not:** the nudge landing on the empty planner,
+    which put the setup three clicks deep (planner, banner, modal) once the welcome had been shown.
+  - The planner's and worksheet's empty states keep one **Set up categories** button that opens the
+    modal (`resources/views/components/category-setup-modal.blade.php`), whose first card is the
+    setup. Never the deprecated `/categories` page, never opened automatically. The worksheet's
+    no-budget banner is held back while there are no categories, since a budget cannot come before
+    them. Its ways in:
     **Set up step by step** (the first-run setup rule) at the top; the sample set
     (`config('finuoso.sample_categories')`, `POST /categories/sample` → `CategorySetupController`,
     refused once any category exists, `back()` to whichever page opened it); Edit Categories mode; and
@@ -636,8 +642,9 @@ The three flows below run on the shared wizard engine (`docs/wizard-rules.md`).
 
 `/budget/setup` (+ `/step`, `/save`), `App\BudgetPlanning\StarterSetup` and `StarterSetupController`.
 Categories, accounts and a first budget for an account with **no categories yet**, in one sitting,
-with one transactional write at Create. Reached from the Set up categories modal's first option and
-the `welcome` sign-in prompt, whose link points here while the account is empty.
+with one transactional write at Create. Reached from the `set-up-categories` nudge, the Summary
+report's empty state, the Set up categories modal's first option and the `welcome` sign-in prompt,
+whose link points here while the account is empty (the category-onboarding rule).
 
 - **It is the modal's sample set, asked about rather than installed blind.** Every sample category
   starts ticked. Nothing exists until Create, so the category-onboarding rule holds, and installs go

@@ -322,6 +322,12 @@ class GuidanceTest extends TestCase
         $this->assertNull((new SetUpCategoriesRule)->evaluate($this->user));
     }
 
+    public function test_set_up_categories_goes_straight_to_the_first_run_setup(): void
+    {
+        // Not the planner, whose empty state would only offer the setup again.
+        $this->assertSame(route('budget.setup.start'), (new SetUpCategoriesRule)->evaluate($this->user)->ctaUrl);
+    }
+
     public function test_create_budget_fires_once_categories_exist_and_points_at_this_year(): void
     {
         $rule = new CreateBudgetRule;

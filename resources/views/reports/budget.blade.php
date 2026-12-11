@@ -40,8 +40,12 @@
 
 @if ($sections->isEmpty())
     <div class="alert alert-info text-center mt-4">
-        No budget data for {{ $year }}. Set one up on the
-        <a href="{{ route('budget.index', ['year' => $year]) }}" class="alert-link">Budget Planning page</a>.
+        {{-- Reached only with no categories: every category is a row of
+             ytdComparison(), budgeted or not, so a year with categories and no
+             budget draws the report's own "nothing tracked" states instead. The
+             planner would only offer the setup again, so go straight there. --}}
+        No budget data for {{ $year }}. A budget starts with categories:
+        <a href="{{ route('budget.setup.start') }}" class="alert-link">set them up step by step</a>.
     </div>
 @else
     {{-- Two controls, and they answer different questions. The View menu holds

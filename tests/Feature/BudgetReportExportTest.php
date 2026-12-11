@@ -285,6 +285,6 @@ class BudgetReportExportTest extends TestCase
         $this->get('/reports/budget/2026')
             ->assertOk()
             ->assertDontSee('id="exportReportModal"', false)
-            ->assertSee('Budget Planning page');
+            ->assertSee('No budget data for 2026');
     }
 }

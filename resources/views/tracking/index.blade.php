@@ -16,7 +16,9 @@
     <x-month-nav :year="$year" :month="$month" :progress="$progress" />
 @endif
 
-@unless ($budgetExists)
+{{-- Not while there are no categories: the categories notice below is the
+     one thing to do, and a budget cannot exist before them. --}}
+@unless ($budgetExists || $categories->isEmpty())
     {{-- Two different situations, and they used to share the alarming one's copy.
          A year holding tracking and no budget is now an ordinary, reachable state
          — it is what a backfill produces, and what deleting a year from

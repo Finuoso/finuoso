@@ -444,7 +444,8 @@ class GuidanceEvaluator
      * Each sentence says *when* to pick it and *what happens*, because the two
      * used to read as interchangeable: "Later" is a date the reader picked, so it
      * comes back then if it still applies; "Dismiss" stands until the rule's next
-     * period. A Cadence::Once dismiss has no date, and says where to undo it.
+     * period, and a rule that re-arms says it may come back sooner. A
+     * Cadence::Once dismiss has no date, and says where to undo it.
      *
      * @return array{later: array{title: string, text: string}, dismiss: array{title: string, text: string}}
      */
@@ -472,6 +473,12 @@ class GuidanceEvaluator
                 'text' => "It doesn't fit your situation today, or you've handled it another way. It's checked again tomorrow.",
             ],
         };
+
+        // The re-arm rule: a dismissal can lapse on an event as well as the clock.
+        // A snooze never does, so only this row says so.
+        if ($rule->rearmsEarly() && $rule->cadence() !== Cadence::Once) {
+            $dismiss['text'] .= ' It comes back sooner if the figures behind it change enough to matter.';
+        }
 
         return [
             'later' => [

@@ -183,6 +183,17 @@ abstract class GuidanceRule
         return false;
     }
 
+    /**
+     * Whether this rule can bring a dismissal back before its cadence does,
+     * which the Dismiss chooser says out loud (the dismiss choice rule). Read off
+     * whether rearms() is overridden rather than declared beside it, so a rule
+     * that starts re-arming cannot leave the chooser promising otherwise.
+     */
+    final public function rearmsEarly(): bool
+    {
+        return (new \ReflectionMethod($this, 'rearms'))->getDeclaringClass()->getName() !== self::class;
+    }
+
     /** How long "not now" lasts, in days from today. See Cadence::defaultSnoozeDays(). */
     public function snoozeDays(): int
     {

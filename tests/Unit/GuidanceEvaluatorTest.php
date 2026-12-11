@@ -160,6 +160,45 @@ class GuidanceEvaluatorTest extends TestCase
         $this->assertStringContainsString('next year', $choices['dismiss']['text']);
     }
 
+    public function test_a_rule_that_re_arms_says_it_may_come_back_sooner(): void
+    {
+        $rearming = new class extends GuidanceRule
+        {
+            public function key(): string
+            {
+                return 'rearming';
+            }
+
+            public function label(): string
+            {
+                return 'Rearming';
+            }
+
+            public function evaluate(User $user): ?Nudge
+            {
+                return null;
+            }
+
+            public function cadence(): Cadence
+            {
+                return Cadence::Annually;
+            }
+
+            public function rearms(Nudge $nudge, array $answered): bool
+            {
+                return true;
+            }
+        };
+
+        $this->assertTrue($rearming->rearmsEarly());
+        $this->assertFalse($this->rule('a', cadence: Cadence::Annually)->rearmsEarly());
+
+        $this->assertStringContainsString('comes back sooner', $this->evaluator([$rearming])->suppressionChoices('rearming')['dismiss']['text']);
+        $this->assertStringNotContainsString('sooner', $this->evaluator([$this->rule('a', cadence: Cadence::Annually)])->suppressionChoices('a')['dismiss']['text']);
+        // A snooze is never re-armed, so Later never says so.
+        $this->assertStringNotContainsString('sooner', $this->evaluator([$rearming])->suppressionChoices('rearming')['later']['text']);
+    }
+
     public function test_a_once_dismissal_has_no_date_and_says_how_to_undo_it(): void
     {
         $evaluator = $this->evaluator([$this->rule('a', cadence: Cadence::Once)]);

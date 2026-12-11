@@ -242,6 +242,9 @@ labels ("Later · Sep 29", "Dismiss · Sep 1") still read as interchangeable, be
 was for.
 
 - **The copy is `GuidanceEvaluator::suppressionChoices()`**, so no surface does its own date math.
+- **A rule that re-arms says so** on the Dismiss row ("It comes back sooner if the figures behind it
+  change enough to matter"), and only on that row, since a snooze is never re-armed.
+  `GuidanceRule::rearmsEarly()` reads it off whether `rearms()` is overridden, so it cannot drift.
 - **One chooser per page** (`<x-guidance-dismiss-modal>`, in the layout beside the explain and help
   modals), its copy carried as data on each button (`<x-guidance-dismiss>`), because a page can hold a
   banner, a widget and a dozen `/guidance` rows whose dates differ. **Not:** a chooser per nudge, a dozen

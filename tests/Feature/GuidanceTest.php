@@ -207,6 +207,23 @@ class GuidanceTest extends TestCase
         $this->assertDatabaseHas('user_nudges', ['key' => 'create-budget', 'state' => 'done']);
     }
 
+    public function test_only_the_rules_that_re_arm_say_a_dismissal_may_come_back_sooner(): void
+    {
+        $evaluator = app(GuidanceEvaluator::class);
+
+        // The three that re-arm today (the re-arm rule) ...
+        foreach (['high-apr-vs-savings', 'emergency-cushion', 'debt-goal-deadline'] as $key) {
+            $this->assertStringContainsString('comes back sooner', $evaluator->suppressionChoices($key)['dismiss']['text'], $key);
+        }
+
+        // ... and, over the whole registry, exactly the ones whose rearms() is overridden.
+        foreach (app(\App\Guidance\GuidanceRegistry::class)->all() as $rule) {
+            $promises = str_contains($evaluator->suppressionChoices($rule->key())['dismiss']['text'], 'comes back sooner');
+
+            $this->assertSame($rule->rearmsEarly() && $rule->cadence() !== \App\Guidance\Cadence::Once, $promises, $rule->key());
+        }
+    }
+
     public function test_a_non_dismissible_nudge_cannot_be_dismissed(): void
     {
         $this->assertFalse((new SetUpCategoriesRule)->dismissible());

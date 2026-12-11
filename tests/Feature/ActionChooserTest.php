@@ -51,7 +51,7 @@ class ActionChooserTest extends TestCase
         $html = $this->render('md');
 
         $this->assertSame(2, substr_count($html, 'd-none d-md-inline-block'));
-        $this->assertStringContainsString('btn-primary d-md-none', $html);
+        $this->assertStringContainsString('btn-primary action-chooser-fold d-md-none', $html);
         $this->assertStringNotContainsString('d-sm-', $html);
     }
 
@@ -74,6 +74,16 @@ class ActionChooserTest extends TestCase
 
         $this->assertMatchesRegularExpression('/btn-outline-secondary d-none d-sm-inline-block" href="\/guided"/', $html);
         $this->assertMatchesRegularExpression('/btn btn-sm btn-primary d-none d-sm-inline-block"\s+data-chooser-action="Add one"/', $html);
+    }
+
+    public function test_the_folded_button_keeps_its_label_for_when_it_shows_only_the_plus(): void
+    {
+        $html = $this->render();
+
+        // On the narrowest phones the label is visually hidden (app.scss), so it
+        // must stay in the markup, and the title carries it for a pointer.
+        $this->assertStringContainsString('<span class="action-chooser-label">Add</span>', $html);
+        $this->assertMatchesRegularExpression('/action-chooser-fold[^"]*"\s+data-bs-toggle="modal" data-bs-target="#testChooser" title="Add"/', $html);
     }
 
     public function test_no_actions_renders_nothing(): void

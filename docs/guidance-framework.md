@@ -132,9 +132,24 @@ The catalog of candidate rules is `docs/guidance-catalog.md`.
   function of how many suggestions happened to be open, on a grid whose whole point is a stable
   `h-100` card. `data-guidance-reload` is on every slide (not the optimistic-removal default the
   banner and the old stacked widget used): Bootstrap's carousel tracks its active slide by DOM
-  reference, and this widget's own dismiss/snooze buttons can remove the very node that is on
+  reference, and an answer from this widget's own Dismiss chooser can remove the very node that is on
   screen, leaving no `.active` item for the next indicator click to find — a full reload sidesteps
   that rather than re-synchronizing the carousel's internal state by hand. The dot styling is
   `.next-steps-carousel` in `app.scss`: Bootstrap's stock indicators are built for bars overlaid on
   a photo, invisible on a card body, so `position-static` plus a themed color is what makes them a
   plain paging control instead.
+- **Dismiss choice rule**: every surface (the banner, a carried nudge, the Next Steps widget and the
+  `/guidance` rows) draws **one Dismiss**, never a Later and Dismiss pair. It opens a chooser of two
+  big rows, *Remind me on {date}* (snooze) and *Dismiss until {date}* (or *Don't show this again*
+  for `Cadence::Once`), and each row says **when** to pick it and **when** the nudge comes back.
+  The pair cost a narrow row two controls, and their dated labels ("Later · Sep 29", "Dismiss ·
+  Sep 1") still read as interchangeable, because neither said what it was for. The copy is
+  `GuidanceEvaluator::suppressionChoices()`, so no surface does its own date math. It is carried as
+  data on the button (`<x-guidance-dismiss>`), because **one** chooser serves the whole page
+  (`<x-guidance-dismiss-modal>`, in the layout beside the explain and help modals), and a page can
+  hold a banner, a widget and a dozen `/guidance` rows whose dates differ. `guidance.js` fills the
+  chooser from Bootstrap's `relatedTarget` as it opens and sends the chosen answer for that button's
+  `data-guidance-nudge` wrapper, through the same `answer()` that removes it optimistically or
+  reloads. **Not:** a chooser per nudge, which is a dozen modals on `/guidance` for copy that
+  differs only in dates. *Restore* stays a direct button, since it takes an answer back and there
+  is nothing to choose. `GuidanceTest`, `EnactmentGuidanceTest` and `guidance.test.js` pin it.

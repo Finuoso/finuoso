@@ -176,8 +176,8 @@ is a summary, and "What is this?" belongs to the detail pages it links to.
 It is read **off the rule, not the nudge**, for `dismissible()`'s reason: which feature a
 scenario is *about* does not change between firings.
 
-It sits **before** Later and Dismiss on every surface that carries it. "What is this?" is a question about the
-suggestion and the other two are answers to it — a reader should be able to find out what is
+It sits **before** Dismiss on every surface that carries it. "What is this?" is a question about the
+suggestion and Dismiss's two choices are answers to it — a reader should be able to find out what is
 being asked before being offered a way to make it go away.
 
 About half the rules name a topic (a count kept here went stale twice, so there is none). **Null is a legitimate answer** and the

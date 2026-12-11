@@ -127,13 +127,9 @@
                                     <button type="button" class="btn btn-sm btn-link text-decoration-none"
                                             data-guidance-action="restore">Show this again</button>
                                 @elseif ($row['dismissible'])
-                                    {{-- Same "Later · Sep 29" / "Dismiss · Sep 1" wording as the
-                                         banner — this card is wide enough to carry the date inline
-                                         rather than behind a hover, unlike the dashboard widget. --}}
-                                    <button type="button" class="btn btn-sm btn-link text-body-secondary text-decoration-none"
-                                            data-guidance-action="snooze">{{ $row['laterLabel'] }}</button>
-                                    <button type="button" class="btn btn-sm btn-link text-body-secondary text-decoration-none"
-                                            data-guidance-action="dismiss">{{ $row['dismissLabel'] }}</button>
+                                    {{-- The same one Dismiss and chooser as the banner
+                                         and the widget (the dismiss choice rule). --}}
+                                    <x-guidance-dismiss :nudge="$outcome->nudge" />
                                 @endif
                             </div>
                         @endif

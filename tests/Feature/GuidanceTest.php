@@ -171,24 +171,31 @@ class GuidanceTest extends TestCase
         $this->get('/dashboard')->assertOk()->assertDontSee('data-guidance-nudge="create-budget"', false);
     }
 
-    public function test_dismiss_and_later_carry_their_resulting_date_as_a_hover_title(): void
+    public function test_a_nudge_has_one_dismiss_that_opens_the_chooser_with_both_choices(): void
     {
         $this->givenCategories();
 
-        $labels = app(GuidanceEvaluator::class)->suppressionLabels('create-budget');
+        $choices = app(GuidanceEvaluator::class)->suppressionChoices('create-budget');
 
         $html = $this->get('/dashboard')->assertOk()->getContent();
 
-        // The dashboard widget's row is too narrow for the full "Dismiss · Sep 1"
-        // labels the guidance banner shows, so the widget keeps the bare word on
-        // screen and carries the same date as a title instead.
-        $this->assertStringContainsString('title="'.$labels['dismissTitle'].'"', $html);
-        $this->assertStringContainsString('title="'.$labels['laterTitle'].'"', $html);
-        // The X is gone: Dismiss is a labeled button next to Later now, not a
-        // bare close icon a user could mistake for "skip to the next one".
-        // (btn-close still legitimately appears elsewhere on this page, in
-        // unrelated modals, so this checks the guidance widget's own X specifically.)
-        $this->assertStringNotContainsString('guidance-dismiss', $html);
+        // One labeled Dismiss in place of the old Later and Dismiss pair: no
+        // answer is sent straight from the widget any more.
+        $this->assertStringNotContainsString('data-guidance-action="snooze"', $html);
+        $this->assertStringNotContainsString('data-guidance-action="dismiss"', $html);
+        // One Dismiss per nudge the widget lists, and nothing else opens it.
+        $this->assertSame(
+            substr_count($html, 'data-guidance-nudge="'),
+            substr_count($html, 'data-bs-target="#guidanceDismissModal"'),
+        );
+        // The button carries the chooser's copy, since one chooser serves every
+        // nudge on the page.
+        $this->assertStringContainsString('data-later-title="'.e($choices['later']['title']).'"', $html);
+        $this->assertStringContainsString('data-dismiss-title="'.e($choices['dismiss']['title']).'"', $html);
+        // And the chooser itself is on the page, once.
+        $this->assertSame(1, substr_count($html, 'id="guidanceDismissModal"'));
+        $this->assertStringContainsString('data-guidance-choice="snooze"', $html);
+        $this->assertStringContainsString('data-guidance-choice="dismiss"', $html);
     }
 
     public function test_marking_a_nudge_done_suppresses_it(): void

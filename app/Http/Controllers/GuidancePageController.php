@@ -56,14 +56,7 @@ class GuidancePageController extends Controller
                 ->map(fn (RuleState $state) => [
                     'state' => $state,
                     'rows' => $snapshot->inState($state)
-                        ->map(function (RuleOutcome $outcome) use ($registry, $evaluator) {
-                            // suppressionLabels() carries the same "Later · Sep
-                            // 29" / "Dismiss · Sep 1" wording the banner uses —
-                            // this page's cards are wide enough to afford it
-                            // inline, unlike the dashboard widget's hover-only
-                            // title.
-                            $labels = $evaluator->suppressionLabels($outcome->key);
-
+                        ->map(function (RuleOutcome $outcome) use ($registry) {
                             return [
                                 'outcome' => $outcome,
                                 // Safe despite being an unguarded lookup: a cached
@@ -74,8 +67,6 @@ class GuidancePageController extends Controller
                                 'description' => $registry->get($outcome->key)->description(),
                                 'dismissible' => $registry->get($outcome->key)->dismissible(),
                                 'helpKey' => $registry->get($outcome->key)->helpKey(),
-                                'laterLabel' => $labels['laterLabel'],
-                                'dismissLabel' => $labels['dismissLabel'],
                             ];
                         }),
                 ])

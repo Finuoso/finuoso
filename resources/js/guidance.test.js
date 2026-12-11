@@ -4,7 +4,10 @@
 // rather than left to Bootstrap's own keyboard handling.
 
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { apiFetch } from './api';
 import { initGuidance } from './guidance';
+
+vi.mock('./api', () => ({ apiFetch: vi.fn(() => Promise.resolve({})) }));
 
 beforeAll(() => {
     initGuidance();
@@ -69,5 +72,88 @@ describe('carousel keyboard nav', () => {
         press(document.getElementById('elsewhere'), 'ArrowRight');
 
         expect(window.bootstrap.Carousel.getOrCreateInstance).not.toHaveBeenCalled();
+    });
+});
+
+// The Dismiss chooser: one modal per page, filled from whichever nudge's
+// Dismiss button opened it, and answering for that nudge.
+describe('dismiss chooser', () => {
+    function page() {
+        document.body.innerHTML = `
+            <div data-guidance-nudge="rule-a" id="a">
+                <button id="openA" data-guidance-dismiss data-subject="Rule A"
+                        data-later-title="Remind me on Sep 29" data-later-text="Not now."
+                        data-dismiss-title="Dismiss until Jan 1, 2027" data-dismiss-text="Not for me."></button>
+            </div>
+            <div data-guidance-nudge="rule-b" id="b">
+                <button id="openB" data-guidance-dismiss data-subject="Rule B"
+                        data-later-title="Remind me on Oct 3" data-later-text="Later B."
+                        data-dismiss-title="Don't show this again" data-dismiss-text="Gone B."></button>
+            </div>
+            <div class="modal" id="guidanceDismissModal">
+                <p data-guidance-dismiss-subject></p>
+                <button data-guidance-choice="snooze"><span data-choice-title></span><span data-choice-text></span></button>
+                <button data-guidance-choice="dismiss"><span data-choice-title></span><span data-choice-text></span></button>
+            </div>
+        `;
+        const hide = vi.fn();
+        window.bootstrap = { Modal: { getInstance: vi.fn(() => ({ hide })) } };
+        apiFetch.mockClear();
+        return { modal: document.getElementById('guidanceDismissModal'), hide };
+    }
+
+    function open(modal, opener) {
+        const event = new Event('show.bs.modal', { bubbles: true });
+        event.relatedTarget = opener;
+        modal.dispatchEvent(event);
+    }
+
+    const text = (modal, sel) => modal.querySelector(sel).textContent;
+
+    test('it is filled from the button that opened it', () => {
+        const { modal } = page();
+
+        open(modal, document.getElementById('openA'));
+
+        expect(text(modal, '[data-guidance-dismiss-subject]')).toBe('Rule A');
+        expect(text(modal, '[data-guidance-choice="snooze"] [data-choice-title]')).toBe('Remind me on Sep 29');
+        expect(text(modal, '[data-guidance-choice="snooze"] [data-choice-text]')).toBe('Not now.');
+        expect(text(modal, '[data-guidance-choice="dismiss"] [data-choice-title]')).toBe('Dismiss until Jan 1, 2027');
+        expect(text(modal, '[data-guidance-choice="dismiss"] [data-choice-text]')).toBe('Not for me.');
+    });
+
+    test('a row answers for the nudge that opened it, then closes', async () => {
+        const { modal, hide } = page();
+
+        open(modal, document.getElementById('openA'));
+        open(modal, document.getElementById('openB'));
+        modal.querySelector('[data-guidance-choice="dismiss"]').click();
+        await Promise.resolve();
+
+        expect(text(modal, '[data-choice-title]')).toBe('Remind me on Oct 3');
+        expect(apiFetch).toHaveBeenCalledOnce();
+        expect(apiFetch).toHaveBeenCalledWith('/guidance/rule-b', { method: 'PUT', body: { action: 'dismiss' } });
+        expect(document.getElementById('b')).toBeNull();
+        expect(document.getElementById('a')).not.toBeNull();
+        expect(hide).toHaveBeenCalledOnce();
+    });
+
+    test('later snoozes', async () => {
+        const { modal } = page();
+
+        open(modal, document.getElementById('openA'));
+        modal.querySelector('[data-guidance-choice="snooze"]').click();
+        await Promise.resolve();
+
+        expect(apiFetch).toHaveBeenCalledWith('/guidance/rule-a', { method: 'PUT', body: { action: 'snooze' } });
+    });
+
+    test('another modal opening does not touch the chooser', () => {
+        const { modal } = page();
+        document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="other"></div>');
+
+        open(document.getElementById('other'), document.getElementById('openA'));
+
+        expect(text(modal, '[data-guidance-dismiss-subject]')).toBe('');
     });
 });

@@ -215,7 +215,10 @@ class GuidanceTest extends TestCase
         $this->putJson('/guidance/set-up-categories', ['action' => 'dismiss'])->assertForbidden();
         $this->assertDatabaseMissing('user_nudges', ['key' => 'set-up-categories', 'state' => 'dismissed']);
 
-        $this->get('/dashboard')->assertOk()->assertDontSee('data-guidance-action="dismiss"', false);
+        // Drawn, but with no Dismiss to open the chooser from.
+        $this->get('/dashboard')->assertOk()
+            ->assertSee('data-guidance-nudge="set-up-categories"', false)
+            ->assertDontSee('data-bs-target="#guidanceDismissModal"', false);
     }
 
     public function test_an_unknown_key_is_a_404_and_a_bad_action_is_a_422(): void

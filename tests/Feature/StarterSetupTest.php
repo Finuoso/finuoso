@@ -126,6 +126,43 @@ class StarterSetupTest extends TestCase
         $this->assertSame(['Checking', 'Savings'], Account::forUser()->orderBy('name')->pluck('name')->all());
     }
 
+    /** The type selected in an account row's select, as the accounts screen renders it. */
+    private function selectedType(string $html, int $row): ?AccountType
+    {
+        preg_match('/<select[^>]*id="account'.$row.'type".*?<\/select>/s', $html, $select);
+        preg_match('/<option value="(\d+)"\s+selected/', $select[0] ?? '', $option);
+
+        return isset($option[1]) ? AccountType::from((int) $option[1]) : null;
+    }
+
+    public function test_each_account_row_starts_on_the_type_its_placeholder_names(): void
+    {
+        $html = $this->post(route('budget.setup.step'), ['step' => 2])->assertOk()
+            ->assertSeeInOrder(['placeholder="Everyday checking"', 'placeholder="Credit card"', 'placeholder="Savings"'], false)
+            ->getContent();
+
+        $this->assertSame(
+            [AccountType::Checking, AccountType::CreditCard, AccountType::Savings],
+            [$this->selectedType($html, 0), $this->selectedType($html, 1), $this->selectedType($html, 2)],
+        );
+    }
+
+    public function test_a_named_row_with_no_type_posted_takes_its_own_rows_type(): void
+    {
+        // Row 2's "Visa" is a card, so what is owed is stored negative.
+        $this->post(route('budget.setup.save'), ['keep' => $this->everyKept(), 'accounts' => [
+            ['name' => 'Main', 'balance' => '100'],
+            ['name' => 'Visa', 'type' => '', 'balance' => '250'],
+            ['name' => 'Rainy day', 'type' => 'nonsense'],
+        ]])->assertRedirect();
+
+        $accounts = Account::forUser()->get()->keyBy('name');
+        $this->assertSame(AccountType::Checking, $accounts['Main']->type);
+        $this->assertSame(AccountType::CreditCard, $accounts['Visa']->type);
+        $this->assertEquals(-250, (float) $accounts['Visa']->starting_balance);
+        $this->assertSame(AccountType::Savings, $accounts['Rainy day']->type);
+    }
+
     public function test_the_accounts_screen_is_skipped_while_accounts_are_off(): void
     {
         UserSetting::query()->forceCreate(['user_id' => $this->user->id, 'accounts_enabled' => false]);

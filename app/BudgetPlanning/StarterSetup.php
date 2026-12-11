@@ -47,8 +47,19 @@ use Illuminate\Support\Facades\DB;
  */
 class StarterSetup
 {
-    /** How many account rows the Accounts screen offers. More are added on the Accounts page. */
-    public const ACCOUNT_ROWS = 3;
+    /**
+     * The account rows the Accounts screen offers, each with its placeholder and
+     * the type it starts on, read from this one list by both so the two cannot
+     * drift: a row suggesting "Credit card" and starting as Checking read a card's
+     * balance backwards. More accounts are added on the Accounts page.
+     *
+     * @var list<array{placeholder: string, type: AccountType}>
+     */
+    public const ACCOUNT_ROWS = [
+        ['placeholder' => 'Everyday checking', 'type' => AccountType::Checking],
+        ['placeholder' => 'Credit card', 'type' => AccountType::CreditCard],
+        ['placeholder' => 'Savings', 'type' => AccountType::Savings],
+    ];
 
     /**
      * From this month on, the budget is written into next year too, the same
@@ -123,9 +134,9 @@ class StarterSetup
 
     /**
      * What the reader has chosen so far, read tolerantly (docs/wizard-rules.md):
-     * a category with no posted state is kept, a tool with none is not, an
-     * unknown account type reads as Checking, and an unparseable figure reads
-     * as blank. A posted tool this step does not offer is dropped, not refused.
+     * a category with no posted state is kept, a tool with none is not, a
+     * missing or unknown account type reads as its row's own (ACCOUNT_ROWS), and
+     * an unparseable figure reads as blank. A posted tool this step does not offer is dropped, not refused.
      *
      * @return array{keep: array<int, bool>, accounts: list<array{name: string, type: AccountType, balance: ?float}>, amounts: array<int, ?float>, tools: array<string, bool>}
      */
@@ -141,9 +152,9 @@ class StarterSetup
             'keep' => array_map(fn (int $index) => ($keep[$index] ?? '1') !== '0', array_combine(array_keys($this->categories), array_keys($this->categories))),
             'accounts' => array_map(fn (int $row) => [
                 'name' => trim((string) ($accounts[$row]['name'] ?? '')),
-                'type' => AccountType::tryFrom((int) ($accounts[$row]['type'] ?? 0)) ?? AccountType::Checking,
+                'type' => $this->accountType($accounts[$row]['type'] ?? null) ?? self::ACCOUNT_ROWS[$row]['type'],
                 'balance' => $this->number($accounts[$row]['balance'] ?? null),
-            ], range(0, self::ACCOUNT_ROWS - 1)),
+            ], array_keys(self::ACCOUNT_ROWS)),
             'amounts' => array_map(fn (int $index) => $this->number($amounts[$index] ?? null), array_combine(array_keys($this->categories), array_keys($this->categories))),
         ];
     }
@@ -297,6 +308,13 @@ class StarterSetup
     public function monthly(?float $amount): float
     {
         return min(max($amount ?? 0.0, 0.0), self::MAX_MONTHLY);
+    }
+
+    private function accountType(mixed $value): ?AccountType
+    {
+        // Not a bare (int) cast: a blank or missing type would read as 0, which
+        // is Checking, rather than falling back to the row's own type.
+        return is_scalar($value) && ctype_digit(trim((string) $value)) ? AccountType::tryFrom((int) $value) : null;
     }
 
     private function number(mixed $value): ?float

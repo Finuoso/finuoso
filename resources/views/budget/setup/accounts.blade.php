@@ -4,7 +4,8 @@
 
 @section('content')
 {{-- Up to StarterSetup::ACCOUNT_ROWS accounts, each a name, a type and what it
-     holds today. Optional: a row left unnamed is not created, and the Accounts
+     holds today. Each row's placeholder comes from that constant, the same entry
+     its type starts on. Optional: a row left unnamed is not created, and the Accounts
      page adds more, an institution and a different start date. --}}
 @include('budget.setup._frame')
 
@@ -28,7 +29,7 @@
                             <label class="form-label small mb-1" for="account{{ $row }}name">Name</label>
                             <input type="text" class="form-control" id="account{{ $row }}name" maxlength="60"
                                    name="accounts[{{ $row }}][name]" value="{{ $account['name'] }}"
-                                   placeholder="{{ ['Everyday checking', 'Credit card', 'Savings'][$row] ?? '' }}">
+                                   placeholder="{{ App\BudgetPlanning\StarterSetup::ACCOUNT_ROWS[$row]['placeholder'] }}">
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="form-label small mb-1" for="account{{ $row }}type">Type</label>

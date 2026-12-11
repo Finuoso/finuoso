@@ -8,7 +8,7 @@ RUN npm ci && npm run build
 # Pinned to the patch release, not the floating 8.4-fpm: release.yml builds through
 # the GHA layer cache, and a floating tag gives no proof the base was re-resolved —
 # 8.4.27 is the PHP2Shell fix (CVE-2026-109618/109619). Dependabot proposes bumps.
-FROM php:8.4.27-fpm AS app
+FROM php:8.6.0-fpm AS app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git \

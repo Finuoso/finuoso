@@ -32,18 +32,12 @@
                 <x-help-link :key="$helpKey" class="btn-sm p-0" />
             @endif
 
-            {{-- Both controls are hidden together: a rule that cannot be dismissed
-                 cannot be snoozed either, or "not now" would just be a slower way
-                 of getting around it. Both carry their resulting date inline
-                 (suppressionLabels() on the composer above) rather than reading
-                 as interchangeable — see the guidance-framework notes on why
-                 Dismiss is a labeled button here rather than a bare close icon. --}}
+            {{-- One Dismiss, which opens the chooser between "remind me later" and
+                 dismissing (the dismiss choice rule). Hidden outright for a rule
+                 that cannot be dismissed: it cannot be snoozed either, or "not
+                 now" would just be a slower way of getting around it. --}}
             @if ($dismissible)
-                <button type="button" class="btn btn-sm btn-link text-body-secondary text-decoration-none"
-                        data-guidance-action="snooze">{{ $laterLabel }}</button>
-                <button type="button" class="btn btn-sm btn-link text-body-secondary text-decoration-none"
-                        @if ($dismissTitle) title="{{ $dismissTitle }}" @endif
-                        data-guidance-action="dismiss">{{ $dismissLabel }}</button>
+                <x-guidance-dismiss :nudge="$nudge" />
             @endif
         </div>
     </div>

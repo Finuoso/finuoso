@@ -124,8 +124,8 @@ between firings.
 
 - Shown on the banner and the `/guidance` rows, **not** on the dashboard (neither Next Steps nor the
   banner there): the dashboard is a summary, and "What is this?" belongs to the pages it links to.
-- It sits **before** Later and Dismiss: "What is this?" is a question about the suggestion, and the
-  other two are answers to it.
+- It sits **before** Dismiss: "What is this?" is a question about the suggestion, and Dismiss's two
+  choices are answers to it.
 - **Null is a legitimate answer.** The rules worth a link are the onboarding ones, where the reader is
   least likely to know what is asked, not rules about a feature the user is already using. (Do not
   keep a count of how many name one here; it went stale twice.)

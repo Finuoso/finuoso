@@ -134,28 +134,41 @@ class GuidanceEvaluatorTest extends TestCase
         $this->assertNull($evaluator->dismissUntil('a'));
     }
 
-    public function test_suppression_labels_carry_a_date_for_a_period_cadence(): void
+    public function test_the_dismiss_choices_carry_their_dates_for_a_monthly_cadence(): void
     {
         $this->travelTo(now()->setDate(2026, 8, 29));
 
         $evaluator = $this->evaluator([$this->rule('a', cadence: Cadence::Monthly)]);
-        $labels = $evaluator->suppressionLabels('a');
+        $choices = $evaluator->suppressionChoices('a');
 
-        $this->assertSame('Dismiss · Sep 1', $labels['dismissLabel']);
-        $this->assertSame('Later · '.today()->addDays(7)->isoFormat('MMM D'), $labels['laterLabel']);
-        $this->assertSame('Until Sep 1', $labels['dismissTitle']);
-        $this->assertSame('Until '.today()->addDays(7)->isoFormat('MMM D'), $labels['laterTitle']);
+        // Monthly snoozes a week: Sep 5, while dismissing lasts to the 1st.
+        $this->assertSame('Remind me on Sep 5', $choices['later']['title']);
+        $this->assertSame('Dismiss until Sep 1', $choices['dismiss']['title']);
+        $this->assertStringContainsString('next month', $choices['dismiss']['text']);
+        $this->assertStringContainsString('if it still applies', $choices['later']['text']);
     }
 
-    public function test_suppression_labels_are_bare_for_a_once_cadence(): void
+    public function test_a_date_in_another_year_says_its_year(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 10));
+
+        $evaluator = $this->evaluator([$this->rule('a', cadence: Cadence::Annually)]);
+        $choices = $evaluator->suppressionChoices('a');
+
+        $this->assertSame('Dismiss until Jan 1, 2027', $choices['dismiss']['title']);
+        $this->assertSame('Remind me on Jan 9, 2027', $choices['later']['title']);
+        $this->assertStringContainsString('next year', $choices['dismiss']['text']);
+    }
+
+    public function test_a_once_dismissal_has_no_date_and_says_how_to_undo_it(): void
     {
         $evaluator = $this->evaluator([$this->rule('a', cadence: Cadence::Once)]);
-        $labels = $evaluator->suppressionLabels('a');
+        $choices = $evaluator->suppressionChoices('a');
 
-        $this->assertSame('Dismiss', $labels['dismissLabel']);
-        $this->assertNotSame('', $labels['dismissTitle']);
+        $this->assertSame("Don't show this again", $choices['dismiss']['title']);
+        $this->assertStringContainsString('Suggestions can bring it back', $choices['dismiss']['text']);
         // Later still snoozes to a real date even when dismiss has none.
-        $this->assertStringStartsWith('Until ', $labels['laterTitle']);
+        $this->assertStringStartsWith('Remind me on ', $choices['later']['title']);
     }
 
     public function test_a_snooze_holds_until_its_date_and_then_lets_go(): void

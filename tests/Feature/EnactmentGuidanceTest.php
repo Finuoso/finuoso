@@ -120,10 +120,13 @@ class EnactmentGuidanceTest extends TestCase
         // The page draws the rule's label and the nudge's body, not its title.
         $this->assertStringContainsString('Changes you have not made yet', $html);
         $this->assertStringContainsString('See what is left', $html);
-        $this->assertStringContainsString('data-guidance-action="snooze"', $html);
-        $this->assertStringContainsString('data-guidance-action="dismiss"', $html);
+        // Later and dismiss are the two rows of the one Dismiss button's chooser.
+        $this->assertStringContainsString('data-bs-target="#guidanceDismissModal"', $html);
+        $this->assertStringContainsString('data-guidance-choice="snooze"', $html);
+        $this->assertStringContainsString('data-guidance-choice="dismiss"', $html);
 
         // The finding: `done` stays unreachable, here as everywhere else.
         $this->assertStringNotContainsString('data-guidance-action="done"', $html);
+        $this->assertStringNotContainsString('data-guidance-choice="done"', $html);
     }
 }

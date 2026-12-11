@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Guidance\Cadence;
 use App\Guidance\Channel;
 use App\Guidance\GuidanceRegistry;
 use App\Guidance\GuidanceRule;
@@ -436,32 +437,55 @@ class GuidanceEvaluator
     }
 
     /**
-     * The Dismiss/Later button labels for one nudge, computed server-side so
-     * neither surface has to do its own date math. `dismissLabel`/`laterLabel`
-     * carry their resulting date inline ("Dismiss · Sep 1", "Later · Sep 29") —
-     * the full-width guidance banner uses these, so a user picks with the
-     * actual difference in front of them rather than the two choices reading
-     * as interchangeable. `dismissTitle`/`laterTitle` carry the same
-     * information as a hover, for the dashboard widget's narrower buttons,
-     * which stay bare "Dismiss"/"Later" on screen. A Cadence::Once dismiss has
-     * no date at all — its label stays bare "Dismiss" and `dismissTitle`
-     * carries the reason instead.
+     * The two choices behind a nudge's one Dismiss button, as the chooser shows
+     * them: a title and a sentence each, computed here so no surface does its own
+     * date math (the dismiss choice rule in docs/guidance-framework.md).
      *
-     * @return array{dismissLabel: string, laterLabel: string, dismissTitle: string, laterTitle: string}
+     * Each sentence says *when* to pick it and *what happens*, because the two
+     * used to read as interchangeable: "Later" is a date the reader picked, so it
+     * comes back then if it still applies; "Dismiss" stands until the rule's next
+     * period. A Cadence::Once dismiss has no date, and says where to undo it.
+     *
+     * @return array{later: array{title: string, text: string}, dismiss: array{title: string, text: string}}
      */
-    public function suppressionLabels(string $key): array
+    public function suppressionChoices(string $key): array
     {
+        $rule = $this->registry->get($key);
         $dismissUntil = $this->dismissUntil($key);
         $laterUntil = $this->snoozeUntil($key);
 
+        $dismiss = match ($rule->cadence()) {
+            Cadence::Once => [
+                'title' => "Don't show this again",
+                'text' => "It doesn't fit your situation, or you've handled it another way. It won't come back on its own; Suggestions can bring it back.",
+            ],
+            Cadence::Monthly => [
+                'title' => 'Dismiss until '.$this->day($dismissUntil),
+                'text' => "It doesn't fit your situation this month, or you've handled it another way. It's checked again from the start of next month.",
+            ],
+            Cadence::Annually => [
+                'title' => 'Dismiss until '.$this->day($dismissUntil),
+                'text' => "It doesn't fit your situation this year, or you've handled it another way. It's checked again from the start of next year.",
+            ],
+            Cadence::Always => [
+                'title' => 'Dismiss for today',
+                'text' => "It doesn't fit your situation today, or you've handled it another way. It's checked again tomorrow.",
+            ],
+        };
+
         return [
-            'dismissLabel' => $dismissUntil === null ? 'Dismiss' : 'Dismiss · '.$dismissUntil->isoFormat('MMM D'),
-            'laterLabel' => 'Later · '.$laterUntil->isoFormat('MMM D'),
-            'dismissTitle' => $dismissUntil === null
-                ? "Won't show again — restore anytime from Suggestions"
-                : 'Until '.$dismissUntil->isoFormat('MMM D'),
-            'laterTitle' => 'Until '.$laterUntil->isoFormat('MMM D'),
+            'later' => [
+                'title' => 'Remind me on '.$this->day($laterUntil),
+                'text' => "It's still worth doing, just not right now. It comes back on that date if it still applies.",
+            ],
+            'dismiss' => $dismiss,
         ];
+    }
+
+    /** "Sep 29", with the year once it is not this one ("Jan 1, 2027"). */
+    private function day(CarbonInterface $date): string
+    {
+        return $date->isoFormat($date->year === today()->year ? 'MMM D' : 'MMM D, YYYY');
     }
 
     /** Exposed so a surface can explain an empty list rather than just showing one. */

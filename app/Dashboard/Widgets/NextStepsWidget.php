@@ -51,19 +51,13 @@ class NextStepsWidget extends WidgetType
         $shown = $nudges->take((int) config('finuoso.guidance.widget_limit'));
 
         // Per-key, because dismissible() is a property of the rule and the
-        // partial has only the nudge in hand. suppressionLabels() computes the
-        // Dismiss/Later button text together so both read off one date pair.
-        $labels = $shown->mapWithKeys(fn ($nudge) => [$nudge->key => $this->guidance->suppressionLabels($nudge->key)]);
-
+        // partial has only the nudge in hand. The Dismiss chooser's copy is
+        // x-guidance-dismiss's own business.
         return [
             'nudges' => $shown,
             'dismissible' => $shown
                 ->mapWithKeys(fn ($nudge) => [$nudge->key => $this->registry->get($nudge->key)->dismissible()])
                 ->all(),
-            'dismissLabel' => $labels->map(fn ($l) => $l['dismissLabel'])->all(),
-            'laterLabel' => $labels->map(fn ($l) => $l['laterLabel'])->all(),
-            'dismissTitle' => $labels->map(fn ($l) => $l['dismissTitle'])->all(),
-            'laterTitle' => $labels->map(fn ($l) => $l['laterTitle'])->all(),
             // An empty list has two very different causes, and a widget that drew
             // them the same way would leave a user who turned guidance off staring
             // at a permanently blank card with no hint why.

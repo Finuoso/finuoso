@@ -265,10 +265,6 @@ class AppServiceProvider extends ServiceProvider
                 }
             }
 
-            $labels = $nudge !== null
-                ? app(GuidanceEvaluator::class)->suppressionLabels($nudge->key)
-                : ['dismissLabel' => '', 'laterLabel' => '', 'dismissTitle' => ''];
-
             $view->with([
                 'nudge' => $nudge,
                 // Read off the rule, not the nudge: whether guidance can be waved
@@ -286,9 +282,6 @@ class AppServiceProvider extends ServiceProvider
                 'helpKey' => $nudge !== null && ! request()->routeIs('dashboard')
                     ? app(GuidanceRegistry::class)->get($nudge->key)->helpKey()
                     : null,
-                'dismissLabel' => $labels['dismissLabel'],
-                'laterLabel' => $labels['laterLabel'],
-                'dismissTitle' => $labels['dismissTitle'],
             ]);
         });
 

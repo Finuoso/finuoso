@@ -65,6 +65,10 @@
      adding a <x-help-link> costs exactly the link. --}}
 <x-help-modal />
 
+{{-- The chooser behind every guidance Dismiss button, global for the same
+     reason: one serves the banner, the Next Steps widget and /guidance alike. --}}
+<x-guidance-dismiss-modal />
+
 {{-- Fixed, out of page flow so a status message never shifts surrounding content
      the way an inline alert or header text does. --}}
 <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer" style="z-index: 1090"></div>

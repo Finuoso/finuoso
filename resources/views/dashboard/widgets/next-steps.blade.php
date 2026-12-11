@@ -27,20 +27,13 @@
                         <div class="d-flex flex-wrap align-items-center gap-2">
                             <a class="btn btn-sm text-nowrap btn-outline-{{ $nudge->severity->buttonVariant() }}"
                                href="{{ $nudge->ctaUrl }}">{{ $nudge->ctaLabel }}</a>
-                            {{-- The full "Later · Sep 29" / "Dismiss · Sep 1" labels the
-                                 guidance banner shows (see suppressionLabels()) crowd this
-                                 card's narrow row, so the widget keeps the bare word on
-                                 screen and moves the date to a hover title instead. --}}
                             {{-- No "What is this?" link here, unlike the banner and
                                  the /guidance rows: a dashboard tile is a summary, and
-                                 the help belongs to the page its button leads to. --}}
+                                 the help belongs to the page its button leads to.
+                                 One Dismiss, whose chooser carries both dates (the
+                                 dismiss choice rule). --}}
                             @if ($data['dismissible'][$nudge->key] ?? true)
-                                <button type="button" class="btn btn-sm btn-link text-body-secondary text-decoration-none"
-                                        title="{{ $data['laterTitle'][$nudge->key] }}"
-                                        data-guidance-action="snooze">Later</button>
-                                <button type="button" class="btn btn-sm btn-link text-body-secondary text-decoration-none"
-                                        title="{{ $data['dismissTitle'][$nudge->key] }}"
-                                        data-guidance-action="dismiss">Dismiss</button>
+                                <x-guidance-dismiss :nudge="$nudge" />
                             @endif
                         </div>
                     </div>

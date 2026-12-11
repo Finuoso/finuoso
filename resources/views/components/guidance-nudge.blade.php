@@ -8,14 +8,14 @@
     it — so null is the common case, and null renders nothing.
 
     Drawn the way the guidance banner draws a nudge, data-guidance-nudge and all,
-    so resources/js/guidance.js serves its two answers here too: snoozing or
-    dismissing it on this page answers it everywhere. The labels and the
-    dismissible flag are read off the evaluator and the registry rather than
-    passed in, so a caller hands over the nudge and nothing else.
+    so resources/js/guidance.js serves its answers here too: snoozing or
+    dismissing it on this page answers it everywhere. The dismissible flag is
+    read off the registry (and the chooser's copy off the evaluator, inside
+    x-guidance-dismiss) rather than passed in, so a caller hands over the nudge
+    and nothing else.
 --}}
 @if ($nudge)
     @php
-        $labels = app(\App\Services\GuidanceEvaluator::class)->suppressionLabels($nudge->key);
         $dismissible = app(\App\Guidance\GuidanceRegistry::class)->get($nudge->key)->dismissible();
     @endphp
     <div {{ $attributes->merge(['class' => 'alert alert-'.$nudge->severity->variant().' d-flex flex-column flex-sm-row align-items-sm-center gap-3']) }}
@@ -28,11 +28,7 @@
             <a class="btn btn-sm btn-{{ $nudge->severity->buttonVariant() }}"
                href="{{ $nudge->ctaUrl }}">{{ $nudge->ctaLabel }}</a>
             @if ($dismissible)
-                <button type="button" class="btn btn-sm btn-link text-body-secondary text-decoration-none"
-                        data-guidance-action="snooze">{{ $labels['laterLabel'] }}</button>
-                <button type="button" class="btn btn-sm btn-link text-body-secondary text-decoration-none"
-                        @if ($labels['dismissTitle']) title="{{ $labels['dismissTitle'] }}" @endif
-                        data-guidance-action="dismiss">{{ $labels['dismissLabel'] }}</button>
+                <x-guidance-dismiss :nudge="$nudge" />
             @endif
         </div>
     </div>

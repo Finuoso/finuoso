@@ -227,7 +227,27 @@ indicators (`dashboard/widgets/next-steps.blade.php`). **Not:** a stacked list, 
 a function of how many suggestions were open, on a grid whose point is a stable `h-100` card.
 
 - `data-guidance-reload` is on every slide: the carousel tracks its active slide by DOM reference, and the
-  widget's own dismiss/snooze buttons can remove the node on screen, leaving no `.active` item for the next
+  an answer from the widget's own Dismiss chooser can remove the node on screen, leaving no `.active` item for the next
   indicator click. A full reload sidesteps re-synchronizing the carousel by hand.
 - The dots are `.next-steps-carousel` in `app.scss`: Bootstrap's indicators are bars made for a photo,
   invisible on a card body, so `position-static` plus a themed color makes them a plain paging control.
+
+## The dismiss choice rule
+
+Every surface (the banner, a carried nudge, Next Steps and the `/guidance` rows) draws **one Dismiss**,
+never a Later and Dismiss pair. It opens a chooser of two big rows, *Remind me on {date}* (snooze) and
+*Dismiss until {date}* (*Don't show this again* for `Cadence::Once`), and each says **when** to pick it
+and **when** the nudge comes back. **Not:** the pair, which cost a narrow row two controls and whose dated
+labels ("Later · Sep 29", "Dismiss · Sep 1") still read as interchangeable, because neither said what it
+was for.
+
+- **The copy is `GuidanceEvaluator::suppressionChoices()`**, so no surface does its own date math.
+- **One chooser per page** (`<x-guidance-dismiss-modal>`, in the layout beside the explain and help
+  modals), its copy carried as data on each button (`<x-guidance-dismiss>`), because a page can hold a
+  banner, a widget and a dozen `/guidance` rows whose dates differ. **Not:** a chooser per nudge, a dozen
+  modals on `/guidance` for copy that differs only in dates.
+- `guidance.js` fills it from Bootstrap's `relatedTarget` as it opens and sends the chosen answer for
+  that button's `data-guidance-nudge` wrapper, through the same `answer()` that removes it optimistically
+  or reloads.
+- **Restore stays a direct button**: it takes an answer back, and there is nothing to choose.
+- `GuidanceTest`, `EnactmentGuidanceTest` and `guidance.test.js` pin it.

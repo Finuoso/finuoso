@@ -512,7 +512,7 @@ return [
     ],
 
     'about' => [
-        'version' => env('APP_VERSION', '0.3.6'),
+        'version' => env('APP_VERSION', '0.3.7'),
         'prerelease' => true,
 
         // The first two default to the documents this app serves itself
@@ -583,6 +583,18 @@ return [
         'fees' => env('FINUOSO_TERMS_FEES', ''),
 
         'changelog' => [
+            [
+                'version' => '0.3.7',
+                'notes' => [
+                    'The debt Overview now states what you owe, shows how your debts have gone since Finuoso first saw them, and lists the payoff order the way your extra payment goes.',
+                    'On the tracking worksheet, a cell\'s ledger figure now opens the transactions behind it, with that month\'s budget beside them, on a phone too.',
+                    'A savings goal with a target date now tells you when it falls behind.',
+                    'The retirement chart can show just your saving years or the whole plan, and a plan can now raise, cut or stop your contributions from a chosen age.',
+                    'Dismissing a suggestion now asks what you mean: Not now brings it back on a date you can see, and Got it hides it until it is next checked.',
+                    'The Next-Year Planner shows the likely range around each projected figure.',
+                    'Fixes and polish: a balance transfer\'s suggested payment now covers the old card\'s pay-by deadline, buttons and headings stay whole on a phone, close chart labels no longer overprint, and the ledger popover stays open once it loads.',
+                ],
+            ],
             [
                 'version' => '0.3.6',
                 'notes' => [

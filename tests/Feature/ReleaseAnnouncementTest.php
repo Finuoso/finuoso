@@ -98,6 +98,25 @@ class ReleaseAnnouncementTest extends TestCase
         $this->assertSame(1, ReleaseAnnouncement::query()->where('version', self::VERSION)->sole()->recipients);
     }
 
+    public function test_a_honey_account_is_never_mailed(): void
+    {
+        Mail::fake();
+        $this->announcing();
+        // Stored lowercase, as EmailChanger and the honey command both store it;
+        // the config value is lowercased by config/finuoso.php.
+        config(['finuoso.alerts.honey_emails' => ['morgan.reyes@example.test']]);
+
+        $honey = User::factory()->create(['email' => 'morgan.reyes@example.test']);
+        $included = User::factory()->create();
+
+        $this->artisan('finuoso:announce-release')->assertSuccessful();
+
+        Mail::assertQueuedCount(1);
+        Mail::assertQueued(ReleaseNotesMail::class, fn ($mail) => $mail->hasTo($included->email));
+        Mail::assertNotQueued(ReleaseNotesMail::class, fn ($mail) => $mail->hasTo($honey->email));
+        $this->assertSame(1, ReleaseAnnouncement::query()->where('version', self::VERSION)->sole()->recipients);
+    }
+
     public function test_the_gate_being_off_sends_nothing_and_records_nothing(): void
     {
         Mail::fake();

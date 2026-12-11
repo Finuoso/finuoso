@@ -480,7 +480,9 @@ Everything below this line is cross-cutting: it applies wherever you are working
   or turning it on later would send nothing. The opt-out is `user_settings.release_emails`, a column
   rather than a `ViewPreference` key — that registry is for how a page draws itself, and ROADMAP
   wants an email opt-out kept separate from `guidance.enabled`. Recipients are selected with
-  `whereDoesntHave`, since most users have no settings row at all and the default is opt-in.
+  `whereDoesntHave`, since most users have no settings row at all and the default is opt-in. A honey
+  account (`ALERT_HONEY_EMAILS`) is left out by address, never opted out by a settings row: nobody
+  can sign in as it, and its address must appear in no mail.
 - **Money** is `DECIMAL(12,2)` with `decimal:2` casts; aggregate in SQL (`SUM`), format with the
   `<x-money>` Blade component (`Number::currency`) — in whole dollars on the dashboard, see the
   widget fit rule in `docs/frontend-rules.md`. Its *plain* form — data attributes, CSV cells, JSON

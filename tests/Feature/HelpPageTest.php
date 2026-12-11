@@ -146,6 +146,25 @@ class HelpPageTest extends TestCase
             ->assertSee('<h2', false);
     }
 
+    public function test_getting_started_leads_to_the_setup_and_every_link_on_it_resolves(): void
+    {
+        $this->signIn();
+
+        $html = $this->get('/help/getting-started')->assertOk()
+            ->assertSee('href="'.route('budget.setup.start').'"', false)
+            ->assertSee('Set up step by step')
+            ->getContent();
+
+        preg_match_all('#href="(?:'.preg_quote(url('/'), '#').')?(/help/[a-z0-9-]+)"#', $html, $links);
+        $this->assertNotEmpty($links[1]);
+        foreach (array_unique($links[1]) as $link) {
+            $this->get($link)->assertOk();
+        }
+
+        // The dashboard's help link still lands here.
+        $this->get(route('help.for', 'dashboard'))->assertRedirect(route('help.show', 'getting-started'));
+    }
+
     public function test_a_topic_renders_as_json_for_the_modal(): void
     {
         $this->signIn();

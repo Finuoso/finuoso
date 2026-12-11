@@ -443,7 +443,11 @@ one without reading its paragraph first.
   handler exactly as it did from the inline button, and the component carries no script. The
   dialog is pushed to the layout's `modals` stack, since its usual place is a card header. The
   same trap as the toolbar applies: query `data-chooser-action="<label>"`, never an `id`.
-  `ActionChooserTest` pins the pair.
+  Below 430px the folded Add drops to its **+**, with the label visually hidden and kept as the
+  `title`. 430px is measured rather than a Bootstrap tier: "+ Add" needs ~361px of Needs Analysis
+  header and the + alone ~327px, so 390–429px phones keep one row. At 375px and under the row
+  still wraps (10–25px short); shrinking the ? or the zoom control to reach it was not worth a
+  smaller tap target. `ActionChooserTest` pins the pair.
 - **Ledger filter ladder rule**: the filter bar sheds **one control per breakpoint** rather than
   wrapping or vanishing wholesale, and `App\Support\LedgerFilterLadder` is the single declaration of
   which *unset* fields a given width can still afford to draw. What renders on the bar, before any

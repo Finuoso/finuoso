@@ -4068,6 +4068,29 @@ $widget-tight: 19rem;
     vertical-align: -0.1em;
 }
 
+// <x-action-chooser>'s folded Add (below sm) drops to its + on the narrowest
+// phones. 430px is measured, not a Bootstrap tier: it is where the Needs Analysis
+// header (title, ?, zoom, "+ Add") stops fitting on one row, which needs ~361px
+// of header. The + alone needs ~327px, so 390–429px phones keep one row, while
+// 375px and under still wrap (10–25px short) and only lose a word. The label is
+// visually hidden, so it is still what a screen reader announces. See the action
+// chooser rule.
+.action-chooser-icon {
+    margin-right: 0.25rem;
+}
+
+@media (max-width: 429.98px) {
+    .action-chooser-fold {
+        .action-chooser-label {
+            @include visually-hidden;
+        }
+
+        .action-chooser-icon {
+            margin-right: 0;
+        }
+    }
+}
+
 // An explain or help link in a header gives up its label below the caller's
 // breakpoint (the `collapse` prop) and keeps its ?, rather than breaking over
 // three lines beside the title. It moves, never goes: the explainer is the only

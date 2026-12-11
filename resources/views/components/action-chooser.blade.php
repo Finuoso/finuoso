@@ -50,9 +50,11 @@
             @endif
         @endforeach
 
-        <button type="button" class="btn btn-sm btn-primary {{ $folded }}"
-                data-bs-toggle="modal" data-bs-target="#{{ $id }}">
-            <x-icon-plus class="me-1" />{{ $label }}
+        {{-- On the narrowest phones the folded button is the + alone (action-chooser-fold
+             in app.scss). Its label stays for a screen reader and as the title. --}}
+        <button type="button" class="btn btn-sm btn-primary action-chooser-fold {{ $folded }}"
+                data-bs-toggle="modal" data-bs-target="#{{ $id }}" title="{{ $label }}">
+            <x-icon-plus class="action-chooser-icon" /><span class="action-chooser-label">{{ $label }}</span>
         </button>
     </div>
 

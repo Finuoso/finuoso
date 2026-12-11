@@ -30,16 +30,40 @@ class DashboardTest extends TestCase
         $this->user = $this->signIn();
     }
 
-    public function test_empty_dashboard_shows_setup_ctas_for_all_widgets(): void
+    /** The quiet-until-set-up rule: Next Steps carries the one call to action. */
+    public function test_an_account_with_no_categories_gets_quiet_widgets_and_no_tip(): void
     {
-        $this->get('/dashboard')
+        $html = $this->get('/dashboard')
             ->assertOk()
             ->assertSee('Dashboard')
             ->assertDontSee('Finuoso Dashboard')
-            ->assertSee('Set up your budget')
+            ->assertDontSee('Set up your budget')
+            ->assertDontSee('Create a goal')
+            ->assertDontSee('Set up retirement planner')
+            ->assertDontSee('Set up a needs analysis')
+            ->assertDontSee('id="dashboardHint"', false)
+            ->assertSee('href="'.route('budget.setup.start').'"', false)
+            ->getContent();
+
+        // Every empty widget keeps its message and says why it has no button.
+        $this->assertSame(
+            substr_count($html, 'card-body d-flex flex-column align-items-center justify-content-center'),
+            substr_count($html, 'Starts once your budget is set up'),
+        );
+        $this->assertStringNotContainsString('class="btn btn-outline-primary"', $html);
+    }
+
+    public function test_once_categories_exist_every_widget_offers_its_own_start_again(): void
+    {
+        Category::factory()->for($this->user)->create();
+
+        $this->get('/dashboard')
+            ->assertOk()
             ->assertSee('Create a goal')
             ->assertSee('Set up retirement planner')
-            ->assertSee('Set up a needs analysis');
+            ->assertSee('Set up a needs analysis')
+            ->assertSee('id="dashboardHint"', false)
+            ->assertDontSee('Starts once your budget is set up');
     }
 
     /**

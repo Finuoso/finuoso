@@ -12,11 +12,18 @@
     $action + $choose (true): the "this thing no longer exists" states of a
     spotlight, whose fix is pointing it at another subject — a button the
     dashboard's script opens the change picker from, rather than a link.
+
+    $beforeSetUp (from the controller, inherited through the includes): while the
+    account has no categories, a link action is replaced by a muted line, so Next
+    Steps is the one call to action. Next Steps' own empty states pass false,
+    since theirs are not ways into setting up.
 --}}
 <div class="card-body d-flex flex-column align-items-center justify-content-center text-center gap-2">
     <p class="text-muted mb-0">{{ $message }}</p>
     @if (! empty($choose))
         <button type="button" class="btn btn-outline-primary widget-configure">{{ $action }}</button>
+    @elseif (isset($href) && ($beforeSetUp ?? false))
+        <p class="small text-body-secondary mb-0">Starts once your budget is set up</p>
     @elseif (isset($href))
         <a class="btn btn-outline-primary" href="{{ $href }}">{{ $action }}</a>
     @endif

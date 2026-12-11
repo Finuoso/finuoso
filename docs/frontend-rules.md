@@ -793,6 +793,18 @@ is a class, a partial and a `WidgetRegistry` line (`docs/routes.md`).
   and `.card-body` is `flex: 1 1 auto`, filling the height `h-100` gave the card). Each widget's
   branches open and close their own `card-body`; an empty state inside a shared one sits pinned to the
   top of a mostly blank card.
+- **Quiet-until-set-up rule**: while the account has **no categories**, every widget keeps its empty
+  message but drops its button for a muted "Starts once your budget is set up", the tip tile is held
+  back, and **Next Steps carries the one call to action** (straight to the first-run setup, the
+  category-onboarding rule in `docs/budget-planner-rules.md`). **Why:** a new account's dashboard
+  offered five competing first moves at once, each widget its own start, before anything those
+  starts read from existed. `DashboardController` reads `beforeSetUp` once and the includes inherit
+  it, so no partial queries; `DashboardWidgetController` passes it too, so a widget added to an
+  empty board is quiet as well. It replaces **link** actions only: a spotlight's *Choose another* is
+  a repair, not a start, and Next Steps' own empty states pass `false`, since *Turn them back on*
+  is the way to the one call to action. The tip is held back, not dismissed, so nothing is
+  recorded and it appears once a category exists. Once there are categories every empty state is
+  unchanged.
 
 ## Dashboard widget fit
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Dashboard\WidgetRegistry;
+use App\Models\Category;
 use App\Models\DashboardWidget;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +56,10 @@ class DashboardController extends Controller
             'widgets' => $widgets,
             'available' => $available,
             'showHint' => $settings->dashboard_hint_dismissed_at === null,
+            // Read once here, not per partial: while there are no categories every
+            // widget's empty state drops its button and Next Steps carries the one
+            // way in (the quiet-until-set-up rule in docs/frontend-rules.md).
+            'beforeSetUp' => Category::forUser()->doesntExist(),
         ]);
     }
 }

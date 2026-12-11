@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Dashboard\WidgetRegistry;
+use App\Models\Category;
 use App\Models\DashboardWidget;
 use App\Support\CurrentUser;
 use Illuminate\Http\JsonResponse;
@@ -38,6 +39,7 @@ class DashboardWidgetController extends Controller
                 'widget' => $widget,
                 'type' => $type,
                 'data' => $type->data($widget),
+                'beforeSetUp' => Category::forUser()->doesntExist(),
             ])->render(),
         ], 201);
     }
@@ -71,6 +73,7 @@ class DashboardWidgetController extends Controller
                 'widget' => $widget,
                 'type' => $type,
                 'data' => $type->data($widget),
+                'beforeSetUp' => Category::forUser()->doesntExist(),
             ])->render(),
         ]);
     }

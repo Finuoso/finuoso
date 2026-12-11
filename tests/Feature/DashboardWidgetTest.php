@@ -98,12 +98,25 @@ class DashboardWidgetTest extends TestCase
 
     public function test_the_tip_tile_shows_on_a_fresh_dashboard(): void
     {
+        Category::factory()->for($this->user)->create();
+
+        $this->get('/dashboard')->assertOk()->assertSee('id="dashboardHint"', false);
+    }
+
+    /** Held back, not dismissed, before set-up: it is there once a category is. */
+    public function test_the_tip_tile_waits_for_categories_and_records_nothing(): void
+    {
+        $this->get('/dashboard')->assertOk()->assertDontSee('id="dashboardHint"', false);
+        $this->assertNull($this->user->fresh()->settings->dashboard_hint_dismissed_at);
+
+        Category::factory()->for($this->user)->create();
         $this->get('/dashboard')->assertOk()->assertSee('id="dashboardHint"', false);
     }
 
     /** Every way of changing the dashboard retires the tip, and nothing brings it back. */
     public function test_any_change_retires_the_tip_for_good(): void
     {
+        Category::factory()->for($this->user)->create();
         $changes = [
             'add' => fn () => $this->postJson('/dashboard/widgets', ['type' => 'net-worth'])->assertCreated(),
             'remove' => fn () => $this->deleteJson('/dashboard/widgets/'.DashboardWidget::first()->id)->assertOk(),
@@ -147,6 +160,7 @@ class DashboardWidgetTest extends TestCase
         $this->get('/dashboard')->assertDontSee('id="dashboardHint"', false);
 
         $other = $this->signIn();
+        Category::factory()->for($other)->create();
         foreach (WidgetRegistry::DEFAULTS as $i => $type) {
             DashboardWidget::factory()->for($other)->create(['type' => $type, 'sort_order' => $i]);
         }
@@ -160,6 +174,14 @@ class DashboardWidgetTest extends TestCase
         $this->post('/dashboard/widgets/defaults');
 
         $this->assertDatabaseHas('dashboard_widgets', ['id' => $foreign->id]);
+    }
+
+    public function test_a_widget_added_before_set_up_is_quiet_too(): void
+    {
+        $html = $this->postJson('/dashboard/widgets', ['type' => 'debt-payoff'])->assertCreated()->json('html');
+
+        $this->assertStringContainsString('Starts once your budget is set up', $html);
+        $this->assertStringNotContainsString('Open the debt advisor', $html);
     }
 
     public function test_adding_a_widget_returns_rendered_html(): void
@@ -362,6 +384,7 @@ class DashboardWidgetTest extends TestCase
 
     public function test_debt_payoff_widget_shows_cta_without_debts(): void
     {
+        Category::factory()->for($this->user)->create();
         DashboardWidget::factory()->for($this->user)->create(['type' => 'debt-payoff']);
 
         $this->get('/dashboard')->assertOk()->assertSee('Open the debt advisor');

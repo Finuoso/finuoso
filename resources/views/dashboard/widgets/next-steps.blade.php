@@ -87,6 +87,7 @@
         'message' => 'Suggestions are turned off.',
         'action' => 'Turn them back on',
         'href' => route('settings.general'),
+        'beforeSetUp' => false,
     ])
 @else
     @include('dashboard.widgets._empty', [

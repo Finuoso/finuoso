@@ -24,7 +24,9 @@
          (a registry key can never be removed). Shown until the user first
          changes the dashboard themselves; see user_settings.dashboard_hint_dismissed_at.
          Not .dashboard-widget, so it is neither draggable nor in the order payload. --}}
-    @if ($showHint)
+    {{-- Not before set-up either: an empty account has one thing to do, and it
+         is Next Steps'. Nothing is recorded, so the tip is there once it is done. --}}
+    @if ($showHint && ! $beforeSetUp)
         <div class="col dashboard-hint" id="dashboardHint">
             <div class="card h-100">
                 <button type="button" class="btn-close hint-dismiss" aria-label="Dismiss this tip"></button>

@@ -306,6 +306,8 @@ Everything below this line is cross-cutting: it applies wherever you are working
   Values are **server-rendered** (a class on `#categoryTable`, a selected `<option>`), so there is
   no before-paint script and no flash, and `view-prefs.js` only carries a change back. A class is
   present exactly when its value is true, which is why CSS reads `#categoryTable:not(.show-groups)`.
+  The one server-side writer is `ViewPreference::put()`, typed by the same registry (an enum key takes
+  its own enum's case, a toggle a bool); the first-run setup uses it to open the planner per month.
   `debt.axis_plans` is the one key that gates **work**: the controller reads it to decide what to
   compute, so its control carries `data-view-pref-reload`. **Not here:** `<x-grid-zoom>`'s level,
   which measures the screen in front of you, and the budget report's section `<select>` and

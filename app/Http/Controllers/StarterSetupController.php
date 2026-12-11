@@ -31,6 +31,9 @@ use Illuminate\View\View;
  */
 class StarterSetupController extends Controller
 {
+    /** The flash key the planner reads as "just set up": B1's sentence is its value. */
+    public const ARRIVAL = 'setup_arrival';
+
     public function __construct(
         private readonly CategorySetInstaller $installer,
         private readonly ModuleRegistry $modules,
@@ -81,7 +84,10 @@ class StarterSetupController extends Controller
             $status .= " Your {$next} budget is ready too, with the same figures.";
         }
 
-        return redirect()->route('budget.index', $setup->year)->with('status', $status);
+        // An arrival, not a toast: the planner reads it once to open every group
+        // and to show a banner that stays until dismissed (the first-run setup
+        // rule). Flashed, so a later visit is an ordinary one.
+        return redirect()->route('budget.index', $setup->year)->with(self::ARRIVAL, $status);
     }
 
     private function guard(): ?RedirectResponse

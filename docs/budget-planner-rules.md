@@ -684,6 +684,17 @@ whose link points here while the account is empty (the category-onboarding rule)
   a new account to plan a year the setup could have written. A December newcomer is never offered the
   next-year wizard for that year either, since it refuses a year that has a budget (the next-year
   wizard rule). That is accepted: there is no history yet for its suggestions to read.
+- **The arrival: expanded, per month, a banner that stays.** Create redirects with a one-time flash
+  (`StarterSetupController::ARRIVAL`, B1's "You're set up…" sentence as its value) rather than the
+  toast. On that one render the planner draws every category row `show`, so the categories just
+  chosen are visible, and a dismissible `#setupArrival` banner says what was made and offers **Record
+  what you spent last month** (the worksheet at last month, single-month mode) and, while
+  `CurrentUser::canConnectBank()`, **Connect a bank**. `write()` also saves `budget.amount_display =
+  Monthly` through `ViewPreference::put()`, since every figure was typed per month; the Amounts
+  picker switches it back. **Not:** a stored "just set up" state, or making expanded groups a
+  preference: groups load collapsed as the page's default, and a later visit is an ordinary one.
+  **Not:** the toast, which vanished while the reader was still looking for what it described, over
+  collapsed groups and annual figures the review had shown per month.
 - **The optional tools are offered last, every box unticked.** A new account starts with the core
   only (`docs/module-rules.md`), and this step is where it hears the tools exist. A tool is on only if
   ticked at Create (a missing box reads as *off*), written through `ModuleController`'s own

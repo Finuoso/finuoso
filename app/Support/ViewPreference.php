@@ -7,6 +7,8 @@ use App\Enums\HealthCurveScale;
 use App\Enums\ReportCashGaugeView;
 use App\Enums\ReportGaugeView;
 use App\Enums\RetirementChartSpan;
+use App\Models\User;
+use App\Models\UserSetting;
 use BackedEnum;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
@@ -186,6 +188,30 @@ final class ViewPreference
         return $default instanceof BackedEnum
             ? ['required', Rule::enum($default::class)]
             : ['required', 'boolean'];
+    }
+
+    /**
+     * Store one key for a user from the server side, typed by the registry: an
+     * enum key takes a case of its own enum and a toggle a bool, so a write can
+     * no more store a stray value than PUT /settings/view-preference can. The
+     * first-run setup is the one caller, saving the Amounts unit its reader
+     * typed every figure in.
+     */
+    public static function put(User $user, string $key, bool|BackedEnum $value): void
+    {
+        $default = self::default($key);
+        if ($default instanceof BackedEnum ? ! $value instanceof $default : ! is_bool($value)) {
+            throw new InvalidArgumentException("Wrong type for view preference [{$key}].");
+        }
+
+        $settings = UserSetting::query()->firstOrNew(['user_id' => $user->id]);
+        $settings->view_preferences = [
+            ...$settings->view_preferences ?? [],
+            $key => $value instanceof BackedEnum ? $value->value : $value,
+        ];
+        $settings->save();
+        // The relation already resolved is a different instance (the settings rule).
+        $user->setRelation('settings', $settings);
     }
 
     /** What goes into the JSON column: always a scalar, never an enum instance. */

@@ -3,6 +3,7 @@
 namespace App\BudgetPlanning;
 
 use App\Enums\AccountType;
+use App\Enums\BudgetAmountDisplay;
 use App\Enums\CashFlow;
 use App\Enums\SpendingStyle;
 use App\Models\Account;
@@ -15,6 +16,7 @@ use App\Services\CategorySetInstaller;
 use App\Support\BudgetRemaining;
 use App\Support\CurrentUser;
 use App\Support\NumericInput;
+use App\Support\ViewPreference;
 use App\Wizards\WizardSequence;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
@@ -292,6 +294,10 @@ class StarterSetup
                     'show_in_menu' => true,
                 ]);
             }
+
+            // Every figure was typed per month, so the planner opens per month;
+            // the Amounts picker switches it back. Nobody else's default moves.
+            ViewPreference::put($user, 'budget.amount_display', BudgetAmountDisplay::Monthly);
 
             // The ModuleController write, once per ticked tool. Its callers
             // also drop the guidance snapshot, since that filters on modules.

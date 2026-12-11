@@ -6,6 +6,7 @@
 {{-- Sticky: a category list runs well past a screenful, and filling in amounts with the
      year off the top of the page is how you budget the wrong one. --}}
 @php($remaining = \App\Support\BudgetRemaining::of($totals['cashFlows'] ?? []))
+@php($arrival = session(\App\Http\Controllers\StarterSetupController::ARRIVAL))
 @php($anyBudget = \App\Support\BudgetRemaining::budgeted($totals['cashFlows'] ?? []))
 <x-year-nav :year="$year" :prev-year="$prevYear" :next-year="$nextYear" :max-year="$maxYear"
             :years="$navigableYears" route="budget.index" class="sticky-year-nav">
@@ -40,6 +41,25 @@
         No categories exist yet — a budget starts with them.
         <button type="button" class="btn btn-sm btn-primary ms-2"
                 data-bs-toggle="modal" data-bs-target="#categorySetupModal">Set up categories</button>
+    </div>
+@endif
+
+{{-- The setup's arrival (the first-run setup rule): what was made, in B1's
+     words, and the next move. A dismissible banner rather than the toast, so it
+     waits while the reader looks over the categories; a flash, so it is gone
+     once they leave. Last month's worksheet is single-month mode. --}}
+@if ($arrival !== null)
+    @php($lastMonth = today()->subMonthNoOverflow())
+    <div class="alert alert-success alert-dismissible fade show mt-4 mb-0" role="status" id="setupArrival">
+        <p class="mb-2">{{ $arrival }}</p>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('tracking.index', ['year' => $lastMonth->year, 'month' => $lastMonth->month]) }}"
+               class="btn btn-sm btn-success">Record what you spent last month</a>
+            @if (\App\Support\CurrentUser::canConnectBank())
+                <a href="{{ route('accounts.index') }}" class="btn btn-sm btn-outline-success">Connect a bank</a>
+            @endif
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
 @endif
 
@@ -157,6 +177,7 @@
                         'prevAmount' => $prevAmounts[$category->id] ?? null,
                         'prevActual' => $prevActuals[$category->id] ?? null,
                         'prevLevel' => $prevLevels[$category->id] ?? null,
+                        'expanded' => $arrival !== null,
                     ])
                 @endforeach
             @endforeach

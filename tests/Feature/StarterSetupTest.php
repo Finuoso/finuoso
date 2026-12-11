@@ -3,12 +3,15 @@
 namespace Tests\Feature;
 
 use App\Enums\AccountType;
+use App\Enums\BudgetAmountDisplay;
 use App\Guidance\Rules\PlanNextYearRule;
+use App\Http\Controllers\StarterSetupController;
 use App\Models\Account;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\User;
 use App\Models\UserSetting;
+use App\Support\ViewPreference;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -352,7 +355,7 @@ class StarterSetupTest extends TestCase
 
         $this->post(route('budget.setup.save'), ['keep' => $this->everyKept()])
             ->assertRedirect(route('budget.index', 2026))
-            ->assertSessionHas('status', fn (string $status) => ! str_contains($status, '2027'));
+            ->assertSessionHas(StarterSetupController::ARRIVAL, fn (string $status) => ! str_contains($status, '2027'));
 
         $this->assertSame([2026], Budget::forUser()->distinct()->pluck('year')->all());
     }
@@ -397,11 +400,74 @@ class StarterSetupTest extends TestCase
 
         $this->createInDecember()
             ->assertRedirect(route('budget.index', 2026))
-            ->assertSessionHas('status', "You're set up. These are your categories and your 2026 budget; change anything here. Your 2027 budget is ready too, with the same figures.");
+            ->assertSessionHas(StarterSetupController::ARRIVAL, "You're set up. These are your categories and your 2026 budget; change anything here. Your 2027 budget is ready too, with the same figures.");
 
         // Next year already has a budget, so the rule that would ask for one
         // two minutes into the account stays quiet.
         $this->assertNull(app(PlanNextYearRule::class)->evaluate($this->user));
+    }
+
+    private function arrive(): \Illuminate\Testing\TestResponse
+    {
+        $this->post(route('budget.setup.save'), [
+            'keep' => $this->everyKept(),
+            'amounts' => [$this->index('Paycheck') => '4000', $this->index('Rent/Mortgage') => '1500'],
+        ])->assertRedirect(route('budget.index', 2026));
+
+        return $this->get(route('budget.index', 2026))->assertOk();
+    }
+
+    public function test_the_arrival_opens_every_group_and_a_later_visit_does_not(): void
+    {
+        $html = $this->arrive()->getContent();
+        $rows = preg_match_all('/<tr class="collapse[^"]*category-row/', $html);
+        $this->assertSame(count(config('finuoso.sample_categories')), $rows);
+        $this->assertSame($rows, preg_match_all('/<tr class="collapse show category-row/', $html));
+
+        $html = $this->get(route('budget.index', 2026))->assertOk()->getContent();
+        $this->assertSame(0, preg_match_all('/<tr class="collapse show category-row/', $html));
+        $this->assertStringNotContainsString('id="setupArrival"', $html);
+    }
+
+    public function test_the_setup_saves_per_month_for_its_reader_alone(): void
+    {
+        $other = User::factory()->create();
+        $this->arrive()->assertSee('<option value="monthly" selected', false);
+
+        $this->assertSame(BudgetAmountDisplay::Monthly, $this->viewPreference($this->user, 'budget.amount_display'));
+        $this->assertSame(BudgetAmountDisplay::Annual, $this->viewPreference($other, 'budget.amount_display'));
+    }
+
+    private function viewPreference(User $user, string $key): mixed
+    {
+        $this->actingAs($user->fresh());
+        $value = ViewPreference::get($key);
+        $this->actingAs($this->user);
+
+        return $value;
+    }
+
+    public function test_the_arrival_is_a_banner_naming_what_was_made_and_last_months_worksheet(): void
+    {
+        config()->set('finuoso.bank_sync.enabled', false);
+
+        $this->arrive()
+            ->assertSee('id="setupArrival"', false)
+            ->assertSee('data-bs-dismiss="alert"', false)
+            ->assertSee("You're set up. These are your categories and your 2026 budget; change anything here.")
+            ->assertSee('<a href="'.route('tracking.index', ['year' => 2026, 'month' => 2]).'"', false)
+            ->assertSee('Record what you spent last month')
+            ->assertDontSee('Connect a bank');
+    }
+
+    public function test_the_arrival_offers_a_bank_only_with_bank_sync_and_accounts_both_on(): void
+    {
+        config()->set('finuoso.bank_sync.enabled', true);
+        $this->arrive()->assertSee('<a href="'.route('accounts.index').'" class="btn btn-sm btn-outline-success">Connect a bank</a>', false);
+
+        Category::forUser()->delete();
+        $this->user->settings->forceFill(['accounts_enabled' => false])->save();
+        $this->arrive()->assertSee('id="setupArrival"', false)->assertDontSee('Connect a bank');
     }
 
     public function test_a_refused_write_from_november_writes_neither_year(): void

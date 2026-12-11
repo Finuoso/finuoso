@@ -35,7 +35,9 @@
      nearest preceding .group-header), which a drag keeps correct for free. --}}
 {{-- has-note on the row as well as the button: the note preview column keys off
      the row, since it has to hide the button when it takes over from it. --}}
-<tr @class(['collapse', 'category-row', 'has-note' => filled($budget?->note)])
+{{-- show on the setup's arrival only ($expanded), so the categories just chosen
+     are visible; groups otherwise load collapsed, the page's default. --}}
+<tr @class(['collapse', 'show' => $expanded ?? false, 'category-row', 'has-note' => filled($budget?->note)])
     data-catid="{{ $category->id }}"
     data-name="{{ $category->name }}"
     data-amount="{{ $budget?->amount ?? '0.00' }}"

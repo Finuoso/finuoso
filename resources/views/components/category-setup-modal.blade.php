@@ -19,6 +19,8 @@
                            real navigation, and the #edit-categories hash is what
                            the planner reads on arrival
 
+    Under the intro, a plain link to the getting-started help topic.
+
     A fourth, importing categories from a file, is not built yet and is not
     shown: a card announcing "Not available yet" is no way in (ROADMAP.md,
     "Categories from an imported file").
@@ -42,6 +44,10 @@
             <div class="modal-body">
                 <p class="text-muted">Categories are the rows of your budget and worksheet — everything
                     else here is built on them. Pick a starting point:</p>
+                {{-- A plain link that leaves for the help page, not the help-link component,
+                     whose own modal would stack on this one (the confirm-handoff rule). --}}
+                <p class="small">New here? <a href="{{ route('help.show', 'getting-started') }}">Getting started</a>
+                    explains the order to set things up in.</p>
 
                 <div class="list-group">
                     <a href="{{ route('budget.setup.start') }}" class="list-group-item list-group-item-action p-3">

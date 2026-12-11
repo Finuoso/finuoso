@@ -40,8 +40,6 @@ See `docs/user-accounts.md` and `docs/google-sign-in.md`.
   `accounts-enabled`, which a category-less user lacks. Either a category-only upload or a guided
   create-account-then-import chain from the modal or the first-run setup. The tracking importer is
   not the shortcut: an unknown name there is an error by design.
-- **The welcome tour's last piece.** A link from the setup modal to the `getting-started` topic;
-  the greeting is the `welcome` prompt and the steps are the first-run setup.
 - **More sign-in providers** (GitHub, Microsoft, Apple): a Socialite block plus an entry in
   `services.socialite_providers`.
 - **Public registration.** Accounts come only from `finuoso:invite` and `/setup`. That is not an

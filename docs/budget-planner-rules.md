@@ -152,7 +152,9 @@ before changing anything it covers.
     **Set up step by step** (the first-run setup rule) at the top, marked **Recommended**; the sample
     set (`config('finuoso.sample_categories')`, `POST /categories/sample` → `CategorySetupController`,
     refused once any category exists, `back()` to whichever page opened it); and Edit Categories mode.
-    Three honest cards: importing categories from a file is not built, and a "Planned" card saying
+    Under its intro, a plain link to the `getting-started` help topic, which leaves the modal rather
+    than stacking `<x-help-link>`'s own on it. Three honest cards: importing categories from a file is
+    not built, and a "Planned" card saying
     "Not available yet" was a fourth option that was no option, so it is not shown (ROADMAP,
     "Categories from an imported file").
   - The planner's `#categoryTable` **always renders** all three cash-flow sections, empty or not:

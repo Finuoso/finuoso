@@ -126,6 +126,16 @@ class BudgetPageTest extends TestCase
         $this->assertStringNotContainsString('Import from a data file', $modal);
     }
 
+    public function test_the_setup_modal_links_to_getting_started_as_a_plain_link(): void
+    {
+        $html = $this->get('/budget/2026')->assertOk()->getContent();
+        $modal = Str::betweenFirst($html, 'id="categorySetupModal"', 'modal-footer');
+
+        $this->assertStringContainsString('New here? <a href="'.route('help.show', 'getting-started').'">Getting started</a>', $modal);
+        // Not the help-link component, whose modal would stack on this one.
+        $this->assertStringNotContainsString('data-help=', $modal);
+    }
+
     public function test_reset_budget_returns_once_categories_exist(): void
     {
         Category::factory()->for($this->user)->create(['name' => 'Groceries']);

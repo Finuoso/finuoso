@@ -88,6 +88,34 @@ class DashboardTest extends TestCase
             ->assertSee('Full report');
     }
 
+    public function test_budget_widget_says_nothing_is_tracked_rather_than_praising_an_empty_year(): void
+    {
+        $year = (int) now()->year;
+        $groceries = Category::factory()->for($this->user)->create(['name' => 'Groceries']);
+        Budget::factory()->for($this->user)->create(['category_id' => $groceries->id, 'year' => $year, 'amount' => 1200]);
+
+        $this->get('/dashboard')->assertOk()
+            ->assertSee("Nothing tracked for {$year} yet.")
+            ->assertSee('href="'.route('tracking.index', ['year' => $year]).'"', false)
+            ->assertDontSee('Nice work')
+            ->assertDontSee('Most over budget');
+    }
+
+    public function test_budget_widget_praises_a_tracked_year_with_nothing_over_budget(): void
+    {
+        $year = (int) now()->year;
+        $groceries = Category::factory()->for($this->user)->create(['name' => 'Groceries']);
+        Budget::factory()->for($this->user)->create(['category_id' => $groceries->id, 'year' => $year, 'amount' => 1200]);
+        TrackingEntry::factory()->for($this->user)->create([
+            'category_id' => $groceries->id, 'year' => $year, 'month' => (int) now()->month, 'amount' => 1,
+        ]);
+
+        $this->get('/dashboard')->assertOk()
+            ->assertSee('No categories over budget. Nice work!')
+            ->assertDontSee('Nothing tracked for')
+            ->assertDontSee('Most over budget');
+    }
+
     public function test_savings_widget_summarizes_goal_status(): void
     {
         SavingsGoal::factory()->for($this->user)->create([

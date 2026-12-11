@@ -25,6 +25,11 @@
                     <span class="text-danger text-nowrap">{{ round(100 * $row->actual_ytd / $row->expected_ytd) }}%</span>
                 </div>
             @endforeach
+        @elseif ($budget['expense_actual'] == 0 && $budget['income_actual'] == 0)
+            {{-- Nothing over budget because nothing is tracked: praise here would be
+                 for an empty year. --}}
+            <p class="text-body-secondary mb-0">Nothing tracked for {{ $budget['year'] }} yet.
+                <a href="{{ route('tracking.index', ['year' => $budget['year']]) }}">Open the worksheet</a></p>
         @else
             <p class="text-success mb-0">No categories over budget. Nice work!</p>
         @endif

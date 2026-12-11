@@ -39,6 +39,18 @@ To change a setting in a compose file, put only the change in a file of your own
 the original with `git checkout -- compose.yaml`. `docker compose config` shows the result. To
 deploy a changed host file anyway, add `--allow-local-changes`.
 
+## 0.3.7
+
+**Before you deploy:** nothing is required. `docker/deploy.sh` changed, and checking out the tag
+brings the new copy.
+
+**Good to know:**
+
+- The release images are public, so a refused pull is no longer about a missing login. `deploy.sh`
+  now says it is a wrong `GHCR_OWNER` or a stale ghcr.io login (`docker logout ghcr.io` clears it).
+- In a clone, `deploy.sh --check` and its advice for an older script now name `docker/deploy.sh`
+  and the tag checkout, instead of a `./deploy.sh` beside `.env`.
+
 ## 0.3.6
 
 **Before you deploy:** nothing is required, unless `TRUSTED_PROXIES=*` sits behind a proxy on

@@ -95,15 +95,7 @@
                         @endif
 
                         @if ($outcome->is(App\Guidance\RuleState::Dismissed))
-                            {{-- One echo rather than an inline @if/@else inside the
-                                 sentence: Blade mis-parses a directive that opens
-                                 mid-line and the enclosing @endif is left literal,
-                                 which compiles to a 500. --}}
-                            <p class="small text-body-secondary mb-2">
-                                {{ $outcome->answerLabel() }}{{ $outcome->until
-                                    ? ' — back on '.$outcome->until->isoFormat('D MMM YYYY').'.'
-                                    : ' — this one will not come back on its own.' }}
-                            </p>
+                            <p class="small text-body-secondary mb-2">{{ $outcome->suppressionNote() }}</p>
                         @endif
 
                         @if ($outcome->nudge)

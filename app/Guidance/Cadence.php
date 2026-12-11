@@ -82,11 +82,11 @@ enum Cadence: string
     /**
      * How many days GuidanceRule::snoozeDays() grants by default, before any
      * per-rule override. A flat 30 regardless of cadence used to leave every
-     * Monthly rule with "Later" outlasting "Dismiss": a dismiss given two days
+     * Monthly rule with "Not now" outlasting "Got it": an answer given two days
      * before month-end is undone in two days (periodStart() rolls over), while a
      * 30-day snooze on the same click ran a month past that. Monthly rules get a
      * week instead — no shorter than dismissing outright, and short enough that
-     * "Later" still reads as the gentler choice, first worked out by
+     * "Not now" still reads as the gentler choice, first worked out by
      * TrackLastMonthRule before this became every Monthly rule's default.
      */
     public function defaultSnoozeDays(): int

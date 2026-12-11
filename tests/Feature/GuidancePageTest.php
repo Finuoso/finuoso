@@ -129,8 +129,7 @@ class GuidancePageTest extends TestCase
         $this->get('/guidance')
             ->assertOk()
             ->assertSee('Dismissed')
-            ->assertSee('Snoozed')
-            ->assertSee(today()->addDays(10)->isoFormat('D MMM YYYY'))
+            ->assertSee('Not now — back on '.today()->addDays(10)->isoFormat('D MMM YYYY').' if it still applies.')
             ->assertSee('Show this again');
     }
 
@@ -143,7 +142,20 @@ class GuidancePageTest extends TestCase
         $this->get('/guidance')
             ->assertOk()
             ->assertSee('Dismissed')
-            ->assertSee('will not come back on its own');
+            ->assertSee('Got it — this one will not come back on its own.');
+    }
+
+    public function test_a_dismissed_cycle_rule_is_checked_again_rather_than_back(): void
+    {
+        // create-budget is Annually: the answer lapses on Jan 1, but the rule only
+        // speaks then if it still applies, so the page must not promise it back.
+        Category::factory()->for($this->user)->create();
+        UserNudge::factory()->for($this->user)->dismissed()->create(['key' => 'create-budget']);
+
+        $this->get('/guidance')
+            ->assertOk()
+            ->assertSee('Got it — checked again from '.today()->addYear()->startOfYear()->isoFormat('D MMM YYYY').'.')
+            ->assertDontSee('back on '.today()->addYear()->startOfYear()->isoFormat('D MMM YYYY'));
     }
 
     public function test_the_page_says_so_when_guidance_is_turned_off(): void

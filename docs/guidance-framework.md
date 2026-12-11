@@ -140,10 +140,17 @@ The catalog of candidate rules is `docs/guidance-catalog.md`.
   plain paging control instead.
 - **Dismiss choice rule**: every surface (the banner, a carried nudge, the Next Steps widget and the
   `/guidance` rows) draws **one Dismiss**, never a Later and Dismiss pair. It opens a chooser of two
-  big rows, *Remind me on {date}* (snooze) and *Dismiss until {date}* (or *Don't show this again*
-  for `Cadence::Once`), and each row says **when** to pick it and **when** the nudge comes back.
-  The pair cost a narrow row two controls, and their dated labels ("Later · Sep 29", "Dismiss ·
-  Sep 1") still read as interchangeable, because neither said what it was for. The copy is
+  big rows, *Not now — remind me {date}* (snooze) and *Got it — hide it for this month* (*this
+  year*, *for today*, or *don't show this again* for `Cadence::Once`), and each row says **when**
+  to pick it and **when** the nudge comes back. The pair cost a narrow row two controls, and their
+  dated labels ("Later · Sep 29", "Dismiss · Sep 1") still read as interchangeable, because
+  neither said what it was for. **Only the snooze is dated**, because they are different answers: a
+  snooze is a delay the reader picks and comes back on its day if it still applies, while *Got it*
+  stands for the rule's cadence and is then only *checked fresh*. **Not:** a date on both, which
+  read as one choice with two dates and late in a month inverted ("Remind me on Sep 5" beside
+  "Dismiss until Sep 1"). *Got it* never says *done*, for the reason the guidance rule in
+  `docs/enactment-rules.md` gives, and `/guidance` says the same two things
+  (`RuleOutcome::suppressionNote()`: "back on" for a snooze, "checked again from" for an answer). The copy is
   `GuidanceEvaluator::suppressionChoices()`, so no surface does its own date math. It is carried as
   data on the button (`<x-guidance-dismiss>`), because **one** chooser serves the whole page
   (`<x-guidance-dismiss-modal>`, in the layout beside the explain and help modals), and a page can

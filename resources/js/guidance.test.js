@@ -82,13 +82,13 @@ describe('dismiss chooser', () => {
         document.body.innerHTML = `
             <div data-guidance-nudge="rule-a" id="a">
                 <button id="openA" data-guidance-dismiss data-subject="Rule A"
-                        data-later-title="Remind me on Sep 29" data-later-text="Not now."
-                        data-dismiss-title="Dismiss until Jan 1, 2027" data-dismiss-text="Not for me."></button>
+                        data-later-title="Not now — remind me Sep 29" data-later-text="Not now."
+                        data-dismiss-title="Got it — hide it for this year" data-dismiss-text="Not for me."></button>
             </div>
             <div data-guidance-nudge="rule-b" id="b">
                 <button id="openB" data-guidance-dismiss data-subject="Rule B"
-                        data-later-title="Remind me on Oct 3" data-later-text="Later B."
-                        data-dismiss-title="Don't show this again" data-dismiss-text="Gone B."></button>
+                        data-later-title="Not now — remind me Oct 3" data-later-text="Later B."
+                        data-dismiss-title="Got it — don't show this again" data-dismiss-text="Gone B."></button>
             </div>
             <div class="modal" id="guidanceDismissModal">
                 <p data-guidance-dismiss-subject></p>
@@ -116,9 +116,9 @@ describe('dismiss chooser', () => {
         open(modal, document.getElementById('openA'));
 
         expect(text(modal, '[data-guidance-dismiss-subject]')).toBe('Rule A');
-        expect(text(modal, '[data-guidance-choice="snooze"] [data-choice-title]')).toBe('Remind me on Sep 29');
+        expect(text(modal, '[data-guidance-choice="snooze"] [data-choice-title]')).toBe('Not now — remind me Sep 29');
         expect(text(modal, '[data-guidance-choice="snooze"] [data-choice-text]')).toBe('Not now.');
-        expect(text(modal, '[data-guidance-choice="dismiss"] [data-choice-title]')).toBe('Dismiss until Jan 1, 2027');
+        expect(text(modal, '[data-guidance-choice="dismiss"] [data-choice-title]')).toBe('Got it — hide it for this year');
         expect(text(modal, '[data-guidance-choice="dismiss"] [data-choice-text]')).toBe('Not for me.');
     });
 
@@ -130,7 +130,7 @@ describe('dismiss chooser', () => {
         modal.querySelector('[data-guidance-choice="dismiss"]').click();
         await Promise.resolve();
 
-        expect(text(modal, '[data-choice-title]')).toBe('Remind me on Oct 3');
+        expect(text(modal, '[data-choice-title]')).toBe('Not now — remind me Oct 3');
         expect(apiFetch).toHaveBeenCalledOnce();
         expect(apiFetch).toHaveBeenCalledWith('/guidance/rule-b', { method: 'PUT', body: { action: 'dismiss' } });
         expect(document.getElementById('b')).toBeNull();

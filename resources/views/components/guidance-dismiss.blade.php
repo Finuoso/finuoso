@@ -2,8 +2,8 @@
 
 {{--
     A nudge's one Dismiss button. It answers nothing itself: it opens the shared
-    chooser (x-guidance-dismiss-modal, in the layout), whose two rows are "remind
-    me later" and dismissing, each saying when to pick it and when the nudge comes
+    chooser (x-guidance-dismiss-modal, in the layout), whose two rows are "Not
+    now" (a snooze) and "Got it" (an answer), each saying when to pick it and when the nudge comes
     back. The dismiss choice rule in docs/guidance-framework.md.
 
     The copy is the server's (GuidanceEvaluator::suppressionChoices()), carried on

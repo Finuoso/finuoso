@@ -441,11 +441,14 @@ class GuidanceEvaluator
      * them: a title and a sentence each, computed here so no surface does its own
      * date math (the dismiss choice rule in docs/guidance-framework.md).
      *
-     * Each sentence says *when* to pick it and *what happens*, because the two
-     * used to read as interchangeable: "Later" is a date the reader picked, so it
-     * comes back then if it still applies; "Dismiss" stands until the rule's next
-     * period, and a rule that re-arms says it may come back sooner. A
-     * Cadence::Once dismiss has no date, and says where to undo it.
+     * They are two different answers, and the titles have to say so. "Not now" is
+     * a delay the reader picks, so it alone is dated: hidden until that day, back
+     * then if it still applies. "Got it" is an answer that stands for the rule's
+     * cadence, so it names that cycle and says when the rule is checked fresh.
+     * Dating both read as one choice with two dates, and late in a month the
+     * dismissal's date fell before the snooze's. "Got it" never says *done*: the
+     * guidance rule in docs/enactment-rules.md is why nothing sends that answer.
+     * A rule that re-arms says it may come back sooner.
      *
      * @return array{later: array{title: string, text: string}, dismiss: array{title: string, text: string}}
      */
@@ -453,24 +456,22 @@ class GuidanceEvaluator
     {
         $rule = $this->registry->get($key);
         $dismissUntil = $this->dismissUntil($key);
-        $laterUntil = $this->snoozeUntil($key);
+        $laterUntil = $this->day($this->snoozeUntil($key));
+
+        $handled = "You've handled it, or it doesn't fit your situation.";
 
         $dismiss = match ($rule->cadence()) {
             Cadence::Once => [
-                'title' => "Don't show this again",
-                'text' => "It doesn't fit your situation, or you've handled it another way. It won't come back on its own; Suggestions can bring it back.",
+                'title' => "Got it — don't show this again",
+                'text' => $handled." It won't come back on its own; Suggestions can bring it back.",
             ],
-            Cadence::Monthly => [
-                'title' => 'Dismiss until '.$this->day($dismissUntil),
-                'text' => "It doesn't fit your situation this month, or you've handled it another way. It's checked again from the start of next month.",
-            ],
-            Cadence::Annually => [
-                'title' => 'Dismiss until '.$this->day($dismissUntil),
-                'text' => "It doesn't fit your situation this year, or you've handled it another way. It's checked again from the start of next year.",
+            Cadence::Monthly, Cadence::Annually => [
+                'title' => 'Got it — hide it for this '.($rule->cadence() === Cadence::Monthly ? 'month' : 'year'),
+                'text' => $handled." It's checked fresh from ".$this->day($dismissUntil).' and only shows again if it applies then.',
             ],
             Cadence::Always => [
-                'title' => 'Dismiss for today',
-                'text' => "It doesn't fit your situation today, or you've handled it another way. It's checked again tomorrow.",
+                'title' => 'Got it — hide it for today',
+                'text' => $handled." It's checked fresh tomorrow and only shows again if it applies then.",
             ],
         };
 
@@ -482,8 +483,8 @@ class GuidanceEvaluator
 
         return [
             'later' => [
-                'title' => 'Remind me on '.$this->day($laterUntil),
-                'text' => "It's still worth doing, just not right now. It comes back on that date if it still applies.",
+                'title' => "Not now — remind me {$laterUntil}",
+                'text' => "You still mean to act on it. It's hidden until {$laterUntil}, then comes back if it still applies.",
             ],
             'dismiss' => $dismiss,
         ];

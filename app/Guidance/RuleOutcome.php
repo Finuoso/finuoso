@@ -54,13 +54,35 @@ final readonly class RuleOutcome
         return $this->state === $state;
     }
 
-    /** How the suppression reads on the guidance page, without its date. */
+    /**
+     * How the suppression reads on the guidance page, without its date: the
+     * chooser's own words, so the page names the answer the reader picked.
+     */
     public function answerLabel(): string
     {
         return match ($this->answer) {
-            self::ANSWER_SNOOZED => 'Snoozed',
+            self::ANSWER_SNOOZED => 'Not now',
             self::ANSWER_DONE => 'Marked done',
-            default => 'Dismissed',
+            default => 'Got it',
         };
+    }
+
+    /**
+     * The whole sentence under a Dismissed row. A snooze is "back on" its date
+     * because it does come back then if it still applies; an answer is only
+     * "checked again from" its date, since its rule may have nothing to say by
+     * then (the dismiss choice rule in docs/guidance-framework.md).
+     */
+    public function suppressionNote(): string
+    {
+        if ($this->until === null) {
+            return $this->answerLabel().' — this one will not come back on its own.';
+        }
+
+        $date = $this->until->isoFormat('D MMM YYYY');
+
+        return $this->answer === self::ANSWER_SNOOZED
+            ? "Not now — back on {$date} if it still applies."
+            : $this->answerLabel()." — checked again from {$date}.";
     }
 }

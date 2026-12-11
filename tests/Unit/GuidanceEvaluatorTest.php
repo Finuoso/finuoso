@@ -134,18 +134,35 @@ class GuidanceEvaluatorTest extends TestCase
         $this->assertNull($evaluator->dismissUntil('a'));
     }
 
-    public function test_the_dismiss_choices_carry_their_dates_for_a_monthly_cadence(): void
+    public function test_only_not_now_is_dated_and_got_it_names_its_cycle_for_a_monthly_cadence(): void
     {
         $this->travelTo(now()->setDate(2026, 8, 29));
 
         $evaluator = $this->evaluator([$this->rule('a', cadence: Cadence::Monthly)]);
         $choices = $evaluator->suppressionChoices('a');
 
-        // Monthly snoozes a week: Sep 5, while dismissing lasts to the 1st.
-        $this->assertSame('Remind me on Sep 5', $choices['later']['title']);
-        $this->assertSame('Dismiss until Sep 1', $choices['dismiss']['title']);
-        $this->assertStringContainsString('next month', $choices['dismiss']['text']);
+        // Monthly snoozes a week: Sep 5, while the answer is checked fresh on the
+        // 1st. Dating both titles read as one choice with two dates, the later
+        // one on the snooze, so only the snooze's title carries one.
+        $this->assertSame('Not now — remind me Sep 5', $choices['later']['title']);
+        $this->assertStringContainsString('hidden until Sep 5', $choices['later']['text']);
         $this->assertStringContainsString('if it still applies', $choices['later']['text']);
+        $this->assertSame('Got it — hide it for this month', $choices['dismiss']['title']);
+        $this->assertStringContainsString('checked fresh from Sep 1', $choices['dismiss']['text']);
+        $this->assertStringContainsString('only shows again if it applies then', $choices['dismiss']['text']);
+    }
+
+    public function test_got_it_never_claims_the_thing_is_done(): void
+    {
+        foreach (Cadence::cases() as $cadence) {
+            $evaluator = $this->evaluator([$this->rule('a', cadence: $cadence)]);
+            $choices = $evaluator->suppressionChoices('a');
+
+            // The guidance rule in docs/enactment-rules.md: nothing sends `done`,
+            // so the copy must not read as if it had.
+            $this->assertStringNotContainsStringIgnoringCase('done', $choices['dismiss']['title'].' '.$choices['dismiss']['text'], $cadence->value);
+            $this->assertStringStartsWith('Got it — ', $choices['dismiss']['title'], $cadence->value);
+        }
     }
 
     public function test_a_date_in_another_year_says_its_year(): void
@@ -155,9 +172,18 @@ class GuidanceEvaluatorTest extends TestCase
         $evaluator = $this->evaluator([$this->rule('a', cadence: Cadence::Annually)]);
         $choices = $evaluator->suppressionChoices('a');
 
-        $this->assertSame('Dismiss until Jan 1, 2027', $choices['dismiss']['title']);
-        $this->assertSame('Remind me on Jan 9, 2027', $choices['later']['title']);
-        $this->assertStringContainsString('next year', $choices['dismiss']['text']);
+        $this->assertSame('Got it — hide it for this year', $choices['dismiss']['title']);
+        $this->assertStringContainsString('checked fresh from Jan 1, 2027', $choices['dismiss']['text']);
+        $this->assertSame('Not now — remind me Jan 9, 2027', $choices['later']['title']);
+    }
+
+    public function test_an_always_answer_is_checked_fresh_tomorrow(): void
+    {
+        $evaluator = $this->evaluator([$this->rule('a', cadence: Cadence::Always)]);
+        $choices = $evaluator->suppressionChoices('a');
+
+        $this->assertSame('Got it — hide it for today', $choices['dismiss']['title']);
+        $this->assertStringContainsString('checked fresh tomorrow', $choices['dismiss']['text']);
     }
 
     public function test_a_rule_that_re_arms_says_it_may_come_back_sooner(): void
@@ -204,10 +230,10 @@ class GuidanceEvaluatorTest extends TestCase
         $evaluator = $this->evaluator([$this->rule('a', cadence: Cadence::Once)]);
         $choices = $evaluator->suppressionChoices('a');
 
-        $this->assertSame("Don't show this again", $choices['dismiss']['title']);
+        $this->assertSame("Got it — don't show this again", $choices['dismiss']['title']);
         $this->assertStringContainsString('Suggestions can bring it back', $choices['dismiss']['text']);
-        // Later still snoozes to a real date even when dismiss has none.
-        $this->assertStringStartsWith('Remind me on ', $choices['later']['title']);
+        // Not now still snoozes to a real date even when the answer has none.
+        $this->assertStringStartsWith('Not now — remind me ', $choices['later']['title']);
     }
 
     public function test_a_snooze_holds_until_its_date_and_then_lets_go(): void

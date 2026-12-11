@@ -139,7 +139,7 @@ $300 of surplus dismissed in February silenced $4,000 that appeared in June unti
 - **It needs no column.** A dismissed row's `context` still holds the firing that was dismissed, because
   `recordShown()` only rewrites rows it is about to show; showing a re-armed nudge writes the new
   context, so the next dismissal is measured from that.
-- **Snoozes are never re-armed**: "Later" is a date the reader picked, and the snooze check runs first.
+- **Snoozes are never re-armed**: "Not now" is a date the reader picked, and the snooze check runs first.
 - **Compare meaningful change, never equality**: a different record, a different stage, a threshold
   crossed, a figure grown past a dollar floor *and* a share (the `GoalTargetEstimator::meaningful()` pair).
   Equality would undo a dismissal whenever a balance moved by a cent.
@@ -235,14 +235,22 @@ a function of how many suggestions were open, on a grid whose point is a stable 
 ## The dismiss choice rule
 
 Every surface (the banner, a carried nudge, Next Steps and the `/guidance` rows) draws **one Dismiss**,
-never a Later and Dismiss pair. It opens a chooser of two big rows, *Remind me on {date}* (snooze) and
-*Dismiss until {date}* (*Don't show this again* for `Cadence::Once`), and each says **when** to pick it
-and **when** the nudge comes back. **Not:** the pair, which cost a narrow row two controls and whose dated
-labels ("Later · Sep 29", "Dismiss · Sep 1") still read as interchangeable, because neither said what it
-was for.
+never a Later and Dismiss pair. It opens a chooser of two big rows, *Not now — remind me {date}*
+(snooze) and *Got it — hide it for this month* (*this year*, *for today*, or *don't show this again*
+for `Cadence::Once`), and each says **when** to pick it and **when** the nudge comes back. **Not:** the
+pair, which cost a narrow row two controls and whose dated labels ("Later · Sep 29", "Dismiss · Sep 1")
+still read as interchangeable, because neither said what it was for.
 
 - **The copy is `GuidanceEvaluator::suppressionChoices()`**, so no surface does its own date math.
-- **A rule that re-arms says so** on the Dismiss row ("It comes back sooner if the figures behind it
+- **Only the snooze is dated**, because the two are different answers. A snooze is a delay the reader
+  picks, back on its day if it still applies; *Got it* stands for the rule's cadence and is then only
+  *checked fresh*, so it may never come back. **Not:** a date on both, which read as one choice with two
+  dates and late in a month inverted ("Remind me on Sep 5" beside "Dismiss until Sep 1").
+  `/guidance` says the same two things (`RuleOutcome::suppressionNote()`: "back on" for a snooze,
+  "checked again from" for an answer).
+- ***Got it* never says *done***, for the reason the guidance rule in `docs/enactment-rules.md` gives:
+  nothing sends that answer, and the copy must not read as if it had.
+- **A rule that re-arms says so** on the *Got it* row ("It comes back sooner if the figures behind it
   change enough to matter"), and only on that row, since a snooze is never re-armed.
   `GuidanceRule::rearmsEarly()` reads it off whether `rearms()` is overridden, so it cannot drift.
 - **One chooser per page** (`<x-guidance-dismiss-modal>`, in the layout beside the explain and help

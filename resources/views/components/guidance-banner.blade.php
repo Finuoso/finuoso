@@ -32,8 +32,8 @@
                 <x-help-link :key="$helpKey" class="btn-sm p-0" />
             @endif
 
-            {{-- One Dismiss, which opens the chooser between "remind me later" and
-                 dismissing (the dismiss choice rule). Hidden outright for a rule
+            {{-- One Dismiss, which opens the chooser between "Not now" and
+                 "Got it" (the dismiss choice rule). Hidden outright for a rule
                  that cannot be dismissed: it cannot be snoozed either, or "not
                  now" would just be a slower way of getting around it. --}}
             @if ($dismissible)

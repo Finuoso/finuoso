@@ -45,10 +45,17 @@ See `docs/user-accounts.md` and `docs/google-sign-in.md`.
 - **Public registration.** Accounts come only from `finuoso:invite` and `/setup`. That is not an
   onboarding story for a wide release; it needs a decision (open registration, or a guided
   multi-tenant sign-up) before one. Invitations stay either way.
-- **Per-user timezone.** `app.timezone` is UTC and there is no `users.timezone`, so a timestamp shown
-  as a date (`applied_at` on plans and strategies, the follow-ups page) can read a day ahead. The fix
-  is a column plus one shared formatting helper, not patching the known sites. Plain `date` columns
-  are unaffected. Bank sync's posted dates have the same cause.
+- **Per-user timezone (0.5).** `app.timezone` is UTC and there is no `users.timezone`, so a timestamp
+  shown as a date (`applied_at` on plans and strategies, the follow-ups page) can read a day ahead.
+  The symptom is wider than those timestamps: for US readers the server's day runs ahead from late
+  afternoon to midnight, so month and year edges driven by `today()` (prompts, guidance, dashboard
+  widgets) flip early, and dates stamped from `today()` at write time (an account's `started_on` from
+  the setup or a bank connection) can be a day late. The fix is a column plus one shared formatting
+  helper, not patching the known sites. Plain `date` columns are unaffected. **Bank sync's posted
+  dates must not be converted blindly:** SimpleFIN sends them as timestamps
+  (`SimpleFinProvider::day()`) and banks mostly report dates, so reading them in UTC is probably
+  correct, and a per-user conversion would move them back a day. Verify against real feed data
+  first. **Not** a change to `app.timezone`, which reinterprets every stored timestamp.
 - **Shared logins (reviewer, contributor).** Low priority: build only when someone asks, and do not
   propose it. Most of the cost is splitting "signed-in person" from "data owner" across ~75
   `$request->user()` sites. Server-side, a `web`-group middleware refusing writes is a complete
@@ -157,7 +164,8 @@ a reason not to try the planning half. Export (ledger CSV and QIF) and remembere
     *Create a new ledger* is right because `createLedgerFor()` opens at the bank's balance less the
     staged rows. The fix belongs in the start the page suggests for such a ledger (or in rebasing its
     opening balance on link). The setup's accounts step points at a new ledger until then.
-  - **Readiness-review leftovers:** posted dates are UTC dates; synced transfers are never paired;
+  - **Readiness-review leftovers:** posted dates are read as UTC dates, which is probably right (see
+    per-user timezone before changing it); synced transfers are never paired;
     a new ledger's type is guessed from its name; staging is one SELECT per row.
 - **The worksheet's view of pending rows.** Bank sync keeps pending rows in staging, so nothing
   feeds the worksheet. If that changes, decide it once for the ghosts, the clear-impact count,

@@ -4,11 +4,13 @@
     declaratively (data-bs-target="#categorySetupModal"); nothing pops it open
     on its own.
 
-    Four ways in, in the order most people want them:
+    Three ways in, in the order most people want them:
 
       0. step by step    — the first-run setup (budget.setup.start): the sample
                            set to untick from, accounts and a first budget, in
-                           one sitting with a review before anything is made
+                           one sitting with a review before anything is made.
+                           Marked Recommended, since it is the one most people
+                           should take
       1. the sample set  — a plain POST to categories.sample, which redirects
                            back to whichever page opened this
       2. from scratch    — the planner's Edit Categories mode. On the planner
@@ -16,7 +18,10 @@
                            and switches modes in place; from tracking this is a
                            real navigation, and the #edit-categories hash is what
                            the planner reads on arrival
-      3. from a file     — deliberately inert, see ROADMAP.md
+
+    A fourth, importing categories from a file, is not built yet and is not
+    shown: a card announcing "Not available yet" is no way in (ROADMAP.md,
+    "Categories from an imported file").
 --}}
 @php
     // Show what the sample set actually contains, grouped the way the planner
@@ -40,8 +45,11 @@
 
                 <div class="list-group">
                     <a href="{{ route('budget.setup.start') }}" class="list-group-item list-group-item-action p-3">
-                        <span class="d-block fw-bold">Set up step by step</span>
-                        <span class="d-block small text-muted">Choose from the sample set below, add your accounts
+                        <span class="d-block fw-bold">
+                            Set up step by step
+                            <span class="badge text-bg-primary ms-1 align-middle">Recommended</span>
+                        </span>
+                        <span class="d-block small text-muted">Choose from a common set of {{ $sampleCount }}, add your accounts
                             and sketch a first budget, with a review before anything is created.</span>
                     </a>
 
@@ -67,16 +75,6 @@
                             add a group and then the categories inside it.</span>
                     </a>
 
-                    {{-- Placeholder: reading categories out of a file needs an account and a
-                         staged upload first, which is a handoff worth building on its own. --}}
-                    <div class="list-group-item p-3 text-muted">
-                        <span class="d-block fw-bold">
-                            Import from a data file
-                            <span class="badge text-bg-secondary ms-1 align-middle">Planned</span>
-                        </span>
-                        <span class="d-block small">Pull the category names straight out of a bank or spreadsheet
-                            export. Not available yet.</span>
-                    </div>
                 </div>
             </div>
             <div class="modal-footer">

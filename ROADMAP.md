@@ -35,8 +35,8 @@ See `docs/user-accounts.md` and `docs/google-sign-in.md`.
   as derived (but keeps an imported row's fingerprint), goes through the row-quota rule and
   `user_id`'s sanctioned writers, and **never** sets `is_admin`, 2FA or a social identity from the
   file. Open question: restore into an empty account only, or merge.
-- **Categories from an imported file.** The Set up categories modal's third option is a Planned
-  placeholder. The ledger CSV preview can already create names it finds, but needs an `Account` and
+- **Categories from an imported file.** The Set up categories modal used to carry a Planned
+  placeholder for it, hidden for 0.4 as no option at all. The ledger CSV preview can already create names it finds, but needs an `Account` and
   `accounts-enabled`, which a category-less user lacks. Either a category-only upload or a guided
   create-account-then-import chain from the modal or the first-run setup. The tracking importer is
   not the shortcut: an unknown name there is an error by design.

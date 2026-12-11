@@ -149,10 +149,12 @@ before changing anything it covers.
     setup. Never the deprecated `/categories` page, never opened automatically. The worksheet's
     no-budget banner is held back while there are no categories, since a budget cannot come before
     them. Its ways in:
-    **Set up step by step** (the first-run setup rule) at the top; the sample set
-    (`config('finuoso.sample_categories')`, `POST /categories/sample` → `CategorySetupController`,
-    refused once any category exists, `back()` to whichever page opened it); Edit Categories mode; and
-    an inert "Planned" import placeholder.
+    **Set up step by step** (the first-run setup rule) at the top, marked **Recommended**; the sample
+    set (`config('finuoso.sample_categories')`, `POST /categories/sample` → `CategorySetupController`,
+    refused once any category exists, `back()` to whichever page opened it); and Edit Categories mode.
+    Three honest cards: importing categories from a file is not built, and a "Planned" card saying
+    "Not available yet" was a fourth option that was no option, so it is not shown (ROADMAP,
+    "Categories from an imported file").
   - The planner's `#categoryTable` **always renders** all three cash-flow sections, empty or not:
     Edit Categories mode is how a first category is made, and every insertion path anchors on a
     section's `.cash-flow-total` row (`d-none` while empty, revealed by `setEditMode`). From tracking

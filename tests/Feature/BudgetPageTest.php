@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class BudgetPageTest extends TestCase
@@ -107,6 +108,22 @@ class BudgetPageTest extends TestCase
             // The old alert sent people to the deprecated categories page.
             // (Its URL can't be asserted on — categories.store shares the path.)
             ->assertDontSee('Create your categories');
+    }
+
+    public function test_the_setup_modal_offers_three_ways_in_with_step_by_step_recommended_first(): void
+    {
+        $html = $this->get('/budget/2026')->assertOk()->getContent();
+        $modal = Str::betweenFirst($html, 'id="categorySetupModal"', 'modal-footer');
+
+        $this->assertSame(3, preg_match_all('/class="list-group-item[ "]/', $modal));
+        $this->assertMatchesRegularExpression('/Set up step by step\s*<span class="badge[^"]*">Recommended<\/span>/', $modal);
+        $this->assertStringContainsString('Choose from a common set of '.count(config('finuoso.sample_categories')).',', $modal);
+        $this->assertTrue(
+            strpos($modal, 'Set up step by step') < strpos($modal, 'Start with a sample set')
+            && strpos($modal, 'Start with a sample set') < strpos($modal, 'Build from scratch'),
+        );
+        $this->assertStringNotContainsString('Planned', $modal);
+        $this->assertStringNotContainsString('Import from a data file', $modal);
     }
 
     public function test_reset_budget_returns_once_categories_exist(): void

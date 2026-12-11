@@ -142,9 +142,9 @@ email. They either:
 
 Either way they land on the dashboard signed in. **Nothing is seeded** — the
 account has no categories, and the budget planner and tracking worksheet greet
-them with a **Set up categories** prompt offering a ready-made set
-(`config/finuoso.php` → `sample_categories`), a from-scratch editor, or an
-import placeholder. Their email is marked verified — the invite link having
+them with a **Set up categories** prompt offering the step-by-step first-run
+setup, a ready-made set (`config/finuoso.php` → `sample_categories`) in one
+click, or a from-scratch editor. Their email is marked verified — the invite link having
 reached their inbox is the proof.
 
 If the invited address already has an account, the link redirects to the

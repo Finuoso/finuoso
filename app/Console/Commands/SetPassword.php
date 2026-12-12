@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Support\PasswordPolicy;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
@@ -23,7 +24,8 @@ class SetPassword extends Command
             return self::FAILURE;
         }
 
-        $password = $this->secret('New password (min 8 characters)');
+        $min = PasswordPolicy::MIN_LENGTH;
+        $password = $this->secret("New password (min {$min} characters)");
 
         if ($password !== $this->secret('Confirm password')) {
             $this->error('Passwords do not match.');
@@ -31,8 +33,8 @@ class SetPassword extends Command
             return self::FAILURE;
         }
 
-        if (strlen((string) $password) < 8) {
-            $this->error('Password must be at least 8 characters.');
+        if (strlen((string) $password) < $min) {
+            $this->error("Password must be at least {$min} characters.");
 
             return self::FAILURE;
         }

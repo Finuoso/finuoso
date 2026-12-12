@@ -32,10 +32,12 @@
                 <div class="mb-3">
                     <label for="password" class="form-label">Password</label>
                     <input type="password" class="form-control @error('password') is-invalid @enderror"
-                           id="password" name="password" required autocomplete="new-password">
+                           id="password" name="password" required autocomplete="new-password"
+                           minlength="{{ \App\Support\PasswordPolicy::MIN_LENGTH }}" aria-describedby="password-rule">
                     @error('password')
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror
+                    @include('partials.password-rule', ['id' => 'password'])
                 </div>
 
                 <div class="mb-3">

@@ -45,9 +45,11 @@
                 </div>
 
                 {{-- The agreement, said where it is made: beside the one button that
-                     makes it, and above the Google option below, which creates the
-                     account just as surely. Each name links only when the instance
-                     publishes that document — the footer's filter, read by label as
+                     makes it. Where this instance offers Google sign-in, the Google
+                     option below creates the account just as surely, so the sentence
+                     names it; where it does not, the sentence names no option the page
+                     lacks. Each name links only when the instance publishes that
+                     document — the footer's filter, read by label as
                      AccountSuspension reads Support. --}}
                 @php
                     $legal = collect(config('finuoso.about.links', []))
@@ -55,7 +57,11 @@
                         ->pluck('url', 'label');
                 @endphp
                 <p class="small text-body-secondary" id="invite-agreement">
-                    By creating an account, with a password or with Google, you agree to the
+                    By creating an account,
+                    @if (config('services.google.client_id'))
+                        with a password or with Google,
+                    @endif
+                    you agree to the
                     @if ($legal->has('Terms of service'))
                         <a href="{{ $legal['Terms of service'] }}" target="_blank" rel="noopener">Terms of service</a>
                     @else

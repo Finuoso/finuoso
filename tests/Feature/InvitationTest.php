@@ -92,6 +92,32 @@ class InvitationTest extends TestCase
             ->assertSee('href="/privacy"', false);
     }
 
+    public function test_the_agreement_names_google_where_google_is_offered(): void
+    {
+        config()->set('services.google.client_id', 'client-id');
+        [, $token] = Invitation::issue('new@example.com');
+
+        $this->get("/invite/{$token}")
+            ->assertOk()
+            ->assertSeeInOrder(['By creating an account', 'with a password or with Google', 'you agree to the'])
+            ->assertSee('Continue with Google');
+    }
+
+    public function test_the_agreement_names_no_google_option_the_page_lacks(): void
+    {
+        // A self-hoster without Google sign-in: the button is gone, so the
+        // sentence must not mention it, and the agreement itself still stands.
+        config()->set('services.google.client_id', null);
+        [, $token] = Invitation::issue('new@example.com');
+
+        $this->get("/invite/{$token}")
+            ->assertOk()
+            ->assertDontSee('or with Google')
+            ->assertDontSee('Continue with Google')
+            ->assertSeeInOrder(['By creating an account', 'you agree to the', 'Terms of service', 'Create account'])
+            ->assertSee('aria-describedby="invite-agreement"', false);
+    }
+
     public function test_an_unpublished_document_is_named_without_a_dead_link(): void
     {
         config()->set('finuoso.about.links', [

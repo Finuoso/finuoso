@@ -438,6 +438,26 @@ class StarterSetupTest extends TestCase
         $this->assertSame(BudgetAmountDisplay::Annual, $this->viewPreference($other, 'budget.amount_display'));
     }
 
+    /**
+     * The arrival's worksheet link names last month, and `?month=` only picks
+     * the month in single-month mode, so the setup turns that mode on: the
+     * link then opens February alone (the clock is March 2), not the year.
+     */
+    public function test_the_setup_opens_the_worksheet_one_month_at_a_time(): void
+    {
+        $other = User::factory()->create();
+        $this->arrive()->assertSee('href="'.route('tracking.index', ['year' => 2026, 'month' => 2]).'"', false);
+
+        $this->assertTrue($this->viewPreference($this->user, 'tracking.month_mode'));
+        $this->assertFalse($this->viewPreference($other, 'tracking.month_mode'));
+
+        $this->get(route('tracking.index', ['year' => 2026, 'month' => 2]))
+            ->assertOk()
+            ->assertSee('February')
+            ->assertDontSee('>Jan<', false)
+            ->assertDontSee('>Mar<', false);
+    }
+
     private function viewPreference(User $user, string $key): mixed
     {
         $this->actingAs($user->fresh());

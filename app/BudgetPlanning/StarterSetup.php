@@ -299,6 +299,12 @@ class StarterSetup
             // the Amounts picker switches it back. Nobody else's default moves.
             ViewPreference::put($user, 'budget.amount_display', BudgetAmountDisplay::Monthly);
 
+            // And the worksheet opens one month at a time, which is what the
+            // arrival's "Record what you spent last month" means: `?month=`
+            // only picks the month once this mode is on, so without it the
+            // link opened the whole year at January. The View menu turns it off.
+            ViewPreference::put($user, 'tracking.month_mode', true);
+
             // The ModuleController write, once per ticked tool. Its callers
             // also drop the guidance snapshot, since that filters on modules.
             foreach ($this->tools($state) as $key => $module) {

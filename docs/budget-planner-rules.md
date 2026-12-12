@@ -691,7 +691,9 @@ whose link points here while the account is empty (the category-onboarding rule)
   what you spent last month** (the worksheet at last month, single-month mode) and, while
   `CurrentUser::canConnectBank()`, **Connect a bank**. `write()` also saves `budget.amount_display =
   Monthly` through `ViewPreference::put()`, since every figure was typed per month; the Amounts
-  picker switches it back. **Not:** a stored "just set up" state, or making expanded groups a
+  picker switches it back. It saves `tracking.month_mode = true` the same way, because `?month=`
+  only picks the month once that mode is on: without it the banner's link opened the whole year at
+  January, with last month off the screen. The worksheet's View menu switches it back. **Not:** a stored "just set up" state, or making expanded groups a
   preference: groups load collapsed as the page's default, and a later visit is an ordinary one.
   **Not:** the toast, which vanished while the reader was still looking for what it described, over
   collapsed groups and annual figures the review had shown per month.

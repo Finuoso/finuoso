@@ -23,6 +23,7 @@ use App\Services\GuidanceEvaluator;
 use App\Services\PromptInbox;
 use App\Support\CspAllowances;
 use App\Support\CspNonce;
+use App\Support\PasswordPolicy;
 use App\Support\RowQuota;
 use Carbon\CarbonInterval;
 use Illuminate\Auth\Events\Failed;
@@ -145,14 +146,16 @@ class AppServiceProvider extends ServiceProvider
             fn () => "<?php echo 'nonce=\"'.app(\App\Support\CspNonce::class)->value().'\"'; ?>"
         );
 
-        // Eight characters everywhere (the console command and the test runner
-        // agree), with a breach check on top. `uncompromised()` calls out to the
+        // PasswordPolicy::MIN_LENGTH everywhere (the console command, the test
+        // runner and every new-password form's hint read the same constant),
+        // with a breach check on top. `uncompromised()` calls out to the
         // HaveIBeenPwned range API, so it stays off under the test runner —
         // fixtures like 'password' are exercising unrelated behavior and must
-        // not depend on the network or fail a breach check.
+        // not depend on the network or fail a breach check. The forms' hint
+        // names the breach check regardless: it is off for tests only.
         Password::defaults(fn () => app()->runningUnitTests()
-            ? Password::min(8)
-            : Password::min(8)->uncompromised());
+            ? Password::min(PasswordPolicy::MIN_LENGTH)
+            : Password::min(PasswordPolicy::MIN_LENGTH)->uncompromised());
 
         Gate::define('manage-invitations', fn (User $user) => $user->is_admin);
 

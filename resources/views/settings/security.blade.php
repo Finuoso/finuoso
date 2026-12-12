@@ -83,10 +83,12 @@
                         <label for="new_password" class="form-label">New password</label>
                         <input type="password" name="password" id="new_password"
                                class="form-control @if ($errors->updatePassword->has('password')) is-invalid @endif"
-                               required autocomplete="new-password">
+                               required autocomplete="new-password"
+                               minlength="{{ \App\Support\PasswordPolicy::MIN_LENGTH }}" aria-describedby="new_password-rule">
                         @if ($errors->updatePassword->has('password'))
                             <div class="invalid-feedback">{{ $errors->updatePassword->first('password') }}</div>
                         @endif
+                        @include('partials.password-rule', ['id' => 'new_password'])
                     </div>
 
                     <div class="mb-3">

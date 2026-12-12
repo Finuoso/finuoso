@@ -35,10 +35,14 @@
             <div class="card mb-3">
                 <div class="card-header fw-semibold">{{ $group }}</div>
                 <ul class="list-group list-group-flush">
+                    {{-- The name wraps inside its share of the row and the amount keeps a
+                         fixed width at its right, so the amounts form one straight column
+                         on a phone. A wrapping row dropped the amount under long names only,
+                         and the column zigzagged. --}}
                     @foreach ($categories as $index => $category)
-                        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
-                            <label for="amount{{ $index }}" class="mb-0">{{ $category['name'] }}</label>
-                            <div class="input-group input-group-sm" style="max-width: 12rem">
+                        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                            <label for="amount{{ $index }}" class="mb-0 flex-grow-1" style="min-width: 0">{{ $category['name'] }}</label>
+                            <div class="input-group input-group-sm flex-shrink-0" style="width: 10rem">
                                 <span class="input-group-text">$</span>
                                 <input type="text" inputmode="decimal" class="form-control" id="amount{{ $index }}"
                                        name="amounts[{{ $index }}]" value="{{ $state['amounts'][$index] }}">

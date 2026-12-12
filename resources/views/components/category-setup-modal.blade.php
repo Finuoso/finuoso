@@ -50,7 +50,10 @@
                     explains the order to set things up in.</p>
 
                 <div class="list-group">
-                    <a href="{{ route('budget.setup.start') }}" class="list-group-item list-group-item-action p-3">
+                    {{-- text-body on all three cards: list-group-item-action draws a link in
+                         the muted action colour, while the sample set's button is text-body,
+                         which left the recommended card the faintest of the three. --}}
+                    <a href="{{ route('budget.setup.start') }}" class="list-group-item list-group-item-action p-3 text-body">
                         <span class="d-block fw-bold">
                             Set up step by step
                             <span class="badge text-bg-primary ms-1 align-middle">Recommended</span>
@@ -75,7 +78,7 @@
                     </form>
 
                     <a href="{{ route('budget.index') }}#edit-categories" id="setupFromScratch"
-                       class="list-group-item list-group-item-action p-3">
+                       class="list-group-item list-group-item-action p-3 text-body">
                         <span class="d-block fw-bold">Build from scratch</span>
                         <span class="d-block small text-muted">Opens the planner in Edit Categories mode, where you
                             add a group and then the categories inside it.</span>

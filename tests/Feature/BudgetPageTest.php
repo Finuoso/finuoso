@@ -124,6 +124,12 @@ class BudgetPageTest extends TestCase
         );
         $this->assertStringNotContainsString('Planned', $modal);
         $this->assertStringNotContainsString('Import from a data file', $modal);
+
+        // One text colour on all three: the two link cards once took the muted
+        // action colour beside the sample set's text-body button, leaving the
+        // recommended card the faintest.
+        $this->assertSame(2, preg_match_all('/<a [^>]*class="list-group-item list-group-item-action p-3 text-body"/', $modal));
+        $this->assertStringContainsString('<button type="submit" class="btn btn-link text-start text-decoration-none w-100 h-100 p-3 text-body">', $modal);
     }
 
     public function test_the_setup_modal_links_to_getting_started_as_a_plain_link(): void

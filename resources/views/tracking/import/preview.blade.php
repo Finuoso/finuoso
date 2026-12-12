@@ -185,7 +185,7 @@
             {{ $remembered->count() }} {{ Str::plural('name', $remembered->count()) }} resolved from
             previously remembered mappings:
             <strong>{{ $remembered->pluck('category_name')->join(', ') }}</strong>.
-            <a href="{{ route('settings.import-mappings') }}" class="alert-link">Manage remembered names</a>
+            <a href="{{ route('settings.import-mappings') }}" class="alert-link text-nowrap">Manage remembered names</a>
         </div>
     @endif
 

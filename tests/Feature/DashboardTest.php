@@ -120,7 +120,8 @@ class DashboardTest extends TestCase
 
         $this->get('/dashboard')->assertOk()
             ->assertSee("Nothing tracked for {$year} yet.")
-            ->assertSee('href="'.route('tracking.index', ['year' => $year]).'"', false)
+            // A trailing call to action holds together (the narrow-width rule).
+            ->assertSee('<a class="text-nowrap" href="'.route('tracking.index', ['year' => $year]).'"', false)
             ->assertDontSee('Nice work')
             ->assertDontSee('Most over budget');
     }

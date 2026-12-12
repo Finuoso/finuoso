@@ -14,7 +14,7 @@
          the planner's empty state rather than being reproduced here. --}}
     <div class="alert alert-info">
         Set up your categories first — they are the rows every year is filled in against.
-        <a href="{{ route('budget.index') }}" class="alert-link">Open the budget planner</a>.
+        <a href="{{ route('budget.index') }}" class="alert-link text-nowrap">Open the budget planner</a>.
     </div>
 @else
     <div class="alert alert-secondary">

@@ -91,7 +91,7 @@ class EmptyStateTest extends TestCase
         $this->get('/tracking/2024')->assertOk()
             ->assertSee('2024 has no budget yet. You can track figures here anyway;')
             ->assertSee('add a 2024 budget to compare against it.')
-            ->assertSee('<a href="'.route('backfill.index').'" class="alert-link">Add past years</a>', false)
+            ->assertSee('<a href="'.route('backfill.index').'" class="alert-link text-nowrap">Add past years</a>', false)
             ->assertDontSee('href="'.route('budget.index', ['year' => 2024]).'" class="alert-link"', false);
     }
 }

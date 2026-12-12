@@ -28,7 +28,7 @@
 @if (! $enabled)
     <div class="alert alert-secondary">
         Suggestions are turned off, so nothing is being checked.
-        <a class="alert-link" href="{{ route('settings.general') }}">Turn them back on</a>
+        <a class="alert-link text-nowrap" href="{{ route('settings.general') }}">Turn them back on</a>
         in Settings to see this page fill in.
     </div>
 @else

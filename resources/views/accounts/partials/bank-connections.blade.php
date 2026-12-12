@@ -139,7 +139,7 @@
                     <p class="small mb-0 mt-2">
                         {{ trans_choice(':count transaction was|:count transactions were', $held) }} held back as possible
                         duplicates of rows already in your ledger, and not written.
-                        <a href="{{ route('bank-review.index') }}">Review {{ $held === 1 ? 'it' : 'them' }}</a>
+                        <a class="text-nowrap" href="{{ route('bank-review.index') }}">Review {{ $held === 1 ? 'it' : 'them' }}</a>
                     </p>
                 @endif
 

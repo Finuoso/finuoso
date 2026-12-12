@@ -16,7 +16,7 @@
             @if (\App\Support\FirstRunSetup::isOpen())
                 <div class="alert alert-info">
                     This install has no administrator yet.
-                    <a href="{{ route('setup.show') }}" class="alert-link">Finish setting up Finuoso</a>.
+                    <a href="{{ route('setup.show') }}" class="alert-link text-nowrap">Finish setting up Finuoso</a>.
                 </div>
             @endif
 

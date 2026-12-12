@@ -80,7 +80,7 @@
      Add Past Years is the screen that lists those. --}}
 <p class="text-center text-muted small">
     Want earlier years to compare against?
-    <a href="{{ route('backfill.index') }}">Add past years</a>.
+    <a class="text-nowrap" href="{{ route('backfill.index') }}">Add past years</a>.
 </p>
 
 {{-- Add. The planner's #createYearModal without its reset half: this screen only

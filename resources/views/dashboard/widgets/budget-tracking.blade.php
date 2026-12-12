@@ -29,7 +29,7 @@
             {{-- Nothing over budget because nothing is tracked: praise here would be
                  for an empty year. --}}
             <p class="text-body-secondary mb-0">Nothing tracked for {{ $budget['year'] }} yet.
-                <a href="{{ route('tracking.index', ['year' => $budget['year']]) }}">Open the worksheet</a></p>
+                <a class="text-nowrap" href="{{ route('tracking.index', ['year' => $budget['year']]) }}">Open the worksheet</a></p>
         @else
             <p class="text-success mb-0">No categories over budget. Nice work!</p>
         @endif

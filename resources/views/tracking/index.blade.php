@@ -36,7 +36,7 @@
             {{ $year }} has no budget yet. You can track figures here anyway;
             @if ($year < now()->year)
                 add a {{ $year }} budget to compare against it.
-                <a href="{{ route('backfill.index') }}" class="alert-link">Add past years</a>
+                <a href="{{ route('backfill.index') }}" class="alert-link text-nowrap">Add past years</a>
             @else
                 <a href="{{ route('budget.index', ['year' => $year]) }}" class="alert-link">add a {{ $year }} budget</a>
                 to compare against it.
@@ -46,7 +46,7 @@
         <div class="alert alert-secondary text-center my-4" role="alert">
             {{ $year }} has no budget, so there is nothing here to compare against and no cells
             are tinted. The figures are still counted everywhere years are totalled.
-            <a href="{{ route('budget.index', ['year' => $year]) }}" class="alert-link">Add a {{ $year }} budget</a>
+            <a class="text-nowrap" href="{{ route('budget.index', ['year' => $year]) }}" class="alert-link">Add a {{ $year }} budget</a>
             if you want the comparison.
         </div>
     @endif

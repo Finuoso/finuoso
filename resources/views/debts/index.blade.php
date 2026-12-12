@@ -126,7 +126,7 @@
                     <p class="text-center mt-3 mb-0" data-next-step>
                         Put anything extra toward <strong>{{ $course['focus'][0] }}</strong>,
                         then <strong>{{ $course['focus'][1] }}</strong>.
-                        <a href="{{ route('debt-advisor.debts') }}#payoff-plan">Payoff order &rarr;</a>
+                        <a class="text-nowrap" href="{{ route('debt-advisor.debts') }}#payoff-plan">Payoff order &rarr;</a>
                     </p>
                 @endif
             @endif
@@ -283,7 +283,7 @@
                     <x-money :amount="$reconciliation['minimums']" /> of minimums — a gap of
                     <x-money :amount="$reconciliation['shortfall']" />/mo, which is already coming out of
                     income you have not budgeted anywhere.
-                    <a href="{{ route('debt-advisor.debts') }}">See which line is short</a>.
+                    <a class="text-nowrap" href="{{ route('debt-advisor.debts') }}">See which line is short</a>.
                 </div>
             @endif
 

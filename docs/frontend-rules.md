@@ -673,6 +673,12 @@ one without reading its paragraph first.
     widget's "flex-wrap + text-nowrap" row was this rule written once by hand, which is why the
     problem kept returning everywhere else. An action row that can outgrow its container is
     `flex-wrap` for the same reason (the guidance nudge and banner).
+  - **A short link that ends its text as the call to action is `.text-nowrap`**: "Nothing tracked
+    for 2026 yet. Open the worksheet" broke as *Open* / *the worksheet* in a dashboard card, which
+    reads as two things. It applies to a link that *is* the next move (*Add past years*, *Turn
+    them back on*, *Review them*), not to one the sentence carries on through (*Analyze it first*
+    to see…), which wraps like any other words, and not to a label too long for a 320px line.
+    A trailing full stop needs nothing, since there is no break between it and the link.
   - **Headings and card headers are `text-wrap: balance`**, so one that must wrap breaks into even
     lines rather than leaving its last word alone.
   - **Below `sm` the page title is 1.375rem**, with the two switcher headings that stand in its

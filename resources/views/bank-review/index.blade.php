@@ -19,7 +19,7 @@
 @if ($groups === [])
     <div class="alert alert-info text-center">
         Nothing is waiting. When a bank sync holds a possible duplicate back, it appears here.
-        <a href="{{ route('accounts.index') }}#bankConnections" class="alert-link">Bank connections</a>
+        <a href="{{ route('accounts.index') }}#bankConnections" class="alert-link text-nowrap">Bank connections</a>
     </div>
 @endif
 

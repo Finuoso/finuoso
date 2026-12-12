@@ -27,7 +27,7 @@
         @else
             <p class="mb-0 text-body-secondary">
                 Your history builds as you update your balances: each update is a point on this line.
-                <a href="{{ route('balances.index') }}">Update your balances &rarr;</a>
+                <a class="text-nowrap" href="{{ route('balances.index') }}">Update your balances &rarr;</a>
             </p>
         @endif
     </div>

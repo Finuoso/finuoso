@@ -196,8 +196,8 @@ Built for 0.4 behind `FINUOSO_MCP_ENABLED`; see `docs/mcp-rules.md`.
 
 - **MCP Apps UI** for the retirement chart first (affine and cheap), as hand-written SVG: the
   package's helpers load Tailwind and non-CSP Alpine from CDNs, which the CSP rule refuses. After
-  0.4.0, and only once a live claude.ai connection can check it.
-- **A live claude.ai connection** through a tunnel, to check consent and registration end to end.
+  0.4.0, checked through a live claude.ai connection the way the 2026-12-13 test was
+  (`docs/mcp-rules.md`).
 - **Client ID Metadata Documents** after 0.4.0. Needs a fetch of a stranger-named URL (bank sync's
   SSRF discipline), a client repository in front of Passport's rows, and a new `oauth-token` limiter
   key.
@@ -448,6 +448,23 @@ See `docs/frontend-rules.md`.
 - **Reconciliation**, then gate inline and modal edits on it. No such concept exists yet.
 - **Bulk:** memo (nobody has asked); a date shift (relative, and moves rows out of the filter); across
   accounts (really a global search page); undo (needs soft deletes on `transactions`).
+
+## Developer stack
+
+Found during the claude.ai test on 2026-12-13. None reaches a self-hosted or hosted install.
+
+- **The entrypoint opens the OAuth key files to 666.** Its dev branch runs
+  `find storage … -type f -exec chmod 666` on every start (`docker/php/entrypoint.sh`), and
+  league/oauth2-server refuses a key file more open than 660, so every `app` restart breaks MCP and
+  the client API with a 500 until `chmod 600 storage/oauth-*.key`. Deployed installs sign from the
+  `PASSPORT_*_KEY` variables, never files. Exclude `oauth-*.key` from the chmod.
+- **`TRUSTED_PROXIES` in the dev `.env` is never read.** `bootstrap/app.php` reads it when the
+  kernel is built, before `.env` loads, and `compose.dev.yaml` has no `env_file` to make it a real
+  variable, as `compose.yaml` does. Only a tunnel or proxy in front of the dev stack needs it.
+- **The dev SQLite has no busy timeout.** `compose.yaml` sets `DB_BUSY_TIMEOUT` to 5000, the dev
+  `.env` sets nothing, so an assistant's parallel tool calls collide on the rate limiter's `cache`
+  row and answer 500 ("database is locked"), as plain browsing did once too. Set it in
+  `.env.example`, or in `compose.dev.yaml` beside `DB_CONNECTION`.
 
 ## Declined — do not propose without new evidence
 

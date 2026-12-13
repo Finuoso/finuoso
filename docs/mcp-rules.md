@@ -2,7 +2,7 @@
 
 How an assistant the user connects (Claude, ChatGPT, a coding agent, a local model) reads Finuoso
 over the Model Context Protocol. Off until `FINUOSO_MCP_ENABLED=true`, independently of the client
-API's switch, and a spike until 0.4. The position (why engines rather than rows, why beside the
+API's switch, and new in 0.4.0. The position (why engines rather than rows, why beside the
 assistants' own bank links) is ROADMAP's; this file is what the code does and why.
 
 Code: `routes/ai.php` (loaded by laravel/mcp's provider), `app/Mcp/` (the server, its tools and
@@ -275,16 +275,28 @@ planned; the debt Overview's course, then what the budget leaves, then an amount
   made before a scope existed never holds it, so a new area reaches an existing assistant only after
   a reconnect; the help topic says so.
 
-- **Open before this ships to anyone** (ROADMAP has the full list):
+- **Before and around 0.4.0** (ROADMAP has what comes after):
   - The edge jails must tolerate the hosted assistants' egress ranges; the app's own rule writes no
     ban line for them, and the jails' configuration is each operator's. A 429 on `/oauth/token` or
     `/oauth/register` is now one caller's, and registration's ceiling answers 503, so a jail still
     counting 429s on `/oauth/` per address is counting a vendor.
-  - A live connection from claude.ai through a tunnel. Claude Code's whole connection life has been
-    proven against the dev stack: refresh without a new sign-in, a disconnect answering 401 and the
-    refresh 400, and every route 404ing with the switch off. Copy the authorization URL whole: a
-    terminal-wrapped copy breaks `redirect_uri` and Passport answers `invalid_client`.
+  - **A live claude.ai connection passed end to end on 2026-12-13**, through a Cloudflare quick
+    tunnel to the dev stack. claude.ai registered itself, the consent screen listed every area, and
+    the code exchange worked; tool calls answered. With access tokens cut to 5 minutes it refreshed
+    three times without a new sign-in. A giving tool called with giving off answered 400 "not found"
+    (the tools rule). *Disconnect* turned its refresh into a 400 and `/mcp` into 401s; Deny made no
+    connection; reconnecting asked for consent again and worked. Its one oddity: one approval whose
+    code claude.ai never exchanged before it registered afresh, which nobody saw and which expires
+    unused. Claude Code had already proven the same life, and every route 404ing with the switch off.
+    Copy an authorization URL whole: a terminal-wrapped copy breaks `redirect_uri` and Passport
+    answers `invalid_client`.
+  - **Re-running it.** A quick tunnel (`cloudflared tunnel --url http://nginx:80` on the dev
+    network) gives an HTTPS address, but the metadata names it as `https` only when `TRUSTED_PROXIES`
+    reaches the container as a real variable: `bootstrap/app.php` reads it before `.env` loads, and
+    the dev compose file, unlike `compose.yaml`, has no `env_file`. `FINUOSO_API_ACCESS_MINUTES=5`
+    makes a refresh visible within the session. Dev mail is live, and the dev SQLite has no busy
+    timeout, so parallel tool calls can answer 500 there (ROADMAP, "Developer stack").
   - Tier C's Apps UI waits until after 0.4.0 (ROADMAP).
-  - `docs/upgrade-notes.md` gains its `## 0.4.0` section in the release commit that makes this a
-    feature. `ReleaseObligationsTest` holds that commit to it: once `about.version` reaches 0.4.0 it
-    fails until `.env.selfhost.example` carries `FINUOSO_MCP_ENABLED` and that section mentions it.
+  - `docs/upgrade-notes.md`'s `## 0.4.0` section was written ahead of the release, on 2026-12-12.
+    `ReleaseObligationsTest` holds the release commit to it: once `about.version` reaches 0.4.0 it
+    fails unless `.env.selfhost.example` carries `FINUOSO_MCP_ENABLED` and that section mentions it.

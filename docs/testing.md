@@ -24,6 +24,13 @@ against that stack.
 - **`phpunit.xml` raises `memory_limit` to 512M** because PHP's CLI default (128M) runs out
   partway through the suite. Setting it there scopes it to the tests and leaves the app's own
   `php.ini` and its production opcache settings alone.
+- **A mail test that fails only locally, after a mail template changed, is a stale compile.**
+  Clear `storage/framework/testing/views/` (`phpunit.xml`'s `VIEW_COMPILED_PATH`) and run it
+  again. Since laravel/framework 13.46 a Markdown mail's text part compiles to its own file,
+  named for its echo format, but the engine remembers a template as fresh by its path alone. So
+  within one process the second part can load a compile left by the template's older source
+  without checking it. CI starts empty, and production clears compiled views on every start
+  (`view:cache`), so neither meets it. Found 2026-12-12; a framework bug, not reported upstream.
 - **CI is the authoritative run:** every push to master, across PHP 8.4 and 8.5 on SQLite and
   8.4 on MySQL, plus a weekly scheduled run.
 - `tests/Unit` holds anything decidable without a request: service math, CSV parsing, category

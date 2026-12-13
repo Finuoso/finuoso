@@ -98,6 +98,22 @@ class SettingsTest extends TestCase
     }
 
     /**
+     * A shipped 0.x version is released, so the badge says Beta, never
+     * "Pre-release", and it goes when about.beta does (1.0.0).
+     */
+    public function test_about_marks_a_beta_install_as_beta(): void
+    {
+        config()->set('finuoso.about.beta', true);
+        $this->get('/settings/about')->assertOk()
+            ->assertSee('<span class="badge text-bg-warning">Beta</span>', false)
+            ->assertDontSee('Pre-release');
+
+        config()->set('finuoso.about.beta', false);
+        $this->get('/settings/about')->assertOk()
+            ->assertDontSee('<span class="badge text-bg-warning">Beta</span>', false);
+    }
+
+    /**
      * A user who has never opened Settings has no row at all — the defaults come
      * from the model, so nothing may assume one exists.
      */

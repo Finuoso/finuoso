@@ -513,7 +513,9 @@ return [
 
     'about' => [
         'version' => env('APP_VERSION', '0.3.7'),
-        'prerelease' => true,
+        // The Beta badge on About and the invitation's "in beta" paragraph.
+        // On through every 0.x release, released or not; 1.0.0 turns it off.
+        'beta' => true,
 
         // The "Source Code" link in the page and mail footers and on About,
         // resolved by App\Support\SourceCode. source_url is the operator's:

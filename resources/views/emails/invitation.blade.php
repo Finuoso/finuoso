@@ -1,7 +1,7 @@
 {{--
     The invitee has no account yet, so nothing here links to help: the whole
-    corpus is behind auth. The beta line follows about.prerelease, so an install
-    that is not prerelease never says "beta", and the Google clause follows
+    corpus is behind auth. The beta line follows about.beta, so an install
+    past beta never says "beta", and the Google clause follows
     services.google.client_id, the test the accept page's button uses.
 --}}
 <x-mail::message>
@@ -22,7 +22,7 @@ Accept invitation
 asks for your categories, the accounts you want to keep track of and a first budget. Leave
 anything you are unsure of blank; all of it can be changed later.
 
-@if (config('finuoso.about.prerelease'))
+@if (config('finuoso.about.beta'))
 Finuoso is in beta, so expect some rough edges. If something looks wrong or
 confusing, **Feedback** in the menu under your name reaches the people who run it.
 

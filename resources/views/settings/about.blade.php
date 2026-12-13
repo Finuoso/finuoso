@@ -7,8 +7,8 @@
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span>Finuoso</span>
-                @if ($about['prerelease'])
-                    <span class="badge text-bg-warning">Pre-release</span>
+                @if ($about['beta'])
+                    <span class="badge text-bg-warning">Beta</span>
                 @endif
             </div>
             <div class="card-body">
@@ -79,7 +79,7 @@
                     </div>
                 @empty
                     <p class="text-body-secondary mb-0">
-                        No releases yet — Finuoso is still pre-release. Once there is a first
+                        No releases yet. Once there is a first
                         version to announce, what changed in each one will be listed here.
                     </p>
                 @endforelse

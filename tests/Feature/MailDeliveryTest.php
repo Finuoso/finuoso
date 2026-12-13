@@ -70,16 +70,16 @@ class MailDeliveryTest extends TestCase
         $mail->assertSeeInText('a short guided setup');
     }
 
-    public function test_the_invitation_says_beta_only_on_a_prerelease_install(): void
+    public function test_the_invitation_says_beta_only_on_a_beta_install(): void
     {
         [$invitation] = Invitation::issue('friend@example.com');
 
-        config()->set('finuoso.about.prerelease', true);
+        config()->set('finuoso.about.beta', true);
         $mail = new InvitationMail($invitation, 'https://example.test/invite/abc123');
         $mail->assertSeeInText('Finuoso is in beta, so expect some rough edges.');
         $mail->assertSeeInText('reaches the people who run it.');
 
-        config()->set('finuoso.about.prerelease', false);
+        config()->set('finuoso.about.beta', false);
         $mail = new InvitationMail($invitation, 'https://example.test/invite/abc123');
         $mail->assertDontSeeInText('beta');
         $mail->assertDontSeeInText('Feedback');

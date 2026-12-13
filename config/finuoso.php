@@ -512,7 +512,7 @@ return [
     ],
 
     'about' => [
-        'version' => env('APP_VERSION', '0.3.7'),
+        'version' => env('APP_VERSION', '0.4.0'),
         // The Beta badge on About and the invitation's "in beta" paragraph.
         // On through every 0.x release, released or not; 1.0.0 turns it off.
         'beta' => true,
@@ -593,6 +593,23 @@ return [
         'fees' => env('FINUOSO_TERMS_FEES', ''),
 
         'changelog' => [
+            [
+                'version' => '0.4.0',
+                'notes' => [
+                    'New accounts are walked through a short setup: your categories, the accounts you want to track, and a first budget.',
+                    'Planning next year\'s budget has a step-by-step guide, with shortcuts for each section.',
+                    'A review walk-through takes you through a month of your budget report page by page.',
+                    'You can connect an AI assistant to read your figures, read-only, once you approve it.',
+                    'Life insurance, health insurance and the new giving planner are optional tools you turn on in Settings → Tools.',
+                    'The giving planner works out how much to give each year and how to divide it among your causes.',
+                    'Savings goals can follow an emergency-fund ladder: a starter cushion, then expensive debt, then the full reserve.',
+                    'A home or car can count toward your net worth beside its loan, and stays there once the loan is paid off.',
+                    'You can change your account\'s email address, confirmed from the new inbox.',
+                    'A suggestion\'s button now takes you straight to the fix, and afterwards says whether it worked.',
+                    'If you haven\'t signed in for a few weeks, a weekly email shows what Finuoso would have told you. You can turn it off.',
+                    'Fixes and polish throughout, including security updates.',
+                ],
+            ],
             [
                 'version' => '0.3.7',
                 'notes' => [

@@ -57,12 +57,13 @@ class InviteAcceptController extends Controller
             return $user;
         });
 
-        // No categories are seeded: a new account starts empty so the budget
-        // planner's "Set up categories" flow is what greets them.
+        // No categories are seeded, so the first-run setup is what greets them:
+        // straight there, once, the way the invitation email promises. Later
+        // sign-ins go to `home` like any other (the landing page rule).
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('home');
+        return redirect()->route('budget.setup.start');
     }
 
     /**

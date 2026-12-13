@@ -19,7 +19,8 @@ can read the install's logs or `.env` can claim it — an install reachable from
 the Internet before its owner gets there is not up for grabs. Once an
 administrator exists the page answers 404 and the command says setup is
 complete. The account is an admin (`users.is_admin`), which is what unlocks the
-Invitations page. The rule is `App\Support\FirstRunSetup`.
+Invitations page. The rule is `App\Support\FirstRunSetup`. Like an invitee, the new
+administrator goes straight to the first-run setup of categories, accounts and a budget.
 
 **Addresses are stored lowercase**, whoever writes them: `User`'s `email` mutator lowercases and
 trims every write. Fortify lowercases what is typed at `/login` and on Forgot password
@@ -140,11 +141,13 @@ email. They either:
   with a Google Workspace account exactly as it does with a consumer one,
   provided the consent screen is set up for it — see `docs/google-sign-in.md`.
 
-Either way they land on the dashboard signed in. **Nothing is seeded** — the
-account has no categories, and the budget planner and tracking worksheet greet
-them with a **Set up categories** prompt offering the step-by-step first-run
-setup, a ready-made set (`config/finuoso.php` → `sample_categories`) in one
-click, or a from-scratch editor. Their email is marked verified — the invite link having
+Either way they are signed in and go **straight to the first-run setup**
+(`/budget/setup`), as the invitation email says they will; that happens once, and
+later sign-ins land on their usual page (the landing page rule in
+`docs/architecture.md`). **Nothing is seeded** — the account has no categories, so
+if they leave the setup, the Next Steps card, the budget planner and the tracking
+worksheet still offer it, beside a ready-made set (`config/finuoso.php` →
+`sample_categories`) in one click, or a from-scratch editor. Their email is marked verified — the invite link having
 reached their inbox is the proof.
 
 If the invited address already has an account, the link redirects to the

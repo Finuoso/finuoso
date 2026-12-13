@@ -155,7 +155,7 @@ class SocialAuthTest extends TestCase
 
         $this->withSession(['invite_token' => $token])
             ->get('/auth/google/callback')
-            ->assertRedirect('/');
+            ->assertRedirect(route('budget.setup.start'));
 
         $user = User::query()->where('email', 'invited@example.com')->first();
         $this->assertNotNull($user);

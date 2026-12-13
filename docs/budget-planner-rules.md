@@ -646,9 +646,11 @@ The three flows below run on the shared wizard engine (`docs/wizard-rules.md`).
 
 `/budget/setup` (+ `/step`, `/save`), `App\BudgetPlanning\StarterSetup` and `StarterSetupController`.
 Categories, accounts and a first budget for an account with **no categories yet**, in one sitting,
-with one transactional write at Create. Reached from the `set-up-categories` nudge, the Summary
-report's empty state, the Set up categories modal's first option and the `welcome` sign-in prompt,
-whose link points here while the account is empty (the category-onboarding rule).
+with one transactional write at Create. A new account is **sent here once**, straight from
+accepting its invitation or claiming `/setup` (the landing page rule in `docs/architecture.md`).
+After that it is reached from the `set-up-categories` nudge, the Summary report's empty state, the
+Set up categories modal's first option and the `welcome` sign-in prompt, whose link points here
+while the account is empty (the category-onboarding rule).
 
 - **It is the modal's sample set, asked about rather than installed blind.** Every sample category
   starts ticked. Nothing exists until Create, so the category-onboarding rule holds, and installs go

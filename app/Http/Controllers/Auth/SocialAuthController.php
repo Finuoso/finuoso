@@ -157,11 +157,12 @@ class SocialAuthController extends Controller
             return $user;
         });
 
-        // No categories are seeded — see InviteAcceptController::store.
-        return $this->loginAndRedirect($request, $user);
+        // No categories are seeded, so straight to the first-run setup, once:
+        // see InviteAcceptController::store.
+        return $this->loginAndRedirect($request, $user, route('budget.setup.start'));
     }
 
-    private function loginAndRedirect(Request $request, User $user): RedirectResponse
+    private function loginAndRedirect(Request $request, User $user, ?string $to = null): RedirectResponse
     {
         // Refused before anything else, and before the two-factor handoff below:
         // a suspended account must not be walked as far as the TOTP challenge,
@@ -208,7 +209,7 @@ class SocialAuthController extends Controller
         // this session (see App\Support\RecentAuthentication).
         RecentAuthentication::stamp();
 
-        return redirect()->intended(route('home'));
+        return $to !== null ? redirect($to) : redirect()->intended(route('home'));
     }
 
     private function createIdentity(User $user, string $provider, SocialUser $social): void

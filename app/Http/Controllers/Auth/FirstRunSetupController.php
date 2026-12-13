@@ -74,11 +74,11 @@ class FirstRunSetupController extends Controller
             'ip' => $request->ip(),
         ]);
 
-        // Like an invitee, the owner starts with nothing: the budget planner's
-        // "Set up categories" flow is what greets them.
+        // Like an invitee, the owner starts with nothing, and goes straight to
+        // the first-run setup once (InviteAcceptController::store).
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('home');
+        return redirect()->route('budget.setup.start');
     }
 }

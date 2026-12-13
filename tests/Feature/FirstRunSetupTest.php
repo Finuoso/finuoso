@@ -35,7 +35,8 @@ class FirstRunSetupTest extends TestCase
 
     public function test_the_right_code_creates_a_signed_in_administrator(): void
     {
-        $this->claim()->assertRedirect(route('home'));
+        // Straight to the first-run setup, once: the owner starts with nothing.
+        $this->claim()->assertRedirect(route('budget.setup.start'));
 
         $user = User::query()->where('email', 'pat@example.com')->sole();
         $this->assertTrue((bool) $user->is_admin);

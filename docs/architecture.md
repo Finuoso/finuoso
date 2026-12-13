@@ -326,11 +326,17 @@ Everything below this line is cross-cutting: it applies wherever you are working
   `apiFetch` to `settings.appearance.update`); `system` is reachable only from the Appearance tab.
   Density is a plain server-rendered `<body data-density>` with one SCSS block — no JS.
 - **Landing page rule**: `/` (`SettingsController::home`) is the single post-authentication
-  destination — `config('fortify.home')`, the Socialite callback, invite acceptance, the passkey
-  login script, and `RedirectIfAuthenticated::redirectUsing()` in `FortifyServiceProvider` all point
-  at it rather than a fixed page, and it resolves the user's choice from
-  `config('finuoso.landing_pages')`. A stored key that no longer exists, or one whose page the user
-  has turned off, falls back to the dashboard (`UserSetting::landingRoute()`).
+  destination — `config('fortify.home')`, the Socialite callback, the passkey login script, and
+  `RedirectIfAuthenticated::redirectUsing()` in `FortifyServiceProvider` all point at it rather than
+  a fixed page, and it resolves the user's choice from `config('finuoso.landing_pages')`. A stored
+  key that no longer exists, or one whose page the user has turned off, falls back to the dashboard
+  (`UserSetting::landingRoute()`). **The one exception is an account's very first page**: accepting
+  an invitation (by password or Google) and claiming `/setup` go straight to the first-run setup,
+  since the account was created a moment ago and has no categories. Only that once; every later
+  sign-in lands here, so someone who wants to look around first is never pulled back. **Not:**
+  sending an empty account to the setup on every sign-in, and **not** leaving it to the Next Steps
+  card, which was one card among four on a dashboard the invitation email had promised a guided
+  setup instead of.
 - **Help** — the third thing that speaks to a reader, beside explain and guidance, and the line
   between them is the design: an explainer narrates *this user's* computed figure, a nudge says
   what to do next, and a help topic says **what a thing is and why** and reads no user data at

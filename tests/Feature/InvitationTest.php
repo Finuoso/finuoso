@@ -154,7 +154,7 @@ class InvitationTest extends TestCase
             'name' => 'New User',
             'password' => 'super-secret-1',
             'password_confirmation' => 'super-secret-1',
-        ])->assertRedirect('/');
+        ])->assertRedirect(route('budget.setup.start'));
 
         $user = User::query()->where('email', 'new@example.com')->first();
         $this->assertNotNull($user);
@@ -162,9 +162,10 @@ class InvitationTest extends TestCase
         $this->assertAuthenticatedAs($user);
         $this->assertNotNull($invitation->refresh()->accepted_at);
 
-        // Nothing is seeded: the account starts empty so the budget planner's
-        // "Set up categories" flow is the first thing the user meets.
+        // Nothing is seeded: the account starts empty, and the first-run setup
+        // it was sent to is the first thing the user meets, not a bounce onward.
         $this->assertSame(0, Category::query()->where('user_id', $user->id)->count());
+        $this->get(route('budget.setup.start'))->assertOk()->assertSee('Finuoso: Set up')->assertSee('Step 1 of');
     }
 
     public function test_invite_for_an_existing_email_redirects_to_login(): void

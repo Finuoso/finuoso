@@ -49,6 +49,44 @@ To change a compose setting, put only the change in a file of your own, such as
 the original with `git checkout -- compose.yaml`. `docker compose config` shows the result. To
 deploy a changed host file anyway, add `--allow-local-changes`.
 
+## 0.4.0
+
+**Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile
+changed since 0.3.7, and every new feature below is off until you turn it on. Rolling back to
+0.3.7 needs no restore: 0.4.0's migrations only add tables and columns, which 0.3.7 ignores.
+
+**New, and off until you set them** (`.env.selfhost.example` explains each):
+
+- `FINUOSO_MCP_ENABLED`: lets a user connect an AI assistant that speaks MCP to read their
+  figures at `/mcp`, read-only, after approving it on a consent screen. It signs tokens with the
+  `PASSPORT_PRIVATE_KEY` / `PASSPORT_PUBLIC_KEY` pair, so set those too, even with
+  `FINUOSO_API_ENABLED` off. A hosted assistant reaches `/mcp` from the internet, so the install
+  needs a public HTTPS address. Its vendor sends every user's traffic from a few shared
+  addresses: if a ban tool such as fail2ban counts 401s or 429s per address in front of the app,
+  leave `/mcp`, `/oauth/token` and `/oauth/register` out of the count, or one user's expired
+  token bans everyone's assistant. The app limits and disconnects a misbehaving connection itself.
+- `FINUOSO_PROMPTS_ENABLED`: a one-time message on the first page after a sign-in, such as a
+  welcome or a closed month to review.
+- `FINUOSO_DIGEST_ENABLED`: a Monday email to anyone who has not signed in for 22 days. It needs
+  working mail and the `scheduler` service. Its first Monday mails everyone already quiet at once;
+  `docker compose exec app php artisan finuoso:send-digest --dry-run` says how many, before your
+  mail provider's daily cap finds out.
+
+**Good to know:**
+
+- Life insurance, health insurance and the new giving planner are now optional tools, which each
+  person turns on in Settings → Tools. Accounts that exist when you upgrade keep both insurance
+  tools; a new account starts with none. `FINUOSO_MODULES` limits which tools the install offers
+  (`life-insurance`, `health-insurance`, `giving`, or `none`). Commented out, it offers all three.
+  A tool you stop offering is hidden and its data kept.
+- New accounts are walked through a first-run setup (categories, accounts, a first budget), and
+  invitations now stay open 14 days rather than 7.
+- Every page and email footer links "Source Code" to this version's source. If you run changed
+  code, the AGPL asks you to offer your users your source: publish it and set
+  `FINUOSO_SOURCE_URL` to it.
+- The privacy policy describes the digest and connected assistants. If other people use your
+  install, read it.
+
 ## 0.3.7
 
 **Before you deploy:** nothing is required. `docker/deploy.sh` changed, and checking out the tag

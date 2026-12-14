@@ -552,6 +552,32 @@ class LifeInsurancePageTest extends TestCase
             ->assertDontSee('your cover falls short from');
     }
 
+    /**
+     * No needs and no policies is a scenario nobody has described yet. Its gap
+     * is $0 only because nothing is entered, so neither the Outlook, the
+     * coverage table nor the manage screen may call it covered or name a
+     * self-insured year — it used to read "Covered" and "Self-insured from 2027".
+     */
+    public function test_an_empty_scenario_is_not_set_up_rather_than_covered(): void
+    {
+        $year = (int) now()->year;
+        $this->scenario(['start_year' => $year + 1, 'end_year' => $year + 20, 'policy_plan_id' => null]);
+
+        foreach (['/life-insurance', route('insurance.scenarios.index')] as $url) {
+            $this->get($url)
+                ->assertOk()
+                ->assertDontSee('Covered')
+                ->assertDontSee((string) ($year + 1).'</div>', false)
+                ->assertSee('Coverage gap today');
+        }
+
+        $this->get('/life-insurance')
+            ->assertSee('add needs to compute it')
+            // The baseline row's "covers the need" column has nothing to claim either.
+            ->assertDontSee('through '.($year + 20));
+        $this->get(route('insurance.scenarios.index'))->assertSee('no needs yet');
+    }
+
     /** The manage screen takes the same fall-back; it is the same four figures. */
     public function test_manage_screen_reports_the_cliff_too(): void
     {

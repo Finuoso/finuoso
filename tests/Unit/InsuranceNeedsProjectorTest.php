@@ -962,6 +962,17 @@ class InsuranceNeedsProjectorTest extends TestCase
         $this->assertNull($result['summary']['peak_year']);
     }
 
+    public function test_an_empty_scenario_is_never_self_insured(): void
+    {
+        // Its need is $0 in every year only because nothing has been entered,
+        // which used to read as "Self-insured from 2026" beside a "Covered" tile
+        // for a household nobody had described yet.
+        $result = $this->project($this->scenario(2026, 2030), []);
+
+        $this->assertNull($result['summary']['self_insured_year']);
+        $this->assertNull($result['summary']['first_gap_year']);
+    }
+
     public function test_zero_and_negative_growth(): void
     {
         $flat = $this->item(InsuranceLineItemKind::OngoingCost, ['base_amount' => 500]);

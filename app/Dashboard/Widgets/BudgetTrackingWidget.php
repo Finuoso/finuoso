@@ -40,8 +40,8 @@ class BudgetTrackingWidget extends WidgetType
      * is what `/api/v1/glance` and `financial_snapshot` have always published as
      * `months_elapsed` and `expense_expected`. The API compatibility rule
      * (docs/api-rules.md) forbids a change of meaning under the same name, so
-     * GlanceSnapshot reads this block until the honest figures are added there
-     * additively.
+     * GlanceSnapshot keeps those names on this block and publishes `budget`
+     * beside them under names of its own (`months_tracked`, `…_tracked`).
      */
     public function data(DashboardWidget $widget): array
     {

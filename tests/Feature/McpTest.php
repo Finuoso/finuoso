@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Enums\ClientAudience;
 use App\Models\Account;
+use App\Models\Budget;
 use App\Models\Category;
 use App\Models\SavingsGoal;
+use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\TransactionSplit;
 use App\Models\User;
@@ -272,6 +274,10 @@ class McpTest extends TestCase
         $user = User::factory()->create();
         SavingsGoal::factory()->for($user)->create(['name' => 'Emergency fund', 'target_amount' => 5000]);
         SavingsGoal::factory()->for(User::factory())->create(['name' => 'Someone else']);
+        // A budget with a gap, so the identity below covers both budget readings.
+        $groceries = Category::factory()->for($user)->create(['name' => 'Groceries']);
+        Budget::factory()->for($user)->for($groceries)->create(['year' => (int) now()->year, 'amount' => 1200]);
+        TrackingEntry::factory()->for($user)->for($groceries)->create(['year' => (int) now()->year, 'month' => 1, 'amount' => 400]);
 
         [, $phone] = $this->apiToken($user, ['read:dashboard']);
 
@@ -282,6 +288,7 @@ class McpTest extends TestCase
         $this->assertFalse($result['isError'] ?? false);
         $this->assertSame(['Emergency fund'], array_column($result['structuredContent']['savings_goals'], 'name'));
         $this->assertSame('5000.00', $result['structuredContent']['savings_goals'][0]['target']);
+        $this->assertSame(1, $result['structuredContent']['budget']['months_tracked']);
 
         app('auth')->forgetGuards();
         $glance = $this->withHeader('Authorization', 'Bearer '.$phone)->getJson('/api/v1/glance')->json('data');

@@ -165,9 +165,6 @@ See the backfill rule in `docs/tracking-worksheet-rules.md`.
   guidance stops asking for them. Raised by a December newcomer told to track November. Decide
   first how it meets the first-run setup's "Record what you spent last month" (the first-run setup
   rule), the reports' tracked-month counts, and its default (account creation, or none).
-- **Tracked-month figures in `/api/v1/glance`.** The dashboard widget measures over tracked months
-  while v1 keeps its calendar `months_elapsed`/`expense_expected`; add the tracked reading
-  beside them, additively (the compatibility rule in `docs/api-rules.md`).
 
 ## Interop
 
@@ -208,6 +205,9 @@ review queue.
   against a test deployment, and a token dying at suspension and at sign-out-everywhere.
 - **Endpoints the review queue needs:** held review, suggestion review, a counts summary, edit and
   delete of a plain transaction, and sync now. Shape them from the prototype; additive only.
+- **The app draws the tracked-month glance.** `/api/v1/glance` now carries `months_tracked`,
+  `untracked_months` and the `…_tracked` figures beside v1's calendar ones; the app should draw
+  those, as the web widget does, and name the untracked months the way the widget's gap line does.
 - **A claimed https redirect** (universal links / app links) instead of `finuoso://`.
 - **App Store 4.8.** Hide the Google button when the login page is reached from an OAuth
   authorize request, so the app uses Finuoso's own accounts. Decide before submitting.

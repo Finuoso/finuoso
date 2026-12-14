@@ -18,10 +18,10 @@
                 {
                     "key": "plan-next-year",
                     "title": "Plan your 2027 budget",
-                    "body": "The year is nearly out and 2027 has no budget yet. Copying this year's across is a minute's work, and it means January starts with something to track against.",
+                    "body": "The year is nearly out and 2027 has no budget yet. Going through it line by line, with this year's budget and a suggestion from its history beside each one, means January starts with something to track against.",
                     "severity": "info",
-                    "cta_label": "Start the 2027 budget",
-                    "cta_url": "http://localhost/budget/2027",
+                    "cta_label": "Plan the 2027 budget",
+                    "cta_url": "http://localhost/budget/manage/plan/2027",
                     "dismissible": true
                 },
                 {
@@ -47,17 +47,17 @@
                     "title": "Dining Out is running over budget",
                     "body": "At least one month of 2026 came in well past what you budgeted for Dining Out. The budget report shows which, and by how much.",
                     "severity": "warning",
-                    "cta_label": "Open the budget report",
-                    "cta_url": "http://localhost/reports/budget/2026/focus",
+                    "cta_label": "See Dining Out month by month",
+                    "cta_url": "http://localhost/reports/budget/2026/category/3",
                     "dismissible": true
                 },
                 {
-                    "key": "high-apr-vs-savings",
-                    "title": "Visa costs $425.32 a year at 22.99%",
-                    "body": "You have $8,000.00 across your savings goals and $1,850.00 on Visa at 22.99%. Almost no savings account pays more than that costs, so clearing some of it is usually the better return — but every dollar you have saved is still funding a goal, so there is no spare part to take it from, and clearing the balance would set one of them back.",
+                    "key": "emergency-cushion",
+                    "title": "Set up an emergency fund before paying extra on Visa",
+                    "body": "Paying down Visa at 22.99% works best with a small cushion behind it, so the next surprise bill does not go straight back on the card. None of your savings goals is marked as an emergency fund yet. Create one, or edit the one you have, and choose \"Months of expenses\" under \"Work this out for me\". Then set the starter cushion to keep while the debt is paid off.",
                     "severity": "info",
-                    "cta_label": "Model paying it down",
-                    "cta_url": "http://localhost/debt-advisor/plans",
+                    "cta_label": "Go to savings goals",
+                    "cta_url": "http://localhost/savings-goals",
                     "dismissible": true
                 }
             ]

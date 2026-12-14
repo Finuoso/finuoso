@@ -269,8 +269,9 @@ over budget*, and showed a December newcomer "$0 of $33,216 budgeted through 12 
 the calendar has passed with nothing in them are **named, not counted as $0**: a muted line under the
 figures ("7 earlier months of 2026 are not tracked yet") opens the worksheet at the first of them. The
 month in progress is never called missing. With nothing tracked the widget is its `_empty` state.
-`/api/v1/glance` and `financial_snapshot` still publish the calendar reading, from the widget's
-`calendar` block (the compatibility rule in `docs/api-rules.md`); a per-user tracking start date is
+`/api/v1/glance` and `financial_snapshot` publish both readings: the calendar one under v1's
+original names (the compatibility rule in `docs/api-rules.md`) and this one beside it as
+`months_tracked`, `untracked_months` and the `…_tracked` figures. A per-user tracking start date is
 on the ROADMAP.
 
 Both gauge keys are view preferences because they are how the page draws itself, worth following

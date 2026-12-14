@@ -38,7 +38,13 @@
                 "read:ledger",
                 "write:transactions",
                 "read:guidance",
-                "write:guidance"
+                "write:guidance",
+                "read:budget",
+                "read:goals",
+                "read:debts",
+                "read:retirement",
+                "read:insurance",
+                "read:giving"
             ],
             "currency": "USD",
             "api": {

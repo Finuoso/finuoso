@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Support\GlanceSnapshot;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\JsonSchema\Types\ObjectType;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -36,11 +37,17 @@ class FinancialSnapshot extends Tool
 
     protected string $description = <<<'MARKDOWN'
         Returns the user's current figures from Finuoso: net worth (with its account,
-        retirement and debt totals), this budget year so far (spending and income
-        against budget through the months elapsed, and the categories furthest over
-        budget), and each open savings goal with its target, amount saved, target date
-        and status. Amounts are decimal strings in the user's currency. A section is
-        null when the user has not set that feature up.
+        retirement and debt totals), this budget year so far, and each open savings goal
+        with its target, amount saved, target date and status. The budget year is
+        measured two ways. The calendar fields (months_elapsed, expense_expected,
+        income_expected, top_over_budget) prorate the budget over every calendar month
+        so far, tracked or not. The tracked fields (months_tracked,
+        expense_expected_tracked, income_expected_tracked, top_over_budget_tracked)
+        prorate it over only the months that hold tracking, as Finuoso's dashboard
+        does, and untracked_months lists the earlier months they leave out. An untracked
+        month counts as nothing spent in the calendar fields and is left out of the
+        tracked ones. Actuals are the same for both. Amounts are decimal strings in the
+        user's currency. A section is null when the user has not set that feature up.
     MARKDOWN;
 
     public function shouldRegister(Request $request): bool
@@ -72,17 +79,20 @@ class FinancialSnapshot extends Tool
             ])->nullable()->description('Null when the user has no accounts, retirement savings, assets or debts entered.'),
             'budget' => $schema->object([
                 'year' => $schema->integer(),
-                'months_elapsed' => $schema->integer(),
-                'expense_actual' => $schema->string(),
-                'expense_expected' => $schema->string(),
-                'income_actual' => $schema->string(),
-                'income_expected' => $schema->string(),
-                'top_over_budget' => $schema->array()->items($schema->object([
-                    'category_id' => $schema->integer(),
-                    'name' => $schema->string(),
-                    'actual' => $schema->string(),
-                    'expected' => $schema->string(),
-                ])),
+                'months_elapsed' => $schema->integer()->description('Calendar year so far: months of the year begun, tracked or not.'),
+                'expense_actual' => $schema->string()->description('Spending tracked this year so far.'),
+                'expense_expected' => $schema->string()->description('Calendar year so far: the spending budget for months_elapsed months.'),
+                'income_actual' => $schema->string()->description('Income tracked this year so far.'),
+                'income_expected' => $schema->string()->description('Calendar year so far: the income budget for months_elapsed months.'),
+                'top_over_budget' => $schema->array()->items($this->overBudgetRow($schema))
+                    ->description('Calendar year so far: up to three spending categories furthest over their budget for months_elapsed months.'),
+                'months_tracked' => $schema->integer()->description('Tracked months: how many months of the year hold tracking.'),
+                'untracked_months' => $schema->array()->items($schema->integer())
+                    ->description('Months (1-12) before the current one with nothing tracked, left out of the tracked figures.'),
+                'expense_expected_tracked' => $schema->string()->description('Tracked months: the spending budget for months_tracked months.'),
+                'income_expected_tracked' => $schema->string()->description('Tracked months: the income budget for months_tracked months.'),
+                'top_over_budget_tracked' => $schema->array()->items($this->overBudgetRow($schema))
+                    ->description('Tracked months: up to three spending categories furthest over their budget for months_tracked months.'),
             ])->nullable()->description('Null when the user has no budget for the current year.'),
             'savings_goals' => $schema->array()->items($schema->object([
                 'id' => $schema->integer(),
@@ -94,5 +104,15 @@ class FinancialSnapshot extends Tool
                 'status_label' => $schema->string(),
             ]))->required(),
         ];
+    }
+
+    private function overBudgetRow(JsonSchema $schema): ObjectType
+    {
+        return $schema->object([
+            'category_id' => $schema->integer(),
+            'name' => $schema->string(),
+            'actual' => $schema->string(),
+            'expected' => $schema->string(),
+        ]);
     }
 }

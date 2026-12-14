@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Dashboard\WidgetRegistry;
 use App\Models\DashboardWidget;
 use App\Models\SavingsGoal;
+use Illuminate\Support\Collection;
 
 /**
  * The glance: net worth, the budget year so far, and the open savings goals,
@@ -36,11 +37,11 @@ class GlanceSnapshot
         $unsaved = new DashboardWidget;
 
         $worth = $this->registry->get('net-worth')->data($unsaved);
-        // The calendar reading, not the one the widget draws: v1 has always
-        // published calendar-prorated figures under these names, and the API
-        // compatibility rule forbids changing what a field means. See
-        // BudgetTrackingWidget::data().
-        $budget = $this->registry->get('budget-tracking')->data($unsaved)['calendar'];
+        // Both readings of BudgetTrackingWidget::data(). v1 shipped the calendar
+        // one (months elapsed) under these names, and the API compatibility rule
+        // forbids changing what a field means, so it keeps them; the tracked one,
+        // which the widget draws, sits beside it under names of its own.
+        ['calendar' => $budget, 'budget' => $tracked] = $this->registry->get('budget-tracking')->data($unsaved);
 
         return [
             'net_worth' => $worth['has_data'] ? [
@@ -59,12 +60,15 @@ class GlanceSnapshot
                 'expense_expected' => Money::plain($budget['expense_expected']),
                 'income_actual' => Money::plain($budget['income_actual']),
                 'income_expected' => Money::plain($budget['income_expected']),
-                'top_over_budget' => $budget['top_over_budget']->map(fn ($row) => [
-                    'category_id' => $row->category_id,
-                    'name' => $row->name,
-                    'actual' => Money::plain($row->actual_ytd),
-                    'expected' => Money::plain($row->expected_ytd),
-                ])->all(),
+                'top_over_budget' => $this->overBudget($budget['top_over_budget']),
+                // Added after v1 shipped, additively: the same year measured over
+                // the months that carry tracking, as the web widget draws it.
+                // Actuals are shared, since every entry is in a tracked month.
+                'months_tracked' => $tracked['months'],
+                'untracked_months' => $tracked['untracked_months'],
+                'expense_expected_tracked' => Money::plain($tracked['expense_expected']),
+                'income_expected_tracked' => Money::plain($tracked['income_expected']),
+                'top_over_budget_tracked' => $this->overBudget($tracked['top_over_budget']),
             ],
             'savings_goals' => SavingsGoal::forUser()->open()->with('accounts')->ordered()->get()
                 ->map(fn (SavingsGoal $goal) => [
@@ -77,5 +81,19 @@ class GlanceSnapshot
                     'status_label' => $goal->status()->label(),
                 ])->values()->all(),
         ];
+    }
+
+    /**
+     * @param  Collection<int, object>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function overBudget(Collection $rows): array
+    {
+        return $rows->map(fn ($row) => [
+            'category_id' => $row->category_id,
+            'name' => $row->name,
+            'actual' => Money::plain($row->actual_ytd),
+            'expected' => Money::plain($row->expected_ytd),
+        ])->values()->all();
     }
 }

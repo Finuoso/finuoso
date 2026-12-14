@@ -552,28 +552,59 @@ components:
                   oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Money" }]
                 debts: { $ref: "#/components/schemas/Money" }
         budget:
-          description: The current year so far; null when the current year has nothing to compare yet.
+          description: >
+            The current year so far; null when the current year has nothing to compare yet. Measured
+            two ways over one set of actuals. The **calendar year so far** fields (`months_elapsed`,
+            `expense_expected`, `income_expected`, `top_over_budget`) prorate the budget over every
+            month begun, tracked or not, so an untracked month counts as nothing spent. The
+            **tracked months** fields (`months_tracked`, `expense_expected_tracked`,
+            `income_expected_tracked`, `top_over_budget_tracked`) prorate it over the months that
+            hold tracking, as the web dashboard draws it, and `untracked_months` names the gap.
+            The tracked fields were added after v1 shipped; older servers omit them.
           oneOf:
             - type: "null"
             - type: object
-              required: [year, months_elapsed, expense_actual, expense_expected, income_actual, income_expected, top_over_budget]
+              required:
+                [year, months_elapsed, expense_actual, expense_expected, income_actual, income_expected, top_over_budget,
+                 months_tracked, untracked_months, expense_expected_tracked, income_expected_tracked, top_over_budget_tracked]
               properties:
                 year: { type: integer }
-                months_elapsed: { type: integer }
-                expense_actual: { $ref: "#/components/schemas/Money" }
-                expense_expected: { $ref: "#/components/schemas/Money" }
-                income_actual: { $ref: "#/components/schemas/Money" }
-                income_expected: { $ref: "#/components/schemas/Money" }
+                months_elapsed:
+                  type: integer
+                  description: "Calendar year so far: months of the year begun, tracked or not."
+                expense_actual:
+                  description: Spending tracked this year so far. Shared by both measures.
+                  $ref: "#/components/schemas/Money"
+                expense_expected:
+                  description: "Calendar year so far: the spending budget for `months_elapsed` months."
+                  $ref: "#/components/schemas/Money"
+                income_actual:
+                  description: Income tracked this year so far. Shared by both measures.
+                  $ref: "#/components/schemas/Money"
+                income_expected:
+                  description: "Calendar year so far: the income budget for `months_elapsed` months."
+                  $ref: "#/components/schemas/Money"
                 top_over_budget:
+                  description: "Calendar year so far: up to three spending lines furthest over their budget for `months_elapsed` months."
                   type: array
-                  items:
-                    type: object
-                    required: [category_id, name, actual, expected]
-                    properties:
-                      category_id: { $ref: "#/components/schemas/Id" }
-                      name: { type: string }
-                      actual: { $ref: "#/components/schemas/Money" }
-                      expected: { $ref: "#/components/schemas/Money" }
+                  items: { $ref: "#/components/schemas/GlanceOverBudget" }
+                months_tracked:
+                  type: integer
+                  description: "Tracked months: how many months of the year hold tracking."
+                untracked_months:
+                  type: array
+                  description: Months (1–12) before the current one with nothing tracked, left out of the tracked figures.
+                  items: { type: integer, minimum: 1, maximum: 12 }
+                expense_expected_tracked:
+                  description: "Tracked months: the spending budget for `months_tracked` months."
+                  $ref: "#/components/schemas/Money"
+                income_expected_tracked:
+                  description: "Tracked months: the income budget for `months_tracked` months."
+                  $ref: "#/components/schemas/Money"
+                top_over_budget_tracked:
+                  description: "Tracked months: up to three spending lines furthest over their budget for `months_tracked` months."
+                  type: array
+                  items: { $ref: "#/components/schemas/GlanceOverBudget" }
         savings_goals:
           type: array
           description: Open goals, in the user's order.
@@ -590,6 +621,15 @@ components:
                 oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Date" }]
               status: { type: string, enum: [fully_funded, on_track, behind], description: "Unknown values fall back to `status_label`." }
               status_label: { type: string }
+
+    GlanceOverBudget:
+      type: object
+      required: [category_id, name, actual, expected]
+      properties:
+        category_id: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        actual: { $ref: "#/components/schemas/Money" }
+        expected: { $ref: "#/components/schemas/Money" }
 
     Account:
       type: object

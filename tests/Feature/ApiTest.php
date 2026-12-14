@@ -186,10 +186,10 @@ class ApiTest extends TestCase
      * the calendar meaning they shipped with: the compatibility rule forbids a
      * change of meaning under the same name.
      */
-    public function test_the_glance_budget_keeps_its_calendar_meaning(): void
+    public function test_the_glance_budget_keeps_its_calendar_meaning_and_adds_the_tracked_one(): void
     {
         $this->travelTo(now()->setDate(2026, 12, 14));
-        $groceries = Category::factory()->create(['user_id' => $this->user->id]);
+        $groceries = Category::factory()->create(['user_id' => $this->user->id, 'name' => 'Groceries']);
         Budget::factory()->create(['user_id' => $this->user->id, 'category_id' => $groceries->id, 'year' => 2026, 'amount' => 12000]);
         TrackingEntry::factory()->create([
             'user_id' => $this->user->id, 'category_id' => $groceries->id, 'year' => 2026, 'month' => 6, 'amount' => 2000,
@@ -197,10 +197,20 @@ class ApiTest extends TestCase
 
         $this->api('GET', '/glance')
             ->assertOk()
+            // v1's names keep the calendar reading they shipped with...
             ->assertJsonPath('data.budget.months_elapsed', 12)
             ->assertJsonPath('data.budget.expense_expected', '12000.00')
             ->assertJsonPath('data.budget.expense_actual', '2000.00')
-            ->assertJsonPath('data.budget.top_over_budget', []);
+            ->assertJsonPath('data.budget.top_over_budget', [])
+            // ...and the widget's tracked reading sits beside them: one month of
+            // $1,000 budget against $2,000 spent, with the gap named.
+            ->assertJsonPath('data.budget.months_tracked', 1)
+            ->assertJsonPath('data.budget.untracked_months', [1, 2, 3, 4, 5, 7, 8, 9, 10, 11])
+            ->assertJsonPath('data.budget.expense_expected_tracked', '1000.00')
+            ->assertJsonPath('data.budget.income_expected_tracked', '0.00')
+            ->assertJsonPath('data.budget.top_over_budget_tracked', [[
+                'category_id' => $groceries->id, 'name' => 'Groceries', 'actual' => '2000.00', 'expected' => '1000.00',
+            ]]);
     }
 
     public function test_guidance_lists_nudges_and_takes_an_answer(): void

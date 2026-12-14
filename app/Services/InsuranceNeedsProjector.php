@@ -302,9 +302,12 @@ class InsuranceNeedsProjector
         $peakNeed = max($needed);
         $peakYear = array_search($peakNeed, $needed, true);
 
-        // First year from which the need stays at zero through the horizon
+        // First year from which the need stays at zero through the horizon.
+        // Never for a scenario with no line items: its need is zero only
+        // because nothing has been entered, and "self-insured from 2027" read
+        // as a finding about a household nobody had described yet.
         $selfInsuredYear = null;
-        foreach (array_reverse(array_keys($needed)) as $year) {
+        foreach ($lineItems->isEmpty() ? [] : array_reverse(array_keys($needed)) as $year) {
             if ($needed[$year] > 0) {
                 break;
             }

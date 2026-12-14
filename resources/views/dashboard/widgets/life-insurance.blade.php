@@ -2,16 +2,30 @@
 @if ($scenarios)
     <div class="card-body widget-body">
         @php($worstGap = $scenarios->max(fn ($s) => $s['summary']['current_gap']))
+        {{-- A scenario with no line items has a $0 gap only because nothing is
+             entered, so it is never evidence of cover: "Fully covered" needs every
+             scenario set up. --}}
+        @php($unset = $scenarios->filter(fn ($s) => $s['summary']['status'] === 'no_items')->count())
         <div class="widget-lead">
-            <div class="widget-hero {{ $worstGap > 0 ? 'text-danger' : 'text-success' }}">
+            <div class="widget-hero {{ $worstGap > 0 ? 'text-danger' : ($unset > 0 ? 'text-body-secondary' : 'text-success') }}">
                 @if ($worstGap > 0)
                     <x-money :amount="$worstGap" :precision="0" />
+                @elseif ($unset > 0)
+                    Not set up
                 @else
                     Fully covered
                 @endif
             </div>
             <p class="widget-caption">
-                {{ $worstGap > 0 ? 'Largest coverage gap across scenarios' : 'Every scenario is covered today' }}
+                @if ($worstGap > 0)
+                    Largest coverage gap across scenarios
+                @elseif ($unset === $scenarios->count())
+                    No scenario has any needs entered yet
+                @elseif ($unset > 0)
+                    Add needs to every scenario to check its cover
+                @else
+                    Every scenario is covered today
+                @endif
             </p>
         </div>
         {{-- Most urgent first — a gap today, then cover that runs out, then
@@ -21,7 +35,7 @@
              across every scenario, so a capped one is never the worst news
              left unsaid. --}}
         @php($ranked = $scenarios->sortBy(fn ($s) => [
-            $s['summary']['current_gap'] > 0 ? 0 : ($s['summary']['status'] === 'coverage_runs_out' ? 1 : 2),
+            $s['summary']['current_gap'] > 0 ? 0 : ($s['summary']['status'] === 'coverage_runs_out' ? 1 : ($s['summary']['status'] === 'no_items' ? 3 : 2)),
             -$s['summary']['current_gap'],
         ])->values())
         @foreach ($ranked->take(3) as $row)
@@ -45,8 +59,11 @@
                      which is the same blind spot the Outlook tile had. See the
                      coverage-cliff rule in docs/insurance-rules.md. --}}
                 @php($runsOut = $row['summary']['status'] === 'coverage_runs_out')
-                <span class="badge ms-auto {{ $row['summary']['current_gap'] > 0 ? 'text-bg-danger' : ($runsOut ? 'text-bg-warning' : 'text-bg-success') }}">
-                    @if ($row['summary']['current_gap'] > 0)
+                @php($noNeeds = $row['summary']['status'] === 'no_items')
+                <span class="badge ms-auto {{ $row['summary']['current_gap'] > 0 ? 'text-bg-danger' : ($runsOut ? 'text-bg-warning' : ($noNeeds ? 'text-bg-secondary' : 'text-bg-success')) }}">
+                    @if ($noNeeds)
+                        No needs yet
+                    @elseif ($row['summary']['current_gap'] > 0)
                         <x-fit>
                             Gap <x-money :amount="$row['summary']['current_gap']" :precision="0" />
                             <x-slot:compact>Gap <x-money :amount="$row['summary']['current_gap']" compact /></x-slot:compact>

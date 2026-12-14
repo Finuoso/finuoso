@@ -188,4 +188,24 @@ class DashboardTest extends TestCase
             // ... and the per-scenario badge is the one that has to say otherwise.
             ->assertSee('Short from '.($scenario->start_year + 5));
     }
+
+    /**
+     * A scenario with no line items has a $0 gap only because nothing is
+     * entered, so the widget must not call it covered: it used to headline
+     * "Fully covered" over a scenario nobody had described yet.
+     */
+    public function test_insurance_widget_does_not_call_an_empty_scenario_covered(): void
+    {
+        $insured = InsuredPerson::factory()->for($this->user)->create();
+        InsuranceScenario::factory()->for($this->user)
+            ->create(['name' => 'If Bryan dies', 'insured_id' => $insured->id, 'policy_plan_id' => null]);
+
+        $this->get('/dashboard')
+            ->assertOk()
+            ->assertSee('If Bryan dies')
+            ->assertSee('Not set up')
+            ->assertSee('No needs yet')
+            ->assertDontSee('Fully covered')
+            ->assertDontSee('self-insured');
+    }
 }

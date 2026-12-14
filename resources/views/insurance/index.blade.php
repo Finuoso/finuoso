@@ -104,6 +104,9 @@
                  What used to be the empty state is now a note under the table. --}}
             @php($needToday = $projection['insurance_needed'][$currentYear])
             @php($anyCovers = collect($projection['plans'])->contains('covers_insured', true))
+            {{-- No line items: every gap is $0 only because nothing is entered,
+                 so the gap columns stay blank rather than claiming cover. --}}
+            @php($noNeeds = $projection['summary']['status'] === 'no_items')
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
                     <thead>
@@ -128,15 +131,19 @@
                                 @endif
                             </td>
                             <td class="text-end"><x-money :amount="0" /></td>
-                            <td class="text-end d-none d-sm-table-cell {{ $needToday > 0 ? 'text-danger' : 'text-success' }}">
-                                @if ($needToday > 0)
+                            <td class="text-end d-none d-sm-table-cell {{ $noNeeds ? 'text-muted' : ($needToday > 0 ? 'text-danger' : 'text-success') }}">
+                                @if ($noNeeds)
+                                    &mdash;
+                                @elseif ($needToday > 0)
                                     <x-money :amount="$needToday" />
                                 @else
                                     Covered
                                 @endif
                             </td>
                             <td class="text-end d-none d-sm-table-cell">
-                                @if ($needToday > 0)
+                                @if ($noNeeds)
+                                    <span class="text-muted">&mdash;</span>
+                                @elseif ($needToday > 0)
                                     <span class="text-muted">not today</span>
                                 @else
                                     through {{ $scenario->end_year }}
@@ -166,15 +173,19 @@
                                     @endif
                                 </td>
                                 <td class="text-end"><x-money :amount="$plan['current_coverage']" /></td>
-                                <td class="text-end d-none d-sm-table-cell {{ $plan['current_gap'] > 0 ? 'text-danger' : 'text-success' }}">
-                                    @if ($plan['current_gap'] > 0)
+                                <td class="text-end d-none d-sm-table-cell {{ $noNeeds ? 'text-muted' : ($plan['current_gap'] > 0 ? 'text-danger' : 'text-success') }}">
+                                    @if ($noNeeds)
+                                        &mdash;
+                                    @elseif ($plan['current_gap'] > 0)
                                         <x-money :amount="$plan['current_gap']" />
                                     @else
                                         Covered
                                     @endif
                                 </td>
                                 <td class="text-end d-none d-sm-table-cell">
-                                    @if ($plan['covers_through'] === null)
+                                    @if ($noNeeds)
+                                        <span class="text-muted">&mdash;</span>
+                                    @elseif ($plan['covers_through'] === null)
                                         <span class="text-muted">not today</span>
                                     @elseif ($plan['covers_through'] >= $scenario->end_year)
                                         through {{ $scenario->end_year }}

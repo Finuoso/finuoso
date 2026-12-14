@@ -22,14 +22,20 @@
         <div class="text-muted small">Coverage in force</div>
     </div>
     <div class="col-6 col-md-3">
-        <div class="fs-5 fw-bold {{ $summary['current_gap'] > 0 ? 'text-danger' : 'text-success' }}">
-            @if ($summary['current_gap'] > 0)
-                <x-money :amount="$summary['current_gap']" />
-            @else
-                Covered
-            @endif
-        </div>
-        <div class="text-muted small">Coverage gap today</div>
+        {{-- No line items is not set up, not covered: the $0 gap is nothing entered. --}}
+        @if ($summary['status'] === 'no_items')
+            <div class="fs-5 text-muted">&mdash;</div>
+            <div class="text-muted small">Coverage gap today (no needs yet)</div>
+        @else
+            <div class="fs-5 fw-bold {{ $summary['current_gap'] > 0 ? 'text-danger' : 'text-success' }}">
+                @if ($summary['current_gap'] > 0)
+                    <x-money :amount="$summary['current_gap']" />
+                @else
+                    Covered
+                @endif
+            </div>
+            <div class="text-muted small">Coverage gap today</div>
+        @endif
     </div>
     <div class="col-6 col-md-3">
         @if ($summary['status'] === 'coverage_runs_out')

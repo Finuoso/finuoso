@@ -24,14 +24,21 @@
         </div>
     </div>
     <div class="col-md-3">
-        <div class="fs-2 fw-bold {{ $summary['current_gap'] > 0 ? 'text-danger' : 'text-success' }}" data-summary="current_gap">
-            @if ($summary['current_gap'] > 0)
-                <x-money :amount="$summary['current_gap']" />
-            @else
-                Covered
-            @endif
-        </div>
-        <div class="text-muted">Coverage gap today</div>
+        {{-- An empty scenario's gap is $0 only because nothing is entered yet,
+             so it is not set up rather than covered. --}}
+        @if ($summary['status'] === 'no_items')
+            <div class="fs-2 text-muted" data-summary="current_gap">&mdash;</div>
+            <div class="text-muted">Coverage gap today (add needs to compute it)</div>
+        @else
+            <div class="fs-2 fw-bold {{ $summary['current_gap'] > 0 ? 'text-danger' : 'text-success' }}" data-summary="current_gap">
+                @if ($summary['current_gap'] > 0)
+                    <x-money :amount="$summary['current_gap']" />
+                @else
+                    Covered
+                @endif
+            </div>
+            <div class="text-muted">Coverage gap today</div>
+        @endif
     </div>
     <div class="col-md-3">
         {{-- The projector's own verdict rather than a re-derivation of it:

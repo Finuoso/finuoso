@@ -60,10 +60,17 @@ class DashboardWidgetFitTest extends TestCase
             'birth_date' => '1990-01-01', 'target_retirement_age' => 65, 'target_amount' => 1000000,
         ]);
         RetirementAccount::factory()->for($this->user)->create(['balance' => 20000.55, 'monthly_contribution' => 500]);
+        // A funding line short of the goal's $100.03 a month, so the spotlight
+        // draws its funding sentence and this test holds it to whole dollars too.
+        $funding = Category::factory()->for($this->user)->transfer()->create(['name' => 'Boat Fund']);
+        Budget::factory()->for($this->user)->create([
+            'category_id' => $funding->id, 'year' => $year, 'amount' => 600.60,
+        ]);
         $goal = SavingsGoal::factory()->for($this->user)->create([
             'name' => 'Boat', 'target_amount' => 1200.50, 'current_amount' => 200.25,
             'started_on' => now()->subMonths(2)->toDateString(),
             'target_date' => now()->addMonths(10)->toDateString(),
+            'category_id' => $funding->id,
         ]);
         $this->scenario('If Bryan dies', need: 500000.75, cover: 100000);
 
@@ -84,6 +91,7 @@ class DashboardWidgetFitTest extends TestCase
 
         $html = $this->get('/dashboard')->assertOk()->getContent();
         $grid = $this->grid($html);
+        $this->assertStringContainsString('data-goal-funding', $grid, 'The fixture no longer draws the funding line.');
 
         // Ten widgets, none of them empty: the fixture is doing its job.
         $this->assertSame(10, substr_count($grid, 'class="col dashboard-widget"'));

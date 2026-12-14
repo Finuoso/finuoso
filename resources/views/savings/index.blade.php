@@ -70,6 +70,15 @@
                                 </div>
                             @endif
                         @endif
+                        {{-- The budget line that pays in, against what the goals on it
+                             need: a warning when it falls short, a quiet line when
+                             it covers them. Copy from GoalFunding, which the
+                             dashboard spotlight shares. --}}
+                        @php($funded = $funding->get($goal->id))
+                        @if ($funded)
+                            <div @class(['small mt-1', 'text-warning-emphasis' => $funded->isShort(), 'text-muted' => ! $funded->isShort()])
+                                 data-goal-funding>{{ $funded->sentence() }}</div>
+                        @endif
                         @if ($goal->isDerived())
                             @php($recipe = $goal->targetDerivation())
                             <div class="small text-muted mt-2">
@@ -156,6 +165,7 @@
                                 data-start="{{ $goal->started_on->toDateString() }}"
                                 data-ongoing="{{ $goal->isOngoing() ? '1' : '' }}"
                                 data-accounts="{{ $goal->accounts->pluck('id')->join(',') }}"
+                                data-funding="{{ $goal->category_id }}"
                                 data-current="{{ $goal->current_amount }}"
                                 @if ($goal->isDerived())
                                     @php($recipe = $goal->targetDerivation())
@@ -440,6 +450,22 @@
                         <input type="text" inputmode="decimal" class="form-control money-input" id="goalCurrent" name="current_amount" value="0" required>
                     </div>
                 </div>
+                {{-- Only rendered where there is something to pick, as on the
+                     retirement account modal. The link is an input to
+                     GoalBudgetReconciler, never a figure of its own: the card
+                     compares the line's budget with what the goal needs. --}}
+                @if ($budgetLines->isNotEmpty())
+                    <div class="mb-3">
+                        <label class="form-label fw-bold" for="goalFunding">Funded by
+                            <span class="text-muted fw-normal">(optional)</span></label>
+                        <select data-category-picker class="form-select" id="goalFunding" name="category_id">
+                            <x-category-options :categories="$budgetLines" placeholder="— not in my budget —" />
+                        </select>
+                        <div class="form-text">The budget line you move money into this goal from, such as a
+                            <strong>Transfer to Savings</strong> line. The goal then says whether that line
+                            covers what it needs each month.</div>
+                    </div>
+                @endif
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -785,6 +811,8 @@ document.getElementById('goalModal').addEventListener('show.bs.modal', (e) => {
         }
     }
     syncCurrentField();
+    const funding = document.getElementById('goalFunding');
+    if (funding) funding.value = isEdit ? (trigger.dataset.funding || '') : '';
 });
 </script>
 @endpush

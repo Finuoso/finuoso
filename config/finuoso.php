@@ -47,7 +47,7 @@ return [
     | merchant-category rule in docs/csv-import-rules.md is why it stays a join
     | rather than the two becoming one list.
     |
-    | Income, Transfers and debt repayment sit *outside* COICOP, which
+    | Income, Transfers, taxes and debt repayment sit *outside* COICOP, which
     | classifies consumption only. Their groups say so.
     |
     | Two rows are here for coverage rather than for COICOP, and saying so is
@@ -102,10 +102,21 @@ return [
         // COICOP 10 education services.
         ['name' => 'Education', 'group_name' => 'Education', 'cash_flow' => CashFlow::Expense, 'show_as' => SpendingStyle::Variable],
 
+        // COICOP 13.3 social protection, whose child care services are daycare,
+        // nurseries and after-school care. Its own group rather than Personal
+        // Care & Gifts (also division 13), where nobody would look for it.
+        ['name' => 'Childcare', 'group_name' => 'Childcare', 'cash_flow' => CashFlow::Expense, 'show_as' => SpendingStyle::Fixed],
+
         // COICOP 12 covers the fees; repaying a debt is not consumption and is outside it.
         ['name' => 'Credit Cards', 'group_name' => 'Debt & Fees', 'cash_flow' => CashFlow::Expense, 'show_as' => SpendingStyle::Variable],
         ['name' => 'Student Loans', 'group_name' => 'Debt & Fees', 'cash_flow' => CashFlow::Expense, 'show_as' => SpendingStyle::Fixed],
+        ['name' => 'Personal Loan', 'group_name' => 'Debt & Fees', 'cash_flow' => CashFlow::Expense, 'show_as' => SpendingStyle::Fixed],
         ['name' => 'Bank Fees', 'group_name' => 'Debt & Fees', 'cash_flow' => CashFlow::Expense, 'show_as' => SpendingStyle::Variable],
+
+        // Outside COICOP: a tax is not consumption. The row is the set-aside for
+        // tax nobody withholds (self-employed income, estimated payments), so it
+        // moves with that income: Variable, not Fixed.
+        ['name' => 'Taxes', 'group_name' => 'Taxes', 'cash_flow' => CashFlow::Expense, 'show_as' => SpendingStyle::Variable],
 
         // COICOP 13 personal care, social protection and miscellaneous.
         ['name' => 'Personal Care', 'group_name' => 'Personal Care & Gifts', 'cash_flow' => CashFlow::Expense, 'show_as' => SpendingStyle::Variable],

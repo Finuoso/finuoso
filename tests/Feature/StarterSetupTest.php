@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\AccountType;
 use App\Enums\BudgetAmountDisplay;
+use App\Enums\CashFlow;
 use App\Guidance\Rules\PlanNextYearRule;
 use App\Http\Controllers\StarterSetupController;
 use App\Models\Account;
@@ -60,6 +61,35 @@ class StarterSetupTest extends TestCase
             ->assertSee('name="keep['.$this->index('Groceries').']" value="1"', false)
             ->assertSee('id="keep'.$this->index('Groceries').'" checked', false)
             ->assertSee('Next: your accounts');
+    }
+
+    /**
+     * The persona test found no home for childcare, a self-employed tax
+     * set-aside or a personal loan. Each is an ordinary sample row: ticked on
+     * the categories screen, and written into its group by Create.
+     */
+    public function test_childcare_taxes_and_a_personal_loan_are_offered_and_grouped(): void
+    {
+        $step = $this->post(route('budget.setup.step'), ['step' => 1])->assertOk();
+        foreach (['Childcare', 'Taxes', 'Personal Loan'] as $name) {
+            $step->assertSee('id="keep'.$this->index($name).'" checked', false);
+        }
+
+        $this->post(route('budget.setup.save'), ['keep' => $this->everyKept()])
+            ->assertRedirect(route('budget.index', 2026));
+
+        $categories = Category::forUser()->get()->keyBy('name');
+        $this->assertSame('Childcare', $categories['Childcare']->group_name);
+        $this->assertSame('Taxes', $categories['Taxes']->group_name);
+        $this->assertSame('Debt & Fees', $categories['Personal Loan']->group_name);
+        foreach (['Childcare', 'Taxes', 'Personal Loan'] as $name) {
+            $this->assertSame(CashFlow::Expense, $categories[$name]->cash_flow, $name);
+        }
+        // Authored order within the group: after Student Loans, before Bank Fees.
+        $this->assertSame(
+            ['Credit Cards', 'Student Loans', 'Personal Loan', 'Bank Fees'],
+            Category::forUser()->where('group_name', 'Debt & Fees')->orderBy('sort_order')->pluck('name')->all(),
+        );
     }
 
     public function test_create_writes_the_kept_categories_a_budget_for_each_and_the_accounts(): void

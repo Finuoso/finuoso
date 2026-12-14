@@ -246,6 +246,14 @@ one without reading its paragraph first.
   still reports success — the data did land, and claiming otherwise invites a retype. And **every
   `end()` must carry `{ failed }`**: the flag defaults to `false`, so an omitted one toasts "All
   changes saved" over a rejected request.
+  **A repaint never rewrites the text of a cell that still has focus.** The debounce fires
+  mid-entry, so a pause after "8" saves 8. The worksheet's `onResult` used to write the server's
+  "8.00" back into the box the reader was still typing in. The next digit then made "8.000",
+  which `cleanMoneyValue()` clamps to two decimals, so every digit typed after that was lost.
+  `repaint()` therefore puts back the typed text and caret after `onResult` runs, and the rest of
+  the repaint (totals, tints) still lands. **Not:** a guard in each caller. The planner had one
+  and the worksheet and giving grid did not. A read-only cell is exempt, since the planner
+  rewrites a row it has just itemized.
   **One cell never has two saves on the wire at once**, guarded by a tracked in-flight value rather
   than the `saved` baseline, which only moves when the response lands. Re-entry mid-flight is the
   normal case: **Enter commits and moves focus, moving focus fires blur, and blur commits again**.

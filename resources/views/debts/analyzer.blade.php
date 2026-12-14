@@ -131,10 +131,23 @@
                                    id="anFeeMax" name="fee_max" value="{{ $input['fee_max'] ?? '' }}"></div>
                     </div>
 
+                    {{-- Transfer-only, like the promo fields below. Defined here so
+                         the fee row ends with it: the limit caps balance plus fee. --}}
+                    @php($isLoan = $kind === 'consolidation_loan')
+                    <fieldset class="col-6 col-lg-3 @if ($isLoan) d-none @endif"
+                              data-offer-fields="balance_transfer" @disabled($isLoan)>
+                        <label class="form-label" for="anCreditLimit">Credit limit
+                            <span class="text-muted fw-normal">(optional)</span></label>
+                        <div class="input-group"><span class="input-group-text">$</span>
+                            <input type="text" inputmode="decimal" class="form-control money-input"
+                                   id="anCreditLimit" name="credit_limit" value="{{ $input['credit_limit'] ?? '' }}"></div>
+                        <div class="form-text">The new card's limit. The balance and the fee both have to fit
+                            under it, so only that much moves.</div>
+                    </fieldset>
+
                     {{-- Transfer-only. Fieldsets rather than divs, and disabled
                          rather than merely hidden: a hidden input still posts,
                          which is the action modal's rule verbatim. --}}
-                    @php($isLoan = $kind === 'consolidation_loan')
                     <fieldset class="col-6 col-lg-3 @if ($isLoan) d-none @endif"
                               data-offer-fields="balance_transfer" @disabled($isLoan)>
                         <label class="form-label fw-bold" for="anPromoMonths">Promotion lasts</label>
@@ -213,6 +226,23 @@
         <h5 class="alert-heading">{{ $v->headline }}</h5>
         <p class="mb-0">{{ $v->detail }}</p>
     </div>
+
+    @if ($analysis['left_behind'] !== [])
+        {{-- The limit, not the reader, decided how much moves: say so and say
+             what stays, before any figure that already assumes it. --}}
+        <div class="alert alert-warning" data-left-behind>
+            <strong>Not everything fits under the
+                <x-money :amount="$analysis['credit_limit']" /> limit.</strong>
+            @php($stays = collect($analysis['left_behind'])
+                ->map(fn ($row) => Illuminate\Support\Number::currency($row['amount']).' stays on '.$row['name']
+                    .' at '.rtrim(rtrim(number_format($row['apr_pct'], 2), '0'), '.').'%')
+                ->join(', ', ' and '))
+            It holds <x-money :amount="$analysis['moved']" /> plus the
+            <x-money :amount="$analysis['fee']" /> fee, so {{ $stays }},
+            {{ count($analysis['left_behind']) === 1 ? 'which keeps its' : 'each keeping its' }} minimum
+            payment. Every figure below moves only what fits.
+        </div>
+    @endif
 
     @if ($best)
         <div class="card mb-4 border-primary">
@@ -372,7 +402,11 @@
                                         <span class="text-muted small">at
                                             {{ rtrim(rtrim(number_format($row['apr_pct'], 2), '0'), '.') }}%</span>
                                     </th>
-                                    <td class="text-end"><x-money :amount="$row['balance']" /></td>
+                                    <td class="text-end"><x-money :amount="$row['balance']" />
+                                        @if ($row['left_behind'] > 0)
+                                            <div class="small text-muted">only <x-money :amount="$row['moved']" /> fits</div>
+                                        @endif
+                                    </td>
                                     <td class="text-end"><x-money :amount="$row['fee']" /></td>
                                     <td class="text-end">
                                         @if ($row['stay_cost'] === null)
@@ -423,7 +457,7 @@
 
     <form method="post" action="{{ route('debt-advisor.analyzer.save') }}" class="row g-2 align-items-end">
         @csrf
-        @foreach (['offer_kind', 'name', 'lump_sum', 'fee_pct', 'fee_min', 'fee_max',
+        @foreach (['offer_kind', 'name', 'lump_sum', 'fee_pct', 'fee_min', 'fee_max', 'credit_limit',
                    'promo_months', 'promo_apr_pct', 'term_months', 'goto_apr_pct'] as $field)
             <input type="hidden" name="{{ $field }}" value="{{ $input[$field] }}">
         @endforeach

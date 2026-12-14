@@ -322,6 +322,14 @@ Read this before changing anything on those screens or in that service layer.
   rather than aimed at one — invisible on the offer course, which moves the same total however the
   cash was split, and decisive on the stay column, where paying the cheapest debt down first would
   quietly flatter the offer the reader is being asked to weigh.
+  **An optional credit limit caps what moves**, a transfer's alone (a loan's amount is what it
+  pays off). The card holds balance **plus fee**, so `OfferAnalyzer::roomUnder()` is the limit over
+  (1 + rate) unless the fee's floor or cap binds, settled to the cent against `feeOn()`. The room
+  is filled in `PlanContext::order()`, dearest first, a capped source names its amount in the
+  transfer's params (null would read as the whole balance), and the page says what stays behind
+  and on which card. **Not:** moving the whole selection past the limit in silence, which the
+  persona test found as $10,124.90 on a $10,000 card. A limit the fee alone fills is refused, as a
+  lump sum that clears everything is.
   `App\Support\TransferOfferVerdict` owns the copy and is advisory only (`HistoryPlausibilityService`'s
   footing). Its ordering is load-bearing: **deferred interest outranks everything**, then **"paying
   more beats this offer"**, and only then the saving. Across realistic terms the payment level moves

@@ -101,6 +101,29 @@ class OfferAnalyzerTest extends TestCase
         );
     }
 
+    /**
+     * A card caps balance plus fee, and the fee is posted on top of what
+     * moves, so the room under a limit is the limit over (1 + rate) unless
+     * the fee's floor or cap binds, settled to the cent against the fee's own
+     * rounding.
+     */
+    public function test_the_room_under_a_credit_limit_leaves_space_for_the_fee(): void
+    {
+        // The persona repro: 3% on a $10,000 limit. $9,708.74 + $291.26 fits
+        // exactly; a cent more and the fee still rounds to $291.26, overflowing.
+        $this->assertSame(9708.74, $this->analyzer->roomUnder(10000, $this->offer(['fee_pct' => 3])));
+
+        // A flat floor binds on a small limit: $1,000 less the $75 minimum.
+        $this->assertSame(925.0, $this->analyzer->roomUnder(1000, $this->offer(['fee_pct' => 3, 'fee_min' => 75])));
+
+        // A cap binds on a large one: $50,000 less the $200 most it charges.
+        $this->assertSame(49800.0, $this->analyzer->roomUnder(50000, $this->offer(['fee_pct' => 3, 'fee_max' => 200])));
+
+        // No fee, no difference; and a limit the minimum fee fills has no room.
+        $this->assertSame(10000.0, $this->analyzer->roomUnder(10000, $this->offer(['fee_pct' => 0])));
+        $this->assertSame(0.0, $this->analyzer->roomUnder(50, $this->offer(['fee_pct' => 3, 'fee_min' => 50])));
+    }
+
     public function test_the_worked_example_still_pins_through_the_new_engine(): void
     {
         // The regression pin the whole feature is anchored on. It survived the

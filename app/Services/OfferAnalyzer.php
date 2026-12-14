@@ -113,6 +113,8 @@ class OfferAnalyzer
             'fee' => $fee,
             'lump_sum' => $e['lump'],
             'moved' => $e['moved'],
+            'credit_limit' => $e['limit'],
+            'left_behind' => $this->leftBehind($e['sources']),
             'current_payment' => $e['current_payment'],
             'higher_payment' => round($e['higher_payment'], 2),
             'payment_differs' => $e['higher_payment'] > $e['current_payment'] + 0.005,
@@ -210,6 +212,8 @@ class OfferAnalyzer
                     'apr_pct' => (float) $debt->apr_pct,
                     'payment' => $e['current_payment'],
                     'fee' => $fee,
+                    'moved' => $e['moved'],
+                    'left_behind' => round((float) array_sum(array_column($e['sources'], 'left_behind')), 2),
                     'stay_cost' => $e['stay_now']['total_cost'],
                     'offer_cost' => $e['offer_now']['total_cost'],
                     'saving' => $e['stay_now']['total_cost'] === null || $e['offer_now']['total_cost'] === null
@@ -242,7 +246,13 @@ class OfferAnalyzer
         Carbon $today,
     ): array {
         $lump = round(max(0, (float) ($input['lump_sum'] ?? 0)), 2);
+        $limit = $this->creditLimit($input, $kind);
         $sources = $this->sources($selected, $input, $lump, $today);
+
+        if ($limit !== null) {
+            $sources = $this->underLimit($sources, $this->roomUnder($limit, $input));
+        }
+
         $ordered = collect(array_column($sources, 'debt'));
 
         $moved = round((float) array_sum(array_column($sources, 'moved')), 2);
@@ -255,6 +265,7 @@ class OfferAnalyzer
 
         return [
             'lump' => $lump,
+            'limit' => $limit,
             'sources' => $sources,
             'ordered' => $ordered,
             'moved' => $moved,
@@ -329,6 +340,10 @@ class OfferAnalyzer
                 'moved' => $want === null
                     ? $afterLump
                     : round(max(0.0, min($want, $afterLump)), 2),
+                // Set by underLimit() when the new card's limit, not the
+                // reader, decided how much of this balance moves.
+                'capped' => false,
+                'left_behind' => 0.0,
             ];
         }
 
@@ -583,9 +598,11 @@ class OfferAnalyzer
     private function transferParams(array $input, array $sources): array
     {
         return [
+            // A capped source names its amount: "all of it" would be read by
+            // BalanceTransfer as the whole balance, past the card's limit.
             'sources' => array_map(fn (array $s) => [
                 'debt_id' => $s['debt']->id,
-                'amount' => $s['requested'],
+                'amount' => $s['capped'] ? $s['moved'] : $s['requested'],
             ], $sources),
             'name' => $input['name'] ?: 'Transferred balance',
             'fee_pct' => (float) $input['fee_pct'],
@@ -673,6 +690,105 @@ class OfferAnalyzer
             : $principal * $rate / (1 - (1 + $rate) ** -$months);
 
         return ceil($payment * 100) / 100;
+    }
+
+    /**
+     * The new card's credit limit, when the offer names one. A loan has no
+     * such field: its amount is whatever it pays off.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    private function creditLimit(array $input, OfferKind $kind): ?float
+    {
+        if ($kind !== OfferKind::BalanceTransfer || ($input['credit_limit'] ?? null) === null) {
+            return null;
+        }
+
+        return round((float) $input['credit_limit'], 2);
+    }
+
+    /**
+     * The most that can move onto a card with this limit once the fee is
+     * posted on top, which is how issuers post it (BalanceTransfer adds the
+     * fee to the new balance). Zero when even the minimum fee does not fit.
+     *
+     * The fee is a percentage clamped by an optional floor and cap, so the
+     * answer is the limit over (1 + rate) unless a clamp binds, and then the
+     * limit less that flat fee. Settled to the cent against feeOn() itself, so
+     * its rounding decides the last cent rather than this arithmetic.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public function roomUnder(float $limit, array $input): float
+    {
+        $rate = (float) $input['fee_pct'] / 100;
+        $room = $limit / (1 + $rate);
+
+        if (($input['fee_min'] ?? null) !== null && $room * $rate < (float) $input['fee_min']) {
+            $room = $limit - (float) $input['fee_min'];
+        } elseif (($input['fee_max'] ?? null) !== null && $room * $rate > (float) $input['fee_max']) {
+            $room = $limit - (float) $input['fee_max'];
+        }
+
+        $fits = fn (float $amount) => $amount + $this->feeOn($amount, $input) <= $limit + 0.000001;
+
+        $room = floor(max(0.0, $room) * 100) / 100;
+        for ($i = 0; $i < 3 && $room > 0 && ! $fits($room); $i++) {
+            $room = round($room - 0.01, 2);
+        }
+        for ($i = 0; $i < 3 && $fits(round($room + 0.01, 2)); $i++) {
+            $room = round($room + 0.01, 2);
+        }
+
+        return $room > 0 && $fits($room) ? $room : 0.0;
+    }
+
+    /**
+     * Fit the moves under the card's room, in the order the sources already
+     * stand: PlanContext::order(), so the dearest balance moves first and
+     * what stays behind is the cheapest of them.
+     *
+     * @param  array<int, array<string, mixed>>  $sources
+     * @return array<int, array<string, mixed>>
+     */
+    private function underLimit(array $sources, float $room): array
+    {
+        foreach ($sources as $i => $source) {
+            $take = round(min($source['moved'], $room), 2);
+            $room = round($room - $take, 2);
+
+            if ($take < $source['moved'] - 0.005) {
+                $sources[$i]['capped'] = true;
+                $sources[$i]['left_behind'] = round($source['moved'] - $take, 2);
+                $sources[$i]['moved'] = $take;
+            }
+        }
+
+        return $sources;
+    }
+
+    /**
+     * What the card's limit kept off it, per balance, for the sentence that
+     * says so.
+     *
+     * @param  array<int, array<string, mixed>>  $sources
+     * @return list<array{name: string, apr_pct: float, amount: float}>
+     */
+    private function leftBehind(array $sources): array
+    {
+        $rows = [];
+
+        foreach ($sources as $source) {
+            if ($source['capped']) {
+                $rows[] = [
+                    'name' => $source['debt']->name,
+                    'apr_pct' => (float) $source['debt']->apr_pct,
+                    'amount' => $source['left_behind'],
+                ];
+            }
+        }
+
+        return $rows;
     }
 
     /**

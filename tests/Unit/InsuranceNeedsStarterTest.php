@@ -76,6 +76,30 @@ class InsuranceNeedsStarterTest extends TestCase
         }
     }
 
+    /**
+     * The wizard has no year fields, so a prompt that asks for a year window has
+     * to say where it is set: the row's editor on the Needs Analysis tab. The
+     * persona test found "Set a start and end year" with nowhere to set one.
+     */
+    public function test_prompts_that_ask_for_a_year_window_say_where_to_set_it(): void
+    {
+        $prompts = [];
+        foreach (InsuranceLineItemKind::cases() as $kind) {
+            foreach ($this->rows($kind) as $row) {
+                if ($row->prompt !== null && preg_match('/\b(first|last|start|end) year\b/i', $row->prompt)) {
+                    $prompts[$row->name] = $row->prompt;
+                }
+            }
+        }
+
+        $this->assertArrayHasKey('Childcare', $prompts);
+        $this->assertArrayHasKey('Survivor benefits', $prompts);
+        foreach ($prompts as $name => $prompt) {
+            $this->assertStringContainsString('Needs Analysis tab', $prompt, "[{$name}]");
+            $this->assertDoesNotMatchRegularExpression('/^Set |\. Set /', $prompt, "[{$name}]");
+        }
+    }
+
     public function test_a_debt_advisor_debt_becomes_a_linked_liability(): void
     {
         $debt = DebtAccount::factory()->create([

@@ -312,13 +312,19 @@
                     </div>
                     <div class="col mb-3" id="policyEndField">
                         <label class="form-label fw-bold" for="policyEnd">Term ends</label>
-                        <input type="number" class="form-control" id="policyEnd" name="end_year" min="1900" max="2100" required>
+                        <input type="number" class="form-control" id="policyEnd" name="end_year" min="1900" max="2100"
+                               aria-describedby="policyEndHint">
                     </div>
                     <div class="col mb-3">
                         <label class="form-label fw-bold" for="policyPremium">Annual premium</label>
                         <div class="input-group"><span class="input-group-text">$</span>
                             <input type="text" inputmode="decimal" class="form-control money-input" id="policyPremium" name="annual_premium"></div>
                     </div>
+                </div>
+                <div class="form-text mt-n2 mb-3" id="policyEndHint">
+                    Leave the end year blank for cover with no set end, such as group life through
+                    work. It then counts for every year of the scenario; if it stops when you
+                    retire, enter that year instead.
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-bold" for="policyNote">Note</label>
@@ -361,9 +367,10 @@ function syncPolicyFields() {
     document.getElementById('policyAsOf').required = wholeLife;
     document.getElementById('policyStartLabel').textContent = wholeLife ? 'Policy started' : 'Term starts';
     document.getElementById('policyEndField').classList.toggle('d-none', wholeLife);
-    const end = document.getElementById('policyEnd');
-    end.required = !wholeLife;
-    end.disabled = wholeLife;
+    document.getElementById('policyEndHint').classList.toggle('d-none', wholeLife);
+    // Optional for a term policy: blank is cover with no set end (group life
+    // through work), which the controller stores as a null end year.
+    document.getElementById('policyEnd').disabled = wholeLife;
 }
 document.getElementById('policyType')?.addEventListener('change', syncPolicyFields);
 

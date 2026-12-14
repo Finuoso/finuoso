@@ -126,6 +126,12 @@ Read this before changing anything on those screens.
   returns to it. A plan's chart color slot (`slot`, 2…8, need owns 1) is assigned by the projector
   from the user's *full* plan list, so a plan keeps its color whichever scenario is on screen; a
   ninth plan gets no series but keeps its numbers.
+- **Policy rule**: a policy is `term` (level coverage from start to end year) or `whole_life` (a null
+  `end_year`). A term policy's end year may be **blank** too: group life through an employer has no
+  natural end, so it counts for every year from its start (`coversYear()` reads null as never
+  expiring). **Not:** a required end year, which refused the most common policy people hold; the
+  modal's hint asks for the retirement year when the cover stops there, so the coverage cliff still
+  shows.
 - **No-coverage baseline rule**: `policy_plan_id = null` is a **choice** — "I hold nothing" — not
   an unanswered question, and it already projects correctly (coverage all-zero, gap = the whole
   need). It renders as a real, selectable entry: the first row of the Overview's coverage table and

@@ -52,9 +52,11 @@ class InsurancePolicyController extends Controller
             'type' => ['required', Rule::enum(InsurancePolicyType::class)],
             'coverage_amount' => ['required', 'numeric', 'gt:0', 'max:99999999999'],
             'start_year' => ['required', 'integer', 'min:1900', 'max:2100'],
+            // Blank on a term policy is cover with no fixed end, such as group
+            // life through an employer: it counts for every year from its start.
             'end_year' => $isWholeLife
                 ? ['exclude']
-                : ['required', 'integer', 'min:1900', 'max:2100', 'gte:start_year'],
+                : ['nullable', 'integer', 'min:1900', 'max:2100', 'gte:start_year'],
             'annual_increase_pct' => $isWholeLife
                 ? ['nullable', 'numeric', 'min:0', 'max:100']
                 : ['exclude'],

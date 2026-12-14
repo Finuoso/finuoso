@@ -721,6 +721,40 @@ class InsuranceNeedsProjectorTest extends TestCase
         );
     }
 
+    /**
+     * Group term life through an employer is entered with a blank end year:
+     * level cover from its start through the whole horizon, summed with any
+     * dated term beside it, and its premium counted while it is in force.
+     */
+    public function test_a_term_policy_with_no_end_year_covers_every_year_from_its_start(): void
+    {
+        $policies = [
+            (new InsurancePolicy)->forceFill([
+                'id' => 1, 'name' => 'Employer Group Term', 'type' => 'term',
+                'coverage_amount' => 250000, 'start_year' => 2027, 'end_year' => null,
+                'annual_premium' => 120,
+            ]),
+            (new InsurancePolicy)->forceFill([
+                'id' => 2, 'name' => 'Term 20', 'type' => 'term',
+                'coverage_amount' => 100000, 'start_year' => 2026, 'end_year' => 2028,
+            ]),
+        ];
+        $item = $this->item(InsuranceLineItemKind::CostAtDeath, ['base_amount' => 300000]);
+
+        $result = $this->project($this->scenario(2026, 2030), [$item], $policies);
+
+        $this->assertSame(
+            [2026 => 100000.0, 2027 => 350000.0, 2028 => 350000.0, 2029 => 250000.0, 2030 => 250000.0],
+            $result['coverage'],
+        );
+        $this->assertSame(
+            [2026 => 200000.0, 2027 => 0.0, 2028 => 0.0, 2029 => 50000.0, 2030 => 50000.0],
+            $result['gap'],
+        );
+        // Not in force in 2026, so its premium is not yet counted.
+        $this->assertSame(0.0, $result['plans'][0]['annual_premiums']);
+    }
+
     public function test_whole_life_coverage_compounds_from_its_as_of_year_and_never_ends(): void
     {
         $policy = (new InsurancePolicy)->forceFill([

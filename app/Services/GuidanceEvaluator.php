@@ -46,8 +46,14 @@ use Illuminate\Support\Facades\Cache;
  * UPDATE on the app's hottest write path to save reads on two pages is the wrong
  * trade, and it would invalidate on edits no rule reads. The TTL is short enough
  * that the worst case is a few minutes stale, /guidance has a Refresh button,
- * and the one write that certainly changes the answer — the user answering a
- * nudge — clears it directly through forget().
+ * and the writes that certainly change the answer clear it directly through
+ * forget(): the user answering a nudge, and the tracking worksheet's writes
+ * (a cell, a cleared month, a CSV import, a backfill). Those last are the one
+ * exception to the cost argument above, taken on purpose: track-last-month is
+ * the rule a reader is actively working off when they fill a month in, and it
+ * went on saying "Nothing is recorded for November" for five minutes after
+ * November was done. It is one keyed cache delete per cell save, on that path
+ * only — not a hook on every domain model.
  *
  * # The one behavior this cost
  *

@@ -119,8 +119,16 @@ which is the one that matters as the registry grows.
      is to answer a nudge, and without it the reader is told for five more minutes that their balances
      are four months old.
   4. `App\Guidance\FollowThrough` (the arrival rule), only for a save posted from a modal a nudge opened.
+  5. The tracking worksheet's writes: `TrackingController::upsertCell()` (amount saves and clears, not
+     note-only saves) and `clearMonths()`, `TrackingCsvController::commit()`, and `BackfillController`'s
+     `commit()` and `adoptLedger()`. Filling in a month *is* the answer to `track-last-month`, and the
+     dashboard went on saying "Nothing is recorded for November 2026 yet" for five minutes after November
+     was filled in. This is the money grid the paragraph above names, so it costs one keyed cache delete
+     per debounced cell save; that is the price accepted, on this path only. Each forget runs **after**
+     the write, or a dashboard load in between caches the old answer again.
+     (`TrackingTest::test_saving_a_cell_clears_the_cached_guidance`.)
 
-  View a fifth with suspicion. The test is not "does this write change a rule's answer" (most do) but "is
+  View a sixth with suspicion. The test is not "does this write change a rule's answer" (most do) but "is
   this write *for* the rule".
 - **`recordShown()` runs on a cold compute only**, so `shown_count`/`last_shown_at` count evaluation
   windows rather than views. Nothing reads either, and the cadence rollover is unaffected because the TTL

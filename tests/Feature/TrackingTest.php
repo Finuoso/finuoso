@@ -7,7 +7,9 @@ use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Models\User;
+use App\Services\GuidanceEvaluator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class TrackingTest extends TestCase
@@ -93,6 +95,32 @@ class TrackingTest extends TestCase
 
         $this->assertSame(1, TrackingEntry::count());
         $this->assertSame('200.00', TrackingEntry::first()->amount);
+    }
+
+    /**
+     * Filling in last month is the answer to track-last-month, so the save has
+     * to drop the cached guidance snapshot. It used to wait out the five-minute
+     * TTL, and the dashboard said "Nothing is recorded for November 2026 yet"
+     * after November was done.
+     */
+    public function test_saving_a_cell_clears_the_cached_guidance(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 13));
+        $rent = Category::factory()->for($this->user)->create(['name' => 'Rent']);
+        $tracked = fn (): bool => app(GuidanceEvaluator::class)->for($this->user)
+            ->contains(fn ($nudge) => $nudge->key === 'track-last-month');
+
+        $this->assertTrue($tracked(), 'November is empty, so the nudge is cached');
+
+        foreach ([$this->category, $rent] as $category) {
+            // A new request each time: the evaluator's in-request memo must not
+            // be what answers, or this would pass without the cache being read.
+            $this->app->forgetInstance(GuidanceEvaluator::class);
+            $this->putJson("/tracking/2026/{$category->id}/11", ['amount' => 100])->assertOk();
+        }
+
+        $this->app->forgetInstance(GuidanceEvaluator::class);
+        $this->assertFalse($tracked(), 'the cached snapshot went with the save');
     }
 
     public function test_zero_persists_instead_of_deleting(): void

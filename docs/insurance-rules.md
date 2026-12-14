@@ -86,7 +86,11 @@ needs setup is in `docs/help-rules.md`.
     plan keeps its color whichever scenario is on screen; a ninth plan gets no series but keeps its
     numbers.
 - **Policy rule**: a policy is `term` (level coverage from start to end year) or `whole_life` (a null
-  `end_year`). A whole-life policy's coverage is the carrier's annually locked-in amount, entered with its
+  `end_year`). A term policy's end year may be **blank** too: group life through an employer has no
+  natural end, so it counts for every year from its start (`coversYear()` reads null as never
+  expiring). **Not:** a required end year, which refused the most common policy people hold; the
+  modal's hint asks for the retirement year when the cover stops there, so the coverage cliff still
+  shows. A whole-life policy's coverage is the carrier's annually locked-in amount, entered with its
   `coverage_as_of_year` and projected forward by `annual_increase_pct` (`InsurancePolicy::coverageForYear()`).
   A warning badge asks for the current amount when the as-of year is stale.
 - **No-coverage baseline rule**: `policy_plan_id = null` is a **choice** ("I hold nothing"), not an

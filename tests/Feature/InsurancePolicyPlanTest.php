@@ -175,13 +175,40 @@ class InsurancePolicyPlanTest extends TestCase
         $this->postJson("/insurance-policy-plans/{$plan->id}/policies", [
             'name' => 'Term', 'insured_name' => 'Bryan', 'type' => 'term', 'coverage_amount' => 500000,
             'start_year' => 2046, 'end_year' => 2026,
-        ])->assertStatus(422);
+        ])->assertStatus(422)->assertJsonValidationErrors(['end_year']);
+    }
 
-        // A term policy must have an end year
-        $this->postJson("/insurance-policy-plans/{$plan->id}/policies", [
-            'name' => 'Term', 'insured_name' => 'Bryan', 'type' => 'term', 'coverage_amount' => 500000,
-            'start_year' => 2026,
-        ])->assertStatus(422);
+    /**
+     * Group term life through an employer has no natural end year: the persona
+     * test's $250k policy was refused with "The end year field is required."
+     * Blank is stored as null, which coversYear() reads as never expiring.
+     */
+    public function test_a_term_policy_may_leave_the_end_year_blank(): void
+    {
+        $plan = $this->plan();
+
+        $this->from('/insurance-policy-plans')->post("/insurance-policy-plans/{$plan->id}/policies", [
+            'name' => 'Employer Group Term', 'insured_name' => 'Bryan', 'type' => 'term',
+            'coverage_amount' => '250,000', 'start_year' => 2026, 'end_year' => '',
+        ])->assertSessionHasNoErrors()->assertRedirect('/insurance-policy-plans');
+
+        $policy = InsurancePolicy::firstOrFail();
+        $this->assertSame('term', $policy->type->value);
+        $this->assertNull($policy->end_year);
+        $this->assertTrue($policy->coversYear(2026));
+        $this->assertSame(250000.0, $policy->coverageForYear(2070));
+        $this->assertSame(0.0, $policy->coverageForYear(2025));
+
+        // And an edit can clear an end year that was set.
+        $dated = InsurancePolicy::factory()->for($this->user)->for($plan, 'plan')
+            ->create(['start_year' => 2026, 'end_year' => 2046]);
+        $this->put("/insurance-policies/{$dated->id}", [
+            'name' => 'Employer Group Term', 'insured_name' => 'Bryan', 'type' => 'term',
+            'coverage_amount' => 250000, 'start_year' => 2026,
+        ])->assertSessionHasNoErrors();
+        $this->assertNull($dated->refresh()->end_year);
+
+        $this->get('/insurance-policy-plans')->assertOk();
     }
 
     public function test_whole_life_policy_stores_increase_terms_and_no_end_year(): void

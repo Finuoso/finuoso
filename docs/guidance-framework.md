@@ -82,7 +82,7 @@ The catalog of candidate rules is `docs/guidance-catalog.md`.
   invalidation. And **there is no write-side invalidation, deliberately**: bumping a counter from
   `Concerns\BelongsToUser` would give exact freshness at the price of a write on every domain write,
   and the autosaving money grids fire one request per debounced cell — the wrong trade for reads on
-  two pages. The exceptions are the **three** writes that certainly change the answer and are all
+  two pages. The exceptions are the **four** writes that certainly change the answer, three of them
   rare: `GuidanceController` (the user answered a nudge), `UserSetting::booted()` (Accounts switched
   off changes *which rules exist*, and a stale nudge would point at a CTA that now 404s), and
   `BalanceReviewController::update()`. The third was added 2026-09-13 and meets the same bar rather
@@ -90,7 +90,15 @@ The catalog of candidate rules is `docs/guidance-catalog.md`.
   answer a nudge, and it happens quarterly at most. Without it a reader follows
   `debt-balances-stale`'s own link, does the work, returns to the dashboard and is told for another
   five minutes that their balances are four months old — the one screen built to answer that nudge
-  appearing not to. A fourth exception should be viewed with suspicion; the test is not "does this
+  appearing not to. The fourth is the tracking worksheet's writes: `TrackingController::upsertCell()`
+  (amount saves and clears, not note-only saves) and `clearMonths()`, `TrackingCsvController::commit()`,
+  and `BackfillController`'s `commit()` and `adoptLedger()`. Filling in a month *is* the answer to
+  `track-last-month`, and the dashboard went on saying "Nothing is recorded for November 2026 yet" for
+  five minutes after November was filled in. This is the money grid the cost argument above names, so
+  it costs one keyed cache delete per debounced cell save; that is the price accepted, on this path
+  only. Each forget runs **after** the write, or a dashboard load in between caches the old answer
+  again (`TrackingTest::test_saving_a_cell_clears_the_cached_guidance`). A fifth exception should be
+  viewed with suspicion; the test is not "does this
   change a rule's answer" (most writes do) but "is this write *for* the rule". One cost:
   `recordShown()` runs on a cold compute only, so `shown_count`/`last_shown_at` count evaluation
   windows rather than views — nothing reads either, and the cadence rollover is unaffected because

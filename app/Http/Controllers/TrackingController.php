@@ -7,6 +7,7 @@ use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Services\BudgetVarianceService;
+use App\Services\GuidanceEvaluator;
 use App\Services\TransactionSummaryService;
 use App\Services\YearNavigationService;
 use App\Support\CurrentUser;
@@ -125,8 +126,14 @@ class TrackingController extends Controller
         ]);
     }
 
-    public function upsertCell(Request $request, BudgetVarianceService $variance, int $year, Category $category, int $month): JsonResponse
-    {
+    public function upsertCell(
+        Request $request,
+        BudgetVarianceService $variance,
+        GuidanceEvaluator $guidance,
+        int $year,
+        Category $category,
+        int $month,
+    ): JsonResponse {
         abort_unless($category->user_id === CurrentUser::id(), 404);
         abort_if($year < YearParam::MIN || $year > YearParam::max(), 404);
         abort_unless($month >= 1 && $month <= 12, 404);
@@ -162,8 +169,16 @@ class TrackingController extends Controller
             ));
         }
 
+        // An amount saved or cleared can change what guidance says (whether last
+        // month is tracked, how the year is running), so each branch below drops
+        // the cached snapshot once its write lands rather than leaving it to the
+        // TTL — the dashboard read "Nothing is recorded for November" for five
+        // minutes after November was filled in. After the write, not before, or
+        // a dashboard load in between would cache the old answer again. A
+        // note-only save above changes no figure any rule reads.
         if ($validated['amount'] === null || $validated['amount'] === '') {
             TrackingEntry::query()->where($keys)->delete();
+            $guidance->forget($request->user());
 
             return response()->json(TrackingPayload::make($category, $year, null, null, $variance));
         }
@@ -181,6 +196,7 @@ class TrackingController extends Controller
                 ...($request->has('note') ? ['note' => $validated['note']] : []),
             ],
         );
+        $guidance->forget($request->user());
 
         return response()->json(TrackingPayload::make(
             $category,
@@ -238,7 +254,7 @@ class TrackingController extends Controller
      * One query, and it may safely be one: tracking_entries registers no
      * deleting hook and nothing cascades off it.
      */
-    public function clearMonths(Request $request, int $year): RedirectResponse
+    public function clearMonths(Request $request, GuidanceEvaluator $guidance, int $year): RedirectResponse
     {
         $this->guardYear($year);
         $months = $request->validate(self::MONTH_RULES)['months'];
@@ -246,6 +262,9 @@ class TrackingController extends Controller
         $deleted = TrackingEntry::forUser()->where('year', $year)
             ->whereIn('month', $months)
             ->delete();
+
+        // The same reason upsertCell() gives: guidance reads these figures.
+        $guidance->forget($request->user());
 
         return redirect()->route('tracking.index', ['year' => $year])->with(
             'status',

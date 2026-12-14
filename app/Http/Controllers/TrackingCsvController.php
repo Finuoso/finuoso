@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\CashFlow;
 use App\Http\Controllers\Concerns\StagesCsvUploads;
 use App\Models\Category;
+use App\Services\GuidanceEvaluator;
 use App\Services\TrackingCsvService;
 use App\Support\Csv\CsvWriter;
 use App\Support\CurrentUser;
@@ -85,7 +86,7 @@ class TrackingCsvController extends Controller
         ]);
     }
 
-    public function commit(Request $request, int $year): RedirectResponse
+    public function commit(Request $request, GuidanceEvaluator $guidance, int $year): RedirectResponse
     {
         $year = YearParam::clamp($year);
         $token = $this->validatedToken($request);
@@ -113,6 +114,9 @@ class TrackingCsvController extends Controller
             $decisions,
             $this->mappingsFrom($request),
         );
+
+        // Guidance reads the worksheet (TrackingController::upsertCell() says why).
+        $guidance->forget($request->user());
 
         $this->discardUpload($token);
 

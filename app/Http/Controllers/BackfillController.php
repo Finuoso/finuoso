@@ -9,6 +9,7 @@ use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Services\BackfillEstimator;
 use App\Services\BudgetReportService;
+use App\Services\GuidanceEvaluator;
 use App\Services\HistoryPlausibilityService;
 use App\Services\TransactionSummaryService;
 use App\Support\CurrentUser;
@@ -156,7 +157,7 @@ class BackfillController extends Controller
      * box was checked, so re-running the wizard over real data does not silently
      * replace it with a flat-spread guess.
      */
-    public function commit(Request $request, int $year): RedirectResponse
+    public function commit(Request $request, GuidanceEvaluator $guidance, int $year): RedirectResponse
     {
         $year = YearParam::clamp($year);
         $rows = $this->validatedRows($request);
@@ -197,6 +198,9 @@ class BackfillController extends Controller
 
             return [$written, $skipped];
         });
+
+        // Guidance reads the worksheet (TrackingController::upsertCell() says why).
+        $guidance->forget($request->user());
 
         $categoryCount = count(array_intersect_key($months, $categories->all()));
 
@@ -254,8 +258,12 @@ class BackfillController extends Controller
      * stay one computation — which is the property this pair has always had and
      * the one most easily lost by teaching a second caller the same filter.
      */
-    public function adoptLedger(Request $request, TransactionSummaryService $summary, int $year): RedirectResponse
-    {
+    public function adoptLedger(
+        Request $request,
+        TransactionSummaryService $summary,
+        GuidanceEvaluator $guidance,
+        int $year,
+    ): RedirectResponse {
         $year = YearParam::clamp($year);
         $months = $this->requestedMonths($request);
         $fillable = $this->withoutOccupiedCells(
@@ -276,6 +284,8 @@ class BackfillController extends Controller
                 ]);
             }
         });
+
+        $guidance->forget($request->user());
 
         $count = count($fillable);
         // The unscoped sentences are unchanged, deliberately — the hub's flow is

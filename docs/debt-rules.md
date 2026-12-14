@@ -230,6 +230,14 @@ Read this before changing anything on those screens or in that service layer.
   `BalanceTransfer`), one fee is charged on the aggregate, and one new card is pushed. A **lump sum
   is apportioned** across the ticked balances through `PlanContext::order()`; aiming it at the
   cheapest debt would quietly flatter the offer on the stay column.
+  **An optional credit limit caps what moves**, a transfer's alone (a loan's amount is what it
+  pays off). The card holds balance **plus fee**, so `OfferAnalyzer::roomUnder()` is the limit over
+  (1 + rate) unless the fee's floor or cap binds, settled to the cent against `feeOn()`. The room
+  is filled in `PlanContext::order()`, dearest first, a capped source names its amount in the
+  transfer's params (null would read as the whole balance), and the page says what stays behind
+  and on which card. **Not:** moving the whole selection past the limit in silence, which the
+  persona test found as $10,124.90 on a $10,000 card. A limit the fee alone fills is refused, as a
+  lump sum that clears everything is.
   It prints a 2×2 — stay or transfer, at today's payment or at one high enough to clear the promo —
   and both courses are paid the **same** each month, so the columns compare the offer and the rows
   the payment. The new card's minimum is left to `MinimumRule`'s fallback (the planned-payment

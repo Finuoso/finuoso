@@ -55,7 +55,7 @@ class TransferAnalyzerController extends Controller
         $input = $this->validated($request);
         $selected = $this->selected($debts, $input);
 
-        $this->checkAgainstTheDebts($input, $selected);
+        $this->checkAgainstTheDebts($input, $selected, $analyzer);
 
         // Every debt informs the budget reconciliation; only the ticked ones
         // set the floor. A narrowed scope must not narrow the netting, which is
@@ -91,7 +91,7 @@ class TransferAnalyzerController extends Controller
         $input = $this->validated($request);
         $selected = $this->selected($debts, $input);
 
-        $this->checkAgainstTheDebts($input, $selected);
+        $this->checkAgainstTheDebts($input, $selected, $analyzer);
 
         $kind = OfferKind::from($input['offer_kind']);
         $payment = $input['payment'] ?? $this->committed($selected);
@@ -157,7 +157,7 @@ class TransferAnalyzerController extends Controller
         ]);
         $request->merge(NumericInput::sanitizeFields($request->all(), [
             'fee_pct', 'fee_min', 'fee_max', 'promo_apr_pct', 'goto_apr_pct',
-            'lump_sum', 'payment',
+            'lump_sum', 'payment', 'credit_limit',
         ]));
         $request->merge(['sources' => $this->sanitizedSources($request)]);
 
@@ -189,6 +189,9 @@ class TransferAnalyzerController extends Controller
             // than the fee does — required either way.
             'goto_apr_pct' => ['required', 'numeric', 'min:0', 'max:100'],
             'deferred_interest' => ['nullable', 'boolean'],
+            // Optional, and a transfer's alone: a card caps balance plus fee,
+            // so the analyzer moves only what fits and says what stays behind.
+            'credit_limit' => [$isLoan ? 'exclude' : 'nullable', 'numeric', 'gt:0', 'max:99999999'],
             'payment' => ['nullable', 'numeric', 'min:0.01', 'max:999999'],
         ], [
             // The raw rules would name a field the reader cannot see — the
@@ -202,7 +205,7 @@ class TransferAnalyzerController extends Controller
         $validated += [
             'name' => null, 'lump_sum' => 0, 'fee_min' => null, 'fee_max' => null,
             'promo_months' => 1, 'promo_apr_pct' => 0, 'term_months' => null,
-            'deferred_interest' => false, 'payment' => null,
+            'deferred_interest' => false, 'payment' => null, 'credit_limit' => null,
         ];
 
         return $validated;
@@ -233,15 +236,15 @@ class TransferAnalyzerController extends Controller
     }
 
     /**
-     * Two bounds that depend on the balances themselves, so they cannot be
-     * expressed as rules on the fields alone. Both are asked of the whole
-     * selection: a lump sum is one pot spread across it, and the payment has to
-     * cover every ticked minimum rather than the largest of them.
+     * Bounds that depend on the balances or the fee, so they cannot be
+     * expressed as rules on the fields alone. The first two are asked of the
+     * whole selection: a lump sum is one pot spread across it, and the payment
+     * has to cover every ticked minimum rather than the largest of them.
      *
      * @param  array<string, mixed>  $validated
      * @param  Collection<int, DebtAccount>  $selected
      */
-    private function checkAgainstTheDebts(array $validated, Collection $selected): void
+    private function checkAgainstTheDebts(array $validated, Collection $selected, OfferAnalyzer $analyzer): void
     {
         $errors = [];
         $balance = round((float) $selected->sum(fn (DebtAccount $d) => (float) $d->balance), 2);
@@ -261,6 +264,13 @@ class TransferAnalyzerController extends Controller
             $errors['payment'] = $selected->count() === 1
                 ? 'That is below this debt\'s minimum payment.'
                 : 'That is below what these balances already require each month.';
+        }
+
+        // A limit the fee alone fills moves nothing, so there is no offer left
+        // to compare: the lump sum's refusal, for the same reason.
+        if (($validated['credit_limit'] ?? null) !== null
+            && $analyzer->roomUnder((float) $validated['credit_limit'], $validated) <= 0) {
+            $errors['credit_limit'] = 'That limit would not even cover the fee, so nothing could move.';
         }
 
         if ($errors !== []) {

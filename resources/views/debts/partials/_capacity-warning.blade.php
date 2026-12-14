@@ -34,6 +34,15 @@
             funds.</strong>
         Your budget covers <x-money :amount="$capacity->fundedCeiling()" />/mo toward debt, counting the
         payments already committed, whatever the debt categories have left, and income budgeted to nothing.
+        @if ($capacity->unlinkedMinimums > 0)
+            {{-- The ceiling is the conservative reading, so say what it assumed:
+                 a line that already pays these debts is invisible until they are
+                 linked to it (the unlinked-line rule in docs/debt-rules.md). --}}
+            That counts <x-money :amount="$capacity->unlinkedMinimums" />/mo of minimums on debts not
+            linked to a budget category as paid out of income budgeted to nothing. If a budget line already
+            pays them, <a href="{{ route('debt-advisor.debts') }}">link those debts to it</a> and this
+            counts that line too.
+        @endif
         @if ($capacity->shortfall > 0)
             {{-- Named rather than folded into the ceiling: the categories being
                  short is a fixable thing the reader can act on, and the ceiling

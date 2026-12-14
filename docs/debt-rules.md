@@ -619,6 +619,23 @@ Read this before changing anything on those screens or in that service layer.
   nothing + budgeted to debt*. Pins:
   `PaymentCapacityServiceTest::test_tagging_a_debt_does_not_move_the_funded_ceiling` and
   `test_piling_debts_onto_one_line_does_not_move_the_ceiling_either`.
+  **The unlinked-line rule: that invariant holds only for a line the link creates or already names.**
+  An unlinked line that already pays the debts (the starter set's *Student Loans* at $448 against
+  $448 of unlinked minimums) is invisible: to the service it is indistinguishable from any other
+  unlinked expense line, so the minimums are netted out of `unallocated` and linking raises
+  `fundedCeiling()` by that line's whole budget ($582 unlinked, $1,030 linked, found 2026-12-13).
+  **Not:** presuming an unlinked minimum is paid by *some* line (stop netting it). That fails in
+  the other direction, overstating the ceiling for a debt that really is in no budget line, and
+  breaks the piling invariant (linking then *lowers* the ceiling). An overstated ceiling puts a
+  payment the budget cannot fund inside a funded band and into the "best move you can fund", which
+  is this layer's own failure mode; an understated one costs an advisory warning. **Not** either: inferring
+  the line from category names, which a renamed line escapes and "Debt & Fees" (Bank Fees) defeats.
+  So the arithmetic stays conservative, and the link is how the app asks which line pays a debt.
+  `PaymentCapacity::$unlinkedMinimums` (reported, not a tier) lets the copy say so wherever the
+  ceiling is stated as fact: the `Unlinked` funding-gap notice (which used to say linking "only
+  sharpens which line the money comes from", false here), the over-commitment warning, and the
+  analyzer's best move.
+  (`PaymentCapacityServiceTest::test_an_unlinked_line_that_pays_the_debts_is_not_presumed`.)
   A missing tier is **null with a reason**, never zero — no budget and a budget of exactly the
   minimums are different situations. That includes **linked but unbudgeted**: the reconciler
   answers as soon as a debt names a category, so its surplus would be a confident `0.00` and make
@@ -645,8 +662,9 @@ Read this before changing anything on those screens or in that service layer.
   `alert-info` and asks for a **budget**, not a link: a budget alone bands the chart, a link alone
   bands nothing. `LinkedNoBudget` is `alert-warning` — the reader did the optional thing and the
   required thing is still missing. `LinkedUnbudgeted` (a link, a budgeted year, an empty linked
-  category) warns too. `Unlinked` (a budgeted year, no link) is `alert-secondary`, since nothing is
-  wrong. The last two are not `blind()`, so **the bands are on screen there** and neither may say
+  category) warns too. `Unlinked` (a budgeted year, no link) is `alert-secondary`, since its reading
+  understates rather than overstates (the unlinked-line rule), though its copy must say linking
+  can raise the bands. The last two are not `blind()`, so **the bands are on screen there** and neither may say
   they are missing; `FundingGapTest` fences that sentence to the two blind cases.
   The copy lives **on the enum** because at the call sites it had already drifted. It needs
   `debtsLinked`, because `debtBudget` is null for both "nothing linked" and "linked to an unbudgeted

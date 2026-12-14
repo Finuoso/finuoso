@@ -25,8 +25,12 @@ namespace App\Enums;
  *                      nothing, so the bands quietly pay the debts out of
  *                      income budgeted to nothing instead.
  *   Unlinked         — the year is budgeted and no debt names a category. The
- *                      chart works; linking only sharpens which line the money
- *                      comes from. Muted, because nothing here is wrong.
+ *                      chart works, on the conservative reading that the
+ *                      minimums come out of income budgeted to nothing; a line
+ *                      that already pays them counts only once linked, so
+ *                      linking can raise the bands. Muted, because the reading
+ *                      understates rather than overstates (the unlinked-line
+ *                      rule in docs/debt-rules.md).
  *
  * The first two are `PaymentCapacity::blind()` — no bands are drawn at all, so
  * their copy may say the funding bands are missing. **The last two must not**:
@@ -108,9 +112,14 @@ enum FundingGap: string
             self::LinkedUnbudgeted => 'Your debts are linked to a budget category, but it carries '
                 ."no {$year} amount — so these bands fund them out of income your budget assigns "
                 .'to nothing rather than out of your debt lines.',
+            // Not "linking only sharpens which line the money comes from", which
+            // it used to say and which is false: a line that already pays the
+            // debts is invisible until they are linked to it, so linking can
+            // raise every band by that line's whole budget.
             self::Unlinked => 'None of your debts name the budget category that pays them, so '
-                .'these bands fund them out of income your budget assigns to nothing. Linking is '
-                .'optional — it only sharpens which line the money comes from.',
+                .'these bands count their minimums as paid out of income your budget assigns to '
+                .'nothing. If a line in your budget already pays them, link your debts to it: the '
+                .'bands then count that line too, and can reach higher.',
         };
     }
 

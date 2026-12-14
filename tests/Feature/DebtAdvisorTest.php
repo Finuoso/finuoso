@@ -967,6 +967,45 @@ class DebtAdvisorTest extends TestCase
             ->assertSee('Over budget');
     }
 
+    /**
+     * The persona: a Student Loans line that already pays three unlinked loans.
+     * The ceiling stays the conservative $582 (the unlinked-line rule), but the
+     * warning has to say that it counted the loans' minimums as paid out of
+     * income budgeted to nothing, and that linking them can raise it.
+     */
+    public function test_the_warning_names_the_minimums_an_unlinked_debt_was_charged(): void
+    {
+        $loans = Category::factory()->for($this->user)->create(['name' => 'Student Loans']);
+        $salary = Category::factory()->for($this->user)->income()->create(['name' => 'Salary']);
+        $rest = Category::factory()->for($this->user)->create(['name' => 'Everything else']);
+        foreach ([[$loans, 5376], [$salary, 60000], [$rest, 47640]] as [$category, $amount]) {
+            Budget::factory()->for($this->user)->create([
+                'category_id' => $category->id, 'year' => now()->year, 'amount' => $amount,
+            ]);
+        }
+        foreach ([150, 150, 148] as $i => $minimum) {
+            DebtAccount::factory()->for($this->user)->create([
+                'name' => 'Loan '.($i + 1), 'balance' => 9000, 'apr_pct' => 6, 'minimum_payment' => $minimum,
+            ]);
+        }
+        DebtPlanSetting::create(['monthly_pool' => 700]);
+
+        $this->get('/debt-advisor')
+            ->assertOk()
+            ->assertSee('$118.00')
+            ->assertSee('more than your budget')
+            ->assertSee('That counts $448.00/mo of minimums on debts not', false)
+            ->assertSee('link those debts to it');
+
+        DebtAccount::forUser()->update(['category_id' => $loans->id]);
+
+        // Linked, the line counts and $700 is inside the $1,030 the budget funds.
+        $this->get('/debt-advisor')
+            ->assertOk()
+            ->assertDontSee('more than your budget')
+            ->assertDontSee('link those debts to it');
+    }
+
     public function test_no_budget_means_no_affordability_claim(): void
     {
         // The payment-capacity rule's blind() case: with no budget at all, a

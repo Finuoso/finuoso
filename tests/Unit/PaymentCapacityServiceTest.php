@@ -591,6 +591,53 @@ class PaymentCapacityServiceTest extends TestCase
         );
     }
 
+    public function test_reserving_savings_keeps_the_unlinked_minimums(): void
+    {
+        $capacity = PaymentCapacity::make(2026, 448, null, 134, 4200, 0.0, [], 0.0, false, 448);
+
+        $this->assertSame(448.0, $capacity->withSavingsReserved(1000)->unlinkedMinimums);
+    }
+
+    public function test_an_unlinked_line_that_pays_the_debts_is_not_presumed(): void
+    {
+        // The starter-wizard persona: a Student Loans line at $448/mo, $582/mo
+        // budgeted to nothing, and three loans whose minimums come to $448 that
+        // name no category. Nothing tells that line apart from any other
+        // unlinked expense, so the netting stays conservative and the ceiling
+        // is $582 until the loans are linked, when it is $1,030. Presuming the
+        // line instead would overstate the ceiling for a debt in no line at
+        // all — see the unlinked-line rule. What changed is that the capacity
+        // now reports what the conservative reading assumed, for the copy.
+        $loans = $this->category('Student Loans', 5376);   // $448/mo
+        $this->category('Salary', 60000, 'income');         // $5,000/mo
+        $this->category('Everything else', 47640);          // $3,970/mo
+        $debts = collect([150, 150, 148])->map(
+            fn (int $min, int $i) => $this->debt(['name' => 'Loan '.($i + 1), 'minimum_payment' => $min]),
+        );
+
+        $unlinked = $this->capacity();
+
+        $this->assertSame(582.0, $unlinked->fundedCeiling());
+        $this->assertSame(448.0, $unlinked->unlinkedMinimums);
+        $this->assertSame(FundingGap::Unlinked, $unlinked->fundingGap());
+
+        $debts->each(fn (DebtAccount $debt) => $debt->update(['category_id' => $loans->id]));
+
+        $linked = $this->capacity();
+
+        $this->assertSame(1030.0, $linked->fundedCeiling());
+        $this->assertSame(0.0, $linked->unlinkedMinimums);
+    }
+
+    public function test_no_budget_means_no_unlinked_minimums_to_report(): void
+    {
+        // The figure describes a netting out of unallocated income, and with no
+        // budget there is no unallocated income to net it out of.
+        $this->debt(['name' => 'Visa', 'minimum_payment' => 150]);
+
+        $this->assertSame(0.0, $this->capacity()->unlinkedMinimums);
+    }
+
     public function test_no_budget_and_no_link_asks_for_a_budget_first(): void
     {
         // A budget is the first step and a link is optional: a budget alone

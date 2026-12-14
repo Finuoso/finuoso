@@ -45,6 +45,20 @@ class FundingGapTest extends TestCase
         }
     }
 
+    public function test_the_unlinked_notice_says_linking_can_raise_the_bands(): void
+    {
+        // It used to call linking cosmetic ("it only sharpens which line the
+        // money comes from"), and for a reader whose Student Loans line already
+        // paid the loans, linking raised the ceiling from $582 to $1,030. The
+        // notice is how the app asks which line pays the debts, so it has to
+        // say the answer matters.
+        $message = FundingGap::Unlinked->message(2026);
+
+        $this->assertStringNotContainsString('only sharpens', $message);
+        $this->assertStringContainsString('link your debts to it', $message);
+        $this->assertStringContainsString('can reach higher', $message);
+    }
+
     public function test_the_fix_travels_with_the_notice(): void
     {
         // "Link a debt" is the wrong instruction for a reader whose debt is

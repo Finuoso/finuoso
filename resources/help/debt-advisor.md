@@ -48,3 +48,8 @@ did not tick.
 What you can pay is read from your budget — the category you have linked to debt payments,
 what is unallocated, and what your savings could cover. That is why a debt plan can be flagged
 as more than your budget supports.
+
+A debt that is not linked to a budget category is counted as paid out of what is unallocated,
+because Finuoso cannot tell which of your budget lines pays it. If a line such as Student Loans
+already pays it, link the debt to that line on the Debts tab: the line's budget then counts
+toward what you can pay, which can raise the figure.

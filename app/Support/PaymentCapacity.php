@@ -96,6 +96,17 @@ final readonly class PaymentCapacity
          * instructions. Read by fundingGap() and nothing else.
          */
         public bool $debtsLinked = false,
+        /**
+         * The minimums of debts that name no budget category, which
+         * PaymentCapacityService::for() counts as paid out of `unallocated`.
+         * Reported, not a tier: the ceilings are unaffected. It is here so the
+         * copy can say what that conservative reading costs. A budget line that
+         * already pays those debts is invisible until the debts are linked to
+         * it, and linking can raise fundedCeiling() by that line's budget (the
+         * unlinked-line rule in docs/debt-rules.md). Zero on the contribution
+         * axis, which nets nothing.
+         */
+        public float $unlinkedMinimums = 0.0,
     ) {}
 
     /**
@@ -117,6 +128,7 @@ final readonly class PaymentCapacity
         array $missing = [],
         float $shortfall = 0.0,
         bool $debtsLinked = false,
+        float $unlinkedMinimums = 0.0,
     ): self {
         return new self(
             $year,
@@ -133,6 +145,7 @@ final readonly class PaymentCapacity
             $missing,
             round($shortfall, 2),
             $debtsLinked,
+            round(max(0, $unlinkedMinimums), 2),
         );
     }
 
@@ -283,6 +296,7 @@ final readonly class PaymentCapacity
             $this->missing,
             $this->shortfall,
             $this->debtsLinked,
+            $this->unlinkedMinimums,
         );
     }
 

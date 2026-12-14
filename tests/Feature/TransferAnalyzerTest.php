@@ -300,6 +300,32 @@ class TransferAnalyzerTest extends TestCase
         $this->assertSame([], $analysis['per_debt'], 'the only debt is the one being analyzed');
     }
 
+    /**
+     * With the card unlinked, its minimum is counted as paid out of income
+     * budgeted to nothing, and a Credit Cards line that already pays it is
+     * invisible — so "the most your budget covers" can be well short of what
+     * the reader budgets. The arithmetic stays conservative (the unlinked-line
+     * rule); the sentence says what it assumed and how to fix it.
+     */
+    public function test_the_best_move_says_what_an_unlinked_debt_costs_it(): void
+    {
+        $this->budget();
+        $this->card->update(['category_id' => null]);
+
+        $this->post('/debt-advisor/transfer-analyzer', $this->offer())
+            ->assertOk()
+            ->assertSee('That is the most your budget covers.')
+            ->assertSee('on debts not linked to a budget category', false)
+            ->assertSee(route('debt-advisor.debts'), false);
+
+        $this->card->update(['category_id' => Category::where('name', 'Credit Cards')->value('id')]);
+
+        $this->post('/debt-advisor/transfer-analyzer', $this->offer())
+            ->assertOk()
+            ->assertSee('That is the most your budget covers.')
+            ->assertDontSee('on debts not linked to a budget category', false);
+    }
+
     public function test_the_verdict_says_so_when_the_better_payment_is_unfundable(): void
     {
         // $6,000 at 10.4% wants ~$525/mo to clear a 12-month promo, and this

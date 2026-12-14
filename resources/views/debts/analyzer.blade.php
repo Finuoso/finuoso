@@ -230,6 +230,14 @@
                 </p>
                 <p class="mb-0 text-muted">
                     That is the most your budget covers.
+                    @if ($analysis['capacity']->unlinkedMinimums > 0)
+                        {{-- The conservative reading, said out loud: see the
+                             unlinked-line rule in docs/debt-rules.md. --}}
+                        It counts <x-money :amount="$analysis['capacity']->unlinkedMinimums" />/mo of minimums
+                        on debts not linked to a budget category as paid out of income budgeted to nothing; if a
+                        budget line already pays them, <a href="{{ route('debt-advisor.debts') }}">linking those
+                        debts to it</a> can raise this.
+                    @endif
                     @if ($best['saved_vs_today'] !== null && $best['saved_vs_today'] > 0)
                         It saves <x-money :amount="$best['saved_vs_today']" /> against staying put at
                         <x-money :amount="$analysis['current_payment']" />/mo.

@@ -145,6 +145,14 @@ class PaymentCapacityService
             $missing,
             (float) ($reconciliation['shortfall'] ?? 0),
             $reconciliation !== null,
+            // Reported so the copy can say what the netting above assumed: that
+            // these debts are paid out of income budgeted to nothing. Not
+            // presumed paid by some other line, which would overstate the
+            // ceiling for a debt that really is in no budget line — see the
+            // unlinked-line rule in docs/debt-rules.md.
+            $unallocated === null
+                ? 0.0
+                : (float) $debts->sum(fn (DebtAccount $d) => (float) $d->minimum_payment) - $linkedMinimums,
         );
     }
 

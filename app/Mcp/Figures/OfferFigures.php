@@ -59,7 +59,7 @@ class OfferFigures
         $terms = ['sources' => $sources] + $input + [
             'name' => null, 'lump_sum' => 0, 'fee_min' => null, 'fee_max' => null,
             'promo_months' => 1, 'promo_apr_pct' => 0, 'term_months' => null,
-            'deferred_interest' => false, 'payment' => null,
+            'deferred_interest' => false, 'payment' => null, 'credit_limit' => null,
         ];
         unset($terms['debts']);
 
@@ -69,6 +69,13 @@ class OfferFigures
         if ((float) $terms['lump_sum'] >= $balance) {
             throw new ToolRefusal('A lump sum of '.Money::plain($terms['lump_sum']).' would clear the named balances ('
                 .Money::plain($balance).') outright, leaving no offer to compare.');
+        }
+
+        // The page's refusal of a limit the fee alone fills, for its reason:
+        // nothing would move, so there is no offer to compare.
+        if ($terms['credit_limit'] !== null && $this->analyzer->roomUnder((float) $terms['credit_limit'], $terms) <= 0) {
+            throw new ToolRefusal('A credit limit of '.Money::plain($terms['credit_limit'])
+                .' would not even cover the fee, so nothing could move.');
         }
 
         $a = $this->analyzer->analyze($selected, $terms, $this->capacities->for($debts, $selected));
@@ -93,6 +100,14 @@ class OfferFigures
                 'moved' => Money::plain($s['moved']),
             ], $a['sources']),
             'moved' => Money::plain($a['moved']),
+            'credit_limit' => $money($a['credit_limit']),
+            // What the card's limit kept off it, per debt; empty without a limit
+            // or when everything fits. The page's "stays behind" sentence.
+            'left_behind' => array_map(fn (array $row) => [
+                'name' => $row['name'],
+                'apr_pct' => $row['apr_pct'],
+                'amount' => Money::plain($row['amount']),
+            ], $a['left_behind']),
             'fee' => Money::plain($a['fee']),
             'fee_in_months_of_interest' => $a['fee_in_months'] === null ? null : round($a['fee_in_months'], 1),
             'current_payment' => Money::plain($a['current_payment']),
@@ -118,6 +133,7 @@ class OfferFigures
                 'name' => $row['name'],
                 'balance' => Money::plain($row['balance']),
                 'apr_pct' => $row['apr_pct'],
+                'moved' => Money::plain($row['moved']),
                 'fee' => Money::plain($row['fee']),
                 'stay_cost' => $money($row['stay_cost']),
                 'offer_cost' => $money($row['offer_cost']),
@@ -193,6 +209,12 @@ class OfferFigures
                 'moved' => $schema->string(),
             ])),
             'moved' => $schema->string(),
+            'credit_limit' => $schema->string()->nullable(),
+            'left_behind' => $schema->array()->items($schema->object([
+                'name' => $schema->string(),
+                'apr_pct' => $schema->number(),
+                'amount' => $schema->string(),
+            ]))->description('What the credit limit kept on each debt; empty when everything moves.'),
             'fee' => $schema->string(),
             'fee_in_months_of_interest' => $schema->number()->nullable(),
             'current_payment' => $schema->string()->description('What the named debts cost each month today.'),
@@ -222,6 +244,7 @@ class OfferFigures
                 'name' => $schema->string(),
                 'balance' => $schema->string(),
                 'apr_pct' => $schema->number(),
+                'moved' => $schema->string()->description('Less than the balance when the credit limit caps it.'),
                 'fee' => $schema->string(),
                 'stay_cost' => $schema->string()->nullable(),
                 'offer_cost' => $schema->string()->nullable(),

@@ -227,8 +227,10 @@ applies.
   ceiling, `expensive_page_per_minute` per user, in the tool itself (`OfferFigures::throttle()`): the
   token's limiter allows `api.requests_per_minute`, and a refusal is a tool error rather than a 429
   the strike recorder would count. Debts are named, not ticked; validation is
-  `TransferAnalyzerController::validated()`'s less the `payment` slider, and a lump sum that clears the
-  balances is refused as the page refuses it. `McpToolsTest` compares its verdict and cells with
+  `TransferAnalyzerController::validated()`'s less the `payment` slider, `credit_limit` included, and a
+  lump sum that clears the balances, or a limit the fee alone fills, is refused as the page refuses
+  it. What the limit kept off the card is `left_behind`, the page's "stays behind" sentence as data.
+  `McpToolsTest` compares its verdict and cells with
   `OfferAnalyzer::analyze()` run as the controller runs it.
 
 - **The cross-feature question has no tool of its own, on purpose.** "Pay $300/mo more on debt: what

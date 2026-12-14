@@ -33,8 +33,10 @@ class AnalyzeOfferTool extends ReadTool
         no budget, and never a payment drawn from savings), and the same offer against
         each debt not named. Only the named debts are projected. A balance transfer
         needs `promo_months` and `promo_apr_pct`; a loan needs `term_months`;
-        `goto_apr_pct` is the rate after the promotion, or the loan's own rate. Nothing
-        is saved in Finuoso.
+        `goto_apr_pct` is the rate after the promotion, or the loan's own rate. With a
+        `credit_limit` (balance transfer only), only what fits under the limit with its
+        fee moves, highest rate first, and `left_behind` lists what stays on each debt.
+        Nothing is saved in Finuoso.
     MARKDOWN;
 
     public function answer(Request $request): array
@@ -55,6 +57,7 @@ class AnalyzeOfferTool extends ReadTool
             'term_months' => [$isLoan ? 'required' : 'nullable', 'integer', 'min:1', 'max:480'],
             'goto_apr_pct' => ['required', 'numeric', 'min:0', 'max:100'],
             'deferred_interest' => ['nullable', 'boolean'],
+            'credit_limit' => [$isLoan ? 'exclude' : 'nullable', 'numeric', 'gt:0', 'max:99999999'],
         ]);
 
         // Absent and null mean the same to the analyzer, which fills defaults.
@@ -79,6 +82,7 @@ class AnalyzeOfferTool extends ReadTool
             'goto_apr_pct' => $schema->number()->required()->description('The rate after the promotion, or the loan\'s rate.'),
             'deferred_interest' => $schema->boolean()->description('Interest is charged back to the start if the promotion ends with a balance.'),
             'lump_sum' => $schema->number()->description('Cash paid toward the named debts first, on both courses.'),
+            'credit_limit' => $schema->number()->description('Balance transfer: the new card\'s credit limit, which the moved balance plus the fee must fit under.'),
         ];
     }
 

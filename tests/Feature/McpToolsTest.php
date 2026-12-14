@@ -357,6 +357,33 @@ class McpToolsTest extends TestCase
         $this->assertStringContainsString('term months', $this->toolError($user, 'analyze_offer', [...$terms, 'debts' => [['name' => 'Visa']], 'offer_kind' => 'consolidation_loan']));
     }
 
+    /** The page's credit-limit cap: $5,000 holds $4,854.37 plus a $145.63 fee. */
+    public function test_analyze_offer_caps_a_transfer_at_the_credit_limit_as_the_page_does(): void
+    {
+        $user = User::factory()->create();
+        DebtAccount::factory()->for($user)->create(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 24, 'minimum_payment' => 180]);
+        DebtAccount::factory()->for($user)->create(['name' => 'Store card', 'balance' => 1500, 'apr_pct' => 27, 'minimum_payment' => 45]);
+        $terms = ['offer_kind' => 'balance_transfer', 'fee_pct' => 3, 'promo_months' => 18, 'promo_apr_pct' => 0, 'goto_apr_pct' => 25];
+        $both = ['debts' => [['name' => 'Visa'], ['name' => 'Store card']], ...$terms];
+
+        $analysis = $this->tool($user, 'analyze_offer', [...$both, 'credit_limit' => 5000])['analysis'];
+
+        $this->assertSame('5000.00', $analysis['credit_limit']);
+        $this->assertSame('4854.37', $analysis['moved']);
+        $this->assertSame('145.63', $analysis['fee']);
+        // The dearer Store card moves whole; Visa keeps the rest.
+        $this->assertEquals([['name' => 'Visa', 'apr_pct' => 24, 'amount' => '2645.63']], $analysis['left_behind'], 'JSON brings 24.0 back as 24');
+
+        $uncapped = $this->tool($user, 'analyze_offer', $both)['analysis'];
+        $this->assertNull($uncapped['credit_limit']);
+        $this->assertSame([], $uncapped['left_behind']);
+        $this->assertSame('7500.00', $uncapped['moved']);
+
+        $this->assertStringContainsString('would not even cover the fee', $this->toolError($user, 'analyze_offer', [
+            ...$both, 'fee_min' => 50, 'credit_limit' => 50,
+        ]));
+    }
+
     public function test_analyze_offer_is_held_to_the_analyzer_pages_rate(): void
     {
         config(['finuoso.limits.expensive_page_per_minute' => 1]);

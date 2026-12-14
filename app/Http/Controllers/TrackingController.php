@@ -11,16 +11,19 @@ use App\Services\TransactionSummaryService;
 use App\Services\YearNavigationService;
 use App\Support\CurrentUser;
 use App\Support\Money;
+use App\Support\MonthKeys;
 use App\Support\MonthParam;
 use App\Support\NumericInput;
 use App\Support\TrackingClearImpact;
 use App\Support\TrackingPayload;
 use App\Support\TrackingProgress;
 use App\Support\ViewPreference;
+use App\Support\WorksheetFill;
 use App\Support\YearParam;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -34,8 +37,8 @@ use Illuminate\View\View;
 class TrackingController extends Controller
 {
     /**
-     * The month selection the two month actions are scoped by. Shared verbatim
-     * between the impact preview and the write, so the preview can never be
+     * The month selection the month actions here are scoped by. Shared verbatim
+     * between each impact preview and its write, so a preview can never be
      * asked about a selection the write would reject.
      */
     private const MONTH_RULES = [
@@ -253,6 +256,63 @@ class TrackingController extends Controller
                 ? 'Nothing to clear — '.MonthParam::list($months).' held no figures.'
                 : 'Cleared '.$deleted.' '.Str::plural('entry', $deleted)
                     .' from '.MonthParam::list($months).' '.$year.'.',
+        );
+    }
+
+    /**
+     * What filling the selected months from the budget would write, counted on
+     * demand behind the confirm's disabled button, as Fill from ledger's is.
+     */
+    public function budgetImpact(Request $request, int $year): JsonResponse
+    {
+        $this->guardYear($year);
+        $months = array_map('intval', $request->validate(self::MONTH_RULES)['months']);
+        $cells = MonthKeys::only(WorksheetFill::budgetCells($year), $months);
+
+        return response()->json(WorksheetFill::impact($year, $months, $cells, WorksheetFill::emptyOnly($cells, $year)));
+    }
+
+    /**
+     * Fill the selected months' empty cells with each month's share of the
+     * budget: a quick way to stand in for months the user cannot reconstruct,
+     * so the year's reports have something in them.
+     *
+     * Fill from ledger's rule with another source (WorksheetFill), so it
+     * writes **empty cells only**, scoped before the filter on the same line
+     * budgetImpact() uses. Stored as `Estimate`, because a budget figure is a
+     * guess at what happened, the backfill wizard's kind of figure: Plan
+     * Accuracy and the planner already flag a year holding estimates, and
+     * typing over the cell promotes it to Manual (upsertCell writes the source
+     * on every save). Not behind accounts-enabled: it reads only the budget.
+     */
+    public function fillFromBudget(Request $request, int $year): RedirectResponse
+    {
+        $this->guardYear($year);
+        $months = array_map('intval', $request->validate(self::MONTH_RULES)['months']);
+        $fillable = WorksheetFill::emptyOnly(MonthKeys::only(WorksheetFill::budgetCells($year), $months), $year);
+
+        DB::transaction(function () use ($fillable, $year) {
+            foreach ($fillable as $key => $amount) {
+                [$categoryId, $month] = explode('_', $key);
+
+                TrackingEntry::query()->create([
+                    'category_id' => (int) $categoryId,
+                    'year' => $year,
+                    'month' => (int) $month,
+                    'amount' => $amount,
+                    'source' => TrackingSource::Estimate,
+                ]);
+            }
+        });
+
+        $count = count($fillable);
+        $where = MonthParam::list($months).' '.$year;
+
+        return redirect()->route('tracking.index', ['year' => $year])->with(
+            'status',
+            $count === 0
+                ? "Nothing to fill — every {$where} cell with a budget already has a figure."
+                : "Filled in {$count} ".Str::plural('cell', $count)." for {$where} from your budget.",
         );
     }
 

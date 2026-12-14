@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Enums\CashFlow;
+use App\Enums\TrackingSource;
 use App\Models\Account;
+use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Models\Transaction;
@@ -14,7 +16,7 @@ use Tests\TestCase;
 
 /**
  * Clearing whole months of the worksheet, and the confirm that quotes what it
- * would destroy.
+ * would destroy; and filling them from the budget.
  *
  * Its companion — filling a selection of months from the ledger — is the
  * backfill hub's own adoption scoped to those months, and is pinned in
@@ -198,6 +200,101 @@ class TrackingMonthActionsTest extends TestCase
         $this->assertSame(0, TrackingEntry::forUser()->count());
     }
 
+    // --- Fill from budget ---
+
+    public function test_fill_from_budget_writes_each_months_share_into_empty_cells_only(): void
+    {
+        $this->budget($this->category, 1000);
+        $this->entry(4, 250);
+
+        $this->post(route('tracking.months.fill-budget', $this->year), ['months' => [3, 4, 12]])
+            ->assertRedirect(route('tracking.index', ['year' => $this->year]))
+            ->assertSessionHas('status', "Filled in 2 cells for March, April and December {$this->year} from your budget.");
+
+        $cells = TrackingEntry::forUser()->where('year', $this->year)->orderBy('month')->get()->keyBy('month');
+        $this->assertSame([3, 4, 12], $cells->keys()->all(), 'only the months named');
+        // $1,000 spread flat with December carrying the remainder, as the
+        // backfill wizard spreads an estimate, so twelve months sum to the budget.
+        $this->assertSame('83.33', $cells[3]->amount);
+        $this->assertSame('83.37', $cells[12]->amount);
+        $this->assertSame(TrackingSource::Estimate, $cells[3]->source);
+        // The cell the user filled in is left exactly as it was.
+        $this->assertSame('250.00', $cells[4]->amount);
+    }
+
+    public function test_typing_over_a_budget_figure_makes_it_the_users_own(): void
+    {
+        $this->budget($this->category, 1200);
+        $this->post(route('tracking.months.fill-budget', $this->year), ['months' => [3]]);
+
+        $this->putJson(route('tracking.cell', [$this->year, $this->category->id, 3]), ['amount' => '140'])->assertOk();
+
+        $entry = TrackingEntry::forUser()->where('month', 3)->sole();
+        $this->assertSame('140.00', $entry->amount);
+        $this->assertSame(TrackingSource::Manual, $entry->source);
+    }
+
+    public function test_the_budget_impact_is_the_write_counted_beforehand(): void
+    {
+        $dining = Category::factory()->for($this->user)->create(['name' => 'Dining']);
+        $unbudgeted = Category::factory()->for($this->user)->create(['name' => 'Gifts']);
+        $this->budget($this->category, 1200);
+        $this->budget($dining, 600);
+        $this->budget($unbudgeted, 0);
+        $this->entry(3, 90);
+
+        $this->getJson(route('tracking.budget.impact', $this->year).'?months[]=2&months[]=3')
+            ->assertOk()
+            ->assertExactJson([
+                'year' => $this->year, 'months' => [2, 3], 'cells' => 3, 'categories' => 2, 'occupied' => 1,
+            ]);
+
+        $this->post(route('tracking.months.fill-budget', $this->year), ['months' => [2, 3]]);
+
+        // Three written beside the one already there; a $0 budget writes nothing.
+        $this->assertSame(4, TrackingEntry::forUser()->count());
+        $this->assertSame(0, TrackingEntry::forUser()->where('category_id', $unbudgeted->id)->count());
+    }
+
+    public function test_fill_from_budget_reads_only_this_users_budget_for_this_year(): void
+    {
+        $this->budget($this->category, 1200, $this->year - 1);
+        $other = User::factory()->create();
+        Budget::query()->forceCreate([
+            'user_id' => $other->id, 'year' => $this->year, 'amount' => 1200,
+            'category_id' => Category::factory()->for($other)->create()->id,
+        ]);
+
+        $this->post(route('tracking.months.fill-budget', $this->year), ['months' => [3]])
+            ->assertSessionHas('status', "Nothing to fill — every March {$this->year} cell with a budget already has a figure.");
+
+        $this->assertSame(0, TrackingEntry::query()->count());
+    }
+
+    /** It reads only the budget, so it has nothing to do with the ledger either. */
+    public function test_fill_from_budget_works_with_accounts_turned_off(): void
+    {
+        $this->user->settings()->create(['accounts_enabled' => false]);
+        $this->budget($this->category, 1200);
+
+        $this->getJson(route('tracking.budget.impact', $this->year).'?months[]=3')->assertOk()->assertJson(['cells' => 1]);
+        $this->post(route('tracking.months.fill-budget', $this->year), ['months' => [3]]);
+
+        $this->assertSame('100.00', TrackingEntry::forUser()->sole()->amount);
+    }
+
+    public function test_fill_from_budget_takes_the_month_actions_guards(): void
+    {
+        $this->post(route('tracking.months.fill-budget', $this->year), ['months' => []])
+            ->assertSessionHasErrors('months');
+        $this->post(route('tracking.months.fill-budget', $this->year), ['months' => [13]])
+            ->assertSessionHasErrors('months.0');
+        $this->post('/tracking/'.(YearParam::max() + 1).'/months/fill-from-budget', ['months' => [3]])
+            ->assertNotFound();
+        $this->getJson('/tracking/'.(YearParam::MIN - 1).'/budget-impact?months[]=3')
+            ->assertNotFound();
+    }
+
     // --- Guards ---
 
     public function test_a_month_outside_the_calendar_is_rejected(): void
@@ -238,6 +335,16 @@ class TrackingMonthActionsTest extends TestCase
     }
 
     // --- Helpers ---
+
+    private function budget(Category $category, float $amount, ?int $year = null): Budget
+    {
+        return Budget::query()->forceCreate([
+            'user_id' => $this->user->id,
+            'category_id' => $category->id,
+            'year' => $year ?? $this->year,
+            'amount' => $amount,
+        ]);
+    }
 
     private function entry(int $month, float $amount, ?int $year = null): TrackingEntry
     {

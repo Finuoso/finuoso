@@ -428,6 +428,13 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('year')->name('tracking.clear.impact');
     Route::delete('/tracking/{year}/months', [TrackingController::class, 'clearMonths'])
         ->whereNumber('year')->name('tracking.months.clear');
+    // Filling them from the budget reads only the budget, so it is not gated
+    // either. Fill from ledger's only-empty-cells rule, shared through
+    // App\Support\WorksheetFill.
+    Route::get('/tracking/{year}/budget-impact', [TrackingController::class, 'budgetImpact'])
+        ->whereNumber('year')->name('tracking.budget.impact');
+    Route::post('/tracking/{year}/months/fill-from-budget', [TrackingController::class, 'fillFromBudget'])
+        ->whereNumber('year')->name('tracking.months.fill-budget');
     Route::get('/tracking/{year}/export', [TrackingCsvController::class, 'export'])
         ->whereNumber('year')->name('tracking.export');
     Route::get('/tracking/{year}/import', [TrackingCsvController::class, 'create'])

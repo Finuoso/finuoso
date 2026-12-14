@@ -6,7 +6,7 @@ namespace App\Support;
  * The "{categoryId}_{month}" key the worksheet grain is expressed in.
  *
  * TransactionSummaryService::totalsForYear(), TrackingController::index()'s
- * $entries and BackfillController::withoutOccupiedCells() all speak it, which is
+ * $entries and WorksheetFill::emptyOnly() all speak it, which is
  * what lets the last of those filter one against the other with a single
  * array_diff_key. This is the one operation that has to *read* the key rather
  * than only match it, and it now has two callers in two namespaces — the ledger

@@ -147,9 +147,9 @@
     </div>
 @endif
 
-{{-- The two month-action confirms. Both are plain forms rather than
+{{-- The three month-action confirms. All are plain forms rather than
      data-modal-form: that attribute exists so a rejected POST comes back as
-     JSON and the dialog survives it, and these two do not reject — they write
+     JSON and the dialog survives it, and these do not reject — they write
      and redirect, and the navigation is wanted. A month action moves ghosts,
      totals, tints, note buttons and the progress meter at once, and this page's
      ghost-accept and note handlers are bound per element at load, so a patch
@@ -158,7 +158,7 @@
      bulk edit: selection happens in the column headings, which are already at
      the top.
 
-     Both are counted on demand behind a disabled button, the /budget/manage
+     Each is counted on demand behind a disabled button, the /budget/manage
      delete pattern that backfill's own adopt modal follows — the confirm can
      never quote a guess. --}}
 @if ($accountsEnabled)
@@ -187,6 +187,32 @@
     </div>
 </div>
 @endif
+
+<div class="modal fade" id="fillBudgetModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        {{-- Fill from ledger's only-empty-cells rule with the budget as the
+             source (App\Support\WorksheetFill), stored as estimates. --}}
+        <form method="POST" class="modal-content" action="{{ route('tracking.months.fill-budget', $year) }}">
+            @csrf
+            <div class="modal-header">
+                <h5 class="modal-title" id="fillBudgetTitle">Fill these months from your budget?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <ul class="mb-3" id="fillBudgetScope"></ul>
+                <p class="text-body-secondary mb-0 small">Only empty cells are filled in &mdash; anything
+                    already on the worksheet is left exactly as it is. Each figure is that month's share of
+                    the budget, marked as an estimate until you type over it.</p>
+                <div class="alert alert-danger d-none mt-3" id="fillBudgetError" role="alert"></div>
+            </div>
+            <div data-months-fields></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary me-auto" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="fillBudgetBtn" disabled>Fill In</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <div class="modal fade" id="clearMonthsModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">

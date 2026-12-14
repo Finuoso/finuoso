@@ -44,6 +44,11 @@
                 Fill from ledger&hellip;
             </button>
         @endif
+        {{-- Reads only the budget, so not gated on Accounts as the ledger fill is. --}}
+        <button type="button" class="btn btn-sm btn-outline-secondary"
+                data-months-open="#fillBudgetModal" @unless ($monthMode) disabled @endunless>
+            Fill from budget&hellip;
+        </button>
         <button type="button" class="btn btn-sm btn-outline-danger"
                 data-months-open="#clearMonthsModal" @unless ($monthMode) disabled @endunless>
             Clear entries&hellip;

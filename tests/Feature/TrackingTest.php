@@ -767,6 +767,9 @@ class TrackingTest extends TestCase
 
         $this->assertStringNotContainsString('fillMonthsModal', $html);
         $this->assertStringContainsString('clearMonthsModal', $html);
+        // Fill from budget reads only the budget, so it stays, modal and all.
+        $this->assertStringContainsString('data-months-open="#fillBudgetModal"', $html);
+        $this->assertStringContainsString('id="fillBudgetModal"', $html);
     }
 
     /**

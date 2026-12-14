@@ -1,4 +1,4 @@
-// The tracking worksheet's month selection and its two confirms.
+// The tracking worksheet's month selection and its three confirms.
 //
 // The PHP suite renders the Blade this module drives and never runs a line of
 // it, so this file is the only cover these branches have. The server enforces
@@ -9,7 +9,7 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
-    describeClear, describeFill, initTrackingMonths, monthNames,
+    describeBudgetFill, describeClear, describeFill, initTrackingMonths, monthNames,
 } from './tracking-months';
 import { releaseModalScrollLock } from './modal-scroll-lock';
 
@@ -26,6 +26,7 @@ function mount({ monthMode = false, accounts = true } = {}) {
                 <button data-months-all>All</button>
                 <button data-months-none class="d-none">None</button>`}
             ${accounts ? `<button data-months-open="#fillMonthsModal" ${monthMode ? '' : 'disabled'}>Fill</button>` : ''}
+            <button data-months-open="#fillBudgetModal" ${monthMode ? '' : 'disabled'}>Budget</button>
             <button data-months-open="#clearMonthsModal" ${monthMode ? '' : 'disabled'}>Clear</button>
         </div>
         <table class="tracking-table" ${monthMode ? '' : 'data-month-select'}>
@@ -36,8 +37,8 @@ function mount({ monthMode = false, accounts = true } = {}) {
                 ${months.map((m) => `<td data-month="${m}"><input></td>`).join('')}
             </tr></tbody>
         </table>
-        ${['clear', 'fill'].map((kind) => `
-            <div class="modal" id="${kind}MonthsModal">
+        ${['clearMonthsModal', 'fillMonthsModal', 'fillBudgetModal'].map((id) => `
+            <div class="modal" id="${id}">
                 <form>
                     <h5 class="modal-title"></h5>
                     <ul></ul>
@@ -59,8 +60,10 @@ const bar = () => document.querySelector('[data-tracking-months]');
 const count = () => document.querySelector('[data-months-count]').textContent;
 const heading = (m) => document.querySelector(`th[data-month="${m}"]`);
 const clearBtn = () => document.querySelector('[data-months-open="#clearMonthsModal"]');
-const posted = (kind) => [...document.querySelectorAll(`#${kind}MonthsModal input[name="months[]"]`)]
+const posted = (kind) => [...document.querySelectorAll(`#${MODALS[kind]} input[name="months[]"]`)]
     .map((input) => input.value);
+
+const MODALS = { clear: 'clearMonthsModal', fill: 'fillMonthsModal', budget: 'fillBudgetModal' };
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -209,6 +212,27 @@ describe('opening a confirm', () => {
         expect(posted('fill')).toEqual(['2']);
     });
 
+    test('Fill from budget asks the budget endpoint, with or without accounts', async () => {
+        mount({ accounts: false });
+        const request = vi.fn().mockResolvedValue({
+            year: 2026, months: [1, 2], cells: 6, categories: 3, occupied: 0,
+        });
+        initTrackingMonths(document, request);
+
+        heading(1).click();
+        heading(2).click();
+        document.querySelector('[data-months-open="#fillBudgetModal"]').click();
+        await vi.waitFor(() => expect(request).toHaveBeenCalled());
+
+        expect(request).toHaveBeenCalledWith('/tracking/2026/budget-impact?months[]=1&months[]=2');
+        expect(posted('budget')).toEqual(['1', '2']);
+        expect(document.querySelector('#fillBudgetModal .modal-title').textContent)
+            .toBe('Fill January and February from your budget?');
+        expect(document.querySelector('#fillBudgetModal li').textContent)
+            .toBe("6 empty cells across 3 categories will be filled in with each month's share of the budget, marked as estimates.");
+        expect(document.querySelector('#fillBudgetModal [type="submit"]').disabled).toBe(false);
+    });
+
     /** Nothing to write is not an error, but it is not a button either. */
     test('an empty impact leaves the confirm disabled', async () => {
         mount();
@@ -280,6 +304,20 @@ describe('copy', () => {
         expect(describeClear({ ...base, notes: 1, ledger_cells: 0 })[1])
             .toBe('A note written on one of those cells goes with it.');
         expect(describeClear({ ...base, ledger_cells: null })).toHaveLength(1);
+    });
+
+    test('Fill from budget names what it will not touch, and an empty budget', () => {
+        expect(describeBudgetFill({ year: 2026, months: [3], cells: 1, categories: 1, occupied: 1 }))
+            .toEqual([
+                "1 empty cell across 1 category will be filled in with its month's share of the budget, marked as an estimate.",
+                '1 cell already holds a figure and will not be changed — the worksheet stays the source of truth.',
+            ]);
+        expect(describeBudgetFill({ year: 2026, months: [3], cells: 2, categories: 1, occupied: 4 }).at(-1))
+            .toBe('4 cells already hold figures and will not be changed — the worksheet stays the source of truth.');
+        expect(describeBudgetFill({ year: 2026, months: [3], cells: 0, occupied: 2 })[0])
+            .toBe('Every March line with a budget already has a figure on the worksheet — there is nothing to add.');
+        expect(describeBudgetFill({ year: 2026, months: [3], cells: 0, occupied: 0 })[0])
+            .toBe('Nothing is budgeted for 2026, so there is nothing to fill March with.');
     });
 
     test('Fill names what it will not touch', () => {

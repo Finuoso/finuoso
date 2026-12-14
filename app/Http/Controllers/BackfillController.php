@@ -15,6 +15,7 @@ use App\Support\CurrentUser;
 use App\Support\MonthKeys;
 use App\Support\MonthParam;
 use App\Support\TrackingCoverage;
+use App\Support\WorksheetFill;
 use App\Support\YearParam;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -223,20 +224,8 @@ class BackfillController extends Controller
         $year = YearParam::clamp($year);
         $months = $this->requestedMonths($request);
         $totals = MonthKeys::only($summary->totalsForYear($year), $months);
-        $fillable = $this->withoutOccupiedCells($totals, $year);
 
-        return response()->json([
-            'year' => $year,
-            'months' => $months,
-            'cells' => count($fillable),
-            'categories' => count(array_unique(array_map(
-                fn (string $key) => explode('_', $key)[0],
-                array_keys($fillable),
-            ))),
-            // Named out loud in the confirmation: a cell the user already filled
-            // in is left exactly as it is, and that is the whole safety story.
-            'occupied' => count($totals) - count($fillable),
-        ]);
+        return response()->json(WorksheetFill::impact($year, $months, $totals, WorksheetFill::emptyOnly($totals, $year)));
     }
 
     /**
@@ -249,7 +238,7 @@ class BackfillController extends Controller
      * figure the user typed outranks a figure we summed.
      *
      * A whole year from the backfill hub, or the months the worksheet's month
-     * actions ticked. The scoping happens *before* withoutOccupiedCells(), and
+     * actions ticked. The scoping happens *before* WorksheetFill::emptyOnly(), and
      * on the same line ledgerImpact() applies it, so the preview and the write
      * stay one computation — which is the property this pair has always had and
      * the one most easily lost by teaching a second caller the same filter.
@@ -258,7 +247,7 @@ class BackfillController extends Controller
     {
         $year = YearParam::clamp($year);
         $months = $this->requestedMonths($request);
-        $fillable = $this->withoutOccupiedCells(
+        $fillable = WorksheetFill::emptyOnly(
             MonthKeys::only($summary->totalsForYear($year), $months),
             $year,
         );
@@ -312,24 +301,6 @@ class BackfillController extends Controller
         return isset($validated['months'])
             ? array_map('intval', $validated['months'])
             : null;
-    }
-
-    /**
-     * The ledger totals with no worksheet entry behind them. Both arrays are
-     * keyed "{categoryId}_{month}", the grain the worksheet keys its own cells
-     * at, so the filter is one array_diff_key.
-     *
-     * @param  array<string, string>  $totals
-     * @return array<string, string>
-     */
-    private function withoutOccupiedCells(array $totals, int $year): array
-    {
-        $occupied = TrackingEntry::forUser()->where('year', $year)
-            ->get(['category_id', 'month'])
-            ->mapWithKeys(fn (TrackingEntry $entry) => [$entry->category_id.'_'.$entry->month => true])
-            ->all();
-
-        return array_diff_key($totals, $occupied);
     }
 
     /**

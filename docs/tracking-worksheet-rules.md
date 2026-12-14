@@ -43,9 +43,11 @@ Read this before changing anything it covers.
   - **`App\Support\TrackingCoverage`** is the "6 of 24 categories" figure. `byYear()` **omits** an
     untracked year, so every consumer needs `none($total)` and must pass the real category count: a
     zero total reads as "no categories at all", a different and more alarming thing to say.
-  - **`tracking_entries.source`** (`App\Enums\TrackingSource`) is written by **all four** writers on
+  - **`tracking_entries.source`** (`App\Enums\TrackingSource`) is written by **every** writer on
     every save, not only on create: typing over an estimated cell promotes it back to `Manual`, so an
-    estimate decays into real data as the user works. Nothing reads it yet but the coverage summary.
+    estimate decays into real data as the user works. The wizard and the worksheet's Fill from budget
+    write `Estimate`; the coverage summary counts estimates, and Plan Accuracy and the planner flag a
+    year that holds them.
   - **`BackfillHistoryRule` is the guidance half, and its gates matter more than its copy**: silent until
     categories, a current-year budget and three tracked months exist, and stopping at two prior tracked
     years, where `BudgetReportService::topMovers()` stops returning an empty collection. Asking a
@@ -165,8 +167,9 @@ Read this before changing anything it covers.
   - The progress meter ("18 of 24 entered") counts **categories touched**, so an explicit `0` counts, and
     the browser recounts it from the DOM after each save the way the server counts it.
 - **Month-actions rule**: a month column heading is a **selector**, and a selection takes **Clear
-  entries** or **Fill from ledger**, the two halves of one round trip: a stored cell suppresses its
-  ghost, so clearing is the only way back to *what does my ledger say*, and filling accepts the answer.
+  entries**, **Fill from ledger** or **Fill from budget**. The first two are the halves of one round
+  trip: a stored cell suppresses its ghost, so clearing is the only way back to *what does my ledger
+  say*, and filling accepts the answer. The third stands in for months nobody can reconstruct.
   - The controls sit in **their own strip between the toolbar and the grid**, never in `.grid-toolbar`
     (the ledger bulk-edit rule's reasoning). **Not sticky**, unlike the ledger's bulk bar: a month is
     picked from its column heading, at the top of the grid where the strip already is. The selection is a
@@ -178,10 +181,20 @@ Read this before changing anything it covers.
     contrast is `TrackingCsvService::commit()`, which writes a firm `0` for a vacated cell for the
     opposite reason: an import saying "this is empty" must not have its old figure re-offered.
   - **Fill is the backfill hub's `adoptLedger()` scoped to the ticked months**, not a second copy of the
-    only-empty-cells rule: `MonthKeys::only()` is applied before `withoutOccupiedCells()` and on the same
-    line in `ledgerImpact()`, so the preview and the write stay one computation. It keeps the
+    only-empty-cells rule: `MonthKeys::only()` is applied before `WorksheetFill::emptyOnly()` and on the
+    same line in `ledgerImpact()`, so the preview and the write stay one computation. It keeps the
     `accounts-enabled` gate, with the button and modal rendered together or not at all; **Clear is not
     gated**, since removing your own figures has nothing to do with the ledger.
+  - **Fill from budget is the same rule with the budget as its source** (`App\Support\WorksheetFill`,
+    `TrackingController::budgetImpact()`/`fillFromBudget()`): each ticked month's **empty** cells get
+    that month's share of the year's budget, spread as the wizard spreads an estimate (flat, December
+    carrying the rounding remainder, so twelve filled months sum to the budget), and the confirm shows
+    `WorksheetFill::impact()`, the ledger fill's shape. A line with no budget, or a share that rounds
+    to nothing, offers no cell, for the exact-zero rule's reason. Rows are stored as **`Estimate`**, so
+    typing over one promotes it to `Manual` and the reports that flag estimated years flag these.
+    **Not gated** on Accounts: it reads only the budget. **Not:** a `TrackingSource` case of its own,
+    which nothing would read differently from `Estimate`. A filled month reads as on budget, which is
+    the point of the act and why it is an explicit, confirmed one rather than a default.
   - **Single-month mode's whole difference is one absent attribute**: without `data-month-select` the
     module binds nothing and the CSS draws no pointer, and the strip acts on the one month.
   - **`sticky-head.js` mirrors each source cell's `className` onto its clone**, or a selected column

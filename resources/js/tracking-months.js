@@ -1,5 +1,5 @@
 // The tracking worksheet's month actions: pick months by their column heading,
-// then fill them from the ledger or clear them.
+// then fill them from the ledger or the budget, or clear them.
 //
 // A module rather than more of tracking/index.blade.php's inline block, for
 // ledger-bulk.js's reason: an inline `<script type="module">` is a thing Vite
@@ -121,42 +121,61 @@ export function initTrackingMonths(
         button.addEventListener('click', () => open(button.dataset.monthsOpen));
     }
 
+    // The three month actions, by the modal each opens: its title, what it
+    // says while it counts, where it counts, how it describes the count, and
+    // the figure that has to be non-zero for the confirm to be worth pressing.
+    const actions = {
+        '#clearMonthsModal': {
+            title: (where) => `Clear ${where}?`,
+            checking: 'Checking what this would remove…',
+            impact: `/tracking/${year}/clear-impact`,
+            describe: describeClear,
+            count: (impact) => impact.entries,
+        },
+        '#fillMonthsModal': {
+            title: (where) => `Fill ${where} from your ledger?`,
+            checking: 'Checking what this would fill in…',
+            impact: `/backfill/${year}/ledger-impact`,
+            describe: describeFill,
+            count: (impact) => impact.cells,
+        },
+        '#fillBudgetModal': {
+            title: (where) => `Fill ${where} from your budget?`,
+            checking: 'Checking what this would fill in…',
+            impact: `/tracking/${year}/budget-impact`,
+            describe: describeBudgetFill,
+            count: (impact) => impact.cells,
+        },
+    };
+
     async function open(selector) {
         const modal = root.querySelector(selector);
-        if (!modal) return;
+        const action = actions[selector];
+        if (!modal || !action) return;
 
         const months = chosen();
-        const clearing = selector === '#clearMonthsModal';
         const scope = modal.querySelector('ul');
         const error = modal.querySelector('.alert');
         const confirm = modal.querySelector('[type="submit"]');
 
         writeFields(modal, months);
-        modal.querySelector('.modal-title').textContent = clearing
-            ? `Clear ${monthNames(months)}?`
-            : `Fill ${monthNames(months)} from your ledger?`;
+        modal.querySelector('.modal-title').textContent = action.title(monthNames(months));
         error.classList.add('d-none');
-        scope.textContent = clearing
-            ? 'Checking what this would remove…'
-            : 'Checking what this would fill in…';
+        scope.textContent = action.checking;
         confirm.disabled = true;
         window.bootstrap?.Modal.getOrCreateInstance(modal).show();
 
         const query = months.map((m) => `months[]=${m}`).join('&');
-        const url = clearing
-            ? `/tracking/${year}/clear-impact?${query}`
-            : `/backfill/${year}/ledger-impact?${query}`;
 
         try {
-            const impact = await request(url);
-            const lines = clearing ? describeClear(impact) : describeFill(impact);
-            scope.replaceChildren(...lines.map((text) => {
+            const impact = await request(`${action.impact}?${query}`);
+            scope.replaceChildren(...action.describe(impact).map((text) => {
                 const li = document.createElement('li');
                 li.textContent = text;
                 return li;
             }));
             // Nothing to write is not an error, but it is not a button either.
-            confirm.disabled = (clearing ? impact.entries : impact.cells) === 0;
+            confirm.disabled = action.count(impact) === 0;
         } catch (err) {
             scope.textContent = '';
             error.textContent = err?.message || 'Could not check what this would do.';
@@ -237,6 +256,35 @@ export function describeFill(impact) {
 
     if (impact.occupied > 0) {
         lines.push(`${plural(impact.occupied, 'cell', 'cells')} already holds a figure and will not be `
+            + 'changed — the worksheet stays the source of truth.');
+    }
+
+    return lines;
+}
+
+/**
+ * What filling from the budget would write: Fill from ledger's shape, with the
+ * budget as the source and the estimate marking said out loud.
+ */
+export function describeBudgetFill(impact) {
+    const where = monthNames(impact.months ?? []);
+
+    if (impact.cells === 0) {
+        return [impact.occupied > 0
+            ? `Every ${where} line with a budget already has a figure on the worksheet — there is nothing to add.`
+            : `Nothing is budgeted for ${impact.year}, so there is nothing to fill ${where} with.`];
+    }
+
+    const lines = [
+        `${plural(impact.cells, 'empty cell', 'empty cells')} across `
+            + `${plural(impact.categories, 'category', 'categories')} will be filled in with `
+            + `${impact.cells === 1 ? "its month's" : "each month's"} share of the budget, marked as `
+            + `${impact.cells === 1 ? 'an estimate' : 'estimates'}.`,
+    ];
+
+    if (impact.occupied > 0) {
+        lines.push(`${plural(impact.occupied, 'cell', 'cells')} already `
+            + `${impact.occupied === 1 ? 'holds a figure' : 'hold figures'} and will not be `
             + 'changed — the worksheet stays the source of truth.');
     }
 

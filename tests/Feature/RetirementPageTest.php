@@ -890,6 +890,27 @@ class RetirementPageTest extends TestCase
         }
     }
 
+    /**
+     * The course table's Retires column and the Outlook name the same year. The
+     * table used to add the rounded year offset to this year, so someone 61 in
+     * December retiring at 64 in May 2029 read 2028 there and 2029 above it.
+     */
+    public function test_the_course_table_retires_in_the_outlooks_year(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 13));
+        RetirementPlan::factory()->for($this->user)->create([
+            'birth_date' => '1965-05-01',
+            'target_retirement_age' => 64,
+            'life_expectancy' => 90,
+        ]);
+        RetirementAccount::factory()->for($this->user)->create(['monthly_contribution' => 500]);
+
+        $this->get('/retirement')
+            ->assertOk()
+            ->assertSee('data-label="Retires">2029</td>', false)
+            ->assertDontSee('data-label="Retires">2028</td>', false);
+    }
+
     // ---- The contribution slider's funding bands ---------------------------
 
     /**

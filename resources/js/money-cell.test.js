@@ -385,3 +385,77 @@ describe('a newer value typed while a save is on the wire', () => {
         expect(cell.classList.contains('is-invalid')).toBe(false);
     });
 });
+
+describe('a repaint while the reader is still in the cell', () => {
+    // The tracking worksheet writes the server's formatted amount into the box.
+    // A pause after "8" saved 8 and that repaint turned the focused box into
+    // "8.00"; the next digit made "8.000", which the two-decimal clamp cuts back,
+    // so every digit typed after was eaten until the reader clicked before the point.
+    const formatting = (input, data) => {
+        if (data.amount !== null) input.value = Number(data.amount).toFixed(2);
+    };
+    const echo = (input, amount) => Promise.resolve({ amount });
+
+    /** Append a keystroke the way a browser does: at the end, then `input`. */
+    function keystroke(input, ch) {
+        input.value += ch;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    test('a pause mid-entry does not reformat the box', async () => {
+        const [cell] = grid(['']);
+        const save = vi.fn(echo);
+        createMoneyCells({ save, onResult: formatting, blank: 'null' }).attach(cell);
+
+        type(cell, '8');
+        await vi.advanceTimersByTimeAsync(900);
+        expect(save.mock.calls[0][1]).toBe(8);
+        expect(cell.value).toBe('8');
+
+        keystroke(cell, '0');
+        keystroke(cell, '0');
+        expect(cell.value).toBe('800');
+        await vi.advanceTimersByTimeAsync(900);
+        expect(save.mock.calls[1][1]).toBe(800);
+
+        cell.blur();
+        await settle();
+        expect(cell.value).toBe('800.00');
+        expect(save).toHaveBeenCalledTimes(2);
+    });
+
+    test('a cell left before the response lands takes the repaint', async () => {
+        const [cell] = grid(['']);
+        let resolve;
+        const save = vi.fn((input, amount) => new Promise((r) => {
+            resolve = () => r({ amount });
+        }));
+        createMoneyCells({ save, onResult: formatting, blank: 'null' }).attach(cell);
+
+        type(cell, '8');
+        await vi.advanceTimersByTimeAsync(900);
+        cell.blur();
+        resolve();
+        await settle();
+
+        expect(cell.value).toBe('8.00');
+    });
+
+    test('the typed text survives a repaint that writes the box and then throws', async () => {
+        const [cell] = grid(['']);
+        const save = vi.fn(echo);
+        const onResult = (input, data) => {
+            formatting(input, data);
+            throw new Error('repaint blew up');
+        };
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        createMoneyCells({ save, onResult, blank: 'null' }).attach(cell);
+
+        type(cell, '8');
+        await vi.advanceTimersByTimeAsync(900);
+
+        expect(cell.value).toBe('8');
+        expect(cell.classList.contains('is-invalid')).toBe(false);
+        console.error.mockRestore();
+    });
+});

@@ -297,6 +297,14 @@ one without reading its paragraph first.
   omitted flag toasts "All changes saved" over a rejected request, which `toast.js` itself calls
   worse than saying nothing. The needs grid and the ledger's cleared toggle each shipped that
   omission for a while; `budget/index.blade.php` and both settings tabs always passed it.
+  **A repaint never rewrites the text of a cell that still has focus.** The debounce fires
+  mid-entry, so a pause after "8" saves 8. The worksheet's `onResult` used to write the server's
+  "8.00" back into the box the reader was still typing in. The next digit then made "8.000",
+  which `cleanMoneyValue()` clamps to two decimals, so every digit typed after that was lost.
+  `repaint()` therefore puts back the typed text and caret after `onResult` runs, and the rest of
+  the repaint (totals, tints) still lands. **Not:** a guard in each caller. The planner had one
+  and the worksheet did not. A read-only cell is exempt, since the planner rewrites a row it has
+  just itemized.
   **One cell never has two saves on the wire at once**, and the guard is a tracked in-flight
   value rather than the `saved` baseline, because that baseline only moves when the response
   lands — so for the whole round trip it still reads as the *old* value and the no-op check

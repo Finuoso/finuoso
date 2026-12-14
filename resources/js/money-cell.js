@@ -22,8 +22,9 @@ import { createAutosaveIndicator } from './toast';
  * @param {object}   options
  * @param {Function} options.save      (input, amount|null) => Promise<any>. `amount` is null
  *                                     only when blank === 'null'.
- * @param {Function} [options.onResult] (input, data) => void — repaint from the response. The
- *                                     value it leaves in the input becomes the new baseline.
+ * @param {Function} [options.onResult] (input, data) => void — repaint from the response. A
+ *                                     value it writes into a cell that still has focus is
+ *                                     undone: the reader is still typing there.
  * @param {'revert'|'null'} [options.blank] What an emptied cell means: restore the last saved
  *                                     value and send nothing, or send null (delete).
  * @param {number}   [options.delay]   Debounce in ms.
@@ -48,11 +49,31 @@ export function createMoneyCells({
     // invites the user to retype data that is already stored. The page may now show
     // a stale derived figure (a section total, a variance tint) until a reload; the
     // console carries the reason, which is the half that used to be missing.
+    //
+    // A reader still in the cell owns its text. The debounce fires mid-entry, so a
+    // pause after "8" saves 8, and the worksheet's repaint wrote the server's "8.00"
+    // back into the focused box; the next digit made "8.000", which cleanMoneyValue
+    // clamps to two decimals, so every digit typed after was eaten. The rest of the
+    // repaint (totals, tints, the note button) still runs; only the box's own text
+    // and caret are put back. `saved` already holds the sent value, so the restored
+    // text is the baseline, and blur formats it. A read-only cell is exempt: the
+    // planner rewrites a row turned itemized on purpose.
     function repaint(input, data) {
+        const editing = input === document.activeElement && !input.readOnly;
+        const typed = input.value;
+        const { selectionStart, selectionEnd } = input;
         try {
             onResult?.(input, data);
         } catch (e) {
             console.error('money-cell: repaint after a successful save failed', e);
+        }
+        if (editing && input.value !== typed) {
+            input.value = typed;
+            try {
+                input.setSelectionRange(selectionStart, selectionEnd);
+            } catch {
+                // Not a text-like input; there is no caret to put back.
+            }
         }
     }
 

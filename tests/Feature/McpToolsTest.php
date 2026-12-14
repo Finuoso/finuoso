@@ -205,6 +205,34 @@ class McpToolsTest extends TestCase
         $this->assertSame([], $data['finished']);
     }
 
+    /**
+     * The savings page's funding line, restated: the line's monthly budget
+     * against what the goal needs, in the GoalFunding sentence the card prints.
+     */
+    public function test_savings_goals_say_whether_the_funding_line_covers_the_goal(): void
+    {
+        $user = User::factory()->create();
+        $line = Category::factory()->for($user)->transfer()->create(['name' => 'To Savings']);
+        Budget::factory()->for($user)->create(['category_id' => $line->id, 'year' => now()->year, 'amount' => 3000]);
+        SavingsGoal::factory()->for($user)->create([
+            'name' => 'Car', 'target_amount' => 1200, 'current_amount' => 300, 'category_id' => $line->id,
+            'started_on' => now()->subMonths(6)->toDateString(), 'target_date' => now()->addMonths(3)->toDateString(),
+        ]);
+        SavingsGoal::factory()->for($user)->create(['name' => 'Boat', 'category_id' => null]);
+
+        $goals = collect($this->tool($user, 'savings_goals')['goals'])->keyBy('name');
+
+        $this->assertNull($goals['Boat']['funding'], 'an unlinked goal is not guessed at');
+        $funding = $goals['Car']['funding'];
+        $this->assertSame('To Savings', $funding['budget_line']);
+        $this->assertSame('250.00', $funding['budgeted_monthly']);
+        $this->assertSame('300.00', $funding['needed_monthly']);
+        $this->assertSame('50.00', $funding['shortfall_monthly']);
+        $this->assertTrue($funding['short']);
+        $this->assertSame([], $funding['shared_with']);
+        $this->assertStringContainsString('$50.00 a month short of the $300.00 this goal needs.', $funding['summary']);
+    }
+
     public function test_retirement_outlook_is_null_without_a_situation_and_restates_the_projector(): void
     {
         $user = User::factory()->create();

@@ -23,6 +23,7 @@ import { initModalForms, applyFormErrors, clearFormErrors } from './modal-form';
 import { initModalScrollLock, releaseModalScrollLock } from './modal-scroll-lock';
 import { initNotePopovers } from './note-popover';
 import { initLedgerCellPopovers } from './ledger-cell-popover';
+import { initCategorySearch } from './category-search';
 import { initAccountNumberHints } from './account-number-hint';
 import { initViewPrefs } from './view-prefs';
 import { initGuidance } from './guidance';
@@ -87,6 +88,10 @@ initModalScrollLock();
 initNotePopovers();
 // The tracking grid's ledger buttons; bubble phase, delegated from document.
 initLedgerCellPopovers();
+// Every category <select> marked data-category-picker; capture phase, delegated
+// from document, so a picker added later needs no wiring. It stands down by
+// itself — see the category search rule.
+initCategorySearch();
 // Delegated from document too. Note this one covers every text field in the app
 // by *default* — fields opt out rather than in, so a free-text field added later
 // inherits the guard instead of quietly missing it.

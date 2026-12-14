@@ -418,6 +418,45 @@ h1, h2, h3, h4, h5, h6,
     box-shadow: var(--bs-box-shadow-lg);
 }
 
+// The category search panel (resources/js/category-search.js): a dropdown menu
+// that category-search.js places with fixed coordinates under its select. It is
+// mounted on <body> or on the open .modal, never inside the ledger's scroller,
+// which would clip it. The z-index clears the sticky headers and navbar
+// (1020/1030) it can open beside. Only the list scrolls, so the field stays put.
+.dropdown-menu.category-search-panel {
+    --bs-dropdown-zindex: 1070;
+
+    position: fixed;
+    display: flex;
+    flex-direction: column;
+    padding: 0.375rem 0 0;
+
+    > .form-control {
+        flex: none;
+        width: auto;
+        margin: 0 0.5rem 0.375rem;
+    }
+
+    .category-search-list {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-bottom: 0.375rem;
+    }
+
+    .dropdown-header {
+        padding-top: 0.375rem;
+        padding-bottom: 0.125rem;
+    }
+
+    .dropdown-item {
+        cursor: pointer;
+    }
+
+    .dropdown-item.current {
+        font-weight: 600;
+    }
+}
+
 // Bootstrap gives every .dropdown-toggle white-space: nowrap, which is right for the
 // button the class was designed for — a caret stranded on its own line reads as broken.
 // The two click-the-name switchers are page *headings* wearing it: the ledger's account

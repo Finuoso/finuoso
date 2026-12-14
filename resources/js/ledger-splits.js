@@ -112,7 +112,7 @@ export function initLedgerSplits(root = document) {
         row.className = 'input-group input-group-sm mt-1 split-row';
         row.dataset.index = String(nextIndex++);
         row.innerHTML = `
-            <select class="form-select split-category" data-split-field="category_id" aria-label="Split category">${picker.innerHTML}</select>
+            <select class="form-select split-category" data-category-picker data-split-field="category_id" aria-label="Split category">${picker.innerHTML}</select>
             <span class="input-group-text">$</span>
             <input type="text" class="form-control split-amount text-end font-monospace" data-split-field="amount" inputmode="decimal" placeholder="0.00" aria-label="Split amount">
             <button type="button" class="btn btn-outline-danger split-delete" aria-label="Remove this split row">&times;</button>`;

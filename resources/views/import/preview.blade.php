@@ -163,7 +163,7 @@
                                 @include('import._affected-rows-popover', ['payees' => $entry['payees'], 'count' => $entry['count']])
                             </label>
                             <div class="d-flex gap-2">
-                                <select class="form-select form-select-sm" form="commitForm"
+                                <select data-category-picker class="form-select form-select-sm" form="commitForm"
                                         id="label-{{ Str::slug($label) }}" name="labels[{{ $label }}]"
                                         data-label="{{ $label }}" x-on:change="fanOutLabel"
                                         aria-label="Category for merchants recognized as {{ $label }}">
@@ -198,7 +198,7 @@
                                 @include('import._affected-rows-popover', ['payees' => $entry['payees'], 'count' => $entry['count']])
                             </label>
                             <div class="d-flex gap-2">
-                                <select class="form-select form-select-sm" data-distinct data-cat-key="{{ $key }}"
+                                <select data-category-picker class="form-select form-select-sm" data-distinct data-cat-key="{{ $key }}"
                                         x-on:change="fanOut" aria-label="Category for {{ $entry['name'] }}">
                                     <x-category-options :categories="$categories"
                                                        :selected="$entry['category_id'] ?? $entry['suggested_id']"
@@ -296,7 +296,7 @@
                                                  a suggestion, and committing would import it uncategorized
                                                  unless the user happened to toggle the card off and back. --}}
                                             <div class="d-flex gap-1 align-items-center import-row-category">
-                                                <select class="form-select form-select-sm" name="rows[{{ $row['row'] }}][category_id]"
+                                                <select data-category-picker class="form-select form-select-sm" name="rows[{{ $row['row'] }}][category_id]"
                                                         data-cat-key="{{ Str::lower($row['category_name'] ?? '') }}"
                                                         {{-- Only when the file gave this row no category name of its
                                                              own — see the precedence note in
@@ -469,7 +469,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-bold" for="importRuleCategory">Resolves to</label>
-                        <select class="form-select" id="importRuleCategory" name="category_id" required>
+                        <select data-category-picker class="form-select" id="importRuleCategory" name="category_id" required>
                             <option value="">Select Category</option>
                             <x-category-options :categories="$categories" />
                         </select>

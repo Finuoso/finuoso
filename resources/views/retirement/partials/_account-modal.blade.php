@@ -32,7 +32,7 @@
                     <div class="mb-3">
                         <label class="form-label fw-bold" for="accountCategory">Funded by
                             <span class="text-muted fw-normal">(optional)</span></label>
-                        <select class="form-select" id="accountCategory" name="category_id">
+                        <select data-category-picker class="form-select" id="accountCategory" name="category_id">
                             <x-category-options :categories="$categories" placeholder="— not in my budget —" />
                         </select>
                         <div class="form-text">Which budget line this contribution comes out of —

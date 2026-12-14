@@ -56,7 +56,37 @@ one without reading its paragraph first.
   the previews' `data-config` and repeats the duplicate check off each option's
   `data-name`/`data-group` — present in alphabetical mode only, so the grouped markup the
   ledger repeats once per row grows by nothing. `ledger-bulk.js` and `ledger-splits.js` copy
-  `#txnCategory`'s `innerHTML`, so they follow the mode without knowing it exists.
+  `#txnCategory`'s `innerHTML`, so they follow the mode without knowing it exists. Every such
+  `<select>`, and every one a script fills by copying, carries **`data-category-picker`** (the
+  category search rule below); `CategorySearchTest` scans the templates for a picker without it.
+- **Category search rule**: a marked picker opens a filter panel instead of the browser's list
+  (`resources/js/category-search.js`). Every word typed must appear in an option's name or its
+  optgroup label, so "housing" keeps the whole group. **The native `<select>` stays the real
+  control.** The panel is drawn from the select's *current* options on every open, and a pick sets
+  `select.value` and dispatches `input` and `change`, as a native pick does. **Why:** page scripts
+  write to the select directly: the import previews' `fanOut` and `insertCategoryOption`, the
+  `innerHTML` copies in bulk edit, splits and suggestion review, and the ledger row's autosave on
+  `change`. A widget that replaces the control would need each of them taught to re-sync it.
+  **Not:** Tom Select, sized and deferred once for that reason, and because it would also change
+  the control's width, which the filter-width rule caps. Listeners are delegated from `document` on
+  the capture phase, so a select added later needs no wiring. The panel mounts on the open
+  `.modal` when there is one, because Bootstrap's focus trap pulls focus back from anything outside
+  it, and otherwise on `<body>`, because the ledger's scroller would clip it. Its Escape stops
+  propagating, so it shuts the panel and not the modal.
+  **It stands down by itself**, leaving the event alone, so the browser's list opens:
+  - when `FINUOSO_CATEGORY_SEARCH=false` (`config('finuoso.category_search')`, default on), which
+    drops `data-category-search` from the app layout's `<body>`;
+  - on a touch or pen tap, or a device whose primary pointer is coarse, where the phone's own
+    picker beats a list half-hidden by the keyboard;
+  - on a list under `MIN_OPTIONS` (12);
+  - on a disabled select (the ledger row, while it saves);
+  - once the tab has **tripped**: anything that throws while the panel opens or runs removes the
+    panel, sets `sessionStorage` `finuoso-category-search-off`, and hands the same gesture to
+    `select.showPicker()`, so the reader's click still opens a list. Every later open in that tab
+    is native.
+
+  Plain arrow keys on a focused select keep their native behaviour. Enter, Space, F4, Alt+Down and
+  any printable key open the panel, and a printable key seeds the filter.
 - **Modal form rule**: a Bootstrap modal posting a Blade form carries `data-modal-form` on its
   `<form class="modal-content">`, and `resources/js/modal-form.js` (wired once from `app.js`) takes
   the submit over: it posts the form's own body with `Accept: application/json` and `X-Modal-Form: 1`,

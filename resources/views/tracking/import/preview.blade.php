@@ -100,7 +100,7 @@
                                 @endif
                             </label>
                             <div class="d-flex gap-2 align-items-center">
-                                <select class="form-select form-select-sm" id="map-{{ $row['match_key'] }}"
+                                <select data-category-picker class="form-select form-select-sm" id="map-{{ $row['match_key'] }}"
                                         name="mappings[{{ $row['match_key'] }}]"
                                         data-cat-key="{{ $row['match_key'] }}"
                                         aria-label="Category for {{ $row['category_name'] }}">
@@ -143,7 +143,7 @@
                                         {{ $source['name'] }}
                                     </label>
                                     <div class="d-flex gap-2 align-items-center">
-                                        <select class="form-select form-select-sm" id="map-{{ $key }}"
+                                        <select data-category-picker class="form-select form-select-sm" id="map-{{ $key }}"
                                                 name="mappings[{{ $key }}]"
                                                 data-cat-key="{{ $key }}"
                                                 aria-label="Category for {{ $source['name'] }}">

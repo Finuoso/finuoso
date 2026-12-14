@@ -139,7 +139,7 @@ undo.
 | `docs/wizard-rules.md` | the shared guided-flow engine: derived steps, clamping, Back/Next as one action, the hidden step field, carried state, why backfill is not one |
 | `docs/status-reporting.md` | the admin status page and `finuoso:status`: counts-never-rows, stock vs flow, people vs visits, the limit watches, the scheduler |
 | `docs/backup-rules.md` | the nightly dump: SQLite mode, asymmetric encryption, the offsite copy and what its key cannot stop, the restore drill, the empty-dump check, the heartbeat file, blank as the off switch, the two thresholds, rollback |
-| **`docs/frontend-rules.md`** | page width, page header and footer, narrow-width wrapping (button labels, `.section-head`), chart marker labels, modal forms, scroll lock, note popovers, money cells, frozen columns, sticky headers, grid zoom, ledger columns, stacked tables, dashboard widget fit |
+| **`docs/frontend-rules.md`** | page width, page header and footer, category pickers and category search, narrow-width wrapping (button labels, `.section-head`), chart marker labels, modal forms, scroll lock, note popovers, money cells, frozen columns, sticky headers, grid zoom, ledger columns, stacked tables, dashboard widget fit |
 | `docs/user-accounts.md` | sign-in, first-run setup, invitations, the email-change rule, admin 2FA, suspension (by hand and automatic) and the People page, export and delete, sign-in limits |
 | `docs/google-sign-in.md` | Google sign-in: what it needs first, the Cloud console setup, checking it works, and every failure mode |
 | `docs/routes.md` | every page and endpoint, with its controller |
@@ -292,8 +292,9 @@ Everything below this line is cross-cutting: it applies wherever you are working
   `ViewPreference` key because it is not how one page draws itself, and it reaches pickers only;
   the planner, worksheet and reports keep their grouped rows. It exists mostly for the browser's
   type-ahead, which jumps to the first option starting with the letters typed, in document order.
-  **Not yet:** a searchable-select library (Tom Select was sized and deferred); see the
-  category-pickers rule in `docs/frontend-rules.md`.
+  Pickers now also filter as you type (the category search rule in `docs/frontend-rules.md`,
+  switched off by `FINUOSO_CATEGORY_SEARCH=false`). The order still matters there, since a filter
+  keeps it, and wherever the panel stands down.
 - **View-preference rule**: how *one page* draws itself lives in `user_settings.view_preferences`,
   a single JSON column behind `App\Support\ViewPreference`. It is the mirror of the remembered-year
   rule: the year is **shared** across the planner, worksheet and report, while these are **scoped to

@@ -72,7 +72,7 @@
     @if ($stacked)
         <label class="form-label" for="{{ $id('category') }}">Category</label>
     @endif
-    <select class="form-select{{ $select }}" id="{{ $id('category') }}" name="category" aria-label="Category filter">
+    <select data-category-picker class="form-select{{ $select }}" id="{{ $id('category') }}" name="category" aria-label="Category filter">
         <x-category-options :categories="$categories" :selected="$filters['category'] ?? null"
                            placeholder="All categories" />
     </select>

@@ -81,7 +81,7 @@
                             <p class="mb-1 text-body-secondary">Name</p>
                             <p class="fw-bold" id="aliasEditName"></p>
                             <label class="form-label fw-bold" for="aliasEditCategory">Resolves to</label>
-                            <select class="form-select" id="aliasEditCategory" name="category_id" required>
+                            <select data-category-picker class="form-select" id="aliasEditCategory" name="category_id" required>
                                 <x-category-options :categories="$categories" />
                             </select>
                         </div>
@@ -285,7 +285,7 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label fw-bold" for="ruleCategory">Resolves to</label>
-                            <select class="form-select" id="ruleCategory" name="category_id" required>
+                            <select data-category-picker class="form-select" id="ruleCategory" name="category_id" required>
                                 <option value="">Select Category</option>
                                 <x-category-options :categories="$categories" />
                             </select>

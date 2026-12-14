@@ -201,7 +201,7 @@
                 <div class="mb-3">
                     <label class="form-label fw-bold" for="debtCategory">Budget category
                         <span class="text-muted fw-normal">(optional)</span></label>
-                    <select class="form-select" id="debtCategory" name="category_id">
+                    <select data-category-picker class="form-select" id="debtCategory" name="category_id">
                         <x-category-options :categories="$categories" placeholder="— none —" />
                     </select>
                     <div class="form-text">Which budget line pays this. Linking it lets the advisor work out how

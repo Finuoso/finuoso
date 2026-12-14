@@ -375,7 +375,7 @@
                                              page that is not a modal form repaints by reloading, so
                                              without it a bulk recategorize came back showing the
                                              category it had just replaced. --}}
-                                        <select class="form-select form-select-sm category-select" data-id="{{ $transaction->id }}"
+                                        <select data-category-picker class="form-select form-select-sm category-select" data-id="{{ $transaction->id }}"
                                                 autocomplete="off"
                                                 aria-label="Category for {{ $transaction->payee }}">
                                             <x-category-options :categories="$categories" :selected="$transaction->category_id"
@@ -576,7 +576,7 @@
                 <div class="mb-3" id="txnCategoryField">
                     <label class="form-label fw-bold" for="txnCategory">Category</label>
                     <div class="input-group">
-                        <select class="form-select" id="txnCategory" name="category_id">
+                        <select data-category-picker class="form-select" id="txnCategory" name="category_id">
                             <x-category-options :categories="$categories" placeholder="— Uncategorized —" />
                         </select>
                         <button type="button" class="btn btn-outline-secondary" id="txnSplitBtn">Split</button>
@@ -813,7 +813,7 @@
                      options. A fourth <x-category-options> render on this page would
                      break CategoryOptionsTest, which counts grouped labels exactly —
                      the same reason ledger-splits.js's rows clone rather than render. --}}
-                <select class="form-select" id="bulkCategory" aria-describedby="bulkCategoryHint"></select>
+                <select data-category-picker class="form-select" id="bulkCategory" aria-describedby="bulkCategoryHint"></select>
                 <div class="form-text" id="bulkCategoryHint">
                     Transfers and already-split transactions keep the category they have.
                 </div>

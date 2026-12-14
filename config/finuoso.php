@@ -433,6 +433,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Searchable category pickers
+    |--------------------------------------------------------------------------
+    |
+    | A filter box over every category <select> (resources/js/category-search.js),
+    | drawn from the select's own options and writing back to it. Off means the
+    | browser's own dropdown everywhere. The panel also stands down on its own
+    | for a touch screen, a short list, or an error. The category search rule in
+    | docs/frontend-rules.md.
+    |
+    */
+
+    'category_search' => (bool) env('FINUOSO_CATEGORY_SEARCH', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Optional tools (modules)
     |--------------------------------------------------------------------------
     |

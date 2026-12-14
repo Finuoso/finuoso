@@ -29,7 +29,7 @@
 
 <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mt-3 mb-2">
     @if ($detail !== null)
-        <select id="categoryReportPicker" class="form-select form-select-sm w-auto d-print-none" aria-label="Category">
+        <select data-category-picker id="categoryReportPicker" class="form-select form-select-sm w-auto d-print-none" aria-label="Category">
             <x-category-options :categories="$categories" :selected="$detail['category']->id" :option-url="$categoryUrl" />
         </select>
     @endif

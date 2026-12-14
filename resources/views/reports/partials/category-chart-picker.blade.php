@@ -8,7 +8,7 @@
 --}}
 <span class="category-chart-picker d-inline-flex align-items-center gap-1">
     <span class="category-chart-swatch viz-legend-swatch" hidden></span>
-    <select class="category-chart-select form-select form-select-sm w-auto" aria-label="Category">
+    <select data-category-picker class="category-chart-select form-select form-select-sm w-auto" aria-label="Category">
         <x-category-options :categories="$categories" :selected="$selected ?? null" />
     </select>
     <button type="button" class="btn-close category-chart-control category-chart-drop" aria-label="Remove this category" hidden></button>

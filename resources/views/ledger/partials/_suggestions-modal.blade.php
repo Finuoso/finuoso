@@ -123,7 +123,7 @@
                                     <select class="form-select form-select-sm" disabled
                                             id="suggest-{{ $group->token }}-category"
                                             name="groups[{{ $group->token }}][category_id]"
-                                            data-suggestion-category data-suggested="{{ $group->category->id }}"></select>
+                                            data-suggestion-category data-category-picker data-suggested="{{ $group->category->id }}"></select>
                                 </div>
                             </div>
                             <div class="small text-body-secondary mt-1 d-none" data-suggestion-never>
@@ -234,7 +234,7 @@
                                         <select class="form-select form-select-sm" disabled
                                                 id="filed-{{ $filed->token }}-category"
                                                 name="filed[{{ $filed->token }}][category_id]"
-                                                data-suggestion-category data-suggested="{{ $filed->category->id }}"></select>
+                                                data-suggestion-category data-category-picker data-suggested="{{ $filed->category->id }}"></select>
                                     </div>
                                 </div>
                             </li>

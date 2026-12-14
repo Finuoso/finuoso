@@ -145,8 +145,37 @@ $300 of surplus dismissed in February silenced $4,000 that appeared in June unti
   Equality would undo a dismissal whenever a balance moved by a cent.
 - **A context written before a rule kept the field it compares reads as "no reason"** (the `isset` guard
   each implementation opens with), or every row on file re-arms the day the rule ships.
-- Three rules use it: `high-apr-vs-savings`, `emergency-cushion` and `debt-goal-deadline` (the
-  emergency-fund ladder rule in `docs/savings-goal-rules.md`).
+- Four rules use it: `high-apr-vs-savings`, `emergency-cushion` and `debt-goal-deadline` (the
+  emergency-fund ladder rule in `docs/savings-goal-rules.md`), and `debt-unplanned` (a record the
+  dismissed nudge did not name).
+
+## The adoption rule
+
+Every tool's own rules are dormant until the tool holds something ("once you have debts"), so a reader
+who never opened a tool hears nothing from it, however plainly their data needs it. An **adoption
+rule** reads the evidence a need leaves *elsewhere* (the ledger, the budget, the worksheet) and points
+at the tool. `debt-unplanned` is the first: interest charged on an account no debt is linked to, or a
+loan line with money on it and no debt linked (`docs/debt-rules.md`).
+
+- **Evidence, never inference.** The signal must prove the need, which is the honesty test applied
+  hard: interest proves a carried balance, a card balance does not (a card paid in full shows one all
+  month); a loan line proves a loan, a "Credit Card Payment" line does not. Candidates that fail it
+  are recorded as declined in `ROADMAP.md`, not softened.
+- **One rule per tool, tiers inside it.** The same debt can leave interest on its account and a
+  payment line in the budget, so the strongest tier speaks and the rest wait (the volume rule).
+- **Disjoint by absence.** The tool's own rules speak about its records; an adoption rule speaks
+  only where no record points at the evidence (`account_id`, `category_id`). Never match a record to
+  evidence by name: say "link it" instead.
+- **Class A, `Severity::Info`, `Cadence::Annually`**, re-armed by a *new* record only.
+- **Ledger tiers read through `Account::visible()`**, so Accounts off drops a tier rather than the
+  rule, and a worksheet-only reader keeps the rest.
+- **Name lists stay in the rule.** `CategorySynonyms` drives import matching, so an adoption rule's
+  vocabulary (loan names, interest category names) is its own constant, not a new concept.
+- **An optional tool may be suggested.** A rule pointing at a module that is offered but off for this
+  reader is allowed, once and on evidence only: it must **not** declare `module()` (the registry
+  would hide it exactly while it matters), is unavailable when the operator does not offer the
+  module, goes quiet once it is on, takes `Cadence::Once` so a "no" at the first-run setup stays
+  answered, and links to Settings → Tools.
 
 ## The guidance page rule
 

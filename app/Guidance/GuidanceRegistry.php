@@ -67,6 +67,10 @@ class GuidanceRegistry
         // account_id, this requires its absence. A linked debt needs no nudge
         // to say what it owes — the review reads owedBalance() and offers it.
         'debt-balances-stale' => Rules\DebtBalancesStaleRule::class,
+        // The first adoption rule: interest or a loan payment for a debt no
+        // DebtAccount points at. Disjoint from the family above, which speaks
+        // only about DebtAccounts; see the class docblock.
+        'debt-unplanned' => Rules\DebtUnplannedRule::class,
         'high-apr-vs-savings' => Rules\HighAprVersusSavingsRule::class,
         // The emergency-fund ladder's other two rungs (docs/savings-goal-rules.md):
         // the cushion before the debt, and a goal racing its own debt's deadline.

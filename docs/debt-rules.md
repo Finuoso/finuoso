@@ -752,3 +752,18 @@ payment, is the highest-leverage moment in a plan and otherwise passes unremarke
 debt it fires on. `DebtPlanApplier` deliberately gains **no** close-out offer of its own: a second
 decision inside a one-way confirm modal muddies it, and this rule picks the moment up on the next
 snapshot.
+
+`debt-unplanned` is the family's **adoption rule** (`docs/guidance-framework.md`): the only debt
+rule that speaks to a reader with no debts entered, since every other one is dormant until a
+`DebtAccount` exists. Two tiers, and only the first that finds something speaks. **Interest
+charged** in the last `guidance.adoption.interest_months` (3) on a visible account no debt's
+`account_id` points at, totalling at least `interest_floor` ($5): `App\Support\InterestCharges`
+recognizes an outflow by its issuer's payee ("INTEREST CHARGE ON PURCHASES", "FINANCE CHARGE") or by
+a category named for interest, and the sign keeps interest *earned* out. Else **a loan line** (the
+rule's own `LOAN_NAMES`: student, auto, car and personal loans) budgeted or tracked this year with
+no debt's `category_id` on it. **Not:** a card with a balance, which a pay-in-full card also has,
+nor a "Credit Card Payment" line, which a pay-in-full reader may budget too; card debt rests on
+interest alone. Mortgages are left out of both. A reader with an unlinked debt is told to link it
+rather than add one, because naming which debt is the matching-by-name guess this rule exists not
+to make. `ChargeNotice::interestCaveat()` still discloses rather than subtracts: the charge
+forecast does not read `InterestCharges` yet (ROADMAP).

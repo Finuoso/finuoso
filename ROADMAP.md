@@ -92,7 +92,6 @@ Each names the signal it would read. Class letters are the deficit classes.
 |---|---|---|---|
 | `promo-apr-expired` | C | `promoExpired()` and the debt untouched since `promo_ends_on` | |
 | `promo-relief-ending` | C | `promoPayByRelief()` rows with the promo ending within N months | quote `delta` |
-| `debt-not-in-plan` | A | A credit card with a balance and no linked `DebtAccount` | accounts; unlinked cards need a better match than names |
 | `debt-freed-payment-idle` | E | A debt reached its target and nothing rose to absorb the payment | build with extra-payment stacking |
 | `no-extra-payment` | E | Simulate at a nominal extra and quote time and interest saved | premise stale until stacking exists |
 | `uncleared-piling-up` | F | `currentBalance()` vs `clearedBalance()`, or old Uncleared rows | accounts |
@@ -128,6 +127,26 @@ Each names the signal it would read. Class letters are the deficit classes.
 Fold rather than add: `goal-overfunded` into `revisit-savings-goal`, `no-goals-at-all` into
 `nothing-to-savings`. Data the app lacks: an employer match cap (so `no-employer-match` can only
 ask), and paydays.
+
+### Adoption candidates
+
+Rules that point a reader at a tool they are not using, from evidence elsewhere in their data (the
+adoption rule in `docs/guidance-framework.md`; `debt-unplanned` is built). One rule per tool, Class A.
+
+| Key | Tool | Evidence | Note |
+|---|---|---|---|
+| `savings-without-goal` | Savings goals | No open goal, and a visible Savings account above a floor, or a `transfer`-concept line ("To Savings") budgeted this year | money set aside with no purpose recorded; disjoint from `nothing-to-savings` (its opposite) |
+| `retirement-unplanned` | Retirement | No `RetirementAccount` and no `RetirementPlan`, and a visible Investment account, or a line named 401(k)/IRA/Retirement with money on it | an investment account may be a brokerage, so the copy asks |
+| `giving-tool-off` | Giving (module) | Offered and off for this reader; a line named Charity/Donations/Tithe/Giving/Church with money this year | not bare "Gifts", which is presents; the module branch of the adoption rule |
+| `life-insurance-tool-off` | Life insurance (module) | Offered and off; a line named Life Insurance with money this year | they pay for cover the needs analysis would size |
+| `debt-without-asset` | Assets | An open debt named or categorised as a mortgage or auto loan with no `asset_id` | net worth shows the loan but not the home or car |
+| `imports-could-sync` | Bank sync | Bank sync offered; an account imported into in 3 of the last 4 months with no remote link | Class E rather than A |
+
+Not adoption rules: a **card balance alone** (a pay-in-full card has one; why `debt-not-in-plan`
+was dropped for `debt-unplanned`); **health insurance**, which has no standing signal that passes the
+honesty test, so its moment, open enrollment, is a seasonal sign-in prompt candidate
+(`docs/prompt-rules.md`); **mortgage payees** as debt-advisor evidence, until someone asks to plan a
+mortgage there.
 
 ## Backfilling history
 
@@ -288,6 +307,11 @@ See `docs/debt-rules.md`.
 - **Timed plan actions.** Every action applies at month 0. A lump sum in month 6 or a future rate
   change needs an `$events` parameter in `DebtPayoffCalculator::simulate()` and a `start_month` per
   action. Blocks several offer-analyzer items below.
+- **Leave recognized interest out of the charge forecast.** `CardChargeObserver` counts every outflow
+  on a linked card, interest included, while the engine also charges interest from the APR, and
+  `ChargeNotice::interestCaveat()` can only ask the reader to turn the figure down. Since
+  `App\Support\InterestCharges` (built for `debt-unplanned`) recognizes the rows, the observer could
+  skip them and the caveat could go.
 - **`promo_starts_on`**, so deferred interest already accrued on a running promo is exact rather
   than a floor.
 - **Extra payment that stacks on the monthly amount**, as a conditional top-up triggered by data the

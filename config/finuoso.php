@@ -188,6 +188,12 @@ return [
         'cache_ttl' => 300,
         'refresh_cooldown' => 30,
         'widget_limit' => 3,
+        // The adoption rules (debt-unplanned so far): how far back interest
+        // charges are read, and the total below which they are not evidence.
+        'adoption' => [
+            'interest_months' => 3,
+            'interest_floor' => 5.00,
+        ],
     ],
 
     /*

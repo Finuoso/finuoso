@@ -269,7 +269,7 @@ Each budget report is **its own route and its own server render** — a case of
 navigates on `change`; it is not a section switch. Three reasons. Computing every report to show
 one would spend each report's queries on every visit, and the Summary is already heavy. The
 selector names the page, so the URL should too — a report can be linked from a nudge
-(`OverBudgetRule` opens Category Detail for one line and Where to Focus for several) or
+(`OverBudgetRule` opens Category Detail for one line and Where to Focus for several spending lines) or
 bookmarked. And the choice is deliberately **not remembered**: `/reports/budget` is always the
 Summary, because a remembered report would make the navbar entry land somewhere different from
 what it says.
@@ -308,7 +308,15 @@ account for the year's overage. Five decisions, each the opposite of a plausible
 - **Unbudgeted spending is listed apart and never ranked** — there is no budget to be over, and
   folding it in at "100% over" would put every forgotten line at the top.
 
-Income and transfers are left out entirely. *Projected year end* is
+Income and transfers are left out entirely. So **`OverBudgetRule` calls only spending lines "over
+budget"** and sends only those here: an income or transfer line coming in *short* still alerts (the
+variance judgment, which counts it costly), but the nudge says it is *coming in under budget* and
+opens that line's Category Detail, or the worksheet for several, adding one sentence about them when
+spending is over too. **Not:** one count of every alerting line, which named a short Paycheck among
+"7 categories running over budget" and opened a Where to Focus that said nothing was, beside a
+Tracking to Budget widget saying the same (`GuidanceTest::test_a_short_paycheck_is_under_budget_not_over`).
+
+*Projected year end* is
 `BudgetProjectionService`'s figure (the year-end projection rule below), never worked out here.
 It and *To land on budget* appear only for the calendar year while months remain.
 

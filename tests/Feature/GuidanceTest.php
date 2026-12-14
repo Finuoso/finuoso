@@ -495,6 +495,89 @@ class GuidanceTest extends TestCase
         $this->assertNull($this->nudgeFrom($rule));
     }
 
+    public function test_a_short_paycheck_is_under_budget_not_over(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 9, 15));
+
+        // The persona case: $3,900 a month budgeted, $2,200 of it arrived in August.
+        $paycheck = Category::factory()->income()->for($this->user)->create(['name' => 'Paycheck']);
+        Budget::factory()->for($this->user)->for($paycheck)->create(['year' => 2026, 'amount' => 46800]);
+        TrackingEntry::factory()->for($this->user)->for($paycheck)->create([
+            'year' => 2026, 'month' => 8, 'amount' => 2200,
+        ]);
+        // Spending on budget, so Where to Focus has a year to judge.
+        $rent = Category::factory()->for($this->user)->create(['name' => 'Rent']);
+        Budget::factory()->for($this->user)->for($rent)->create(['year' => 2026, 'amount' => 18000]);
+        TrackingEntry::factory()->for($this->user)->for($rent)->create([
+            'year' => 2026, 'month' => 8, 'amount' => 1500,
+        ]);
+
+        $nudge = app(OverBudgetRule::class)->evaluate($this->user);
+
+        // Still worth a nudge: income short costs the reader. But not "over budget".
+        $this->assertNotNull($nudge);
+        $this->assertSame('Paycheck is coming in under budget', $nudge->title);
+        $this->assertStringNotContainsString('over budget', $nudge->title.' '.$nudge->body);
+        $this->assertSame(
+            route('reports.budget.category', ['year' => 2026, 'category' => $paycheck->id]),
+            $nudge->ctaUrl,
+        );
+        $this->assertSame([], $nudge->context['category_ids']);
+        $this->assertSame([$paycheck->id], $nudge->context['short_category_ids']);
+
+        // And Where to Focus, which this nudge no longer opens, agrees nothing is over.
+        $this->get(route('reports.budget.focus', ['year' => 2026]))
+            ->assertOk()
+            ->assertSee('Nothing is over budget for 2026');
+    }
+
+    public function test_several_short_income_lines_open_the_worksheet(): void
+    {
+        $year = (int) now()->year;
+
+        foreach (['Paycheck', 'Side Work'] as $name) {
+            $category = Category::factory()->income()->for($this->user)->create(['name' => $name]);
+            Budget::factory()->for($this->user)->for($category)->create(['year' => $year, 'amount' => 12000]);
+            TrackingEntry::factory()->for($this->user)->for($category)->create([
+                'year' => $year, 'month' => 1, 'amount' => 100,
+            ]);
+        }
+
+        $nudge = app(OverBudgetRule::class)->evaluate($this->user);
+        $this->assertSame('2 categories are coming in under budget', $nudge->title);
+        $this->assertStringContainsString('Paycheck and Side Work', $nudge->body);
+        $this->assertSame(route('tracking.index', ['year' => $year]), $nudge->ctaUrl);
+        $this->assertSame("Open the {$year} worksheet", $nudge->ctaLabel);
+    }
+
+    public function test_spending_over_leads_and_a_short_paycheck_is_named_beside_it(): void
+    {
+        $year = (int) now()->year;
+
+        $paycheck = Category::factory()->income()->for($this->user)->create(['name' => 'Paycheck']);
+        Budget::factory()->for($this->user)->for($paycheck)->create(['year' => $year, 'amount' => 12000]);
+        TrackingEntry::factory()->for($this->user)->for($paycheck)->create([
+            'year' => $year, 'month' => 1, 'amount' => 100,
+        ]);
+
+        $groceries = Category::factory()->for($this->user)->create(['name' => 'Groceries']);
+        Budget::factory()->for($this->user)->for($groceries)->create(['year' => $year, 'amount' => 1200]);
+        TrackingEntry::factory()->for($this->user)->for($groceries)->create([
+            'year' => $year, 'month' => 1, 'amount' => 400,
+        ]);
+
+        // Counted the way Where to Focus counts: one spending line, not two.
+        $nudge = app(OverBudgetRule::class)->evaluate($this->user);
+        $this->assertSame('Groceries is running over budget', $nudge->title);
+        $this->assertStringEndsWith('Paycheck also came in well under budget.', $nudge->body);
+        $this->assertSame(
+            route('reports.budget.category', ['year' => $year, 'category' => $groceries->id]),
+            $nudge->ctaUrl,
+        );
+        $this->assertSame([$groceries->id], $nudge->context['category_ids']);
+        $this->assertSame([$paycheck->id], $nudge->context['short_category_ids']);
+    }
+
     // ------------------------------------------------- revisit-savings-goal
 
     public function test_revisit_savings_goal_fires_only_for_a_stale_ongoing_goal(): void

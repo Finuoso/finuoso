@@ -70,6 +70,10 @@
                     @foreach ($group['rows'] as $row)
                         @php($held = $row['held'])
                         @php($match = $row['match'])
+                        {{-- The row to look at: the pairing on offer, or failing
+                             that the one it was most likely held against, which
+                             is shown and linked but never offered to pair. --}}
+                        @php($shown = $match ?? $row['resembles'])
                         <tr data-held="{{ $held->id }}">
                             <td>
                                 <div>{{ $held->payee }}</div>
@@ -79,14 +83,23 @@
                             </td>
                             <td class="text-end text-nowrap"><x-money :amount="$held->amount" /></td>
                             <td data-label="Already in the ledger">
-                                @if ($match)
+                                @if ($shown)
                                     <div>
-                                        <a href="{{ route('ledger.index', $account) }}?highlight={{ $match->id }}#txn-{{ $match->id }}">{{ $match->payee }}</a>
+                                        <a href="{{ route('ledger.index', $account) }}?highlight={{ $shown->id }}#txn-{{ $shown->id }}">{{ $shown->payee }}</a>
                                     </div>
                                     <div class="small text-muted">
-                                        {{ $match->date->format('M j, Y') }} &middot;
-                                        {{ ['Manual' => 'entered by hand', 'Import' => 'imported from a file', 'Sync' => 'from a bank feed'][$match->source->label()] }}
+                                        {{ $shown->date->format('M j, Y') }} &middot;
+                                        {{ ['Manual' => 'entered by hand', 'Import' => 'imported from a file', 'Sync' => 'from a bank feed'][$shown->source->label()] }}
                                     </div>
+                                    @unless ($match)
+                                        <div class="small text-muted fst-italic">
+                                            @if ($shown->external_id !== null)
+                                                Your bank sent this one too, so both may be real.
+                                            @else
+                                                Already offered beside another held transaction.
+                                            @endif
+                                        </div>
+                                    @endunless
                                 @else
                                     <span class="small text-muted">
                                         Nothing to pair it with: the transaction it resembled is gone, or was

@@ -353,6 +353,34 @@ class BankReviewTest extends TestCase
         $this->get('/bank-review')->assertSee('Nothing to pair it with')->assertDontSee('The same one');
     }
 
+    /**
+     * Two identical rows in one sync: the first is written with its own bank
+     * id, the second held with no recorded match, and The same one cannot pair
+     * it with a row carrying another bank id. The page still points at the
+     * twin and links to it in the ledger, so the reader can look before
+     * choosing between the two answers left.
+     */
+    public function test_a_repeat_within_one_sync_points_at_its_twin_in_the_ledger(): void
+    {
+        $this->fake->posted('T1', 'ACT-1', '2026-03-12', -5.25, 'Corner Coffee');
+        $this->fake->posted('T2', 'ACT-1', '2026-03-12', -5.25, 'Corner Coffee');
+        $this->post("/bank-connections/{$this->connection->id}/sync");
+        $this->put("/remote-accounts/{$this->remote->id}/link", ['account_id' => $this->ledger->id, 'sync_from' => '2026-03-01']);
+
+        $written = RemoteTransaction::query()->where('state', RemoteTransactionState::Written)->sole();
+        $held = RemoteTransaction::query()->where('state', RemoteTransactionState::Held)->sole();
+        $this->assertNull($held->matched_transaction_id);
+
+        $twin = $written->transaction_id;
+        $this->get('/bank-review')
+            ->assertOk()
+            ->assertSee("/accounts/{$this->ledger->id}/ledger?highlight={$twin}#txn-{$twin}", false)
+            ->assertSee('Your bank sent this one too')
+            ->assertSee('A different one')
+            ->assertDontSee('The same one')
+            ->assertDontSee('Nothing to pair it with');
+    }
+
     public function test_it_is_closed_while_bank_sync_or_accounts_are_off(): void
     {
         [, $held] = $this->holdOne();

@@ -385,6 +385,11 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     before the column existed, or whose match was deleted, has its near match worked out again by the
     same window, and offers two answers when there is none, which is also what a repeat *within one
     batch* looks like.
+  - **With nothing to pair, the page still points at what it resembles** (`HeldReview::lookalikes()`):
+    the same-amount row in the window, the fingerprint's twin first, linked to its ledger row with
+    the highlight. Usually that is the repeat's twin, written in the same sync with its own bank id,
+    which The same one refuses. Hiding it left the reader choosing between A different one and
+    Dismiss blind. It is a pointer, never an answer, so nothing is claimed and no third button appears.
   - Only rows on a feed into an **active ledger** are listed; otherwise the page says how many wait on a
     link. A per-ledger **Add all** / **Dismiss all** exists because a first sync over imported history
     holds dozens. The card's count, the ledger header's "N to review" and the `bank-held-review` nudge

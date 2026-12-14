@@ -48,9 +48,12 @@ final class HeldReview
     public function __construct(private LedgerWriter $writer) {}
 
     /**
-     * Held rows per ledger, each beside the ledger row it resembles.
+     * Held rows per ledger, each beside the ledger row it resembles. `match`
+     * is a row The same one can pair it with; failing that, `resembles` is
+     * the row that most likely caused the hold, shown so its owner can look
+     * at it but never offered as a pairing (lookalikes()).
      *
-     * @return list<array{account: Account, remote: RemoteAccount, rows: list<array{held: RemoteTransaction, match: ?Transaction}>}>
+     * @return list<array{account: Account, remote: RemoteAccount, rows: list<array{held: RemoteTransaction, match: ?Transaction, resembles: ?Transaction}>}>
      */
     public function groups(int $userId): array
     {
@@ -61,10 +64,18 @@ final class HeldReview
                 continue;
             }
             $matches = $this->matches($remote->account, $held);
+            $lookalikes = $this->lookalikes(
+                $remote->account,
+                $held->reject(fn (RemoteTransaction $row) => isset($matches[$row->id])),
+            );
             $groups[] = [
                 'account' => $remote->account,
                 'remote' => $remote,
-                'rows' => $held->map(fn (RemoteTransaction $row) => ['held' => $row, 'match' => $matches[$row->id] ?? null])->all(),
+                'rows' => $held->map(fn (RemoteTransaction $row) => [
+                    'held' => $row,
+                    'match' => $matches[$row->id] ?? null,
+                    'resembles' => $lookalikes[$row->id] ?? null,
+                ])->all(),
             ];
         }
 
@@ -422,6 +433,57 @@ final class HeldReview
         }
 
         return $matches;
+    }
+
+    /**
+     * For a held row with nothing to pair, the ledger row it most likely was
+     * held against: same amount within the near-match window, the exact
+     * tier's fingerprint first, then the nearest date. Mostly this is a
+     * repeat within one sync, whose twin was written with its own bank id, so
+     * pairable() refuses it; otherwise a row another held row claimed. It is a
+     * pointer for the reader, not an answer, so nothing is claimed and
+     * pairable() is not asked.
+     *
+     * @param  Collection<int, RemoteTransaction>  $unmatched
+     * @return array<int, Transaction> held row id => ledger row
+     */
+    private function lookalikes(Account $account, Collection $unmatched): array
+    {
+        if ($unmatched->isEmpty()) {
+            return [];
+        }
+
+        $window = DuplicateDetector::NEAR_MATCH_DAYS;
+        $pool = Transaction::query()
+            ->where('account_id', $account->id)
+            ->whereBetween('date', [
+                $unmatched->min('posted_on')->subDays($window)->toDateString(),
+                $unmatched->max('posted_on')->addDays($window)->toDateString(),
+            ])
+            ->orderBy('id')
+            ->get()
+            ->groupBy(fn (Transaction $t) => Money::plain($t->amount));
+
+        $lookalikes = [];
+        foreach ($unmatched as $row) {
+            $fingerprint = Transaction::fingerprintFor($row->posted_on->toDateString(), (float) $row->amount, $row->payee);
+            $best = null;
+            foreach ($pool->get(Money::plain($row->amount), []) as $existing) {
+                $distance = (int) abs($row->posted_on->diffInDays($existing->date));
+                if ($distance > $window) {
+                    continue;
+                }
+                $rank = [$existing->fingerprint === $fingerprint ? 0 : 1, $distance, $existing->id];
+                if ($best === null || $rank < $best[0]) {
+                    $best = [$rank, $existing];
+                }
+            }
+            if ($best !== null) {
+                $lookalikes[$row->id] = $best[1];
+            }
+        }
+
+        return $lookalikes;
     }
 
     private function pairable(Transaction $existing, RemoteTransaction $held): bool

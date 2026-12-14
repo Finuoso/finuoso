@@ -10,8 +10,9 @@
 @if ($debts->isEmpty())
     <div class="card">
         <div class="card-body text-center">
-            <p class="mb-3">No debts entered yet — add one and the advisor will project a payoff,
-                compare strategies, and tell you whether that balance-transfer offer is worth taking.</p>
+            <p class="mb-3">No debts entered yet — add one and the advisor will project your payoff,
+                compare plans for paying it off sooner, and tell you whether that balance-transfer
+                offer is worth taking.</p>
             <a href="{{ route('debt-advisor.debts') }}" class="btn btn-primary">Add your first debt</a>
         </div>
     </div>

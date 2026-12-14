@@ -174,8 +174,11 @@ class InsuranceNeedsStarter
                 name: 'Childcare',
                 kind: InsuranceLineItemKind::OngoingCost,
                 growthPct: 3.0,
-                prompt: 'Care the surviving parent would have to pay for. Set a start and end year on '
-                    .'this row so it stops when the youngest no longer needs it.',
+                // The wizard has no year fields; the row's year window is set
+                // afterwards, in the needs grid's line-item editor.
+                prompt: 'Care the surviving parent would have to pay for. Once it is added, edit the row '
+                    .'on the Needs Analysis tab and give it a last year, so it stops when the youngest '
+                    .'no longer needs it.',
                 checked: false,
             ),
             new StarterLineItem(
@@ -262,8 +265,9 @@ class InsuranceNeedsStarter
                 name: 'Survivor benefits',
                 kind: InsuranceLineItemKind::AlternateIncome,
                 growthPct: 2.0,
-                prompt: 'Social Security survivor benefits or a pension that continues. Set a start year '
-                    .'if it does not begin straight away.',
+                prompt: 'Social Security survivor benefits or a pension that continues. If it does not '
+                    .'begin straight away, edit the row on the Needs Analysis tab once it is added and '
+                    .'give it a first year.',
                 checked: false,
             ),
         ];

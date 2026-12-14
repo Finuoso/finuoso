@@ -33,7 +33,11 @@ class DebtAdvisorTest extends TestCase
         $this->get('/debt-advisor')
             ->assertOk()
             ->assertSee('Debt Advisor')
-            ->assertSee('No debts entered');
+            ->assertSee('No debts entered')
+            // Snowball is gone and no screen asks for a strategy, so the
+            // promise is the Plans tab's comparison, not a strategy picker.
+            ->assertSee('compare plans')
+            ->assertDontSee('compare strategies');
     }
 
     /**

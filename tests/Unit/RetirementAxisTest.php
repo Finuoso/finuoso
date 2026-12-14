@@ -119,6 +119,27 @@ class RetirementAxisTest extends TestCase
     }
 
     /**
+     * The comparison table's Retires column reads each series' calendar year,
+     * which has to be the Outlook's: today plus the months to retirement. It
+     * used to add the *rounded* year offset to this year, so 61 in December,
+     * retiring at 64 in May 2029 (29 months, 2.4 years away), printed 2028
+     * beside an Outlook saying 2029.
+     */
+    public function test_each_course_retires_in_the_outlooks_calendar_year(): void
+    {
+        $today = Carbon::create(2026, 12, 13);
+        $plan = $this->plan(['birth_date' => '1965-05-01', 'target_retirement_age' => 64]);
+        $this->account();
+
+        $curve = $this->axis->build($plan, RetirementAccount::forUser()->get(), collect(), $this->blindCapacity(), collect(), $today);
+
+        $this->assertSame(2029, $curve['retirement_year']);
+        $this->assertSame(2029, $curve['series'][0]['retirement_year']);
+        // What the table used to print: the rounded offset, a year early.
+        $this->assertSame(2028, $curve['years'][0] + (int) round($curve['series'][0]['retirement_offset']));
+    }
+
+    /**
      * The band that used to ride along in every series is gone, and its absence
      * is worth pinning rather than merely no longer asserting: it was two extra
      * basis() calls per strategy on every page load, and the Monte Carlo fan

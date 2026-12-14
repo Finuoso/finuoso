@@ -304,7 +304,7 @@
                                       style="background: var(--viz-s{{ $series['slot'] }})"></span>
                                 {{ $series['label'] }}
                             </td>
-                            <td class="stack-half" data-label="Retires">{{ $curve['years'][0] + (int) round($series['retirement_offset']) }}</td>
+                            <td class="stack-half" data-label="Retires">{{ $series['retirement_year'] }}</td>
                             {{-- The return alone. A "±3" used to sit beside it,
                                  naming the band this table stood under; with
                                  the band replaced by a fan the reader runs on

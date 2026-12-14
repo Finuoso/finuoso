@@ -347,6 +347,13 @@ class RetirementAxis
                 'label' => $course->label,
                 'slot' => $course->slot,
                 'retirement_offset' => $course->assumptions->retirementOffset(),
+                // The calendar year this course retires in, counted the way
+                // RetirementProjector::retirementYear() counts it for the
+                // Outlook: today plus the months to retirement. The table used
+                // to add the *rounded* offset to this year instead, which reads
+                // 28 months from December as two years on — one year earlier
+                // than the Outlook named for the same plan.
+                'retirement_year' => $today->copy()->addMonths($course->assumptions->monthsToRetirement)->year,
                 // What the comparison table prints beside each course. Carried
                 // on the series rather than re-derived in the view, so the
                 // figure named in the table is the figure the curve was drawn

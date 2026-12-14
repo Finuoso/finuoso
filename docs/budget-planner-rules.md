@@ -285,8 +285,8 @@ a route named by its `routeName()`, and a view. The selector (`reports/partials/
 carries each report's address for the year being read and navigates on `change`. Three reasons:
 computing every report to show one would spend all their queries on every visit; a report can be
 linked from a nudge (`OverBudgetRule` opens Category Detail for one line and Where to Focus for
-several) or bookmarked; and the choice is **not remembered**, so `/reports/budget` is always the
-Summary and the navbar entry lands where it says.
+several spending lines) or bookmarked; and the choice is **not remembered**, so `/reports/budget`
+is always the Summary and the navbar entry lands where it says.
 
 Every report's route takes the **year as its only required parameter**, so `<x-year-nav>`
 (`route(name, year)`) moves between years without leaving the report; the arrows' inline script
@@ -315,8 +315,16 @@ for the year's overage. Five decisions, each the opposite of a plausible default
 - **Unbudgeted spending is listed apart and never ranked**: at "100% over" every forgotten line would
   top the list.
 
-Income and transfers are left out. *Projected year end* is `BudgetProjectionService`'s figure; it and
-*To land on budget* appear only for the calendar year while months remain.
+Income and transfers are left out. So **`OverBudgetRule` calls only spending lines "over budget"**
+and sends only those here: an income or transfer line coming in *short* still alerts (the variance
+judgment, which counts it costly), but the nudge says it is *coming in under budget* and opens that
+line's Category Detail, or the worksheet for several, adding one sentence about them when spending
+is over too. **Not:** one count of every alerting line, which named a short Paycheck among "7
+categories running over budget" and opened a Where to Focus that said nothing was, beside a Tracking
+to Budget widget saying the same (`GuidanceTest::test_a_short_paycheck_is_under_budget_not_over`).
+
+*Projected year end* is `BudgetProjectionService`'s figure; it and *To land on budget* appear only
+for the calendar year while months remain.
 
 ### The year-end projection rule
 

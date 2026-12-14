@@ -125,8 +125,13 @@ class GuidanceEvaluator
      *
      * v17 added goal-behind, the v7 case (v16 on the 0.3.x line, whose
      * numbering diverged from master's at v15).
+     *
+     * v18 split over-budget's spending from income and transfers coming in
+     * short, the v6 case: no key moved, but a warm v17 entry goes on counting a
+     * short paycheck as a category "running over budget" and sending the
+     * reader to a Where to Focus that says nothing is.
      */
-    private const CACHE_VERSION = 'v17';
+    private const CACHE_VERSION = 'v18';
 
     /** @var array<int, GuidanceSnapshot> */
     private array $memo = [];

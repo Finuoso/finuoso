@@ -1,11 +1,11 @@
 {{--
-    "$X of $Y budgeted through N months" and its bar: the year-to-date line the
+    "$X of $Y budgeted for N tracked months" and its bar: the year-to-date line the
     Tracking to Budget widget draws for Cash Out and Cash In, and the Category
     Spotlight draws for its one category. One definition, because the two
     copies had already drifted — the spotlight clamped its bar at 100% only, so
     a category netting a credit painted a negative width.
 
-    The figures lead on their own line and the "through N months" qualifier
+    The figures lead on their own line and the "for N tracked months" qualifier
     sits beneath in small type: as one sentence it wrapped at an arbitrary word
     in a narrow widget, and it is the least important part of the line.
 
@@ -27,7 +27,11 @@
         @if ($label)<strong>{{ $label }}</strong>@endif
         <x-money :amount="$actual" :precision="0" /> of <x-money :amount="$expected" :precision="0" />
     </p>
-    <p class="small text-body-secondary mb-1">{{ $verb }} through {{ $months }}&nbsp;{{ Str::plural('month', $months) }}</p>
+    {{-- "for N tracked months", not "through N months": the months are the
+         ones that carry tracking (BudgetSummaryService::overTrackedMonths()),
+         which need not be January onward, and "through 5 months" in December
+         read as a calendar span. --}}
+    <p class="small text-body-secondary mb-1">{{ $verb }} for {{ $months }}&nbsp;tracked {{ Str::plural('month', $months) }}</p>
     @if ($bar)
         <div class="progress" role="progressbar" aria-label="{{ $ariaLabel ?? $label }}"
              aria-valuenow="{{ $barPct }}" aria-valuemin="0" aria-valuemax="100">

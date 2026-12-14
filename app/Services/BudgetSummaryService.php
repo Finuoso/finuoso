@@ -83,6 +83,44 @@ class BudgetSummaryService
             ]);
     }
 
+    /**
+     * The months of $year, up to the current one, that hold any tracking entry,
+     * ascending. A month counts as tracked when it holds an entry, never because
+     * the calendar passed it: the count BudgetProjectionService and
+     * BudgetAccuracyService measure by, so the dashboard's "through N months"
+     * agrees with the Forecast and Plan Accuracy reports.
+     *
+     * @return list<int>
+     */
+    public function trackedMonths(int $year, ?Carbon $today = null): array
+    {
+        return TrackingEntry::forUser()
+            ->where('year', $year)->where('month', '<=', $this->monthsElapsed($year, $today))
+            ->distinct()->orderBy('month')->pluck('month')
+            ->map(fn ($month) => (int) $month)->all();
+    }
+
+    /**
+     * ytdComparison()'s rows with each line's budget-to-date re-weighed to
+     * $months twelfths of its annual figure: the comparison over the months that
+     * carry tracking rather than the calendar months elapsed. The calendar
+     * version read five tracked months in December as five months of spending
+     * against twelve of budget, so the dashboard showed 41% and its over-budget
+     * list could not see a line spending at twice its pace. Actuals are
+     * unchanged, since every entry in an elapsed month is in a tracked month.
+     *
+     * Copies, never the rows handed in, because a caller keeps both readings.
+     *
+     * @param  Collection<int, object>  $ytd
+     * @return Collection<int, object>
+     */
+    public function overTrackedMonths(Collection $ytd, int $months): Collection
+    {
+        return $ytd->map(fn ($row) => (object) ([
+            'expected_ytd' => round($row->annual_budget * $months / 12, 2),
+        ] + (array) $row));
+    }
+
     public function monthsElapsed(int $year, ?Carbon $today = null): int
     {
         $today ??= Carbon::today();

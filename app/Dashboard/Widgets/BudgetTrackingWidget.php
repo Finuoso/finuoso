@@ -6,6 +6,7 @@ use App\Dashboard\WidgetType;
 use App\Enums\CashFlow;
 use App\Models\DashboardWidget;
 use App\Services\BudgetSummaryService;
+use Illuminate\Support\Collection;
 
 class BudgetTrackingWidget extends WidgetType
 {
@@ -26,16 +27,58 @@ class BudgetTrackingWidget extends WidgetType
         return 'Year-to-date spending and income against your budget, with the most over-budget categories.';
     }
 
+    /**
+     * Two readings of one query, because two audiences hold different promises.
+     *
+     * `budget` is what the widget draws: the year measured over the months that
+     * carry tracking (BudgetSummaryService::overTrackedMonths()), the way the
+     * Forecast and Plan Accuracy reports measure it, plus the earlier months the
+     * calendar has passed with nothing tracked, so the widget can name the gap
+     * rather than count it as $0 spent.
+     *
+     * `calendar` is the same figures prorated by calendar months elapsed, which
+     * is what `/api/v1/glance` and `financial_snapshot` have always published as
+     * `months_elapsed` and `expense_expected`. The API compatibility rule
+     * (docs/api-rules.md) forbids a change of meaning under the same name, so
+     * GlanceSnapshot reads this block until the honest figures are added there
+     * additively.
+     */
     public function data(DashboardWidget $widget): array
     {
         $year = (int) now()->year;
-        $comparison = $this->summary->ytdComparison($year);
-        $expenses = $comparison->where('cash_flow', CashFlow::Expense);
-        $income = $comparison->where('cash_flow', CashFlow::Income);
+        $ytd = $this->summary->ytdComparison($year);
 
-        return ['budget' => $comparison->isEmpty() ? null : [
+        if ($ytd->isEmpty()) {
+            return ['budget' => null, 'calendar' => null];
+        }
+
+        $elapsed = $this->summary->monthsElapsed($year);
+        $tracked = $this->summary->trackedMonths($year);
+
+        // Earlier months only: the month in progress is supposed to be half
+        // empty (TrackLastMonthRule's reasoning), so it is never called missing.
+        $untracked = array_values(array_diff(range(1, max(0, $elapsed - 1)), $tracked));
+
+        return [
+            'budget' => $this->figures($year, $this->summary->overTrackedMonths($ytd, count($tracked)), count($tracked)) + [
+                'untracked_months' => $untracked,
+            ],
+            'calendar' => $this->figures($year, $ytd, $elapsed),
+        ];
+    }
+
+    /**
+     * @param  Collection<int, object>  $rows
+     * @return array<string, mixed>
+     */
+    private function figures(int $year, Collection $rows, int $months): array
+    {
+        $expenses = $rows->where('cash_flow', CashFlow::Expense);
+        $income = $rows->where('cash_flow', CashFlow::Income);
+
+        return [
             'year' => $year,
-            'months_elapsed' => $this->summary->monthsElapsed($year),
+            'months' => $months,
             'expense_actual' => round($expenses->sum('actual_ytd'), 2),
             'expense_expected' => round($expenses->sum('expected_ytd'), 2),
             'income_actual' => round($income->sum('actual_ytd'), 2),
@@ -45,6 +88,6 @@ class BudgetTrackingWidget extends WidgetType
                 ->sortByDesc(fn ($row) => $row->actual_ytd / $row->expected_ytd)
                 ->take(3)
                 ->values(),
-        ]];
+        ];
     }
 }

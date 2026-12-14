@@ -192,6 +192,10 @@ before changing any of it.
   - **Reuse the arithmetic, restate the contract.** `/glance` asks the net-worth and
     budget-tracking widgets for their figures and restates every one: a widget's `data()` is
     shaped for its Blade partial, and the savings-goals widget hands its partial whole models.
+    The budget figures come from the budget-tracking widget's **`calendar`** block, not the
+    `budget` block it draws: the widget moved to tracked months (the dashboard widget measure in
+    `docs/budget-planner-rules.md`), and v1's `months_elapsed`/`expense_expected` keep the calendar
+    meaning they shipped with until tracked figures are added beside them.
   - **One implementation per act.** Where the web app already answers JSON for the same write —
     a row's category, memo, cleared status; a nudge's dismiss/snooze — the API route points at
     that controller method, which authorizes through `CurrentUser` and so works under either

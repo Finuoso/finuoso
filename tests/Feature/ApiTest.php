@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Enums\TransactionSource;
 use App\Models\Account;
+use App\Models\Budget;
 use App\Models\Category;
 use App\Models\SavingsGoal;
+use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\ThrottleStrikes;
@@ -177,6 +179,28 @@ class ApiTest extends TestCase
             ->assertJsonPath('data.savings_goals.0.name', 'Rainy day')
             ->assertJsonMissingPath('data.savings_goals.0.user_id')
             ->assertJsonMissingPath('data.savings_goals.0.current_amount');
+    }
+
+    /**
+     * The dashboard widget moved to tracked months, but v1's budget fields keep
+     * the calendar meaning they shipped with: the compatibility rule forbids a
+     * change of meaning under the same name.
+     */
+    public function test_the_glance_budget_keeps_its_calendar_meaning(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 14));
+        $groceries = Category::factory()->create(['user_id' => $this->user->id]);
+        Budget::factory()->create(['user_id' => $this->user->id, 'category_id' => $groceries->id, 'year' => 2026, 'amount' => 12000]);
+        TrackingEntry::factory()->create([
+            'user_id' => $this->user->id, 'category_id' => $groceries->id, 'year' => 2026, 'month' => 6, 'amount' => 2000,
+        ]);
+
+        $this->api('GET', '/glance')
+            ->assertOk()
+            ->assertJsonPath('data.budget.months_elapsed', 12)
+            ->assertJsonPath('data.budget.expense_expected', '12000.00')
+            ->assertJsonPath('data.budget.expense_actual', '2000.00')
+            ->assertJsonPath('data.budget.top_over_budget', []);
     }
 
     public function test_guidance_lists_nudges_and_takes_an_answer(): void

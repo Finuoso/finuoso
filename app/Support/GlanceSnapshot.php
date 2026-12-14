@@ -36,7 +36,11 @@ class GlanceSnapshot
         $unsaved = new DashboardWidget;
 
         $worth = $this->registry->get('net-worth')->data($unsaved);
-        $budget = $this->registry->get('budget-tracking')->data($unsaved)['budget'];
+        // The calendar reading, not the one the widget draws: v1 has always
+        // published calendar-prorated figures under these names, and the API
+        // compatibility rule forbids changing what a field means. See
+        // BudgetTrackingWidget::data().
+        $budget = $this->registry->get('budget-tracking')->data($unsaved)['calendar'];
 
         return [
             'net_worth' => $worth['has_data'] ? [
@@ -50,7 +54,7 @@ class GlanceSnapshot
             ] : null,
             'budget' => $budget === null ? null : [
                 'year' => $budget['year'],
-                'months_elapsed' => $budget['months_elapsed'],
+                'months_elapsed' => $budget['months'],
                 'expense_actual' => Money::plain($budget['expense_actual']),
                 'expense_expected' => Money::plain($budget['expense_expected']),
                 'income_actual' => Money::plain($budget['income_actual']),

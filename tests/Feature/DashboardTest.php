@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Dashboard\WidgetRegistry;
+use App\Dashboard\Widgets\CategorySpotlightWidget;
 use App\Models\Budget;
 use App\Models\Category;
+use App\Models\DashboardWidget;
 use App\Models\InsuranceLineItem;
 use App\Models\InsurancePolicy;
 use App\Models\InsurancePolicyPlan;
@@ -120,10 +122,81 @@ class DashboardTest extends TestCase
 
         $this->get('/dashboard')->assertOk()
             ->assertSee("Nothing tracked for {$year} yet.")
-            // A trailing call to action holds together (the narrow-width rule).
-            ->assertSee('<a class="text-nowrap" href="'.route('tracking.index', ['year' => $year]).'"', false)
+            // Through the shared empty state (the widget empty-state rule), whose
+            // action is a button-styled link to the worksheet.
+            ->assertSee('<a class="btn btn-outline-primary" href="'.route('tracking.index', ['year' => $year]).'"', false)
             ->assertDontSee('Nice work')
             ->assertDontSee('Most over budget');
+    }
+
+    /**
+     * The persona: five months tracked by December. The widget used to weigh
+     * them against twelve months of budget ("$15,345 of $37,332 … 41%"), so a
+     * line spending at twice its pace read as under budget. It now measures
+     * over the tracked months, as Forecast and Plan Accuracy do, and names the
+     * earlier months the calendar passed with nothing in them.
+     */
+    public function test_budget_widget_measures_over_tracked_months_and_names_the_gap(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 14));
+        $groceries = Category::factory()->for($this->user)->create(['name' => 'Groceries']);
+        Budget::factory()->for($this->user)->create(['category_id' => $groceries->id, 'year' => 2026, 'amount' => 12000]);
+        foreach ([6, 7, 8, 9, 10] as $month) {
+            // $2,000 a month against a $1,000-a-month budget: twice its pace.
+            TrackingEntry::factory()->for($this->user)->create([
+                'category_id' => $groceries->id, 'year' => 2026, 'month' => $month, 'amount' => 2000,
+            ]);
+        }
+
+        $this->get('/dashboard')->assertOk()
+            // $10,000 against five twelfths of $12,000, not against all of it.
+            ->assertSee('$10,000')
+            ->assertSee('$5,000')
+            ->assertSee('budgeted for 5&nbsp;tracked months', false)
+            ->assertDontSee('through 12')
+            ->assertSee('Most over budget')
+            ->assertSee('200%')
+            // January to May and November; December is the month in progress.
+            ->assertSee('6 earlier months of 2026 are not tracked yet')
+            ->assertSee(route('tracking.index', ['year' => 2026, 'month' => 1]), false);
+    }
+
+    /**
+     * Item C's persona: joined December 14 and finished the starter wizard, so
+     * the year carries a full budget and nothing is tracked. It used to read
+     * "$0 of $33,216 budgeted through 12 months".
+     */
+    public function test_a_december_newcomers_widget_has_nothing_to_compare_yet(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 14));
+        $rent = Category::factory()->for($this->user)->create(['name' => 'Rent']);
+        Budget::factory()->for($this->user)->create(['category_id' => $rent->id, 'year' => 2026, 'amount' => 33216]);
+
+        $this->get('/dashboard')->assertOk()
+            ->assertSee('Nothing tracked for 2026 yet.')
+            ->assertDontSee('$33,216')
+            ->assertDontSee('tracked months')
+            ->assertDontSee('not tracked yet');
+    }
+
+    /** The spotlight shares the component, so it shares the measure. */
+    public function test_category_spotlight_measures_over_tracked_months_too(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 14));
+        $groceries = Category::factory()->for($this->user)->create(['name' => 'Groceries']);
+        Budget::factory()->for($this->user)->create(['category_id' => $groceries->id, 'year' => 2026, 'amount' => 12000]);
+        TrackingEntry::factory()->for($this->user)->create([
+            'category_id' => $groceries->id, 'year' => 2026, 'month' => 3, 'amount' => 900,
+        ]);
+        $widget = DashboardWidget::factory()->for($this->user)->create([
+            'type' => 'category-spotlight', 'settings' => ['category_id' => $groceries->id],
+        ]);
+
+        $data = app(CategorySpotlightWidget::class)->data($widget);
+
+        $this->assertSame(1, $data['tracked_months']);
+        $this->assertSame(1000.0, $data['row']->expected_ytd, 'one twelfth, not twelve');
+        $this->assertSame(900.0, $data['row']->actual_ytd);
     }
 
     public function test_budget_widget_praises_a_tracked_year_with_nothing_over_budget(): void

@@ -36,6 +36,37 @@ class BudgetSummaryServiceTest extends TestCase
         $this->assertSame(0, $this->service->monthsElapsed(2027, $today));
     }
 
+    public function test_tracked_months_are_months_holding_an_entry_up_to_now(): void
+    {
+        $today = Carbon::create(2026, 7, 6);
+        [$a, $b] = Category::factory()->count(2)->for($this->user)->create();
+        foreach ([[$a, 2], [$b, 2], [$a, 5], [$b, 3], [$a, 9]] as [$category, $month]) {
+            TrackingEntry::factory()->for($this->user)->create([
+                'category_id' => $category->id, 'year' => 2026, 'month' => $month, 'amount' => 10,
+            ]);
+        }
+
+        // Distinct, ascending, and never a month the calendar has not reached:
+        // a figure typed ahead into September is not a result yet.
+        $this->assertSame([2, 3, 5], $this->service->trackedMonths(2026, $today));
+        $this->assertSame([], $this->service->trackedMonths(2027, $today));
+    }
+
+    public function test_over_tracked_months_reweighs_the_budget_and_copies_the_rows(): void
+    {
+        $today = Carbon::create(2026, 12, 14);
+        $category = Category::factory()->for($this->user)->create();
+        Budget::factory()->for($this->user)->create([
+            'category_id' => $category->id, 'year' => 2026, 'amount' => 12000,
+        ]);
+
+        $ytd = $this->service->ytdComparison(2026, $today);
+        $tracked = $this->service->overTrackedMonths($ytd, 5);
+
+        $this->assertSame(5000.0, $tracked->first()->expected_ytd, 'five twelfths, not twelve');
+        $this->assertSame(12000.0, $ytd->first()->expected_ytd, 'the calendar rows are left as they were');
+    }
+
     public function test_ytd_comparison_prorates_budget_and_sums_actuals(): void
     {
         $category = Category::factory()->for($this->user)->create();

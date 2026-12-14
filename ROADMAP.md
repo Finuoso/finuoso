@@ -160,6 +160,14 @@ See the backfill rule in `docs/tracking-worksheet-rules.md`.
   non-Laravel dependency, so decide that deliberately.
 - **Estimated years in the Summary report.** The Planner flags a figure fed by an estimate; the
   Summary's multi-year sections say nothing. Per-figure, not a whole-year badge.
+- **A tracking start date.** An optional per-user month before which the current year is not
+  expected to hold tracking, so the dashboard widgets stop naming those months as untracked and
+  guidance stops asking for them. Raised by a December newcomer told to track November. Decide
+  first how it meets the first-run setup's "Record what you spent last month" (the first-run setup
+  rule), the reports' tracked-month counts, and its default (account creation, or none).
+- **Tracked-month figures in `/api/v1/glance`.** The dashboard widget measures over tracked months
+  while v1 keeps its calendar `months_elapsed`/`expense_expected`; add the tracked reading
+  beside them, additively (the compatibility rule in `docs/api-rules.md`).
 
 ## Interop
 

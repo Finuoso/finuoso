@@ -65,13 +65,17 @@ class CategorySpotlightWidget extends WidgetType
         }
 
         $year = (int) now()->year;
+        // The Tracking to Budget widget's measure, so the two agree: over the
+        // months that carry tracking (BudgetSummaryService::overTrackedMonths()).
+        $months = count($this->summary->trackedMonths($year));
 
         return [
             'missing' => false,
             'category' => $category,
             'year' => $year,
-            'months_elapsed' => $this->summary->monthsElapsed($year),
-            'row' => $this->summary->ytdComparison($year)->firstWhere('category_id', $category->id),
+            'tracked_months' => $months,
+            'row' => $this->summary->overTrackedMonths($this->summary->ytdComparison($year), $months)
+                ->firstWhere('category_id', $category->id),
         ];
     }
 

@@ -259,6 +259,20 @@ over/under chart), since "left" means nothing about an average. The SVG's `aria-
 the measured value. **Not:** a second "pace" tick on the annual arc; Monthly average is the pace
 answer.
 
+**The dashboard's Tracking to Budget and Category Spotlight widgets measure over tracked months too**,
+counted as the Forecast and Plan Accuracy reports count them: a month of the current year, up to
+the one in progress, that holds any entry (`BudgetSummaryService::trackedMonths()`), and each line's
+budget-to-date is that many twelfths of its annual figure (`overTrackedMonths()`). The caption says
+*for N tracked months*. **Not:** `ytdComparison()`'s calendar proration, which showed five tracked
+months in December as "$15,345 of $37,332 … 41%", hid a line spending at twice its pace from *Most
+over budget*, and showed a December newcomer "$0 of $33,216 budgeted through 12 months". The months
+the calendar has passed with nothing in them are **named, not counted as $0**: a muted line under the
+figures ("7 earlier months of 2026 are not tracked yet") opens the worksheet at the first of them. The
+month in progress is never called missing. With nothing tracked the widget is its `_empty` state.
+`/api/v1/glance` and `financial_snapshot` still publish the calendar reading, from the widget's
+`calendar` block (the compatibility rule in `docs/api-rules.md`); a per-user tracking start date is
+on the ROADMAP.
+
 Both gauge keys are view preferences because they are how the page draws itself, worth following
 between browsers, with enum defaults. The section select and Category by Year cards record *where you
 were reading* and stay in `localStorage` (the view-preference rule in `docs/architecture.md`). The

@@ -100,6 +100,17 @@
                     Annual avg. cost-of-living increase
                 </div>
             </div>
+            <div class="col-md-3 col-lg-2">
+                <label class="form-label fw-bold" for="retirementTax">Tax in retirement</label>
+                <div class="input-group">
+                    <input type="number" step="0.1" min="0" max="60" class="form-control" id="retirementTax" name="retirement_tax_rate_pct"
+                           value="{{ old('retirement_tax_rate_pct', $plan ? rtrim(rtrim($plan->retirement_tax_rate_pct, '0'), '.') : '15') }}" required>
+                    <span class="input-group-text">%</span>
+                </div>
+                <div class="form-text">
+                    Effective rate on withdrawals from pre-tax accounts
+                </div>
+            </div>
             {{-- What the pot moves into once the money starts coming out.
                  Blank is the ordinary answer and means "no change at
                  retirement", which is what the app assumed before this field

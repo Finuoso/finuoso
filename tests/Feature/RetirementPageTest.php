@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Enums\CashFlow;
+use App\Enums\RetirementTaxTreatment;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\RetirementAccount;
 use App\Models\RetirementPlan;
 use App\Models\RetirementStrategy;
 use App\Models\User;
+use App\Models\UserSetting;
 use App\Services\RetirementProjector;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -424,7 +426,7 @@ class RetirementPageTest extends TestCase
             'target_retirement_age' => 65,
             'life_expectancy' => 90,
         ]);
-        \App\Models\UserSetting::query()->forceCreate([
+        UserSetting::query()->forceCreate([
             'user_id' => $this->user->id,
             'view_preferences' => ['retirement.chart_span' => 'whole_plan'],
         ]);
@@ -618,6 +620,54 @@ class RetirementPageTest extends TestCase
 
         $this->delete("/retirement-accounts/{$account->id}")->assertRedirect('/retirement/accounts');
         $this->assertSame(0, RetirementAccount::count());
+    }
+
+    // ---- The retirement tax ---------------------------------------------------
+
+    /**
+     * 15% and pre-tax until said otherwise, so an older form posting neither
+     * field still saves; each is stored once it is sent.
+     */
+    public function test_the_retirement_tax_rate_and_an_accounts_treatment_are_stored(): void
+    {
+        $this->put('/retirement/plan', $this->situation())->assertRedirect('/retirement');
+        $this->assertSame('15.00', RetirementPlan::firstOrFail()->retirement_tax_rate_pct);
+
+        $this->put('/retirement/plan', $this->situation(['retirement_tax_rate_pct' => 22]))->assertRedirect('/retirement');
+        $this->assertSame('22.00', RetirementPlan::firstOrFail()->retirement_tax_rate_pct);
+
+        $this->put('/retirement/plan', $this->situation(['retirement_tax_rate_pct' => 75]))
+            ->assertSessionHasErrors('retirement_tax_rate_pct');
+
+        $row = [
+            'name' => '401(k)', 'balance' => 20000, 'monthly_contribution' => 300,
+            'employer_match_monthly' => 0, 'expected_return_pct' => 7,
+        ];
+        $this->post('/retirement-accounts', $row)->assertRedirect('/retirement/accounts');
+        $account = RetirementAccount::firstOrFail();
+        $this->assertSame(RetirementTaxTreatment::PreTax, $account->tax_treatment);
+
+        $this->put("/retirement-accounts/{$account->id}", $row + ['tax_treatment' => 'roth'])
+            ->assertRedirect('/retirement/accounts');
+        $this->assertSame(RetirementTaxTreatment::Roth, $account->refresh()->tax_treatment);
+
+        $this->put("/retirement-accounts/{$account->id}", $row + ['tax_treatment' => 'hsa'])
+            ->assertSessionHasErrors('tax_treatment');
+    }
+
+    /** The pot is quoted after tax, and the Overview says so only when a tax applies. */
+    public function test_the_overview_says_the_pot_is_after_tax(): void
+    {
+        $this->put('/retirement/plan', $this->situation())->assertRedirect('/retirement');
+        $account = RetirementAccount::factory()->for($this->user)->create(['name' => 'My 401k']);
+
+        $this->get('/retirement')->assertOk()
+            ->assertSee('data-retirement-tax', false)
+            ->assertSee('After 15% tax on pre-tax accounts');
+
+        $account->update(['tax_treatment' => RetirementTaxTreatment::Roth]);
+
+        $this->get('/retirement')->assertOk()->assertDontSee('data-retirement-tax', false);
     }
 
     // ---- How an account says what it holds --------------------------------

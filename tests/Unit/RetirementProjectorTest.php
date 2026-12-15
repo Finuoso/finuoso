@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Enums\RetirementTaxTreatment;
 use App\Models\RetirementAccount;
 use App\Models\RetirementPlan;
 use App\Services\RetirementProjector;
@@ -35,6 +36,9 @@ class RetirementProjectorTest extends TestCase
             'target_amount' => null,
             'retirement_spend_monthly' => null,
             'spend_growth_pct' => 2.5,
+            // Zero, so the hand-computed figures below stay plain compounding.
+            // The retirement tax has its own tests at the end.
+            'retirement_tax_rate_pct' => 0,
         ]);
     }
 
@@ -328,5 +332,76 @@ class RetirementProjectorTest extends TestCase
 
         // 100,000 + 750/mo for 12 of the 24 months, and no growth on the rest
         $this->assertSame(109000.0, $this->projector->valueAt($account, 24, 12));
+    }
+
+    /**
+     * A pre-tax pot counts net of the retirement tax rate; a Roth one in full.
+     *
+     * Same account as the hand-computed case at the top (≈ $966,242), so the
+     * two figures are that one × 0.85 and that one untouched.
+     */
+    public function test_a_pre_tax_pot_counts_after_the_retirement_tax(): void
+    {
+        $plan = $this->plan(['retirement_tax_rate_pct' => 15]);
+
+        $preTax = $this->projector->project($plan, collect([
+            $this->account(['tax_treatment' => RetirementTaxTreatment::PreTax]),
+        ]), $this->today);
+        $roth = $this->projector->project($plan, collect([
+            $this->account(['tax_treatment' => RetirementTaxTreatment::Roth]),
+        ]), $this->today);
+
+        $this->assertEqualsWithDelta(966242 * 0.85, $preTax['projected_total'], 100);
+        $this->assertEqualsWithDelta(966242, $roth['projected_total'], 100);
+    }
+
+    /** Only the pre-tax share is taxed: a mixed portfolio scales piece by piece. */
+    public function test_a_mixed_portfolio_taxes_only_its_pre_tax_accounts(): void
+    {
+        $plan = $this->plan(['retirement_tax_rate_pct' => 20]);
+        $pre = $this->account(['tax_treatment' => RetirementTaxTreatment::PreTax]);
+        $taxable = $this->account([
+            'id' => 2, 'name' => 'Brokerage', 'balance' => 50000, 'monthly_contribution' => 200,
+            'employer_match_monthly' => 0, 'tax_treatment' => RetirementTaxTreatment::Taxable,
+        ]);
+
+        $result = $this->projector->project($plan, collect([$pre, $taxable]), $this->today);
+
+        $expected = $this->projector->futureValue($pre, 300) * 0.8 + $this->projector->futureValue($taxable, 300);
+        $this->assertEqualsWithDelta($expected, $result['projected_total'], 1);
+    }
+
+    /**
+     * The pot is measured against the spend in the same after-tax dollars, so a
+     * taxed plan needs more saved, and the required contribution it quotes
+     * still makes the money last on the taxed walk.
+     */
+    public function test_the_required_contribution_covers_the_retirement_tax(): void
+    {
+        $accounts = collect([$this->account()]);
+        $untaxed = $this->projector->outlook($this->plan(['retirement_spend_monthly' => 6000]), $accounts, null, $this->today);
+
+        $plan = $this->plan(['retirement_spend_monthly' => 6000, 'retirement_tax_rate_pct' => 15]);
+        $taxed = $this->projector->outlook($plan, $accounts, null, $this->today);
+
+        $this->assertGreaterThan($untaxed->requiredContribution, $taxed->requiredContribution);
+
+        $walk = $this->projector->simulate(
+            $accounts,
+            $this->assumptions($plan, $accounts),
+            $taxed->requiredContribution,
+            72000,
+        );
+
+        $this->assertLessThan(6000, abs(end($walk['years'])));
+    }
+
+    /** A new account with no stored treatment is pre-tax, as the column defaults. */
+    public function test_an_account_is_pre_tax_unless_it_says_otherwise(): void
+    {
+        $this->assertSame(RetirementTaxTreatment::PreTax, (new RetirementAccount)->tax_treatment);
+        $this->assertSame(0.85, (new RetirementAccount)->spendableShare($this->plan(['retirement_tax_rate_pct' => 15])));
+        $this->assertSame(1.0, $this->account(['tax_treatment' => RetirementTaxTreatment::Roth])
+            ->spendableShare($this->plan(['retirement_tax_rate_pct' => 15])));
     }
 }

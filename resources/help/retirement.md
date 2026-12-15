@@ -33,6 +33,13 @@ Each account carries a balance, a monthly contribution, and how it is invested �
 stocks/bonds/cash split. The expected return follows from that split rather than being typed,
 though you can override it.
 
+Each account also says how it is taxed. Money in a **pre-tax** account — a traditional 401(k) or
+IRA — is taxed when you take it out, so the projection counts it after your **effective tax rate
+in retirement** (15% unless you change it on the situation form). Roth and taxable accounts count
+in full. It is one flat rate rather than tax brackets, and it is why the pot on the Overview says
+*after tax*: it is what the accounts are worth once spent, which is what your spending is measured
+against.
+
 A **Funded by** budget category can be named, which is what lights the budgeted band under the
 contribution slider.
 

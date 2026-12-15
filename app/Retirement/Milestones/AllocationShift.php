@@ -79,7 +79,7 @@ class AllocationShift extends Milestone
             return;
         }
 
-        $to = $this->destination($state, $params);
+        $to = $this->destination($state, $params, $from);
 
         if ($to === null) {
             return;
@@ -140,7 +140,7 @@ class AllocationShift extends Milestone
      * it. Null when a named destination has since been deleted, which is the
      * quiet degradation rather than a surprise landing somewhere else.
      */
-    private function destination(ProjectionState $state, array $params): ?int
+    private function destination(ProjectionState $state, array $params, int $from): ?int
     {
         $id = $this->intOrNull($params['to_account_id'] ?? null);
 
@@ -152,9 +152,12 @@ class AllocationShift extends Milestone
             return null;
         }
 
+        // A new fund is a reallocation inside the source account, so it is
+        // taxed on the way out exactly as the money it came from.
         return $state->addAccount(
             (string) $params['to_name'],
             (float) ($params['to_return_pct'] ?? 0),
+            $state->keep[$from] ?? 1.0,
         );
     }
 

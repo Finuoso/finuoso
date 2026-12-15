@@ -117,6 +117,35 @@ retirement costs, and zero is a *wrong* answer rather than a missing one: it wou
 and score every plan at 200%. So `RetirementOutlook` carries them as null, the status is `unknown`,
 and the Outlook card says what it is waiting for. `retirement-spend-unset` owns that state.
 
+## The retirement-tax rule
+
+**The pot is stated in what it is worth once spent: a pre-tax account counts net of one effective
+tax rate.** `retirement_plans.retirement_tax_rate_pct` (default 15) is the rate;
+`retirement_accounts.tax_treatment` (`pre_tax` | `roth` | `taxable`, default `pre_tax`, so the rate
+applies to existing plans the moment it ships) says which accounts it touches.
+
+The tax is applied once, in `ProjectionState::merge()`: each account enters the pot scaled by its
+`keep` factor, `1 − rate` if pre-tax and `1` otherwise. With the pot drawn pro rata, that is the
+same thing as grossing up the pre-tax share of every withdrawal — the spend `W` is unchanged, a
+dollar of pre-tax money buys `1 − rate` of it — and because it multiplies `a` and `b` by a
+constant at one index it keeps the walk affine: `basis()` and `simulate()` carry it alike, so no
+inverse changes. `RetirementAccount::spendableShare()` states the same factor for callers that
+work per account (the `strategy-unapplied` nudge's `totalUnder()`), so the two figures it
+compares are in the same dollars.
+
+What follows from stating the pot after tax: `projected_total`, the Overview's *Projected* tile
+(labelled *after N% tax on pre-tax accounts* when a tax applies), the course table's pot at
+retirement and MCP `retirement_outlook.projected_pot` are all net. The Accounts tab's per-account
+future values stay gross: they describe the account, not what it buys.
+
+**Not:** tax brackets, or a withdrawal order (Roth last, taxable first). Either needs a tax table
+and an income model this app does not have, and would make the figure look more precise than its
+inputs. **Not:** grossing up the spend instead of netting the pot — identical under pro-rata
+withdrawals, but it would make `d` depend on the account mix and move the tax out of the one place
+the accounts are still separate. A fund an `allocation_shift` creates inherits the treatment of the
+account it came from; moving pre-tax money into a Roth account is **not** taxed as a conversion —
+the moved money simply adopts the destination's treatment. That is a known simplification.
+
 ## The derived-target rule
 
 `retirement_plans.target_amount` is **nullable, and null is the ordinary state**: it means *work it

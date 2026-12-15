@@ -42,8 +42,11 @@ class RetirementPlan extends Model
     protected $fillable = [
         'birth_date', 'target_retirement_age', 'life_expectancy',
         'target_amount', 'retirement_spend_monthly', 'spend_growth_pct', 'spend_derivation',
-        'post_retirement_allocation',
+        'post_retirement_allocation', 'retirement_tax_rate_pct',
     ];
+
+    /** The column's default, so a plan not yet saved is taxed the same way. */
+    protected $attributes = ['retirement_tax_rate_pct' => '15.00'];
 
     protected function casts(): array
     {
@@ -56,6 +59,7 @@ class RetirementPlan extends Model
             'spend_growth_pct' => 'decimal:4',
             'spend_derivation' => 'array',
             'post_retirement_allocation' => 'array',
+            'retirement_tax_rate_pct' => 'decimal:2',
         ];
     }
 

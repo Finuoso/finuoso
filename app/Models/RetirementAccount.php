@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\RetirementTaxTreatment;
 use App\Enums\RiskProfile;
 use App\Models\Concerns\BelongsToUser;
 use App\Support\MarketAssumptions;
@@ -15,9 +16,12 @@ class RetirementAccount extends Model
 {
     use BelongsToUser, HasFactory;
 
+    /** The column's default, so an account not yet saved is taxed the same way. */
+    protected $attributes = ['tax_treatment' => 'pre_tax'];
+
     protected $fillable = [
         'category_id', 'name', 'balance', 'monthly_contribution',
-        'employer_match_monthly', 'expected_return_pct', 'allocation',
+        'employer_match_monthly', 'expected_return_pct', 'allocation', 'tax_treatment',
     ];
 
     protected function casts(): array
@@ -28,7 +32,20 @@ class RetirementAccount extends Model
             'employer_match_monthly' => 'decimal:2',
             'expected_return_pct' => 'decimal:4',
             'allocation' => 'array',
+            'tax_treatment' => RetirementTaxTreatment::class,
         ];
+    }
+
+    /**
+     * What a dollar in this account is worth once withdrawn: 1 − the plan's
+     * retirement tax rate if it is pre-tax, 1 otherwise. The same factor
+     * ProjectionState applies when the accounts merge.
+     */
+    public function spendableShare(RetirementPlan $plan): float
+    {
+        return ($this->tax_treatment ?? RetirementTaxTreatment::PreTax)->taxedOnWithdrawal()
+            ? 1 - max(0.0, min(100.0, (float) $plan->retirement_tax_rate_pct)) / 100
+            : 1.0;
     }
 
     /**

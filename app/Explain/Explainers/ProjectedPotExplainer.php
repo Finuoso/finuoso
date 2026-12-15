@@ -111,10 +111,26 @@ class ProjectedPotExplainer extends RetirementExplainer
             note: 'Weighted by how much sits in each account.',
         );
 
+        $taxPct = (float) $plan->retirement_tax_rate_pct;
+        $preTax = $accounts->contains(fn ($a) => $a->spendableShare($plan) < 1);
+
+        if ($taxPct > 0 && $preTax) {
+            $rows[] = new ExplanationRow(
+                label: 'Tax on pre-tax accounts',
+                value: $this->percent($taxPct),
+                note: 'Your effective tax rate in retirement, taken off what sits in pre-tax accounts, since that is what you can spend.',
+            );
+        }
+
         $caveats = [
             'Assumes a steady rate of return every month, which no real market delivers. The simulation is the check on that.',
             'In today\'s money, like every other figure here.',
         ];
+
+        if ($taxPct > 0 && $preTax) {
+            $caveats[] = 'Pre-tax accounts count after a flat '.$this->percent($taxPct).' tax, with no brackets: '
+                .'the pot is what the accounts are worth once withdrawn, which is what your spending is measured against.';
+        }
 
         // Milestones are anchored rather than dated (MilestoneAnchor plus an
         // offset), so which side of the retirement month one lands on is a

@@ -233,9 +233,9 @@ final class UserDataManifest
                 keep: ['extra_payment', 'rollover', 'min_cascade_apr', 'strategy', 'monthly_pool']),
 
             new UserDataSection('retirement-plan', 'retirement-plan', $own(RetirementPlan::class),
-                keep: ['birth_date', 'target_retirement_age', 'target_amount', 'life_expectancy', 'retirement_spend_monthly', 'spend_growth_pct', 'spend_derivation', 'post_retirement_allocation']),
+                keep: ['birth_date', 'target_retirement_age', 'target_amount', 'life_expectancy', 'retirement_spend_monthly', 'spend_growth_pct', 'retirement_tax_rate_pct', 'spend_derivation', 'post_retirement_allocation']),
             new UserDataSection('retirement-accounts', 'retirement-account', $own(RetirementAccount::class),
-                keep: ['name', 'balance', 'monthly_contribution', 'employer_match_monthly', 'expected_return_pct', 'allocation'],
+                keep: ['name', 'balance', 'monthly_contribution', 'employer_match_monthly', 'expected_return_pct', 'allocation', 'tax_treatment'],
                 refs: ['category_id' => 'categories']),
             new UserDataSection('retirement-strategies', 'retirement-strategy', $own(RetirementStrategy::class),
                 keep: ['name', 'risk_profile', 'expected_return_pct', 'post_retirement_return_pct', 'retirement_age', 'monthly_contribution', 'note', 'applied_at', 'allocation', 'post_retirement_allocation', 'applied_snapshot']),

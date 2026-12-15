@@ -290,6 +290,7 @@ class RetirementMonteCarlo
             $account->mix?->shorthand(),
             (float) $account->monthly_contribution,
             (float) $account->employer_match_monthly,
+            $account->tax_treatment?->value,
         ])->all();
 
         return hash('sha256', (string) json_encode([

@@ -40,6 +40,13 @@ final class RetirementAssumptions
         public readonly float $postRetirementReturnPct,
         /** Annual growth applied to retirement spending. */
         public readonly float $spendGrowthPct,
+        /**
+         * The effective income tax rate on withdrawals from pre-tax accounts,
+         * applied as those accounts merge into the pot (ProjectionState::merge()).
+         * Zero leaves every balance whole, which is what a caller that states
+         * no plan gets.
+         */
+        public readonly float $retirementTaxPct = 0.0,
     ) {}
 
     public static function make(
@@ -48,6 +55,7 @@ final class RetirementAssumptions
         ?float $returnPct,
         float $postRetirementReturnPct,
         float $spendGrowthPct,
+        float $retirementTaxPct = 0.0,
     ): self {
         return new self(
             monthsToRetirement: max(0, $monthsToRetirement),
@@ -57,6 +65,7 @@ final class RetirementAssumptions
             returnPct: $returnPct,
             postRetirementReturnPct: $postRetirementReturnPct,
             spendGrowthPct: $spendGrowthPct,
+            retirementTaxPct: max(0.0, min(100.0, $retirementTaxPct)),
         );
     }
 
@@ -88,6 +97,7 @@ final class RetirementAssumptions
                 ? MarketAssumptions::returnFor($drawdownMix)
                 : $blendedReturnPct,
             spendGrowthPct: (float) $plan->spend_growth_pct,
+            retirementTaxPct: (float) $plan->retirement_tax_rate_pct,
         );
     }
 
@@ -126,6 +136,7 @@ final class RetirementAssumptions
             returnPct: $expected === null ? null : max(0.0, $expected),
             postRetirementReturnPct: max(0.0, $post ?? $expected ?? 0.0),
             spendGrowthPct: (float) $plan->spend_growth_pct,
+            retirementTaxPct: (float) $plan->retirement_tax_rate_pct,
         );
     }
 

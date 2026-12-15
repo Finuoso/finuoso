@@ -96,6 +96,8 @@ class RetirementFigures
             'monthly_contribution' => Money::plain($outlook->contribution),
             'retirement_spend_monthly' => $money($outlook->annualSpend === null ? null : $outlook->annualSpend / 12),
             'projected_pot' => Money::plain($outlook->projectedPot),
+            // Added after the tool shipped: the rate projected_pot is net of.
+            'retirement_tax_rate_pct' => Money::plain((float) $plan->retirement_tax_rate_pct),
             'required_pot' => $money($outlook->requiredPot),
             'target' => $money($outlook->target()),
             'has_own_target' => $outlook->hasOwnTarget(),
@@ -125,7 +127,8 @@ class RetirementFigures
             'accounts' => $schema->integer(),
             'monthly_contribution' => $schema->string(),
             'retirement_spend_monthly' => $schema->string()->nullable()->description('Null when the user has not said what retirement will cost.'),
-            'projected_pot' => $schema->string(),
+            'projected_pot' => $schema->string()->description('The pot at retirement after the retirement tax rate on pre-tax accounts: what the accounts are worth once withdrawn.'),
+            'retirement_tax_rate_pct' => $schema->string()->description('Effective income tax rate on withdrawals from pre-tax accounts, % (no brackets).'),
             'required_pot' => $schema->string()->nullable(),
             'target' => $schema->string()->nullable(),
             'has_own_target' => $schema->boolean(),

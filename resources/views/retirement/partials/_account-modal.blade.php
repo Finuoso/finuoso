@@ -42,6 +42,16 @@
                     </div>
                 @endif
                 <div class="mb-3">
+                    <label class="form-label fw-bold" for="accountTax">Tax treatment</label>
+                    <select class="form-select" id="accountTax" name="tax_treatment">
+                        @foreach (\App\Enums\RetirementTaxTreatment::cases() as $treatment)
+                            <option value="{{ $treatment->value }}">{{ $treatment->label() }}</option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">Withdrawals from a pre-tax account are taxed at your effective tax
+                        rate in retirement, set on the Overview. Roth and taxable accounts are not.</div>
+                </div>
+                <div class="mb-3">
                     <label class="form-label fw-bold" for="accountMatch">Employer match (monthly)</label>
                     <div class="input-group"><span class="input-group-text">$</span>
                         <input type="text" inputmode="decimal" class="form-control money-input" id="accountMatch" name="employer_match_monthly" value="0" required></div>

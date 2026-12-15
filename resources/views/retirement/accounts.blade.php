@@ -92,6 +92,7 @@
                                             data-balance="{{ $account->balance }}"
                                             data-contribution="{{ $account->monthly_contribution }}"
                                             data-match="{{ $account->employer_match_monthly }}"
+                                            data-tax="{{ $account->tax_treatment->value }}"
                                             data-return="{{ $account->expected_return_pct }}"
                                             data-mix="{{ $account->mix?->shorthand() }}"
                                             data-category="{{ $account->category_id }}">Edit</button>
@@ -136,6 +137,7 @@ document.getElementById('accountModal').addEventListener('show.bs.modal', (e) =>
     document.getElementById('accountBalance').value = isEdit ? trigger.dataset.balance : '';
     document.getElementById('accountContribution').value = isEdit ? trigger.dataset.contribution : '0';
     document.getElementById('accountMatch').value = isEdit ? trigger.dataset.match : '0';
+    document.getElementById('accountTax').value = isEdit ? trigger.dataset.tax : 'pre_tax';
     // Blank rather than a default. A pre-filled 7 was the app handing every
     // new account a figure nobody chose, and on an *edit* a pre-filled derived
     // value would post straight back as an override — the derived-target rule's

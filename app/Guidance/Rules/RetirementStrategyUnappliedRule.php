@@ -188,7 +188,10 @@ class RetirementStrategyUnappliedRule extends GuidanceRule
             $under->monthly_contribution = $share;
             $under->expected_return_pct = $rate ?? (float) $account->expected_return_pct;
 
-            $total += $this->projector->futureValue($under, $months);
+            // Net of the retirement tax on a pre-tax account, as the current
+            // course's projected_total is: the two are compared, so they have
+            // to be stated in the same dollars.
+            $total += $this->projector->futureValue($under, $months) * $account->spendableShare($plan);
         }
 
         return round($total, 2);

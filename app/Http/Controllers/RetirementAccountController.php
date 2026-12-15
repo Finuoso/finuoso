@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\RetirementTaxTreatment;
 use App\Http\Controllers\Concerns\ValidatesAllocations;
 use App\Models\Category;
 use App\Models\RetirementAccount;
@@ -55,6 +56,8 @@ class RetirementAccountController extends Controller
             'balance' => ['required', 'numeric', 'min:0', 'max:99999999999'],
             'monthly_contribution' => ['required', 'numeric', 'min:0', 'max:999999'],
             'employer_match_monthly' => ['required', 'numeric', 'min:0', 'max:999999'],
+            // `sometimes`: absent keeps what the account says (pre-tax for a new one).
+            'tax_treatment' => ['sometimes', Rule::enum(RetirementTaxTreatment::class)],
             // Nullable now, and null is the ordinary state: it means "work the
             // rate out from the mix". `required_without:allocation` is what
             // stops an account stating neither, which would project flat and

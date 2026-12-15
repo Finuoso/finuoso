@@ -2,6 +2,7 @@
 
 namespace App\Retirement;
 
+use App\Enums\RetirementTaxTreatment;
 use App\Models\RetirementAccount;
 use App\Support\RetirementAssumptions;
 use Illuminate\Support\Collection;
@@ -52,6 +53,13 @@ final class ProjectionState
 
     /** @var array<int, float> Per account: employer match, a fixed monthly dollar figure. */
     public array $match = [];
+
+    /**
+     * @var array<int, float> Per account: what a dollar in it is worth once it
+     *                        is spent, 1 − the retirement tax rate for a pre-tax account and 1 for any
+     *                        other. Applied at merge(), see there.
+     */
+    public array $keep = [];
 
     /** @var array<int, string> Per account: its name, for a milestone's own summary copy. */
     public array $names = [];
@@ -144,6 +152,9 @@ final class ProjectionState
             $state->rates[$idx] = ($assumptions->returnPct ?? $account->resolvedReturn()) / 100 / 12;
             $state->weights[$idx] = $weights[$idx] ?? 0.0;
             $state->match[$idx] = (float) $account->employer_match_monthly;
+            $state->keep[$idx] = ($account->tax_treatment ?? RetirementTaxTreatment::PreTax)->taxedOnWithdrawal()
+                ? 1 - $assumptions->retirementTaxPct / 100
+                : 1.0;
             $state->names[$idx] = (string) $account->name;
             $state->ids[$idx] = $account->id === null ? null : (int) $account->id;
         }
@@ -187,7 +198,7 @@ final class ProjectionState
      * moves money that is already there, and redirecting *new* money is a
      * different statement the user has not made.
      */
-    public function addAccount(string $name, float $annualReturnPct): int
+    public function addAccount(string $name, float $annualReturnPct, float $keep = 1.0): int
     {
         $idx = $this->a === [] ? 0 : max(array_keys($this->a)) + 1;
 
@@ -196,6 +207,7 @@ final class ProjectionState
         $this->rates[$idx] = $annualReturnPct / 100 / 12;
         $this->weights[$idx] = 0.0;
         $this->match[$idx] = 0.0;
+        $this->keep[$idx] = $keep;
         $this->names[$idx] = $name;
         $this->ids[$idx] = null;
 
@@ -295,6 +307,13 @@ final class ProjectionState
      * is. What a milestone *can* do on this side is move the pot's rate, which
      * is what expresses "I shifted to something safer at 75" without claiming to
      * know which dollars were sold.
+     *
+     * Each account enters the pot at what it is worth once spent: a pre-tax
+     * account scaled by 1 − the retirement tax rate. Drawn pro rata, that is
+     * exactly the need grossed up for the share paid from pre-tax money
+     * (W ÷ (1 − s·t) out of the whole pot is W out of the pot after the
+     * haircut), and a scale is affine where a gross-up by a C-dependent share
+     * is not (the retirement-tax rule in docs/retirement-rules.md).
      */
     public function merge(): void
     {
@@ -302,8 +321,12 @@ final class ProjectionState
             return;
         }
 
-        $this->poolA = array_sum($this->a);
-        $this->poolB = array_sum($this->b);
+        $this->poolA = 0.0;
+        $this->poolB = 0.0;
+        foreach ($this->indexes() as $i) {
+            $this->poolA += $this->a[$i] * ($this->keep[$i] ?? 1.0);
+            $this->poolB += $this->b[$i] * ($this->keep[$i] ?? 1.0);
+        }
         $this->poolD = 0.0;
         // A dollar standing here is worth exactly itself; every later month
         // compounds it, which is what makes poolK the exchange rate between a

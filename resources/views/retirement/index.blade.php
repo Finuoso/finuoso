@@ -64,6 +64,12 @@
 
                 <div class="col-md-3">
                     <div class="fs-4"><x-money :amount="$projection['projected_total']" :precision="0" /></div>
+                    {{-- Said wherever the pot is quoted against the need: it is
+                         what the accounts are worth once spent, so a pre-tax
+                         401(k) counts net of the retirement tax rate. --}}
+                    @if ((float) $plan->retirement_tax_rate_pct > 0 && $accounts->contains(fn ($a) => $a->tax_treatment->taxedOnWithdrawal()))
+                        <div class="small text-body-secondary" data-retirement-tax>After {{ rtrim(rtrim(number_format((float) $plan->retirement_tax_rate_pct, 2), '0'), '.') }}% tax on pre-tax accounts</div>
+                    @endif
                     {{-- What the pot has to clear, not what someone typed. The
                          required figure is printed whether or not the reader
                          set a target of their own, so the honest number is

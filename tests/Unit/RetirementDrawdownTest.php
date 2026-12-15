@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Enums\LifeStage;
 use App\Enums\MilestoneAnchor;
+use App\Enums\RetirementTaxTreatment;
 use App\Models\RetirementAccount;
 use App\Models\RetirementMilestone;
 use App\Models\RetirementPlan;
@@ -370,6 +371,55 @@ class RetirementDrawdownTest extends TestCase
                 }
             }
         }
+    }
+
+    /**
+     * The retirement tax keeps the identity: it is a per-account factor applied
+     * once, where the accounts merge, so every coefficient carries it alike.
+     *
+     * Mixed treatments, and an allocation shift into a brand-new fund before
+     * the merge, which inherits the treatment of the account it came from.
+     */
+    public function test_basis_composes_with_the_retirement_tax(): void
+    {
+        $accounts = $this->accounts([
+            ['balance' => 210000, 'monthly_contribution' => 700, 'employer_match_monthly' => 200, 'expected_return_pct' => 7],
+            ['balance' => 45000, 'monthly_contribution' => 300, 'expected_return_pct' => 5, 'tax_treatment' => RetirementTaxTreatment::Roth],
+        ]);
+
+        $plan = $this->plan();
+        $assumptions = RetirementAssumptions::make(
+            monthsToRetirement: 300,
+            horizonMonths: 600,
+            returnPct: null,
+            postRetirementReturnPct: 4.5,
+            spendGrowthPct: 2.5,
+            retirementTaxPct: 18,
+        );
+
+        $timeline = $this->timeline($plan, $assumptions, [
+            $this->milestone('allocation_shift', [
+                'from_account_id' => 1, 'to_name' => 'Stable value', 'to_return_pct' => 3, 'percent' => 50,
+            ], MilestoneAnchor::Retirement, -5, id: 1),
+        ]);
+
+        $basis = $this->projector->basis($accounts, $assumptions, $timeline);
+
+        foreach ([0.0, 600.0, 2500.0] as $contribution) {
+            foreach ([0.0, 48000.0, 120000.0] as $annualSpend) {
+                $walk = $this->projector->simulate($accounts, $assumptions, $contribution, $annualSpend, $timeline);
+
+                foreach ($walk['years'] as $k => $expected) {
+                    $composed = max(0.0, $basis['a'][$k] + $contribution * $basis['b'][$k] - $annualSpend * $basis['d'][$k]);
+
+                    $this->assertEqualsWithDelta($expected, round($composed, 2), 0.01, "year index {$k}");
+                }
+            }
+        }
+
+        // And the tax does bite: untaxed, the same plan ends with more.
+        $untaxed = $this->projector->basis($accounts, $this->assumptions(), $timeline);
+        $this->assertLessThan(end($untaxed['a']), end($basis['a']));
     }
 
     /**

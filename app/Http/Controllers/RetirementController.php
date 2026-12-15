@@ -90,6 +90,9 @@ class RetirementController extends Controller
             // one of their own. See the derived-target rule.
             'target_amount' => ['nullable', 'numeric', 'gt:0', 'max:99999999999'],
             'spend_growth_pct' => ['required', 'numeric', 'min:0', 'max:20'],
+            // `sometimes`, so a caller posting the older form keeps the rate
+            // the plan has (15% for a new one). See the retirement-tax rule.
+            'retirement_tax_rate_pct' => ['sometimes', 'numeric', 'min:0', 'max:60'],
             // Blank is the ordinary answer and means "no change at
             // retirement" — see RetirementPlan::drawdownMix.
         ] + $this->allocationRules('post_retirement_allocation'), [

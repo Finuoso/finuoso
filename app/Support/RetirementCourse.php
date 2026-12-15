@@ -85,6 +85,7 @@ final class RetirementCourse
             'return' => $this->assumptions->returnPct,
             'post' => $this->assumptions->postRetirementReturnPct,
             'growth' => $this->assumptions->spendGrowthPct,
+            'tax' => $this->assumptions->retirementTaxPct,
             'sigma' => [$this->volatility, $this->drawdownVolatility],
             'milestones' => $this->timeline->fingerprint(),
             'accounts' => $accountTuples,

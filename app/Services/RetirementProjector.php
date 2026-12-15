@@ -299,7 +299,9 @@ class RetirementProjector
      * At retirement the accounts stop being separate. The pot is drawn down as
      * one balance, because a withdrawal order across accounts is a tax question
      * this app does not model, and inventing one would make the number look
-     * more precise than it is. The rate it earns is no longer a constant — a
+     * more precise than it is. The one tax it does model is flat: a pre-tax
+     * account enters the pot net of the retirement tax rate (ProjectionState::
+     * merge()), which is pro rata by construction. The rate it earns is no longer a constant — a
      * milestone may step it, which is how "I moved to something safer at 75" is
      * said on this side of the line.
      *

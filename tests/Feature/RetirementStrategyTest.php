@@ -7,6 +7,7 @@ use App\Models\RetirementAccount;
 use App\Models\RetirementPlan;
 use App\Models\RetirementStrategy;
 use App\Models\User;
+use App\Services\RetirementStrategyApplier;
 use App\Support\Glidepath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -408,7 +409,7 @@ class RetirementStrategyTest extends TestCase
             ->mix(70, 25, 5)
             ->create(['name' => 'My own mix']);
 
-        $preview = app(\App\Services\RetirementStrategyApplier::class)->preview(
+        $preview = app(RetirementStrategyApplier::class)->preview(
             $strategy,
             RetirementPlan::first(),
             RetirementAccount::forUser()->get(),

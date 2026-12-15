@@ -3,10 +3,10 @@
 namespace App\Providers;
 
 use App\Actions\DeletePasskeyWithLockoutGuard;
-use App\Guidance\GuidanceRegistry;
 use App\Events\EmailChanged;
 use App\Events\EmailChangeRequested;
 use App\Events\SignedOutElsewhere;
+use App\Guidance\GuidanceRegistry;
 use App\Help\HelpParser;
 use App\Help\HelpRegistry;
 use App\Http\Controllers\Auth\OAuthAuthorizationController;

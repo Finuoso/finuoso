@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\LegalController;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -22,7 +24,7 @@ class LegalDocumentTest extends TestCase
         ];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('documents')]
+    #[DataProvider('documents')]
     public function test_a_guest_can_read_it(string $path, string $heading): void
     {
         // The whole point of these living outside the help corpus: the moment
@@ -31,7 +33,7 @@ class LegalDocumentTest extends TestCase
         $this->get($path)->assertOk()->assertSee($heading);
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('documents')]
+    #[DataProvider('documents')]
     public function test_a_signed_in_reader_gets_it_with_their_navigation(string $path, string $heading): void
     {
         $this->signIn();
@@ -121,7 +123,7 @@ class LegalDocumentTest extends TestCase
             ->assertDontSee('{{support}}', false);
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('documents')]
+    #[DataProvider('documents')]
     public function test_each_document_names_the_operator_once_configured(string $path, string $heading): void
     {
         config()->set('finuoso.about.operator_name', 'Example Holdings, LLC');
@@ -134,7 +136,7 @@ class LegalDocumentTest extends TestCase
             ->assertDontSee('{{operator}}', false);
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('documents')]
+    #[DataProvider('documents')]
     public function test_an_unnamed_operator_is_said_rather_than_left_blank(string $path, string $heading): void
     {
         config()->set('finuoso.about.operator_name', '');
@@ -186,7 +188,7 @@ class LegalDocumentTest extends TestCase
         }
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('documents')]
+    #[DataProvider('documents')]
     public function test_the_date_is_the_documents_own_not_the_files(string $path, string $heading): void
     {
         // A build stamps every file with the moment it was copied, so a date read
@@ -194,7 +196,7 @@ class LegalDocumentTest extends TestCase
         $file = resource_path('legal/'.ltrim($path, '/').'.md');
         touch($file, now()->addYear()->getTimestamp());
 
-        [$stated] = \App\Http\Controllers\LegalController::split(ltrim($path, '/'), file_get_contents($file));
+        [$stated] = LegalController::split(ltrim($path, '/'), file_get_contents($file));
 
         $this->get($path)
             ->assertOk()
@@ -206,7 +208,7 @@ class LegalDocumentTest extends TestCase
     {
         $this->expectException(\RuntimeException::class);
 
-        \App\Http\Controllers\LegalController::split('terms', "# Terms of service\n\nNo date here.\n");
+        LegalController::split('terms', "# Terms of service\n\nNo date here.\n");
     }
 
     public function test_the_terms_require_an_adult(): void

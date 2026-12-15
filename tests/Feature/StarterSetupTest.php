@@ -15,6 +15,7 @@ use App\Models\UserSetting;
 use App\Support\ViewPreference;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -365,7 +366,7 @@ class StarterSetupTest extends TestCase
     // ------------------------------------------------- from November, two years
 
     /** A December save with two figures, every sample category kept. */
-    private function createInDecember(): \Illuminate\Testing\TestResponse
+    private function createInDecember(): TestResponse
     {
         return $this->post(route('budget.setup.save'), [
             'keep' => $this->everyKept(),
@@ -437,7 +438,7 @@ class StarterSetupTest extends TestCase
         $this->assertNull(app(PlanNextYearRule::class)->evaluate($this->user));
     }
 
-    private function arrive(): \Illuminate\Testing\TestResponse
+    private function arrive(): TestResponse
     {
         $this->post(route('budget.setup.save'), [
             'keep' => $this->everyKept(),

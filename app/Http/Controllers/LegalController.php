@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Support\Markdown;
 use Carbon\CarbonImmutable;
-use RuntimeException;
 use Illuminate\View\View;
+use RuntimeException;
 
 /**
  * The privacy policy and the terms, served from `resources/legal/*.md`.
@@ -104,8 +104,8 @@ class LegalController extends Controller
 
         $replacement = $support
             ? "You can reach the operator of this instance at **{$support}**. That is the "
-                ."address to use for a question about this policy, for a copy of your data, or "
-                ."to have your account removed when you cannot sign in to do it yourself."
+                .'address to use for a question about this policy, for a copy of your data, or '
+                .'to have your account removed when you cannot sign in to do it yourself.'
             : '_No support address has been configured for this instance. If you were invited '
                 .'here, reply to the invitation email — it comes from the person who runs it._';
 
@@ -130,11 +130,11 @@ class LegalController extends Controller
             'free' => 'Using this instance of Finuoso costs nothing. If that ever changes, you '
                 .'will be told before any fee applies, and nothing will be charged without your '
                 .'agreement.',
-            'grandfathered' => "Finuoso is free to use today. Paid plans may be introduced in the "
-                ."future. If they are, you will be told before any of them begins, and **an account "
-                ."opened before paid plans begin keeps a free plan**: you can stay on it, or choose "
-                ."to upgrade then or at any later time. Nothing will be charged without your "
-                ."agreement.",
+            'grandfathered' => 'Finuoso is free to use today. Paid plans may be introduced in the '
+                .'future. If they are, you will be told before any of them begins, and **an account '
+                .'opened before paid plans begin keeps a free plan**: you can stay on it, or choose '
+                .'to upgrade then or at any later time. Nothing will be charged without your '
+                .'agreement.',
             default => null,
         };
 
@@ -148,7 +148,7 @@ class LegalController extends Controller
         }
 
         return "## Governing law\n\nThese terms are governed by the laws of {$jurisdiction}, "
-            ."without regard to its rules on conflicts of law. Any dispute about them will be "
+            .'without regard to its rules on conflicts of law. Any dispute about them will be '
             ."heard in the courts located in {$jurisdiction}, and you and the operator both agree "
             ."to those courts' jurisdiction.";
     }

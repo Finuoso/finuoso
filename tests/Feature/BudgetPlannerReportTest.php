@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Account;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
+use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -152,15 +154,15 @@ class BudgetPlannerReportTest extends TestCase
     }
 
     /** A gym that stopped charging in August, on a line with nothing tracked this year. */
-    private function quietGymWithLedger(): \App\Models\Category
+    private function quietGymWithLedger(): Category
     {
         $this->line('Gym', [2026 => 600], [2025 => array_fill(1, 12, 50.0)]);
         $this->line('Anchor', [2026 => 120], [2026 => array_fill(1, 10, 10.0)]);
-        $gym = \App\Models\Category::query()->where('name', 'Gym')->sole();
-        $account = \App\Models\Account::factory()->for($this->user)->create();
+        $gym = Category::query()->where('name', 'Gym')->sole();
+        $account = Account::factory()->for($this->user)->create();
 
         foreach (['2026-05-03', '2026-06-03', '2026-07-03', '2026-08-03'] as $date) {
-            \App\Models\Transaction::factory()->for($this->user)->for($account)->create([
+            Transaction::factory()->for($this->user)->for($account)->create([
                 'date' => $date, 'amount' => -50, 'payee' => 'Planet Fitness', 'category_id' => $gym->id,
             ]);
         }

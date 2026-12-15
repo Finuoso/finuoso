@@ -80,10 +80,10 @@ class SampleCategoryCoverageTest extends TestCase
 
     private function matcherForSamplePool(): CategoryMatcher
     {
-        $categories = new Collection();
+        $categories = new Collection;
 
         foreach (array_values(self::samplePool()) as $index => $row) {
-            $category = new Category();
+            $category = new Category;
             $category->id = $index + 1;
             $category->name = $row['name'];
             $categories->push($category);

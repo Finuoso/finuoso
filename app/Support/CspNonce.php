@@ -16,6 +16,7 @@ namespace App\Support;
  * header and the markup are pinned to the same real nonce in tests too.
  *
  * Vite is still *told* the nonce (see AppServiceProvider::boot) so the tags
+ *
  * @vite renders carry it as well.
  */
 final class CspNonce

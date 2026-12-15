@@ -15,14 +15,14 @@
  * is ever upscaled.
  */
 
-const SOURCE = __DIR__ . '/../public/images/finuoso_logo.svg';
-const OUT_DIR = __DIR__ . '/../public/images/icons';
-const ICO = __DIR__ . '/../public/favicon.ico';
+const SOURCE = __DIR__.'/../public/images/finuoso_logo.svg';
+const OUT_DIR = __DIR__.'/../public/images/icons';
+const ICO = __DIR__.'/../public/favicon.ico';
 
 // --bs-tertiary-bg under data-bs-theme="dark" — the navbar's color, and what the
 // manifest's theme_color and the theme-color meta tag are set to. The navbar is pinned
 // dark whatever the page theme is, so this is correct in both color modes.
-const BG = [0x2b, 0x30, 0x35];
+const BG = [0x2B, 0x30, 0x35];
 
 // Glyph boundaries measured off the source's alpha channel, not eyeballed:
 // f 1..141, i 174..234, n 282..486, u 526..717, o 745..965, s 977..1171, o 1181..1401;
@@ -102,12 +102,12 @@ function writeIco(string $path, array $pngs): void
         $offset += strlen($data);
     }
 
-    file_put_contents($path, $dir . $body);
+    file_put_contents($path, $dir.$body);
 }
 
 // ---------------------------------------------------------------------------
 
-preg_match('/base64,([^"]+)/', file_get_contents(SOURCE), $m) || exit("No embedded image in " . SOURCE . "\n");
+preg_match('/base64,([^"]+)/', file_get_contents(SOURCE), $m) || exit('No embedded image in '.SOURCE."\n");
 $src = imagecreatefromstring(base64_decode($m[1]));
 
 $marks = [];
@@ -134,7 +134,7 @@ $icoParts = [];
 
 foreach ($targets as $file => [$size, $scale, $glyph]) {
     $canvas = render($marks[$glyph], $size, $scale);
-    imagepng($canvas, OUT_DIR . '/' . $file, 9);
+    imagepng($canvas, OUT_DIR.'/'.$file, 9);
     echo "wrote images/icons/{$file} ({$size}px)\n";
 
     if (str_starts_with($file, 'favicon-')) {
@@ -150,4 +150,4 @@ foreach ($targets as $file => [$size, $scale, $glyph]) {
 // that falls back to the well-known path got an empty response rather than a 404.
 ksort($icoParts);
 writeIco(ICO, $icoParts);
-echo "wrote favicon.ico (" . implode(', ', array_map(fn ($s) => "{$s}px", array_keys($icoParts))) . ")\n";
+echo 'wrote favicon.ico ('.implode(', ', array_map(fn ($s) => "{$s}px", array_keys($icoParts))).")\n";

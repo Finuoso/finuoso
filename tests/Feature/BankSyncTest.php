@@ -583,7 +583,7 @@ class BankSyncTest extends TestCase
     {
         $this->connection->forceFill(['last_error' => 'SimpleFIN answered with HTTP 503.', 'last_error_at' => now()])->save();
 
-        (new SyncBankConnection($this->connection))->failed(new \App\BankSync\Exceptions\ProviderUnavailable('SimpleFIN answered with HTTP 503.'));
+        (new SyncBankConnection($this->connection))->failed(new ProviderUnavailable('SimpleFIN answered with HTTP 503.'));
 
         $this->assertSame('SimpleFIN answered with HTTP 503.', $this->connection->refresh()->last_error);
     }

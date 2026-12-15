@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\CategoryMatcher;
+use App\Support\MerchantNormalizer;
 use App\Support\MerchantSuggestion;
 use App\Support\TransactionClassifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -240,6 +241,7 @@ class TransactionClassifierTest extends TestCase
         $this->assertNull($suggestion->categoryId);
         $this->assertSame(MerchantSuggestion::VIA_MERCHANT, $suggestion->via);
     }
+
     public function test_a_payment_app_payment_to_a_person_is_not_guessed(): void
     {
         // The bundled table carries first names as Transfer, and the lead-in
@@ -288,12 +290,12 @@ class TransactionClassifierTest extends TestCase
         // The table's inbound answer stands.
         $this->assertSame(MerchantLabel::Income, $classifier->suggest('ZELLE PAYMENT FROM JANE DOE', null, 200.00)?->label);
         // A shop paid through the app is a shop.
-        $this->assertFalse(\App\Support\MerchantNormalizer::isPeerPayment('VENMO *BLUE BOTTLE'));
+        $this->assertFalse(MerchantNormalizer::isPeerPayment('VENMO *BLUE BOTTLE'));
     }
 
     public function test_each_recipient_keys_apart_and_consistently(): void
     {
-        $normalizer = \App\Support\MerchantNormalizer::class;
+        $normalizer = MerchantNormalizer::class;
 
         $this->assertSame('jane doe', $normalizer::peerRecipient('ZELLE PAYMENT TO JANE DOE 19238'));
         $this->assertSame('jane doe', $normalizer::peerRecipient('Zelle payment to Jane Doe 55120'));

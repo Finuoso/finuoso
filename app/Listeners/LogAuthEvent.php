@@ -55,7 +55,7 @@ class LogAuthEvent
             $event instanceof EmailChanged => ['info', 'Email changed', $this->userContext($event->user) + [
                 'previous_email' => $event->previous,
             ]],
-            $event instanceof TwoFactorAuthenticationConfirmed =>['info', '2FA enabled', $this->userContext($event->user)],
+            $event instanceof TwoFactorAuthenticationConfirmed => ['info', '2FA enabled', $this->userContext($event->user)],
             $event instanceof TwoFactorAuthenticationDisabled => ['info', '2FA disabled', $this->userContext($event->user)],
             $event instanceof TwoFactorAuthenticationFailed => ['warning', '2FA challenge failed', $this->userContext($event->user)],
             $event instanceof PasskeyRegistered => ['info', 'Passkey registered', $this->userContext($event->user)],

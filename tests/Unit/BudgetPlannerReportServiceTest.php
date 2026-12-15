@@ -4,9 +4,11 @@ namespace Tests\Unit;
 
 use App\Enums\CashFlow;
 use App\Enums\TrackingSource;
+use App\Models\Account;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Services\BudgetPlannerReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -245,11 +247,11 @@ class BudgetPlannerReportServiceTest extends TestCase
     {
         $gym = $this->line('Gym', [2026 => 600], [2025 => array_fill(1, 12, 50.0)]);
         $anchor = $this->line('Anchor', [2026 => 120], [2026 => array_fill(1, 10, 10.0)]);
-        $account = \App\Models\Account::factory()->for($this->user)->create();
+        $account = Account::factory()->for($this->user)->create();
 
         foreach ([$gym, $anchor] as $line) {
             foreach (['2026-05-03', '2026-06-03', '2026-07-03', '2026-08-03'] as $date) {
-                \App\Models\Transaction::factory()->for($this->user)->for($account)->create([
+                Transaction::factory()->for($this->user)->for($account)->create([
                     'date' => $date, 'amount' => -50, 'payee' => 'Planet Fitness', 'category_id' => $line->id,
                 ]);
             }

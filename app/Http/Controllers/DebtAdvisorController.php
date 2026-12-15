@@ -25,6 +25,7 @@ use App\Support\NumericInput;
 use App\Support\ViewPreference;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class DebtAdvisorController extends Controller
@@ -75,7 +76,7 @@ class DebtAdvisorController extends Controller
      * debts' included, so a finished debt's last stretch is still on the line.
      * Two queries; the ledger is read only while accounts are on.
      *
-     * @param  \Illuminate\Support\Collection<int, DebtAccount>  $debts
+     * @param  Collection<int, DebtAccount>  $debts
      */
     private function history($debts, CardChargeObserver $observer): ?DebtHistory
     {

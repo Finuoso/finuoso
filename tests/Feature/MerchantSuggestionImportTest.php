@@ -3,12 +3,15 @@
 namespace Tests\Feature;
 
 use App\Enums\AliasSource;
+use App\Enums\RuleMatchField;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\CategoryAlias;
+use App\Models\CategoryRule;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\CsvImportService;
+use App\Support\RulePattern;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -65,9 +68,9 @@ class MerchantSuggestionImportTest extends TestCase
         $this->assertNull($rows[0]['suggested_label']);
 
         // The rule the row's own button proposes.
-        \App\Models\CategoryRule::factory()->for($this->user)->for($rent)->create([
-            'pattern' => \App\Support\RulePattern::forPayee('ZELLE PAYMENT TO JANE DOE 55120'),
-            'match_field' => \App\Enums\RuleMatchField::Payee,
+        CategoryRule::factory()->for($this->user)->for($rent)->create([
+            'pattern' => RulePattern::forPayee('ZELLE PAYMENT TO JANE DOE 55120'),
+            'match_field' => RuleMatchField::Payee,
         ]);
 
         $rows = $this->preview($csv);

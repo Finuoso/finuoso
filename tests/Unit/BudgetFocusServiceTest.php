@@ -2,11 +2,13 @@
 
 namespace Tests\Unit;
 
+use App\Enums\CashFlow;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Models\User;
 use App\Services\BudgetFocusService;
+use App\Services\BudgetProjectionService;
 use App\Services\BudgetSummaryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -26,7 +28,7 @@ class BudgetFocusServiceTest extends TestCase
     {
         parent::setUp();
         $this->user = $this->signIn();
-        $this->service = new BudgetFocusService(new BudgetSummaryService, new \App\Services\BudgetProjectionService(new BudgetSummaryService));
+        $this->service = new BudgetFocusService(new BudgetSummaryService, new BudgetProjectionService(new BudgetSummaryService));
         $this->today = Carbon::create(2026, 8, 9);
     }
 
@@ -165,8 +167,8 @@ class BudgetFocusServiceTest extends TestCase
 
     public function test_income_and_transfers_are_left_out(): void
     {
-        $this->line('Paycheck', 1200, [1 => 5000], ['cash_flow' => \App\Enums\CashFlow::Income]);
-        $this->line('To Savings', 1200, [1 => 5000], ['cash_flow' => \App\Enums\CashFlow::Transfer]);
+        $this->line('Paycheck', 1200, [1 => 5000], ['cash_flow' => CashFlow::Income]);
+        $this->line('To Savings', 1200, [1 => 5000], ['cash_flow' => CashFlow::Transfer]);
         $this->line('Groceries', 7200, [1 => 500]);
 
         $report = $this->service->report(2026, $this->today);

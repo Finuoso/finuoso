@@ -78,7 +78,7 @@ class QifWriterTest extends TestCase
     public function test_newlines_are_flattened_because_qif_has_no_escaping(): void
     {
         $this->assertSame('two lines one memo', QifWriter::flatten("two lines\n\tone memo"));
-        $this->assertSame('spaced out', QifWriter::flatten("  spaced   out  "));
+        $this->assertSame('spaced out', QifWriter::flatten('  spaced   out  '));
     }
 
     public function test_the_stream_carries_the_type_header_no_bom_and_a_terminator(): void

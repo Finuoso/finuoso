@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\SavingsGoal;
 use App\Models\User;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -124,7 +125,7 @@ class MassAssignmentTest extends TestCase
         // nobody — except that CurrentUser::id() throws rather than answering
         // null. Asserting it here is what stops somebody adding a second guard
         // in BelongsToUser that can never fire.
-        $this->expectException(\Illuminate\Auth\AuthenticationException::class);
+        $this->expectException(AuthenticationException::class);
 
         Category::create([
             'name' => 'Ownerless',

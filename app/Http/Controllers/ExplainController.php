@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Explain\ExplainContext;
+use App\Explain\Explainer;
 use App\Explain\ExplainRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -58,7 +59,7 @@ class ExplainController extends Controller
      * link that would 404 — the accounts-off rule's filter reaching the UI.
      *
      * @param  list<string>  $keys
-     * @param  array<string, \App\Explain\Explainer>  $explainers
+     * @param  array<string, Explainer>  $explainers
      * @return list<array{key: string, title: string}>
      */
     private function related(array $keys, array $explainers, string $self): array

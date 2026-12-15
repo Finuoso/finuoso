@@ -9,6 +9,7 @@ use App\Models\RetirementPlan;
 use App\Services\RetirementProjector;
 use App\Support\RetirementOutlook;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Shared footing for the three explainers that read the Overview's Outlook card.
@@ -37,7 +38,7 @@ abstract class RetirementExplainer extends Explainer
      * too — and for one who has never said what retirement costs, since every
      * figure these explainers describe is null in that state.
      *
-     * @return array{plan: RetirementPlan, outlook: RetirementOutlook, today: Carbon, accounts: \Illuminate\Support\Collection<int, RetirementAccount>, milestones: \Illuminate\Support\Collection<int, RetirementMilestone>}|null
+     * @return array{plan: RetirementPlan, outlook: RetirementOutlook, today: Carbon, accounts: Collection<int, RetirementAccount>, milestones: Collection<int, RetirementMilestone>}|null
      */
     protected function situation(): ?array
     {

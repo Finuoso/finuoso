@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Enums\CashFlow;
 use App\Models\Account;
+use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Models\Transaction;
+use App\Models\TransactionSplit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -107,7 +109,7 @@ class TrackingGhostTest extends TestCase
      */
     public function test_the_budget_hint_moves_into_the_ledger_popover_where_there_is_one(): void
     {
-        \App\Models\Budget::factory()->for($this->user)->create([
+        Budget::factory()->for($this->user)->create([
             'category_id' => $this->category->id, 'year' => 2026, 'amount' => 1200,
         ]);
         Transaction::factory()->for($this->user)->for($this->account)->create([
@@ -161,8 +163,8 @@ class TrackingGhostTest extends TestCase
         $tx(['category_id' => $this->category->id, 'date' => '2026-03-02', 'amount' => -50, 'payee' => 'Grocer']);
         $tx(['category_id' => $this->category->id, 'date' => '2026-03-09', 'amount' => 10, 'payee' => 'Refund']);
         $split = $tx(['category_id' => null, 'date' => '2026-03-20', 'amount' => -100, 'payee' => 'Big Box']);
-        \App\Models\TransactionSplit::factory()->create(['transaction_id' => $split->id, 'category_id' => $this->category->id, 'amount' => 30]);
-        \App\Models\TransactionSplit::factory()->create(['transaction_id' => $split->id, 'category_id' => $other->id, 'amount' => 70]);
+        TransactionSplit::factory()->create(['transaction_id' => $split->id, 'category_id' => $this->category->id, 'amount' => 30]);
+        TransactionSplit::factory()->create(['transaction_id' => $split->id, 'category_id' => $other->id, 'amount' => 70]);
         $tx(['category_id' => $this->category->id, 'date' => '2026-04-01', 'amount' => -999]);
         $tx(['category_id' => $other->id, 'date' => '2026-03-05', 'amount' => -999]);
 

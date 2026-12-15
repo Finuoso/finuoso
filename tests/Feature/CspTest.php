@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Support\ContentSecurityPolicy;
 use App\Support\CspNonce;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -41,7 +41,7 @@ class CspTest extends TestCase
         ];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('pages')]
+    #[DataProvider('pages')]
     public function test_every_inline_script_on_the_page_carries_a_nonce(string $path, bool $auth): void
     {
         if ($auth) {

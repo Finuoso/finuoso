@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\AdminUserRow;
 use App\Support\RecentAuthentication;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -103,7 +104,7 @@ class AdminSurfaceTest extends TestCase
         $properties = collect((new \ReflectionClass(AdminUserRow::class))->getProperties(
             \ReflectionProperty::IS_PUBLIC,
         ))
-            ->map(fn (\ReflectionProperty $p) => \Illuminate\Support\Str::snake($p->getName()))
+            ->map(fn (\ReflectionProperty $p) => Str::snake($p->getName()))
             // Not a fact about the user at all: it is this deployment's answer
             // to "may I suspend them", computed for the button beside the row.
             ->reject(fn (string $name) => $name === 'blocked_because')

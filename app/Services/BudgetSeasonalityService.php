@@ -7,7 +7,6 @@ use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 
 /**
  * The Seasonality budget report: which months each line lands in, averaged

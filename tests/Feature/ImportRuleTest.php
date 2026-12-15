@@ -9,6 +9,7 @@ use App\Models\CategoryRule;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -70,12 +71,12 @@ class ImportRuleTest extends TestCase
     }
 
     /** The indices of the rows a write reported as changed, in order. */
-    private function changedRows(\Illuminate\Testing\TestResponse $response): array
+    private function changedRows(TestResponse $response): array
     {
         return collect($response->json('rows'))->pluck('row')->all();
     }
 
-    private function post_rule(string $token, array $overrides = []): \Illuminate\Testing\TestResponse
+    private function post_rule(string $token, array $overrides = []): TestResponse
     {
         return $this->postJson("/accounts/{$this->account->id}/import/rule", array_merge([
             'token' => $token,
@@ -234,7 +235,7 @@ class ImportRuleTest extends TestCase
 
     // --- editing an existing rule ------------------------------------------
 
-    private function put_rule(CategoryRule $rule, string $token, array $overrides = []): \Illuminate\Testing\TestResponse
+    private function put_rule(CategoryRule $rule, string $token, array $overrides = []): TestResponse
     {
         return $this->putJson("/accounts/{$this->account->id}/import/rule/{$rule->id}", array_merge([
             'token' => $token,

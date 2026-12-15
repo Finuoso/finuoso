@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\CostShareRule;
 use App\Enums\FsaKind;
+use App\Enums\HealthMemberRole;
 use App\Enums\HealthPremiumPeriod;
 use App\Enums\HealthService;
 use App\Models\HealthCareNeed;
@@ -188,7 +189,7 @@ class HealthPlanTest extends TestCase
 
         $member = HealthMember::sole();
         $this->assertSame('Jordan', $member->name);
-        $this->assertSame(\App\Enums\HealthMemberRole::Adult, $member->role);
+        $this->assertSame(HealthMemberRole::Adult, $member->role);
         $this->assertSame($this->comparison->id, $member->comparison_id);
         $this->assertSame($member->id, HealthPlan::sole()->sponsor_member_id);
     }

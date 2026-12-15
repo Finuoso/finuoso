@@ -2,7 +2,9 @@
 
 namespace Tests\Unit;
 
+use App\BankSync\Contracts\BankDataProvider;
 use App\BankSync\Exceptions\ProviderAuthFailed;
+use App\BankSync\Exceptions\ProviderPaymentRequired;
 use App\BankSync\Exceptions\ProviderRateLimited;
 use App\BankSync\Exceptions\ProviderUnavailable;
 use App\BankSync\Providers\SimpleFin\SimpleFinProvider;
@@ -10,7 +12,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
-use App\BankSync\Contracts\BankDataProvider;
 use Tests\Support\ProviderContractTests;
 use Tests\TestCase;
 
@@ -213,7 +214,7 @@ class SimpleFinProviderTest extends TestCase
 
     public function test_fetch_maps_status_codes_onto_the_contracts_exceptions(): void
     {
-        $cases = [403 => ProviderAuthFailed::class, 402 => \App\BankSync\Exceptions\ProviderPaymentRequired::class, 429 => ProviderRateLimited::class, 503 => ProviderUnavailable::class];
+        $cases = [403 => ProviderAuthFailed::class, 402 => ProviderPaymentRequired::class, 429 => ProviderRateLimited::class, 503 => ProviderUnavailable::class];
         $sequence = Http::sequence();
         foreach (array_keys($cases) as $status) {
             $sequence->push('', $status);

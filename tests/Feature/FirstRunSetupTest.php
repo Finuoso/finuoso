@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Support\FirstRunSetup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -16,7 +17,7 @@ class FirstRunSetupTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function claim(array $overrides = []): \Illuminate\Testing\TestResponse
+    private function claim(array $overrides = []): TestResponse
     {
         return $this->from('/setup')->post('/setup', $overrides + [
             'setup_code' => FirstRunSetup::code(),

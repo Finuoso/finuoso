@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Guidance\Cadence;
+use App\Guidance\GuidanceRule;
 use App\Guidance\Rules\BackfillHistoryRule;
 use App\Guidance\Rules\DebtBudgetSurplusRule;
 use App\Guidance\Rules\DebtChargesUnmodelledRule;
@@ -33,7 +34,7 @@ class CadenceTest extends TestCase
         $this->assertSame(30, Cadence::Always->defaultSnoozeDays());
     }
 
-    /** @return list<class-string<\App\Guidance\GuidanceRule>> */
+    /** @return list<class-string<GuidanceRule>> */
     public static function monthlyRulesWithoutOverrideProvider(): array
     {
         return [

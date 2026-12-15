@@ -8,6 +8,7 @@ use App\Models\DebtAccount;
 use App\Models\DebtPlan;
 use App\Models\DebtPlanAction;
 use App\Models\User;
+use App\Services\DebtPayoffCalculator;
 use App\Services\DebtPlanProjector;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -99,7 +100,7 @@ class TransferAnalyzerTest extends TestCase
             'name' => 'Store Card', 'balance' => 3000, 'apr_pct' => 20, 'minimum_payment' => 75,
             'pay_by_date' => now()->addMonths(12)->toDateString(),
         ]);
-        $committed = app(\App\Services\DebtPayoffCalculator::class)->committedPayment($deadline->fresh());
+        $committed = app(DebtPayoffCalculator::class)->committedPayment($deadline->fresh());
         $this->assertGreaterThan(75.0, $committed);
 
         $html = $this->get('/debt-advisor/transfer-analyzer')->assertOk()->getContent();

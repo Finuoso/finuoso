@@ -14,6 +14,7 @@ use App\Models\SavingsGoal;
 use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\DebtPayoffCalculator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -405,7 +406,7 @@ class DashboardWidgetTest extends TestCase
         DashboardWidget::factory()->for($this->user)->create(['type' => 'debt-payoff']);
 
         $overview = $this->get('/debt-advisor')->assertOk()->viewData('comparison')['baseline'];
-        $minimumsOnly = app(\App\Services\DebtPayoffCalculator::class)
+        $minimumsOnly = app(DebtPayoffCalculator::class)
             ->simulate(DebtAccount::forUser()->open()->get(), 'avalanche');
 
         $this->assertNotSame($minimumsOnly['debt_free_date'], $overview['debt_free_date']);

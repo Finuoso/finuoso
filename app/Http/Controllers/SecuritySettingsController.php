@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\ConnectedApps;
 use App\Enums\RevocationReason;
+use App\Services\ConnectedApps;
 use App\Services\SessionRevoker;
 use App\Support\RecentAuthentication;
 use Illuminate\Contracts\View\View;

@@ -12,7 +12,7 @@ namespace App\Support\Qif;
 final class QifRecord
 {
     /**
-     * @param  string  $date    Y-m-d; the writer renders QIF's own MM/DD/YYYY
+     * @param  string  $date  Y-m-d; the writer renders QIF's own MM/DD/YYYY
      * @param  string  $amount  Money::plain() form — signed, dot, no grouping
      * @param  ?string  $category  `Group:Name`, omitted when the record is split
      * @param  ?string  $transfer  peer account name; written as L[Name] and

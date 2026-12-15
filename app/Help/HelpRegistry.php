@@ -2,7 +2,6 @@
 
 namespace App\Help;
 
-use App\Support\CurrentUser;
 use RuntimeException;
 
 /**

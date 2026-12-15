@@ -4,12 +4,13 @@ namespace App\Support;
 
 use App\Enums\LedgerStatusFilter;
 use App\Enums\TransactionStatus;
-use Illuminate\Validation\Rule;
+use App\Models\Category;
 use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 
 /**
  * The ledger's six filters, in one place.
@@ -215,7 +216,7 @@ final class LedgerFilter
      * describe()'s own wording for each group so a chip can never say something the Export
      * modal's "Current filter" line, or the filter itself, would disagree with.
      *
-     * @param  Collection<int, \App\Models\Category>  $categories
+     * @param  Collection<int, Category>  $categories
      * @return list<array{fields: list<string>, text: string}>
      */
     public function chips(Collection $categories): array
@@ -247,7 +248,7 @@ final class LedgerFilter
      * states its own value, so repeating it would be noise; and "Everything" here would
      * be a claim about the whole filter made by a line that only speaks for part of it.
      *
-     * @param  Collection<int, \App\Models\Category>  $categories
+     * @param  Collection<int, Category>  $categories
      * @param  list<string>|null  $only  Field names to describe; null describes all.
      */
     public function describe(Collection $categories, ?array $only = null): string

@@ -2,8 +2,8 @@
 
 namespace App\Actions\Fortify;
 
-use App\Models\User;
 use App\Enums\RevocationReason;
+use App\Models\User;
 use App\Services\SessionRevoker;
 use App\Support\RecentAuthentication;
 use Illuminate\Support\Facades\Hash;

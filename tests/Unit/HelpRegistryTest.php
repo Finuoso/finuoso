@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Enums\InsuranceLineItemKind;
 use App\Guidance\GuidanceRegistry;
 use App\Help\HelpCategory;
 use App\Help\HelpParser;
@@ -160,7 +161,7 @@ class HelpRegistryTest extends TestCase
     {
         $registry = $this->registry();
 
-        foreach (\App\Enums\InsuranceLineItemKind::cases() as $kind) {
+        foreach (InsuranceLineItemKind::cases() as $kind) {
             $key = 'insurance-kind-'.str_replace('_', '-', $kind->value);
             $this->assertTrue($registry->has($key), "No help topic [{$key}] for kind [{$kind->value}].");
         }

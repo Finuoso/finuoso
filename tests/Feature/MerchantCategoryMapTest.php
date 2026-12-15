@@ -9,6 +9,7 @@ use App\Models\CategoryAlias;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -39,7 +40,7 @@ class MerchantCategoryMapTest extends TestCase
     }
 
     /** PUBLIX is Groceries in the bundled table; "Food Shopping" is not. */
-    private function previewOnePublixRow(): \Illuminate\Testing\TestResponse
+    private function previewOnePublixRow(): TestResponse
     {
         return $this->post(route('import.preview', $this->account), [
             'file' => UploadedFile::fake()->createWithContent(

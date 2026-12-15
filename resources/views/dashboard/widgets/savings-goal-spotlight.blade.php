@@ -45,6 +45,12 @@
                         <x-slot:compact>Save <strong><x-money :amount="$data['monthly_needed']" :precision="0" /></strong>/mo &middot; {{ $data['months_left'] }}&nbsp;mo</x-slot:compact>
                     </x-fit>
                 </p>
+                @if ($data['funding']?->isShort())
+                    {{-- The savings page's sentence, whole dollars. --}}
+                    <p class="mb-0 mt-1 small text-warning-emphasis" data-goal-funding>
+                        <x-fit>{{ $data['funding']->sentence(0) }}<x-slot:compact>{{ $data['funding']->compact() }}</x-slot:compact></x-fit>
+                    </p>
+                @endif
             @else
                 <p class="mb-0 text-muted">The target date has passed.</p>
             @endif

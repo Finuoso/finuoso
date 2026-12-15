@@ -205,6 +205,34 @@ class McpToolsTest extends TestCase
         $this->assertSame([], $data['finished']);
     }
 
+    /**
+     * The savings page's funding line, restated: the line's monthly budget
+     * against what the goal needs, in the GoalFunding sentence the card prints.
+     */
+    public function test_savings_goals_say_whether_the_funding_line_covers_the_goal(): void
+    {
+        $user = User::factory()->create();
+        $line = Category::factory()->for($user)->transfer()->create(['name' => 'To Savings']);
+        Budget::factory()->for($user)->create(['category_id' => $line->id, 'year' => now()->year, 'amount' => 3000]);
+        SavingsGoal::factory()->for($user)->create([
+            'name' => 'Car', 'target_amount' => 1200, 'current_amount' => 300, 'category_id' => $line->id,
+            'started_on' => now()->subMonths(6)->toDateString(), 'target_date' => now()->addMonths(3)->toDateString(),
+        ]);
+        SavingsGoal::factory()->for($user)->create(['name' => 'Boat', 'category_id' => null]);
+
+        $goals = collect($this->tool($user, 'savings_goals')['goals'])->keyBy('name');
+
+        $this->assertNull($goals['Boat']['funding'], 'an unlinked goal is not guessed at');
+        $funding = $goals['Car']['funding'];
+        $this->assertSame('To Savings', $funding['budget_line']);
+        $this->assertSame('250.00', $funding['budgeted_monthly']);
+        $this->assertSame('300.00', $funding['needed_monthly']);
+        $this->assertSame('50.00', $funding['shortfall_monthly']);
+        $this->assertTrue($funding['short']);
+        $this->assertSame([], $funding['shared_with']);
+        $this->assertStringContainsString('$50.00 a month short of the $300.00 this goal needs.', $funding['summary']);
+    }
+
     public function test_retirement_outlook_is_null_without_a_situation_and_restates_the_projector(): void
     {
         $user = User::factory()->create();
@@ -355,6 +383,33 @@ class McpToolsTest extends TestCase
         $this->assertStringContainsString('Store card, Visa', $this->toolError($user, 'analyze_offer', ['debts' => [['name' => 'Amex']], ...$terms]));
         $this->assertStringContainsString('outright', $this->toolError($user, 'analyze_offer', ['debts' => [['name' => 'Visa']], 'lump_sum' => 6000, ...$terms]));
         $this->assertStringContainsString('term months', $this->toolError($user, 'analyze_offer', [...$terms, 'debts' => [['name' => 'Visa']], 'offer_kind' => 'consolidation_loan']));
+    }
+
+    /** The page's credit-limit cap: $5,000 holds $4,854.37 plus a $145.63 fee. */
+    public function test_analyze_offer_caps_a_transfer_at_the_credit_limit_as_the_page_does(): void
+    {
+        $user = User::factory()->create();
+        DebtAccount::factory()->for($user)->create(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 24, 'minimum_payment' => 180]);
+        DebtAccount::factory()->for($user)->create(['name' => 'Store card', 'balance' => 1500, 'apr_pct' => 27, 'minimum_payment' => 45]);
+        $terms = ['offer_kind' => 'balance_transfer', 'fee_pct' => 3, 'promo_months' => 18, 'promo_apr_pct' => 0, 'goto_apr_pct' => 25];
+        $both = ['debts' => [['name' => 'Visa'], ['name' => 'Store card']], ...$terms];
+
+        $analysis = $this->tool($user, 'analyze_offer', [...$both, 'credit_limit' => 5000])['analysis'];
+
+        $this->assertSame('5000.00', $analysis['credit_limit']);
+        $this->assertSame('4854.37', $analysis['moved']);
+        $this->assertSame('145.63', $analysis['fee']);
+        // The dearer Store card moves whole; Visa keeps the rest.
+        $this->assertEquals([['name' => 'Visa', 'apr_pct' => 24, 'amount' => '2645.63']], $analysis['left_behind'], 'JSON brings 24.0 back as 24');
+
+        $uncapped = $this->tool($user, 'analyze_offer', $both)['analysis'];
+        $this->assertNull($uncapped['credit_limit']);
+        $this->assertSame([], $uncapped['left_behind']);
+        $this->assertSame('7500.00', $uncapped['moved']);
+
+        $this->assertStringContainsString('would not even cover the fee', $this->toolError($user, 'analyze_offer', [
+            ...$both, 'fee_min' => 50, 'credit_limit' => 50,
+        ]));
     }
 
     public function test_analyze_offer_is_held_to_the_analyzer_pages_rate(): void

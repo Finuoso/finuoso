@@ -72,6 +72,26 @@ stored a second time (`GoalTargetDerivation::amount()`, `closedLeftover()`, and 
   (nothing to divide by), a funded one, and one whose date has passed. **Not:** dividing an overdue
   remainder by one month, which is arithmetic rather than advice; the Behind badge speaks for that
   goal.
+- **The funding-line rule**: a goal may name the budget line that pays into it
+  (`savings_goals.category_id`, the third twin of `debt_accounts.category_id` and
+  `retirement_accounts.category_id`), and `App\Services\GoalBudgetReconciler` sets that line's
+  monthly budget against what the goals on it need, which is `GoalPace`'s figure. **Not:** a
+  silent disagreement, which the persona test found as an emergency fund needing $346.15 a month
+  beside a $300 transfer. The twins' two standing rules hold: the budget is read per **distinct**
+  line, so a line funding two goals is weighed against both and each card names the other; and the
+  link is only an input and a label, never an override of what the goal needs.
+  - **The copy is `App\Support\GoalFunding`'s**, read by the goal card and the dashboard spotlight,
+    so one gap is worded once. The card always says what the line budgets (a warning when short, a
+    muted line when it covers the goal); the spotlight speaks only when short, since a covered line
+    is no news on a summary.
+  - **A goal on the line with no monthly figure** (ongoing, funded, overdue) is named rather than
+    counted, and turns the shortfall into a floor ("at least"): nobody can say how much of the line it
+    takes. Its own card says what the line budgets and nothing more.
+  - **Under a dollar is rounding** (`GoalFunding::MIN_SHORTFALL`): lines are typed in round dollars
+    and a pace comes out in cents.
+  - Money-out lines only, as for the twins, and **distinct from `target_derivation.params.category_id`**,
+    the line a sinking fund is *sized from*, not the one paying into it. An unlinked goal is not
+    guessed at: nothing in a category's name says which goal it pays.
 - **The balance review.** Manual goals appear on `/balances`, the debt-side screen, because a manual
   goal's `current_amount` is a hand-typed figure nothing ages, exactly as a debt's balance is.
   - A **linked** goal is excluded rather than shown read-only: `currentAmount()` is a live SUM that

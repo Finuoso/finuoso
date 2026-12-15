@@ -540,4 +540,138 @@ class TransferAnalyzerTest extends TestCase
             'offer_kind' => 'balance_transfer', 'fee_pct' => 1, 'goto_apr_pct' => 11,
         ])->assertSessionHasErrors('promo_months');
     }
+
+    /**
+     * The persona repro: $8,450 at 27.49% and $1,380 at 29.99% onto a 0% card
+     * with a 3% fee and a $10,000 limit. Uncapped it moved $9,830 plus a
+     * $294.90 fee, $10,124.90, past the limit and with no word said.
+     *
+     * @return array{0: DebtAccount, 1: DebtAccount}
+     */
+    private function overLimitDebts(): array
+    {
+        $this->card->delete();
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Discover', 'balance' => 4120, 'apr_pct' => 22.99, 'minimum_payment' => 90,
+        ]);
+
+        return [
+            DebtAccount::factory()->for($this->user)->create([
+                'name' => 'Chase', 'balance' => 8450, 'apr_pct' => 27.49, 'minimum_payment' => 220,
+            ]),
+            DebtAccount::factory()->for($this->user)->create([
+                'name' => 'Store', 'balance' => 1380, 'apr_pct' => 29.99, 'minimum_payment' => 45,
+            ]),
+        ];
+    }
+
+    private function overLimitOffer(array $overrides = []): array
+    {
+        [$chase, $store] = $this->overLimitDebts();
+
+        return $overrides + [
+            'sources' => [
+                ['debt_id' => $chase->id, 'amount' => null],
+                ['debt_id' => $store->id, 'amount' => null],
+            ],
+            'name' => '0% card',
+            'fee_pct' => 3,
+            'promo_months' => 18,
+            'promo_apr_pct' => 0,
+            'goto_apr_pct' => 24.99,
+        ];
+    }
+
+    public function test_a_credit_limit_caps_balance_plus_fee_and_says_what_stays_behind(): void
+    {
+        $response = $this->post('/debt-advisor/transfer-analyzer', $this->overLimitOffer(['credit_limit' => '10,000']))
+            ->assertOk();
+        $analysis = $response->viewData('analysis');
+
+        $this->assertSame(9708.74, $analysis['moved']);
+        $this->assertSame(291.26, $analysis['fee']);
+        $this->assertLessThanOrEqual(10000.0, $analysis['moved'] + $analysis['fee']);
+        // The dearest balance moves first, so the cheaper one keeps the rest.
+        $this->assertSame(
+            [['name' => 'Chase', 'apr_pct' => 27.49, 'amount' => 121.26]],
+            $analysis['left_behind'],
+        );
+
+        $response->assertSee('Not everything fits under the', false)
+            ->assertSee('$121.26 stays on Chase at 27.49%,')
+            ->assertSee('which keeps its')
+            // The field comes back filled, so a re-run keeps the limit.
+            ->assertSee('name="credit_limit" value="10000"', false);
+    }
+
+    public function test_without_a_limit_the_whole_selection_moves_as_before(): void
+    {
+        $analysis = $this->post('/debt-advisor/transfer-analyzer', $this->overLimitOffer())
+            ->assertOk()->viewData('analysis');
+
+        $this->assertSame(9830.0, $analysis['moved']);
+        $this->assertSame(294.9, $analysis['fee']);
+        $this->assertSame([], $analysis['left_behind']);
+    }
+
+    public function test_a_limit_the_selection_fits_under_says_nothing(): void
+    {
+        $response = $this->post('/debt-advisor/transfer-analyzer', $this->overLimitOffer(['credit_limit' => 15000]))
+            ->assertOk();
+
+        $this->assertSame(9830.0, $response->viewData('analysis')['moved']);
+        $response->assertDontSee('data-left-behind', false);
+    }
+
+    public function test_a_saved_plan_moves_only_what_fits_under_the_limit(): void
+    {
+        $this->post('/debt-advisor/transfer-analyzer/save', $this->overLimitOffer(['credit_limit' => 10000]))
+            ->assertRedirect('/debt-advisor/plans');
+
+        $amounts = collect(DebtPlanAction::firstOrFail()->params['sources'])->pluck('amount', 'debt_id');
+        $chase = DebtAccount::where('name', 'Chase')->firstOrFail();
+        $store = DebtAccount::where('name', 'Store')->firstOrFail();
+        // The capped source names its amount; the one that moves whole still
+        // says "all of it".
+        $this->assertEquals(8328.74, $amounts[$chase->id]);
+        $this->assertNull($amounts[$store->id]);
+
+        $derived = app(DebtPlanProjector::class)
+            ->derivedDebts(DebtPlan::with('actions')->firstOrFail(), DebtAccount::forUser()->get());
+        $this->assertSame(10000.0, (float) $derived->firstWhere(fn ($d) => $d->id <= 0)->balance);
+        $this->assertSame(121.26, (float) $derived->firstWhere('name', 'Chase')->balance);
+    }
+
+    public function test_the_per_debt_table_says_how_much_of_a_large_balance_fits(): void
+    {
+        [$chase] = $this->overLimitDebts();
+        $store = DebtAccount::where('name', 'Store')->firstOrFail();
+
+        $rows = $this->post('/debt-advisor/transfer-analyzer', $this->offer([
+            'sources' => [['debt_id' => $store->id, 'amount' => null]],
+            'fee_pct' => 3, 'credit_limit' => 5000,
+        ]))->assertOk()->viewData('analysis')['per_debt'];
+
+        $row = collect($rows)->firstWhere('name', 'Chase');
+        // $4,854.37 + a $145.63 fee is the $5,000 exactly.
+        $this->assertSame(4854.37, $row['moved']);
+        $this->assertSame(3595.63, $row['left_behind']);
+        $this->assertSame(0.0, collect($rows)->firstWhere('name', 'Discover')['left_behind']);
+    }
+
+    public function test_a_limit_the_fee_alone_fills_is_refused(): void
+    {
+        $this->post('/debt-advisor/transfer-analyzer', $this->offer(['fee_min' => 50, 'credit_limit' => 50]))
+            ->assertSessionHasErrors(['credit_limit' => 'That limit would not even cover the fee, so nothing could move.']);
+    }
+
+    public function test_a_loan_ignores_a_credit_limit(): void
+    {
+        $analysis = $this->post('/debt-advisor/transfer-analyzer', $this->offer([
+            'offer_kind' => 'consolidation_loan', 'term_months' => 36, 'credit_limit' => 1000,
+        ]))->assertOk()->viewData('analysis');
+
+        $this->assertSame(6000.0, $analysis['moved']);
+        $this->assertNull($analysis['credit_limit']);
+    }
 }

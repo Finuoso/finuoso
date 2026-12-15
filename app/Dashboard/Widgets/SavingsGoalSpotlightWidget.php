@@ -5,6 +5,7 @@ namespace App\Dashboard\Widgets;
 use App\Dashboard\WidgetType;
 use App\Models\DashboardWidget;
 use App\Models\SavingsGoal;
+use App\Services\GoalBudgetReconciler;
 use App\Support\CurrentUser;
 use App\Support\GoalPace;
 use Illuminate\Validation\Rule;
@@ -94,6 +95,9 @@ class SavingsGoalSpotlightWidget extends WidgetType
             'remaining' => $remaining,
             'monthly_needed' => $pace?->monthly,
             'months_left' => $pace?->monthsLeft,
+            // The goal card's funding sentence, drawn here only when the line
+            // falls short: a covered line is no news on a summary.
+            'funding' => app(GoalBudgetReconciler::class)->forGoal($goal),
         ];
     }
 

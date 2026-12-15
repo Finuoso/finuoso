@@ -11,6 +11,7 @@ use App\Models\Category;
 use App\Models\DebtAccount;
 use App\Models\InsuranceScenario;
 use App\Models\SavingsGoal;
+use App\Services\GoalBudgetReconciler;
 use App\Services\GoalTargetEstimator;
 use App\Services\GuidanceEvaluator;
 use App\Support\CloseoutPartners;
@@ -32,7 +33,7 @@ class SavingsGoalController extends Controller
 {
     public function __construct(private GoalTargetEstimator $estimator) {}
 
-    public function index(Request $request, GuidanceEvaluator $evaluator): View
+    public function index(Request $request, GuidanceEvaluator $evaluator, GoalBudgetReconciler $reconciler): View
     {
         // ordered(), not orderBy('target_date'), which sorts NULLs first in
         // both drivers and so floats every ongoing goal above the dated ones.
@@ -71,6 +72,10 @@ class SavingsGoalController extends Controller
             // starter-cushion field.
             'arrival' => Arrival::fromRequest($request, $evaluator, ['finish', 'cushion']),
             'goals' => $goals,
+            // Each linked goal's budget line against what the goals on it need
+            // a month, keyed by goal id. Read across every open goal at once, so
+            // a line funding two goals is weighed against both.
+            'funding' => $reconciler->forGoals($goals),
             'finished' => $finished,
             // Manual, open goals a leftover could be moved into. Linked goals are
             // absent on purpose — writing current_amount on one changes a column
@@ -304,7 +309,17 @@ class SavingsGoalController extends Controller
             'account_ids' => [CurrentUser::accountsEnabled() ? 'nullable' : 'prohibited', 'array'],
             'account_ids.*' => [Rule::exists('accounts', 'id')->where('user_id', CurrentUser::id())],
             'current_amount' => ['required_without:account_ids', 'nullable', 'numeric', 'min:0', 'max:999999999'],
+            // The budget line that pays into the goal: the debt and retirement
+            // funding links' rule verbatim, money-out lines only, from the same
+            // scope the picker renders, so what is offered and what is accepted
+            // cannot disagree.
+            'category_id' => [
+                'nullable', 'integer',
+                Rule::exists('categories', 'id')->where('user_id', CurrentUser::id()),
+                Rule::in(Category::forUser()->moneyOut()->pluck('id')),
+            ],
         ] + $this->paramRules($source), [], [
+            'category_id' => 'funding budget line',
             'started_on' => 'start date',
             'target_date' => 'target date',
             'target_params.category_id' => 'budget line',
@@ -319,7 +334,9 @@ class SavingsGoalController extends Controller
         // posted: without it a timed goal switched to ongoing would silently
         // keep the target date it used to have, and a goal switched back to a
         // typed target would keep a recipe it no longer has a source for.
-        return $this->withDerivation($data, $source) + ['target_date' => null];
+        // category_id likewise: the picker is not rendered for someone with no
+        // money-out lines, and an absent key must not leave an old link behind.
+        return $this->withDerivation($data, $source) + ['target_date' => null, 'category_id' => null];
     }
 
     /**

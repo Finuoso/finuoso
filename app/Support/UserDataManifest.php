@@ -204,6 +204,7 @@ final class UserDataManifest
 
             new UserDataSection('savings-goals', 'goal', $own(SavingsGoal::class),
                 keep: ['name', 'target_amount', 'target_date', 'current_amount', 'started_on', 'target_source', 'closed_at', 'closed_spent', 'closed_note'],
+                refs: ['category_id' => 'categories'],
                 json: ['target_derivation' => [
                     'category_id' => 'categories',
                     'debt_ids' => 'debts',

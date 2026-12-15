@@ -432,6 +432,7 @@ Everything below this line is cross-cutting: it applies wherever you are working
   | `CardChargeObserver` | what a linked card is still taking on each month; the only thing that reads transactions for a debt | `debt-rules.md` (charge forecast) |
   | `PaymentAxis` | what paying $X a month would buy, a real projection at every point; serves the offer analyzer and the Overview | `debt-rules.md` (payment axis) |
   | `OfferAnalyzer` | a transfer or consolidation offer over one or more balances, and the verdict | `debt-rules.md` (transfer analyzer) |
+  | `GoalBudgetReconciler` | a goal's funding line against what the goals on it need a month; an unlinked goal is left out | `savings-goal-rules.md` (funding line) |
   | `CloseoutService` | finishing a goal and closing out a debt, often in one act; a moment, not a link | `savings-goal-rules.md`, `debt-rules.md` (close-out) |
   | `StaleFigureReview` | which stored figures have gone quiet; shared by `/balances` and `debt-balances-stale` | `debt-rules.md` (balance freshness) |
   | `InsuranceNeedsProjector` | the life-insurance need in every year, each one a candidate death year | `insurance-rules.md` |

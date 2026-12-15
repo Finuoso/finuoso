@@ -9,6 +9,7 @@ use App\Support\GoalTargetDerivation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
 
@@ -20,7 +21,7 @@ class SavingsGoal extends Model
     private const TOLERANCE = 0.05;
 
     protected $fillable = [
-        'name', 'target_amount', 'target_source', 'target_derivation',
+        'name', 'category_id', 'target_amount', 'target_source', 'target_derivation',
         'target_date', 'current_amount', 'started_on',
         'closed_at', 'closed_spent', 'closed_note',
     ];
@@ -74,6 +75,16 @@ class SavingsGoal extends Model
     public function isClosed(): bool
     {
         return $this->closed_at !== null;
+    }
+
+    /**
+     * The budget line that pays into this goal, the twin of a debt's and a
+     * retirement account's funding link. Only an input to
+     * GoalBudgetReconciler, never an override of what the goal needs.
+     */
+    public function fundingLine(): BelongsTo
+    {
+        return $this->belongsTo(Category::class, 'category_id');
     }
 
     /**

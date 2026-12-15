@@ -162,10 +162,15 @@ line-item edit. Line-item writes redirect back here, never to the Overview.
     grid's *… in future dollars* row, so a reader adding the years up by hand sees where the
     difference went. A row's `cumulative` is the discounted sum, which is what keeps the receipt
     (`InsuranceNeedExplainer`) adding up to the headline.
-  - **The growth defaults are unchanged**: a row added in the needs grid opens at 0%/yr, and the
-    guided setup's starters at 3% (living expenses, childcare, final expenses, estate settlement),
-    5% (health insurance) and 2% (a surviving partner's income, survivor benefits). With the 4%
-    return a 3% row nets to about −1% a year; growth equal to the return cancels it exactly.
+  - **The growth defaults**: a row added in the needs grid opens at **3%/yr**
+    (`InsuranceLineItem::DEFAULT_GROWTH_PCT`), the guided setup's rate for an ordinary cost, and the
+    starters keep their own: 3% (living expenses, childcare, final expenses, estate settlement), 5%
+    (health insurance) and 2% (a surviving partner's income, survivor benefits). It is the form's
+    opening value only: a cleared box still stores 0, which is an answer, and a liability is forced
+    to 0 (switching back before saving restores 3%). **Not:** the 0% it opened at before, which
+    disagreed with the guided setup and, against the 4% return, discounted a new cost faster than
+    any starter row. With the 4% return a 3% row nets to about −1% a year; growth equal to the
+    return cancels it exactly.
   - A value resolves **override > series > base × growth**, and its year window applies last. The series
     is a link (a debt's payoff schedule, a ledger balance carried flat, the retirement total or drawdown)
     or, for a standalone liability with `apr_pct`/`monthly_payment`, its own amortization. Growth

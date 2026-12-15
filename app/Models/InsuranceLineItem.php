@@ -14,6 +14,13 @@ class InsuranceLineItem extends Model
 {
     use BelongsToUser, HasFactory;
 
+    /**
+     * The growth a row added in the needs grid opens at, %/yr: the guided
+     * setup's rate for an ordinary cost. Only the form's opening value; a
+     * cleared box still stores 0, which is an answer (the controller's rule).
+     */
+    public const DEFAULT_GROWTH_PCT = 3;
+
     protected $fillable = [
         'scenario_id', 'name', 'kind', 'base_amount', 'growth_pct',
         'apr_pct', 'monthly_payment', 'withdrawal_pct', 'start_year', 'end_year',

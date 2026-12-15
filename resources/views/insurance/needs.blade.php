@@ -301,7 +301,8 @@
                     <div class="col-5 mb-3" id="itemGrowthField">
                         <label class="form-label fw-bold" for="itemGrowth">Growth %/yr
                             <span class="text-muted fw-normal">(optional)</span></label>
-                        <input type="number" step="0.0001" min="-50" max="50" class="form-control" id="itemGrowth" name="growth_pct" value="0">
+                        <input type="number" step="0.0001" min="-50" max="50" class="form-control" id="itemGrowth" name="growth_pct" value="{{ \App\Models\InsuranceLineItem::DEFAULT_GROWTH_PCT }}"
+                               data-default="{{ \App\Models\InsuranceLineItem::DEFAULT_GROWTH_PCT }}">
                     </div>
                 </div>
                 <div class="row d-none" id="itemAmortFields">
@@ -738,7 +739,16 @@ function syncItemFields() {
     // takes a number and quietly discards it.
     const linkedNow = itemLink.value !== '';
     document.getElementById('itemGrowthField').classList.toggle('d-none', isLiability || linkedNow);
-    if (isLiability) document.getElementById('itemGrowth').value = '0';
+    // A liability's growth is forced to 0; switching back to a growing kind
+    // before saving restores the default the field opened on, not the forced 0.
+    const growth = document.getElementById('itemGrowth');
+    if (isLiability) {
+        if (growth.value !== '0') growth.dataset.forced = '1';
+        growth.value = '0';
+    } else if (growth.dataset.forced === '1') {
+        growth.value = growth.dataset.default;
+        delete growth.dataset.forced;
+    }
     document.getElementById('itemAmortFields').classList.toggle('d-none', !isLiability || linkedNow);
 
     // A linked row takes its value from the linked record, so the amount here is
@@ -782,7 +792,9 @@ document.getElementById('itemModal')?.addEventListener('show.bs.modal', (e) => {
     base.value = isEdit ? t.dataset.base : '0';
     base.dataset.linkedValue = isEdit ? (t.dataset.linkedValue || '') : '';
     base.dataset.linkedFor = isEdit ? (t.dataset.link || '') : '';
-    document.getElementById('itemGrowth').value = isEdit ? t.dataset.growth : '0';
+    const growthField = document.getElementById('itemGrowth');
+    growthField.value = isEdit ? t.dataset.growth : growthField.dataset.default;
+    delete growthField.dataset.forced;
     document.getElementById('itemApr').value = isEdit ? t.dataset.apr : '';
     document.getElementById('itemMonthly').value = isEdit ? t.dataset.monthly : '';
     document.getElementById('itemWithdrawal').value = isEdit ? t.dataset.withdrawal : '';

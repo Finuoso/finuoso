@@ -442,6 +442,17 @@ class LifeInsurancePageTest extends TestCase
         }
     }
 
+    /** A row added in the grid opens at the guided setup's 3%/yr, not 0%. */
+    public function test_a_new_line_item_opens_at_three_percent_growth(): void
+    {
+        $scenario = $this->scenario();
+
+        $content = $this->get(route('life-insurance.needs', $scenario))->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/id="itemGrowth" name="growth_pct" value="3"\s+data-default="3"/', $content);
+        $this->assertStringContainsString('growthField.value = isEdit ? t.dataset.growth : growthField.dataset.default;', $content);
+    }
+
     /**
      * Every note icon on these screens opens a popover that shows the note and
      * hands off to the record's own edit modal. Two halves are pinned here: the

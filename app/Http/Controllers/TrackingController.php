@@ -304,7 +304,7 @@ class TrackingController extends Controller
      * typing over the cell promotes it to Manual (upsertCell writes the source
      * on every save). Not behind accounts-enabled: it reads only the budget.
      */
-    public function fillFromBudget(Request $request, int $year): RedirectResponse
+    public function fillFromBudget(Request $request, GuidanceEvaluator $guidance, int $year): RedirectResponse
     {
         $this->guardYear($year);
         $months = array_map('intval', $request->validate(self::MONTH_RULES)['months']);
@@ -323,6 +323,9 @@ class TrackingController extends Controller
                 ]);
             }
         });
+
+        // The same reason upsertCell() gives: guidance reads these figures.
+        $guidance->forget($request->user());
 
         $count = count($fillable);
         $where = MonthParam::list($months).' '.$year;

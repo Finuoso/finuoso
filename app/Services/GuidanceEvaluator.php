@@ -48,8 +48,9 @@ use Illuminate\Support\Facades\Cache;
  * that the worst case is a few minutes stale, /guidance has a Refresh button,
  * and the writes that certainly change the answer clear it directly through
  * forget(): the user answering a nudge, and the tracking worksheet's writes
- * (a cell, a cleared month, a CSV import, a backfill). Those last are the one
- * exception to the cost argument above, taken on purpose: track-last-month is
+ * (a cell, a cleared month, a month filled from the budget, a CSV import, a
+ * backfill). Those last are the one exception to the cost argument above,
+ * taken on purpose: track-last-month is
  * the rule a reader is actively working off when they fill a month in, and it
  * went on saying "Nothing is recorded for November" for five minutes after
  * November was done. It is one keyed cache delete per cell save, on that path

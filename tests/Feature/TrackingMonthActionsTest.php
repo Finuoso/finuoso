@@ -10,8 +10,10 @@ use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\GuidanceEvaluator;
 use App\Support\YearParam;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /**
@@ -269,6 +271,28 @@ class TrackingMonthActionsTest extends TestCase
             ->assertSessionHas('status', "Nothing to fill — every March {$this->year} cell with a budget already has a figure.");
 
         $this->assertSame(0, TrackingEntry::query()->count());
+    }
+
+    /**
+     * Filling last month from the budget answers track-last-month as surely as
+     * typing it in does, so it drops the cached guidance snapshot the same way
+     * upsertCell() does (the guidance cache rule's fifth exception).
+     */
+    public function test_filling_from_the_budget_clears_the_cached_guidance(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 13));
+        $this->budget($this->category, 1200, 2026);
+        $tracked = fn (): bool => app(GuidanceEvaluator::class)->for($this->user)
+            ->contains(fn ($nudge) => $nudge->key === 'track-last-month');
+
+        $this->assertTrue($tracked(), 'November is empty, so the nudge is cached');
+
+        // A new request: the evaluator's in-request memo must not be what answers.
+        $this->app->forgetInstance(GuidanceEvaluator::class);
+        $this->post(route('tracking.months.fill-budget', 2026), ['months' => [11]])->assertRedirect();
+
+        $this->app->forgetInstance(GuidanceEvaluator::class);
+        $this->assertFalse($tracked(), 'the cached snapshot went with the fill');
     }
 
     /** It reads only the budget, so it has nothing to do with the ledger either. */

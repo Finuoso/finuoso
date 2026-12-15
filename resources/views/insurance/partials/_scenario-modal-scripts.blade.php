@@ -16,6 +16,7 @@ document.getElementById('scenarioModal')?.addEventListener('show.bs.modal', (e) 
     document.getElementById('scenarioName').value = isEdit ? t.dataset.name : '';
     document.getElementById('scenarioStart').value = isEdit ? t.dataset.start : '{{ now()->year }}';
     document.getElementById('scenarioEnd').value = isEdit ? t.dataset.end : '{{ now()->year + 40 }}';
+    document.getElementById('scenarioReturn').value = isEdit ? t.dataset.payoutReturn : '4';
     document.getElementById('scenarioNote').value = isEdit ? t.dataset.note : '';
     document.getElementById('scenarioInsured').value = isEdit ? (t.dataset.insured || '') : '';
 });

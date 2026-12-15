@@ -114,6 +114,7 @@ class InsuranceScenarioController extends Controller
                     }
                 },
             ],
+            'payout_return_pct' => ['sometimes', 'numeric', 'min:0', 'max:20'],
             'note' => ['nullable', 'string', 'max:2000'],
         ]);
 

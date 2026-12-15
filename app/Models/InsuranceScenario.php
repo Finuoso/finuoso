@@ -14,13 +14,17 @@ class InsuranceScenario extends Model
 {
     use BelongsToUser, HasFactory;
 
-    protected $fillable = ['name', 'insured_id', 'start_year', 'end_year', 'policy_plan_id', 'note'];
+    /** The column's own default, so a scenario not yet saved projects the same. */
+    protected $attributes = ['payout_return_pct' => '4.00'];
+
+    protected $fillable = ['name', 'insured_id', 'start_year', 'end_year', 'payout_return_pct', 'policy_plan_id', 'note'];
 
     protected function casts(): array
     {
         return [
             'start_year' => 'integer',
             'end_year' => 'integer',
+            'payout_return_pct' => 'decimal:2',
         ];
     }
 

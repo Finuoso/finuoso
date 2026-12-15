@@ -219,6 +219,17 @@
                                 </td>
                             @endforeach
                         </tr>
+                        {{-- The same need with the recurring years undiscounted, in
+                             the dollars they will be spent in. Context, not a figure
+                             to compare with coverage, so it is not bold. --}}
+                        <tr class="table-secondary">
+                            <td class="sticky-col">&hellip; in future dollars</td>
+                            @foreach ($projection['years'] as $year)
+                                <td class="text-end text-body-secondary" data-total="insurance_needed_future" data-year="{{ $year }}">
+                                    {{ Illuminate\Support\Number::currency($projection['insurance_needed_future'][$year]) }}
+                                </td>
+                            @endforeach
+                        </tr>
                         <tr class="table-secondary">
                             <td class="sticky-col">Coverage &mdash; {{ $projection['summary']['insured_name'] ?? 'no insured' }}, {{ $projection['summary']['active_plan_name'] ?? 'no active plan' }}</td>
                             @foreach ($projection['years'] as $year)
@@ -470,7 +481,8 @@ function applyProjection(p) {
         }
     }
     for (const [key, series] of Object.entries({ ...p.totals,
-            insurance_needed: p.insurance_needed, coverage: p.coverage, gap: p.gap })) {
+            insurance_needed: p.insurance_needed, insurance_needed_future: p.insurance_needed_future,
+            coverage: p.coverage, gap: p.gap })) {
         for (const year of p.years) {
             const cell = document.querySelector(`[data-total="${key}"][data-year="${year}"]`);
             if (!cell) continue;

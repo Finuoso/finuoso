@@ -35,6 +35,17 @@
                     </div>
                 </div>
                 <div class="mb-3">
+                    <label class="form-label fw-bold" for="scenarioReturn">Return on the payout</label>
+                    <div class="input-group">
+                        <input type="number" class="form-control" id="scenarioReturn" name="payout_return_pct"
+                               min="0" max="20" step="0.01" value="4" required>
+                        <span class="input-group-text">%/yr</span>
+                    </div>
+                    <div class="form-text">What the death benefit earns while your family draws on it. Every
+                        recurring need is discounted by it, so the need is what the payout must be
+                        when it is paid, not the years added up in future dollars.</div>
+                </div>
+                <div class="mb-3">
                     <label class="form-label fw-bold" for="scenarioNote">Assumptions / notes</label>
                     <textarea class="form-control" id="scenarioNote" name="note" rows="3" maxlength="2000"></textarea>
                 </div>

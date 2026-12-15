@@ -22,8 +22,12 @@ class LifeInsuranceNeedTool extends ReadTool
         what the household would need if the insured person died that year, the cover
         the active plan of policies provides, and the gap between them; plus this year's
         need by kind, the peak need and gap and their years, the years cover falls
-        short, and the annual premiums. A scenario is asked for by name; without one,
-        the first by name. `need` is null when the user has no scenario.
+        short, and the annual premiums. A need is today's value of what the payout must
+        cover: every recurring cost and income from the death year on is discounted at
+        payout_return_pct, the return the payout earns while it is drawn on; one-time
+        costs, debts and assets are not. need_in_future_dollars is the same need with
+        nothing discounted. A scenario is asked for by name; without one, the first by
+        name. `need` is null when the user has no scenario.
     MARKDOWN;
 
     public function answer(Request $request): array
@@ -50,7 +54,9 @@ class LifeInsuranceNeedTool extends ReadTool
                 'insured' => $schema->string()->nullable(),
                 'active_plan' => $schema->string()->nullable(),
                 'current_year' => $schema->integer(),
-                'need' => $schema->string(),
+                'need' => $schema->string()->description('Today\'s value: recurring years discounted at payout_return_pct.'),
+                'need_in_future_dollars' => $schema->string()->description('The same need with the recurring years undiscounted.'),
+                'payout_return_pct' => $schema->string()->description('The return on the payout the need is discounted at, % a year.'),
                 'coverage' => $schema->string(),
                 'gap' => $schema->string(),
                 'peak_need' => $schema->string(),
@@ -69,6 +75,7 @@ class LifeInsuranceNeedTool extends ReadTool
                 'by_year' => $schema->array()->items($schema->object([
                     'year' => $schema->integer(),
                     'need' => $schema->string(),
+                    'need_in_future_dollars' => $schema->string(),
                     'coverage' => $schema->string(),
                     'gap' => $schema->string(),
                 ])),

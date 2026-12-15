@@ -254,7 +254,7 @@ final class UserDataManifest
                 ]]),
 
             new UserDataSection('insurance-scenarios', 'scenario', $own(InsuranceScenario::class),
-                keep: ['name', 'start_year', 'end_year', 'note'],
+                keep: ['name', 'start_year', 'end_year', 'payout_return_pct', 'note'],
                 refs: ['policy_plan_id' => 'insurance-policy-plans', 'insured_id' => 'insured-people']),
             new UserDataSection('insurance-line-items', 'line-item', $own(InsuranceLineItem::class),
                 keep: ['name', 'kind', 'base_amount', 'growth_pct', 'sort_order', 'note', 'apr_pct', 'monthly_payment', 'withdrawal_pct', 'start_year', 'end_year'],

@@ -28,9 +28,19 @@ class InsuranceNeedsProjector
      *
      *   needed[y] = max(0,  Σ costAtDeath[y]
      *                     + Σ liability[y]
-     *                     + Σ ongoingCost[t]     for t = y..end
+     *                     + Σ ongoingCost[t]     ÷ (1+r)^(t−y) for t = y..end
      *                     − Σ asset[y]
-     *                     − Σ alternateIncome[t] for t = y..end )
+     *                     − Σ alternateIncome[t] ÷ (1+r)^(t−y) for t = y..end )
+     *
+     * where r is the scenario's return on the payout: the death benefit is paid
+     * once, in year y, and earns r while the family draws on it, so a dollar
+     * needed t − y years later costs 1/(1+r)^(t−y) of a dollar at the death.
+     * Only the recurring (cumulative) kinds are discounted, and on both sides,
+     * since a survivor's income arriving in 2040 is worth less at the death as
+     * surely as a 2040 bill costs less. A cost at death, a liability and an
+     * asset are each one amount *in* year y and are never discounted. The
+     * undiscounted sum is kept beside it as `insurance_needed_future`: the same
+     * years in the dollars they will be spent in.
      *
      * Per-row per-year values resolve override > series > base×growth, where
      * the series is the linked record's projection or — for a standalone
@@ -85,6 +95,8 @@ class InsuranceNeedsProjector
         foreach (InsuranceLineItemKind::cases() as $kind) {
             $totals[$kind->value] = array_fill_keys($years, 0.0);
         }
+        $totalsFuture = $totals;
+        $discount = 1 + (float) $scenario->payout_return_pct / 100;
 
         $rows = [];
         $linkCache = [];
@@ -136,20 +148,29 @@ class InsuranceNeedsProjector
                 }
             }
 
-            // Suffix sums for kinds the death benefit funds year-after-year
+            // Suffix sums for kinds the death benefit funds year-after-year:
+            // discounted to the death year (what the payout must be), and
+            // undiscounted (what those years add up to in their own dollars).
             $cumulative = null;
+            $future = null;
             if ($item->kind->isCumulative()) {
                 $cumulative = [];
+                $future = [];
                 $running = 0.0;
+                $nominal = 0.0;
                 foreach (array_reverse($years) as $year) {
-                    $running += $values[$year];
+                    $running = $values[$year] + $running / $discount;
+                    $nominal += $values[$year];
                     $cumulative[$year] = round($running, 2);
+                    $future[$year] = round($nominal, 2);
                 }
                 ksort($cumulative);
+                ksort($future);
             }
 
             foreach ($years as $year) {
                 $totals[$item->kind->value][$year] += $cumulative[$year] ?? $values[$year];
+                $totalsFuture[$item->kind->value][$year] += $future[$year] ?? $values[$year];
             }
 
             $rows[] = [
@@ -165,14 +186,19 @@ class InsuranceNeedsProjector
         }
 
         $needed = [];
+        $neededFuture = [];
         foreach ($years as $year) {
             $need = 0.0;
+            $needFuture = 0.0;
             foreach (InsuranceLineItemKind::cases() as $kind) {
+                $sign = $kind->isSubtracted() ? -1 : 1;
                 $totals[$kind->value][$year] = round($totals[$kind->value][$year], 2);
-                $need += ($kind->isSubtracted() ? -1 : 1) * $totals[$kind->value][$year];
+                $need += $sign * $totals[$kind->value][$year];
+                $needFuture += $sign * round($totalsFuture[$kind->value][$year], 2);
             }
 
             $needed[$year] = max(0.0, round($need, 2));
+            $neededFuture[$year] = max(0.0, round($needFuture, 2));
         }
 
         $currentYear = min(max($today->year, $scenario->start_year), $scenario->end_year);
@@ -194,13 +220,18 @@ class InsuranceNeedsProjector
             'rows' => $rows,
             'totals' => $totals,
             'insurance_needed' => $needed,
+            // The same need with nothing discounted: the recurring years summed
+            // in the dollars they will be spent in. Context beside the need,
+            // never compared with coverage, which pays out at the death.
+            'insurance_needed_future' => $neededFuture,
             // The active plan's series, kept at the top level because the grid
             // footer, the Outlook card and the chart's headline all mean "the
             // plan I actually hold".
             'coverage' => $coverage,
             'gap' => $gap,
             'plans' => $planSeries,
-            'summary' => $this->summarize($scenario, $sorted, $active, $needed, $coverage, $gap, $currentYear),
+            'summary' => $this->summarize($scenario, $sorted, $active, $needed, $coverage, $gap, $currentYear)
+                + ['current_need_future' => $neededFuture[$currentYear], 'payout_return_pct' => (float) $scenario->payout_return_pct],
         ];
     }
 

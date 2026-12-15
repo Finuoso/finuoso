@@ -20,6 +20,19 @@ For any given year:
 
 and never less than zero.
 
+## Today's value, not future dollars
+
+A payout arrives once, at the death, and earns while your family draws on it. So a cost ten
+years later needs less than its full amount set aside today. Every **ongoing cost** and every
+year of **alternate income** is discounted by the scenario's **return on the payout** (4% a year
+unless you change it on the scenario), and the need is what the payout must be when it is paid.
+
+Costs at death, liabilities and assets are one amount in the year of death, so they are never
+discounted.
+
+The Overview shows the undiscounted total beside the need, labeled **in future dollars**: the
+same years simply added up. The grid has it as its own row too.
+
 That is the whole model. Everything else is detail about how each row's own figure is worked
 out.
 

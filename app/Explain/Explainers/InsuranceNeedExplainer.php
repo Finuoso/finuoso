@@ -30,9 +30,10 @@ use App\Services\InsuranceNeedsProjector;
  * exists — a well-filled scenario runs to thirty rows, and Explanation::folded()
  * keeps the largest and nets the rest so the arithmetic still lands.
  *
- * A cumulative kind contributes its **suffix sum from this year**, not its
- * per-year figure, which is the projector's own rule: a death this year has to
- * fund every remaining year of that cost at once. The row says so, since a
+ * A cumulative kind contributes its **suffix sum from this year**, discounted
+ * by the scenario's return on the payout, not its per-year figure, which is the
+ * projector's own rule: a death this year has to fund every remaining year of
+ * that cost at once, from a payout that earns while it waits. The row says so, since a
  * reader comparing "$4,000 a month of childcare" with a row reading $384,000
  * would otherwise think something had gone wrong.
  */
@@ -122,7 +123,9 @@ class InsuranceNeedExplainer extends Explainer
                 role: $role,
                 amount: $amount,
                 note: $kind->isCumulative()
-                    ? $kind->label().' — every year from '.$year.' onwards, added together.'
+                    ? $kind->label().' — every year from '.$year.' onwards, each discounted at '
+                        .rtrim(rtrim(number_format((float) $scenario->payout_return_pct, 2), '0'), '.')
+                        .'% a year to what the payout must hold for it in '.$year.'.'
                     : $kind->label(),
             );
         }

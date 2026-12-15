@@ -140,8 +140,32 @@ Covered on every surface while the fact sat in a phone-hidden table column four 
 line-item edit. Line-item writes redirect back here, never to the Overview.
 
 - **Needs formula**: `InsuranceNeedsProjector` treats every horizon year as a candidate death year:
-  `needed[y] = max(0, costsAtDeath[y] + liabilities[y] + Σ ongoing[y..end] − assets[y] − Σ
-  altIncome[y..end])`, beside each year's coverage and gap.
+  `needed[y] = max(0, costsAtDeath[y] + liabilities[y] + Σ ongoing[t]/(1+r)^(t−y) − assets[y] −
+  Σ altIncome[t]/(1+r)^(t−y))`, `t = y..end`, beside each year's coverage and gap.
+- **Discounting rule**: `r` is the scenario's **return on the payout**
+  (`insurance_scenarios.payout_return_pct`, 4% unless the user sets it in the scenario modal). The
+  death benefit is paid once, at the death, and earns while the family draws on it, so a dollar
+  needed `t − y` years later costs `1/(1+r)^(t−y)` at the death: a recurring row's year `t` counts
+  `cost × (1+growth)^t ÷ (1+r)^(t−y)`. **Not:** the plain suffix sum, which asked for $30,000 to
+  fund $10,000 a year for three years and so overstated every recurring need by the payout's own
+  earnings.
+  - **Only the cumulative kinds are discounted, on both sides.** Ongoing costs are what the payout
+    funds year after year; alternate income is discounted too, because a survivor's income arriving
+    in 2040 is worth less at the death as surely as a 2040 bill costs less, and discounting one side
+    alone would shrink the need by the wrong amount. A cost at death (final expenses, a college
+    target), a liability (the mortgage payoff) and an asset are each **one amount in the death
+    year** and are never discounted.
+  - **Today's value leads; the future-dollar total sits beside it.** `insurance_needed` (and the
+    summary's `current_need`) is the discounted figure, the only one coverage can be compared with,
+    so the gap, the status, the chart and the guidance all read it. `insurance_needed_future` and
+    `current_need_future` keep the undiscounted sum, shown under the Outlook's need tile and as the
+    grid's *… in future dollars* row, so a reader adding the years up by hand sees where the
+    difference went. A row's `cumulative` is the discounted sum, which is what keeps the receipt
+    (`InsuranceNeedExplainer`) adding up to the headline.
+  - **The growth defaults are unchanged**: a row added in the needs grid opens at 0%/yr, and the
+    guided setup's starters at 3% (living expenses, childcare, final expenses, estate settlement),
+    5% (health insurance) and 2% (a surviving partner's income, survivor benefits). With the 4%
+    return a 3% row nets to about −1% a year; growth equal to the return cancels it exactly.
   - A value resolves **override > series > base × growth**, and its year window applies last. The series
     is a link (a debt's payoff schedule, a ledger balance carried flat, the retirement total or drawdown)
     or, for a standalone liability with `apr_pct`/`monthly_payment`, its own amortization. Growth

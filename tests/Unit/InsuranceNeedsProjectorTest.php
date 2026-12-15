@@ -35,10 +35,16 @@ class InsuranceNeedsProjectorTest extends TestCase
         $this->today = Carbon::create(2026, 7, 12);
     }
 
-    private function scenario(int $startYear = 2026, int $endYear = 2030): InsuranceScenario
+    /**
+     * A zero return on the payout unless a test asks for one: most of these
+     * pin suffix sums, windows and overrides, whose arithmetic reads plainly
+     * undiscounted. The discounting tests below pass the real default.
+     */
+    private function scenario(int $startYear = 2026, int $endYear = 2030, float $payoutReturn = 0.0): InsuranceScenario
     {
         return (new InsuranceScenario)->forceFill([
             'id' => 1, 'name' => 'Test', 'start_year' => $startYear, 'end_year' => $endYear,
+            'payout_return_pct' => $payoutReturn,
         ]);
     }
 
@@ -186,6 +192,61 @@ class InsuranceNeedsProjectorTest extends TestCase
         );
         $this->assertSame($row['cumulative'], $result['totals']['ongoing_cost']);
         $this->assertSame($row['cumulative'], $result['insurance_needed']);
+    }
+
+    /**
+     * The payout is paid once, at the death, and earns while the family draws
+     * on it, so each later year of a recurring cost needs less than a dollar
+     * at the death: $10,000 a year for three years at 4% needs 10,000 +
+     * 10,000/1.04 + 10,000/1.04² = $28,860.95, not $30,000.
+     */
+    public function test_recurring_kinds_are_discounted_by_the_return_on_the_payout(): void
+    {
+        $item = $this->item(InsuranceLineItemKind::OngoingCost, ['base_amount' => 10000]);
+
+        $result = $this->project($this->scenario(2026, 2028, 4.0), [$item]);
+
+        $this->assertSame([2026 => 28860.95, 2027 => 19615.38, 2028 => 10000.0], $result['insurance_needed']);
+        // The undiscounted sum rides beside it, in the dollars each year is spent in.
+        $this->assertSame([2026 => 30000.0, 2027 => 20000.0, 2028 => 10000.0], $result['insurance_needed_future']);
+        $this->assertSame(28860.95, $result['summary']['current_need']);
+        $this->assertSame(30000.0, $result['summary']['current_need_future']);
+        $this->assertSame(4.0, $result['summary']['payout_return_pct']);
+    }
+
+    /** cost × (1+growth)^t ÷ (1+return)^t: growth equal to the return cancels it. */
+    public function test_growth_and_the_payout_return_offset_each_other(): void
+    {
+        $item = $this->item(InsuranceLineItemKind::OngoingCost, ['base_amount' => 10000, 'growth_pct' => 4]);
+
+        $result = $this->project($this->scenario(2026, 2028, 4.0), [$item]);
+
+        $this->assertSame(30000.0, $result['insurance_needed'][2026]);
+        $this->assertSame(31216.0, $result['insurance_needed_future'][2026]);
+    }
+
+    /**
+     * Only the recurring kinds are discounted, and on both sides: a survivor's
+     * income in later years is worth less at the death too. A cost at death, a
+     * debt and an asset are each one amount in the death year.
+     */
+    public function test_one_time_needs_are_never_discounted_and_income_is(): void
+    {
+        $items = [
+            $this->item(InsuranceLineItemKind::CostAtDeath, ['base_amount' => 15000]),
+            $this->item(InsuranceLineItemKind::Liability, ['base_amount' => 200000]),
+            $this->item(InsuranceLineItemKind::Asset, ['base_amount' => 50000]),
+            $this->item(InsuranceLineItemKind::AlternateIncome, ['base_amount' => 10000]),
+        ];
+
+        $result = $this->project($this->scenario(2026, 2027, 4.0), $items);
+
+        $this->assertSame(15000.0, $result['totals']['cost_at_death'][2026]);
+        $this->assertSame(200000.0, $result['totals']['liability'][2026]);
+        $this->assertSame(50000.0, $result['totals']['asset'][2026]);
+        $this->assertSame(19615.38, $result['totals']['alternate_income'][2026]);
+        $this->assertSame(145384.62, $result['insurance_needed'][2026]);
+        $this->assertSame(145000.0, $result['insurance_needed_future'][2026]);
     }
 
     public function test_point_in_time_kinds_count_only_their_own_year(): void

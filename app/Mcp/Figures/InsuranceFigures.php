@@ -53,6 +53,10 @@ class InsuranceFigures
             'active_plan' => $s['active_plan_name'],
             'current_year' => $year,
             'need' => Money::plain($s['current_need']),
+            // Added after the tool shipped, beside `need` rather than in place
+            // of it: the recurring years undiscounted, and the rate between.
+            'need_in_future_dollars' => Money::plain($s['current_need_future']),
+            'payout_return_pct' => Money::plain($s['payout_return_pct']),
             'coverage' => Money::plain($s['current_coverage']),
             'gap' => Money::plain($s['current_gap']),
             'peak_need' => Money::plain($s['peak_need']),
@@ -71,6 +75,7 @@ class InsuranceFigures
             'by_year' => array_map(fn (int $y) => [
                 'year' => $y,
                 'need' => Money::plain($p['insurance_needed'][$y]),
+                'need_in_future_dollars' => Money::plain($p['insurance_needed_future'][$y]),
                 'coverage' => Money::plain($p['coverage'][$y]),
                 'gap' => Money::plain($p['gap'][$y]),
             ], $p['years']),

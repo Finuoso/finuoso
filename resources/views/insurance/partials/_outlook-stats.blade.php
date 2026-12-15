@@ -14,6 +14,16 @@
     <div class="col-md-3">
         <div class="fs-4" data-summary="current_need"><x-money :amount="$summary['current_need']" /></div>
         <div class="text-muted">Insurance needed today ({{ $summary['current_year'] }})</div>
+        {{-- Today's value leads: it is what the payout has to be, and the only
+             figure coverage can be compared with. The undiscounted total sits
+             beside it so a reader adding up the years by hand sees where the
+             difference went (the discounting rule in docs/insurance-rules.md). --}}
+        @if (($summary['current_need_future'] ?? $summary['current_need']) != $summary['current_need'])
+            <div class="small text-muted" data-summary="current_need_future">
+                <x-money :amount="$summary['current_need_future']" /> in future dollars,
+                at {{ rtrim(rtrim(number_format($summary['payout_return_pct'], 2), '0'), '.') }}% a year on the payout
+            </div>
+        @endif
     </div>
     <div class="col-md-3">
         <div class="fs-4" data-summary="current_coverage"><x-money :amount="$summary['current_coverage']" /></div>

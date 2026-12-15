@@ -1121,6 +1121,37 @@ class LifeInsurancePageTest extends TestCase
         $this->assertNull(InsuranceLineItem::firstOrFail()->linked_id);
     }
 
+    public function test_the_return_on_the_payout_defaults_to_four_percent_and_can_be_changed(): void
+    {
+        $insured = $this->insured();
+        $this->post('/insurance-scenarios', [
+            'name' => 'If Sam dies', 'insured_id' => $insured->id, 'start_year' => 2026, 'end_year' => 2050,
+        ])->assertRedirect();
+        $scenario = InsuranceScenario::where('name', 'If Sam dies')->sole();
+        $this->assertSame('4.00', $scenario->payout_return_pct);
+
+        $this->put("/insurance-scenarios/{$scenario->id}", [
+            'name' => 'If Sam dies', 'insured_id' => $insured->id, 'start_year' => 2026, 'end_year' => 2050,
+            'payout_return_pct' => '5.5',
+        ])->assertRedirect();
+        $this->assertSame('5.50', $scenario->fresh()->payout_return_pct);
+
+        $this->put("/insurance-scenarios/{$scenario->id}", [
+            'name' => 'If Sam dies', 'insured_id' => $insured->id, 'start_year' => 2026, 'end_year' => 2050,
+            'payout_return_pct' => '25',
+        ])->assertSessionHasErrors('payout_return_pct');
+    }
+
+    public function test_the_outlook_leads_with_todays_value_and_names_the_future_dollar_total(): void
+    {
+        $scenario = $this->scenario(['start_year' => (int) now()->year, 'end_year' => (int) now()->year + 2]);
+        InsuranceLineItem::factory()->for($this->user)->for($scenario, 'scenario')
+            ->ongoing()->create(['base_amount' => 10000, 'growth_pct' => 0]);
+
+        $this->get(route('life-insurance.index', $scenario))->assertOk()
+            ->assertSeeInOrder(['$28,860.95', 'Insurance needed today', '$30,000.00', 'in future dollars', 'at 4% a year on the payout'], false);
+    }
+
     public function test_override_upsert_stores_and_returns_recomputed_projection(): void
     {
         $scenario = $this->scenario(['start_year' => 2026, 'end_year' => 2030]);
@@ -1131,9 +1162,13 @@ class LifeInsurancePageTest extends TestCase
             ->assertOk()
             ->assertJsonPath('amount', '500.00');
 
+        // Suffix sums re-baked from the override: 2028 on grows from 500. In
+        // future dollars that is three years of it; the need itself discounts
+        // the two later years at the default 4% return on the payout.
+        $future = $response->json('projection.insurance_needed_future');
+        $this->assertEqualsWithDelta(500 * 3, $future['2028'] ?? $future[2028], 0.001);
         $needed = $response->json('projection.insurance_needed');
-        // Suffix sums re-baked from the override: 2028 on grows from 500
-        $this->assertEqualsWithDelta(500 * 3, $needed['2028'] ?? $needed[2028], 0.001);
+        $this->assertEqualsWithDelta(500 + 500 / 1.04 + 500 / 1.04 ** 2, $needed['2028'] ?? $needed[2028], 0.01);
         $this->assertSame(1, InsuranceYearOverride::count());
     }
 

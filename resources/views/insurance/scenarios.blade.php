@@ -63,6 +63,7 @@
                         data-insured="{{ $scenario->insured_id }}"
                         data-start="{{ $scenario->start_year }}"
                         data-end="{{ $scenario->end_year }}"
+                        data-payout-return="{{ (float) $scenario->payout_return_pct }}"
                         @if ($arrival?->opens($scenario->id, 'insured'))
                             data-guidance-arrival="insured"
                         @endif

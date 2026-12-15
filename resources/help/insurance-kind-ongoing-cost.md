@@ -15,7 +15,9 @@ tuition, health premiums.
 ## This is usually the biggest number
 
 Because it is summed across every remaining year of the horizon. One year of a $60,000 living
-cost is $60,000; thirty years of it is most of what a policy would have to cover.
+cost is $60,000; thirty years of it is most of what a policy would have to cover. Each later
+year is discounted by the scenario's return on the payout (see
+[the needs analysis](/help/insurance-needs-analysis)), since the payout earns while it waits.
 
 It is also why the need falls as the horizon runs out — a death in year 30 of a 40-year
 horizon leaves ten years of ongoing costs to fund, not forty.

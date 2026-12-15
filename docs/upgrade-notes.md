@@ -49,6 +49,23 @@ To change a compose setting, put only the change in a file of your own, such as
 the original with `git checkout -- compose.yaml`. `docker compose config` shows the result. To
 deploy a changed host file anyway, add `--allow-local-changes`.
 
+## 0.4.1
+
+**Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile
+changed since 0.4.0. Rolling back to 0.4.0 needs no restore: 0.4.1's one migration adds a
+nullable column, which 0.4.0 ignores.
+
+**New, and on unless you set it** (`.env.selfhost.example` explains it):
+
+- `FINUOSO_CATEGORY_SEARCH`: category dropdowns open a filter box. Phones and short lists keep
+  the browser's own dropdown. Set it to `false` to use the browser's dropdown everywhere.
+
+**Good to know:**
+
+- `/api/v1/glance` and the assistant's `financial_snapshot` keep their figures for the calendar
+  year so far, and add the same figures over tracked months beside them. Nothing was renamed or
+  removed.
+
 ## 0.4.0
 
 **Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile

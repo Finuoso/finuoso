@@ -544,7 +544,7 @@ return [
     ],
 
     'about' => [
-        'version' => env('APP_VERSION', '0.4.0'),
+        'version' => env('APP_VERSION', '0.4.1'),
         // The Beta badge on About and the invitation's "in beta" paragraph.
         // On through every 0.x release, released or not; 1.0.0 turns it off.
         'beta' => true,
@@ -625,6 +625,18 @@ return [
         'fees' => env('FINUOSO_TERMS_FEES', ''),
 
         'changelog' => [
+            [
+                'version' => '0.4.1',
+                'notes' => [
+                    'Category lists filter as you type: type part of a name or a group to narrow them.',
+                    'On the tracking worksheet, Fill from budget fills the empty cells of the months you choose with your budget, marked as estimates.',
+                    'A savings goal can name the budget line that pays into it, and says when that line falls short of what the goal needs.',
+                    'The dashboard\'s budget widgets compare against the months you have tracked, not every month the calendar has passed.',
+                    'The offer analyzer caps a balance transfer at the new card\'s credit limit.',
+                    'When interest charges or loan payments show up for a debt that is not in the debt advisor, a suggestion points you to it.',
+                    'Fixes and polish: the dashboard notices a month you have just filled in straight away, a money cell keeps what you are typing when a save lands, a short paycheck reads as under budget, a term life policy can leave its end year blank, and the starter categories gain Childcare, Taxes and Personal Loan.',
+                ],
+            ],
             [
                 'version' => '0.4.0',
                 'notes' => [

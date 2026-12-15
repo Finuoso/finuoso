@@ -10,9 +10,9 @@
     &middot; {{ $people }} {{ Str::plural('person', $people) }} covered
     &middot; paid {{ $comparison->pay_periods->adverb() }}
     &middot;
-    @if ((float) $comparison->federal_rate_pct === 0.0 && (float) $comparison->state_rate_pct === 0.0)
-        <span class="text-warning-emphasis">no tax rates set</span>
+    @if ($comparison->taxRatesUnanswered())
+        <span class="text-warning-emphasis">tax rates not set</span>
     @else
-        {{ implode(' + ', $rates) }}
+        {{ $rates === [] ? 'no tax saving' : implode(' + ', $rates) }}
     @endif
 </span>

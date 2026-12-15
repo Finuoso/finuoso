@@ -57,3 +57,7 @@ yours is.
 Every tax saving uses the rates under **Settings** on the Overview: your federal
 bracket, your state rate, and whether payroll deductions also save Social Security and
 Medicare tax. If your pay is above the Social Security wage base, untick that last one.
+
+A new comparison asks for both rates when you create it. If you leave them blank, the Overview
+keeps asking until they are set, and meanwhile counts no income-tax saving. Enter 0 for a state
+with no income tax; that is an answer, not a gap.

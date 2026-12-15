@@ -573,6 +573,25 @@ class McpToolsTest extends TestCase
         $this->assertNotNull($costs['verdict']);
     }
 
+    public function test_health_plan_costs_say_whether_the_tax_rates_are_answered(): void
+    {
+        $user = User::factory()->create();
+        $comparison = HealthComparison::factory()->create([
+            'user_id' => $user->id, 'federal_rate_pct' => null, 'state_rate_pct' => null,
+        ]);
+        HealthPlan::factory()->create(['comparison_id' => $comparison->id, 'name' => 'Only']);
+
+        $costs = $this->tool($user, 'health_plan_costs')['costs'];
+        $this->assertFalse($costs['tax_rates_set']);
+        $this->assertNull($costs['federal_rate_pct']);
+
+        $comparison->update(['federal_rate_pct' => 22, 'state_rate_pct' => 0]);
+        $costs = $this->tool($user, 'health_plan_costs')['costs'];
+        $this->assertTrue($costs['tax_rates_set']);
+        $this->assertSame('22.00', $costs['federal_rate_pct']);
+        $this->assertSame('0.00', $costs['state_rate_pct']);
+    }
+
     public function test_explain_figure_narrates_the_payoff_order_and_holds_each_key_to_its_scope(): void
     {
         $user = User::factory()->create();

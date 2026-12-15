@@ -101,6 +101,11 @@ class InsuranceFigures
             'comparison' => $comparison->name,
             'plan_year' => $comparison->plan_year,
             'people' => $result->memberCount,
+            // Added after the tool shipped. Null rates are unanswered, not 0%:
+            // until both are set the costs count no income-tax saving.
+            'federal_rate_pct' => $comparison->federal_rate_pct === null ? null : Money::plain((float) $comparison->federal_rate_pct),
+            'state_rate_pct' => $comparison->state_rate_pct === null ? null : Money::plain((float) $comparison->state_rate_pct),
+            'tax_rates_set' => ! $comparison->taxRatesUnanswered(),
             'verdict' => $verdict === null ? null : trim($verdict->headline.' '.$verdict->detail),
             'choices' => collect($result->choices)->map(fn ($choice, int $id) => [
                 'name' => $choice->name,

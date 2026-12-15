@@ -24,7 +24,8 @@
                         <label class="form-label fw-bold" for="healthFederalRate">Federal tax bracket</label>
                         <div class="input-group">
                             <input type="text" inputmode="decimal" class="form-control" id="healthFederalRate"
-                                   name="federal_rate_pct" value="{{ (float) $comparison->federal_rate_pct }}" required>
+                                   name="federal_rate_pct" value="{{ $comparison->federal_rate_pct === null ? '' : (float) $comparison->federal_rate_pct }}"
+                                   placeholder="e.g. 22" required>
                             <span class="input-group-text">%</span>
                         </div>
                     </div>
@@ -32,13 +33,15 @@
                         <label class="form-label fw-bold" for="healthStateRate">State income tax</label>
                         <div class="input-group">
                             <input type="text" inputmode="decimal" class="form-control" id="healthStateRate"
-                                   name="state_rate_pct" value="{{ (float) $comparison->state_rate_pct }}" required>
+                                   name="state_rate_pct" value="{{ $comparison->state_rate_pct === null ? '' : (float) $comparison->state_rate_pct }}"
+                                   placeholder="0 if none" required>
                             <span class="input-group-text">%</span>
                         </div>
                     </div>
                 </div>
                 <div class="form-text mt-n2 mb-3">
                     Your marginal rates — the tax on your last dollar of pay, which is what a pre-tax dollar saves.
+                    Enter 0 for a state with no income tax.
                 </div>
                 <div class="form-check mb-3">
                     <input type="hidden" name="fica_applies" value="0">

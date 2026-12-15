@@ -25,6 +25,16 @@ class HealthComparison extends Model
         'pay_periods', 'hsa_catch_up', 'hsa_allocation', 'note',
     ];
 
+    /**
+     * Whether either income tax rate is still unanswered. Null is "not asked
+     * yet", not zero: the Overview asks for both until they are set, and the
+     * calculator counts an unanswered rate as no saving meanwhile.
+     */
+    public function taxRatesUnanswered(): bool
+    {
+        return $this->federal_rate_pct === null || $this->state_rate_pct === null;
+    }
+
     protected function casts(): array
     {
         return [

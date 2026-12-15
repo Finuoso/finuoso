@@ -104,6 +104,28 @@
                     <input type="number" class="form-control" id="healthComparisonYear" name="plan_year"
                            min="2000" max="{{ now()->year + 2 }}" value="{{ now()->year + 1 }}" required>
                 </div>
+                {{-- Asked here rather than defaulted to 0%: a blank comparison
+                     needs them before any figure is right. A copy carries its
+                     source's, and an edit leaves them to the Settings modal. --}}
+                <div class="row" id="healthComparisonRates">
+                    <div class="col-sm-6 mb-3">
+                        <label class="form-label fw-bold" for="healthComparisonFederal">Federal tax bracket</label>
+                        <div class="input-group">
+                            <input type="text" inputmode="decimal" class="form-control" id="healthComparisonFederal"
+                                   name="federal_rate_pct" placeholder="e.g. 22">
+                            <span class="input-group-text">%</span>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 mb-3">
+                        <label class="form-label fw-bold" for="healthComparisonState">State income tax</label>
+                        <div class="input-group">
+                            <input type="text" inputmode="decimal" class="form-control" id="healthComparisonState"
+                                   name="state_rate_pct" placeholder="0 if none">
+                            <span class="input-group-text">%</span>
+                        </div>
+                    </div>
+                    <div class="form-text mt-n2 mb-3">Your marginal rates, which is what a pre-tax dollar saves. Leave blank to answer later in Settings.</div>
+                </div>
                 <div class="mb-3">
                     <label class="form-label fw-bold" for="healthComparisonNote">Notes</label>
                     <textarea class="form-control" id="healthComparisonNote" name="note" rows="3" maxlength="2000"></textarea>
@@ -125,6 +147,17 @@ const defaultYear = '{{ now()->year + 1 }}';
 const copyField = document.getElementById('healthComparisonCopyField');
 const copyFrom = document.getElementById('healthComparisonCopyFrom');
 const year = document.getElementById('healthComparisonYear');
+const rates = document.getElementById('healthComparisonRates');
+
+// The rate fields belong to a blank new comparison only: a copy brings its
+// source's and an edit changes them in Settings. Disabled, so they are not sent.
+function showRates(show) {
+    rates.classList.toggle('d-none', !show);
+    rates.querySelectorAll('input').forEach((input) => {
+        input.disabled = !show;
+        if (!show) input.value = '';
+    });
+}
 
 document.getElementById('healthComparisonModal')?.addEventListener('show.bs.modal', (e) => {
     const t = e.relatedTarget;
@@ -141,12 +174,14 @@ document.getElementById('healthComparisonModal')?.addEventListener('show.bs.moda
         copyFrom.disabled = isEdit;
         copyFrom.value = '';
     }
+    showRates(!isEdit);
 });
 
 // Copying last year's comparison is almost always for the year after it.
 copyFrom?.addEventListener('change', () => {
     const source = copyFrom.selectedOptions[0]?.dataset.year;
     year.value = source ? String(Number(source) + 1) : defaultYear;
+    showRates(!source);
 });
 </script>
 @endpush

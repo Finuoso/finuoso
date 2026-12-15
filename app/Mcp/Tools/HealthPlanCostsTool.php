@@ -55,6 +55,9 @@ class HealthPlanCostsTool extends ReadTool
                 'comparison' => $schema->string(),
                 'plan_year' => $schema->integer(),
                 'people' => $schema->integer(),
+                'federal_rate_pct' => $schema->string()->nullable()->description('Marginal federal income tax rate, %. Null when the user has not said.'),
+                'state_rate_pct' => $schema->string()->nullable()->description('Marginal state income tax rate, %. Null when the user has not said.'),
+                'tax_rates_set' => $schema->boolean()->description('False while either rate is unanswered, when the costs count no income-tax saving on pre-tax premiums, HSA or FSA.'),
                 'verdict' => $schema->string()->nullable(),
                 'choices' => $schema->array()->items($schema->object([
                     'name' => $schema->string(),

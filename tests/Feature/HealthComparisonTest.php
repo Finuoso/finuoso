@@ -38,6 +38,32 @@ class HealthComparisonTest extends TestCase
         $this->assertSame($this->user->id, $comparison->user_id);
     }
 
+    /** The rates are asked for on a blank comparison; blank is stored as unanswered, not 0%. */
+    public function test_a_new_comparison_asks_for_the_tax_rates(): void
+    {
+        $this->post('/health-comparisons', ['name' => 'Unanswered', 'plan_year' => now()->year + 1]);
+        $unanswered = HealthComparison::where('name', 'Unanswered')->sole();
+        $this->assertNull($unanswered->federal_rate_pct);
+        $this->assertNull($unanswered->state_rate_pct);
+        $this->assertTrue($unanswered->taxRatesUnanswered());
+
+        $this->post('/health-comparisons', [
+            'name' => 'Answered', 'plan_year' => now()->year + 1, 'federal_rate_pct' => '22', 'state_rate_pct' => '0',
+        ]);
+        $answered = HealthComparison::where('name', 'Answered')->sole();
+        $this->assertSame('22.00', $answered->federal_rate_pct);
+        $this->assertSame('0.00', $answered->state_rate_pct);
+        $this->assertFalse($answered->taxRatesUnanswered());
+
+        $this->post('/health-comparisons', [
+            'name' => 'Too high', 'plan_year' => now()->year + 1, 'federal_rate_pct' => 80,
+        ])->assertSessionHasErrors('federal_rate_pct');
+
+        $this->get('/health-insurance/comparisons')->assertOk()
+            ->assertSee('id="healthComparisonFederal"', false)
+            ->assertSee('id="healthComparisonState"', false);
+    }
+
     public function test_names_are_unique_per_user_only(): void
     {
         HealthComparison::factory()->create(['name' => 'Taken']);

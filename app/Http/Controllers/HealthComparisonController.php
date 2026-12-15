@@ -55,8 +55,13 @@ class HealthComparisonController extends Controller
             'copy_from' => ['nullable', 'integer', Rule::exists('health_comparisons', 'id')->where('user_id', CurrentUser::id())],
         ])['copy_from'] ?? null;
 
+        // Asked for on a blank comparison; a copy carries its source's. Blank
+        // is allowed and stored as null, unanswered, which the Overview then
+        // asks about rather than reading as 0%.
+        $rates = $copyFrom === null ? $this->validatedRates($request, required: false) : [];
+
         $comparison = $copyFrom === null
-            ? HealthComparison::query()->create($data)
+            ? HealthComparison::query()->create($data + $rates)
             : $copier->copy(HealthComparison::forUser()->findOrFail($copyFrom), $data['name'], $data['plan_year'], $data['note'] ?? null);
 
         return redirect()->route('health-insurance.index', $comparison)
@@ -120,6 +125,18 @@ class HealthComparisonController extends Controller
             ],
             'plan_year' => $this->planYearRule(),
             'note' => ['nullable', 'string', 'max:2000'],
+        ]);
+    }
+
+    /** @return array{federal_rate_pct?: float|null, state_rate_pct?: float|null} */
+    private function validatedRates(Request $request, bool $required): array
+    {
+        $request->merge(NumericInput::sanitizeFields($request->all(), ['federal_rate_pct', 'state_rate_pct']));
+        $presence = $required ? 'required' : 'nullable';
+
+        return $request->validate([
+            'federal_rate_pct' => [$presence, 'numeric', 'min:0', 'max:50'],
+            'state_rate_pct' => [$presence, 'numeric', 'min:0', 'max:20'],
         ]);
     }
 

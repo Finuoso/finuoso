@@ -95,6 +95,27 @@ class HealthInsurancePageTest extends TestCase
             ->assertSee('id="healthSettingsModal"', false);
     }
 
+    /**
+     * Unanswered rates are asked about on the Overview, not read as 0%; the
+     * prompt goes once both are set, a 0% state rate included.
+     */
+    public function test_the_overview_asks_for_unanswered_tax_rates(): void
+    {
+        $comparison = $this->comparison(['federal_rate_pct' => null, 'state_rate_pct' => null]);
+
+        $this->get("/health-insurance/{$comparison->id}")->assertOk()
+            ->assertSee('data-health-tax-prompt', false)
+            ->assertSee('What are your federal and state income tax rates?')
+            ->assertSee('tax rates not set');
+
+        $comparison->update(['federal_rate_pct' => 22, 'state_rate_pct' => 0]);
+
+        $this->get("/health-insurance/{$comparison->id}")->assertOk()
+            ->assertDontSee('data-health-tax-prompt', false)
+            ->assertDontSee('tax rates not set')
+            ->assertSee('22% federal');
+    }
+
     public function test_an_hsa_plan_shows_what_is_carried_forward_and_its_warnings(): void
     {
         $comparison = $this->comparison(['plan_year' => 2026]);

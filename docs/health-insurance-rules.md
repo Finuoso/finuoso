@@ -150,6 +150,14 @@ calculator.
   contribution made outside payroll saves income tax only. **Not:** the federal rate alone. FICA is a
   checkbox rather than a computation because the Social Security wage base needs a salary this
   feature does not ask for (ROADMAP).
+- **The income tax rates are asked, not assumed.** `federal_rate_pct` and `state_rate_pct` are
+  nullable, and null is *unanswered* (`HealthComparison::taxRatesUnanswered()`). A blank new
+  comparison asks for both in its create form (a copy carries its source's); until both are set the
+  Overview asks again above the results with a button into Settings, the facts line says *tax rates
+  not set*, and MCP `health_plan_costs` reports `tax_rates_set: false`. Meanwhile the calculator counts
+  an unanswered rate as no saving, which the prompt says. Settings requires both, so a 0% state rate
+  is an answer. **Not:** the 0% default this replaced, which was indistinguishable from an answer and
+  understated every pre-tax dollar. Comparisons left at 0% and 0% became unanswered.
 - **Worst-case rule**: the worst case is a **result column, not a fourth level**. It reads no counts
   for covered care: medical cost-sharing is set to the applicable out-of-pocket maximum. Care outside
   the plan has no maximum, so it is read from the **High** column; without it a limited-purpose FSA

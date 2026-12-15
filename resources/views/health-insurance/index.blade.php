@@ -28,6 +28,17 @@
                 data-bs-target="#healthSettingsModal">Settings</button>
     </div>
 
+    {{-- Asked, not assumed: an unanswered rate is not 0%, and until both are
+         set every pre-tax dollar below is counted as saving no income tax. --}}
+    @if ($comparison->taxRatesUnanswered())
+        <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2" data-health-tax-prompt>
+            <span>What are your federal and state income tax rates? Until they are set, the figures below count
+                no income-tax saving on pre-tax premiums, the HSA or the FSA.</span>
+            <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal"
+                    data-bs-target="#healthSettingsModal">Set tax rates</button>
+        </div>
+    @endif
+
     @if ($comparison->plans->isEmpty())
         <div class="alert alert-info">
             No plans yet. Add each plan on offer on the

@@ -17,11 +17,11 @@ class RetirementAccount extends Model
     use BelongsToUser, HasFactory;
 
     /** The column's default, so an account not yet saved is taxed the same way. */
-    protected $attributes = ['tax_treatment' => 'pre_tax'];
+    protected $attributes = ['tax_treatment' => 'pre_tax', 'employer_match_rate_pct' => '100.00'];
 
     protected $fillable = [
         'category_id', 'name', 'balance', 'monthly_contribution',
-        'employer_match_monthly', 'expected_return_pct', 'allocation', 'tax_treatment',
+        'employer_match_monthly', 'employer_match_rate_pct', 'expected_return_pct', 'allocation', 'tax_treatment',
     ];
 
     protected function casts(): array
@@ -30,10 +30,45 @@ class RetirementAccount extends Model
             'balance' => 'decimal:2',
             'monthly_contribution' => 'decimal:2',
             'employer_match_monthly' => 'decimal:2',
+            'employer_match_rate_pct' => 'decimal:2',
             'expected_return_pct' => 'decimal:4',
             'allocation' => 'array',
             'tax_treatment' => RetirementTaxTreatment::class,
         ];
+    }
+
+    /**
+     * What the employer adds on a monthly contribution: the match rate times
+     * the contribution, never more than the cap employer_match_monthly states.
+     * Defaults to the account's own contribution. The engine's copy of this is
+     * ProjectionState::matchAt(); see the match rule in docs/retirement-rules.md.
+     */
+    public function matchOn(?float $contribution = null): float
+    {
+        $contribution ??= (float) $this->monthly_contribution;
+        $rate = max(0.0, (float) ($this->employer_match_rate_pct ?? 100)) / 100;
+
+        return min($rate * max(0.0, $contribution), max(0.0, (float) $this->employer_match_monthly));
+    }
+
+    /**
+     * The monthly contribution that collects the whole match, or null when the
+     * account has no match to collect.
+     */
+    public function matchThreshold(): ?float
+    {
+        $rate = (float) ($this->employer_match_rate_pct ?? 100) / 100;
+        $cap = (float) $this->employer_match_monthly;
+
+        return $rate > 0 && $cap > 0 ? $cap / $rate : null;
+    }
+
+    /** The match left unclaimed each month at the current contribution. */
+    public function matchUnclaimed(): float
+    {
+        return $this->matchThreshold() === null
+            ? 0.0
+            : round(max(0.0, (float) $this->employer_match_monthly - $this->matchOn()), 2);
     }
 
     /**

@@ -256,6 +256,19 @@ class ExplainTest extends TestCase
         );
     }
 
+    /** Below the full-match level the math names the match paid and the match left unpaid. */
+    public function test_the_projected_pot_names_the_match_left_unclaimed(): void
+    {
+        $this->situation();
+        RetirementAccount::forUser()->firstOrFail()->update(['employer_match_rate_pct' => 10]);
+
+        $rows = collect($this->getJson('/explain/retirement.projected-pot')->assertOk()->json('rows'))->keyBy('label');
+
+        // 10% of $900 is $90 of a $200 limit.
+        $this->assertSame('$90.00 a month', $rows['What your employer adds']['value']);
+        $this->assertSame('$110.00 a month', $rows['Employer match left unclaimed']['value']);
+    }
+
     /**
      * The allocation dialog describes the *portfolio*, through the same
      * `blendedAllocation()` the current course reads its σ from — and its null

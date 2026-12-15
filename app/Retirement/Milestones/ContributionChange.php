@@ -23,11 +23,11 @@ use Illuminate\Support\Collection;
  * **Absolute rather than cumulative**, the SpendChange rule: a later 0% means
  * stop, not 0% of an earlier 150%.
  *
- * **The employer match follows a cut and ignores a raise.** Stopping your own
- * contribution stops the match that depends on it; contributing more does not
- * raise a match the account states as a fixed figure. ProjectionState::
- * matchFactor() is `min(1, factor)`, a constant for the month, so it is affine
- * too.
+ * **The employer match follows the contribution both ways, up to its cap.**
+ * The factor scales ProjectionState::matchSlope(), so a cut lowers the match,
+ * a stop ends it and a raise lifts it until the cap. Each factor moves where
+ * the cap is reached, which is one more break point in the piecewise basis
+ * (the match rule in docs/retirement-rules.md).
  *
  * Contributing is an accumulation-side idea, so a change dated at or after the
  * retirement date changes nothing and says so.
@@ -72,7 +72,7 @@ class ContributionChange extends Milestone
     public function summary(Collection $accounts, array $params): string
     {
         $percent = (float) ($params['percent'] ?? 100);
-        $matched = $accounts->contains(fn ($a) => (float) $a->employer_match_monthly > 0);
+        $matched = $accounts->contains(fn ($a) => $a->matchThreshold() !== null);
 
         if ($percent <= 0) {
             return $matched ? 'Stop contributing; the employer match stops too.' : 'Stop contributing.';
@@ -80,7 +80,13 @@ class ContributionChange extends Milestone
 
         $line = sprintf('Contribute %s%% of the monthly contribution.', $this->pct($percent));
 
-        return $percent < 100 && $matched ? $line.' The employer match falls with it.' : $line;
+        if (! $matched || $percent == 100) {
+            return $line;
+        }
+
+        return $percent < 100
+            ? $line.' The employer match falls with it.'
+            : $line.' The employer match rises with it, up to its limit.';
     }
 
     public function notices(Collection $accounts, array $params, MilestoneContext $context): array

@@ -9,7 +9,9 @@
 // RetirementPageTest.
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { initRetirementChart, visibleEnd } from './retirement-chart';
+import {
+    initRetirementChart, matchUnclaimed, pieceAt, requiredContribution, visibleEnd,
+} from './retirement-chart';
 
 // jsdom implements neither layout nor ResizeObserver. draw() already falls back
 // to 720 for a zero clientWidth, but mount() constructs an observer
@@ -756,5 +758,82 @@ describe('the chart span', () => {
 
         expect(document.querySelectorAll('#retirementChart .viz-dot-empty')).toHaveLength(0);
         expect(label()).toContain('running out in 2054');
+    });
+});
+
+/**
+ * The employer match is min(rate × C, cap), so the basis is affine only piece
+ * by piece. These are the browser twins of RetirementBasis::at() and
+ * ::requiredContribution(); RetirementDrawdownTest pins the server half.
+ *
+ * Two pieces that meet at C = 300: below it a dollar-for-dollar match doubles
+ * every contribution (b 24 a year), above it the match is capped and only the
+ * contribution grows the pot (b 12, the capped match in a). Continuous at 300:
+ * 1000 + 300·24 = 8200 = 4600 + 300·12.
+ */
+function piecewise() {
+    return {
+        a: [0, 0, 1000],
+        b: [0, 0, 24],
+        d: [0, 1, 2],
+        a_at_retirement: 1000,
+        b_at_retirement: 24,
+        pieces: [
+            { from: 0, a: [0, 0, 1000], b: [0, 0, 24], a_at_retirement: 1000, b_at_retirement: 24 },
+            { from: 300, a: [0, 0, 4600], b: [0, 0, 12], a_at_retirement: 4600, b_at_retirement: 12 },
+        ],
+    };
+}
+
+describe('the employer match pieces', () => {
+    test('a contribution reads the piece it sits in', () => {
+        expect(pieceAt(piecewise(), 299).b[2]).toBe(24);
+        expect(pieceAt(piecewise(), 300).b[2]).toBe(12);
+        expect(pieceAt(piecewise(), 900).a_at_retirement).toBe(4600);
+    });
+
+    test('a series with one piece is itself', () => {
+        const single = { a: [1], b: [2], d: [0] };
+        expect(pieceAt(single, 500)).toBe(single);
+    });
+
+    test('the minimum is solved piece by piece', () => {
+        // W 1200 needs 2400: inside the first piece, (2400 - 1000) / 24.
+        expect(requiredContribution(piecewise(), 1200)).toBeCloseTo(58.33, 2);
+        // W 6000 needs 12000: the first piece's root (458) is past 300, so the
+        // capped piece answers, (12000 - 4600) / 12, not the full-match 458.
+        expect(requiredContribution(piecewise(), 6000)).toBeCloseTo(616.67, 2);
+    });
+
+    test('the match left unclaimed shrinks to nothing at the full match', () => {
+        const terms = [{ slope: 0.5, cap: 200 }, { slope: 0.25, cap: 50 }];
+
+        expect(matchUnclaimed(terms, 0)).toBe(250);
+        expect(matchUnclaimed(terms, 100)).toBe(175); // (200 - 50) + (50 - 25)
+        expect(matchUnclaimed(terms, 400)).toBe(0);
+        expect(matchUnclaimed([], 100)).toBe(0);
+    });
+
+    test('the line under the slider follows the handle and hides at the full match', () => {
+        document.body.insertAdjacentHTML(
+            'beforeend',
+            '<p data-match-unclaimed>Leaves <strong data-match-unclaimed-amount></strong> unclaimed</p>',
+        );
+
+        initRetirementChart(curve({ contribution: { match: { terms: [{ slope: 0.5, cap: 200 }], threshold: 400 } } }));
+
+        const line = document.querySelector('[data-match-unclaimed]');
+        const amount = document.querySelector('[data-match-unclaimed-amount]');
+        expect(line.hidden).toBe(false);
+        expect(amount.textContent).toBe('$200/mo');
+
+        const slider = document.getElementById('contributionSlider');
+        slider.value = '200';
+        slider.dispatchEvent(new Event('input'));
+        expect(amount.textContent).toBe('$100/mo');
+
+        slider.value = '400';
+        slider.dispatchEvent(new Event('input'));
+        expect(line.hidden).toBe(true);
     });
 });

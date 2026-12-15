@@ -15,6 +15,7 @@ use App\Retirement\MilestoneTimeline;
 use App\Support\MarketAssumptions;
 use App\Support\PaymentCapacity;
 use App\Support\RetirementAssumptions;
+use App\Support\RetirementBasis;
 use App\Support\RetirementCourse;
 use App\Support\RetirementOutlook;
 use Illuminate\Support\Carbon;
@@ -479,9 +480,11 @@ class RetirementAxis
         RetirementOutlook $outlook,
     ): array {
         $required = $outlook->requiredContribution;
+        $match = $this->matchTerms($accounts);
 
         $anchors = array_filter([
             $current,
+            $match['threshold'],
             $capacity->fundedCeiling(),
             $required,
             ...$strategies->map(fn (RetirementStrategy $s) => $s->suggestedContribution())->all(),
@@ -506,6 +509,13 @@ class RetirementAxis
         // handle always does. See the retirement-axis rule.
         if ($required !== null && $required > 0 && $required <= $top) {
             $markers[] = ['key' => 'required', 'payment' => round($required, 2), 'label' => 'Min to support spend'];
+        }
+
+        // Where the last account's match reaches its cap at today's split. Below
+        // it some match is left unclaimed, and the line under the slider says
+        // how much.
+        if ($match['threshold'] !== null && $match['threshold'] <= $top) {
+            $markers[] = ['key' => 'match', 'payment' => round($match['threshold'], 2), 'label' => 'Full employer match'];
         }
 
         if (! $capacity->blind() && $capacity->fundedCeiling() > 0 && $capacity->fundedCeiling() <= $top) {
@@ -539,6 +549,10 @@ class RetirementAxis
             'tiers' => array_map(fn (PaymentTier $t) => $t->value, $tiers),
             'markers' => $markers,
             'capacity' => $capacity->toArray(),
+            // Per matched account, what a dollar on the slider adds in match
+            // until the cap, so the browser can state the match left unclaimed
+            // at any handle position: Σ max(0, cap − slope × C).
+            'match' => $match,
             // The bands mean something different here than on a debt payment,
             // so the labels travel with the payload rather than being read off
             // PaymentTier — the same arrangement PaymentAxis uses for its
@@ -559,6 +573,34 @@ class RetirementAxis
                 PaymentTier::Unfunded->value => 'Beyond what we can see funding',
             ],
         ];
+    }
+
+    /**
+     * The employer match as the contribution slider sees it: each matched
+     * account's slope (its match rate × its share of a slider dollar) and cap,
+     * and the slider figure at which every match is full. Today's terms; a
+     * contribution_change milestone moves them later, in the walk.
+     *
+     * @param  Collection<int, RetirementAccount>  $accounts
+     * @return array{terms: list<array{slope: float, cap: float}>, threshold: float|null}
+     */
+    private function matchTerms(Collection $accounts): array
+    {
+        $weights = $this->projector->contributionWeights($accounts);
+        $terms = [];
+        $threshold = null;
+
+        foreach ($accounts->values() as $i => $account) {
+            $slope = max(0.0, (float) $account->employer_match_rate_pct) / 100 * ($weights[$i] ?? 0.0);
+            $cap = max(0.0, (float) $account->employer_match_monthly);
+
+            if ($slope > 0 && $cap > 0) {
+                $terms[] = ['slope' => round($slope, 8), 'cap' => $cap];
+                $threshold = max($threshold ?? 0.0, $cap / $slope);
+            }
+        }
+
+        return ['terms' => $terms, 'threshold' => $threshold === null ? null : round($threshold, 2)];
     }
 
     /**
@@ -819,6 +861,9 @@ class RetirementAxis
      */
     public function compose(array $series, float $contribution, float $annualSpend): array
     {
+        // The piece of a match-split basis this contribution sits in.
+        $series = RetirementBasis::at($series, $contribution);
+
         $balances = [];
         $depleted = null;
 

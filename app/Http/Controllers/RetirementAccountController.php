@@ -43,7 +43,7 @@ class RetirementAccountController extends Controller
     private function validated(Request $request, ?RetirementAccount $account = null): array
     {
         $request->merge(NumericInput::sanitizeFields($request->all(), [
-            'balance', 'monthly_contribution', 'employer_match_monthly', 'expected_return_pct',
+            'balance', 'monthly_contribution', 'employer_match_monthly', 'employer_match_rate_pct', 'expected_return_pct',
         ]));
 
         $validator = Validator::make($request->all(), [
@@ -56,6 +56,9 @@ class RetirementAccountController extends Controller
             'balance' => ['required', 'numeric', 'min:0', 'max:99999999999'],
             'monthly_contribution' => ['required', 'numeric', 'min:0', 'max:999999'],
             'employer_match_monthly' => ['required', 'numeric', 'min:0', 'max:999999'],
+            // `sometimes`: a caller posting the older form keeps the stored
+            // rate (100% for a new account). See the match rule.
+            'employer_match_rate_pct' => ['sometimes', 'numeric', 'min:0', 'max:300'],
             // `sometimes`: absent keeps what the account says (pre-tax for a new one).
             'tax_treatment' => ['sometimes', Rule::enum(RetirementTaxTreatment::class)],
             // Nullable now, and null is the ordinary state: it means "work the

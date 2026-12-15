@@ -15,7 +15,9 @@ use App\Models\RetirementStrategy;
 use App\Models\User;
 use App\Services\PaymentCapacityService;
 use App\Services\RetirementAxis;
+use App\Services\RetirementProjector;
 use App\Support\PaymentCapacity;
+use App\Support\RetirementAssumptions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -409,6 +411,49 @@ class RetirementAxisTest extends TestCase
         $this->assertIsString(json_encode($curve));
     }
 
+    /**
+     * A matched account splits the basis where its match is full, marks that
+     * point on the contribution axis, and ships the terms the browser states
+     * the unclaimed match from. Composing either side of the break point gives
+     * what the walk gives.
+     */
+    public function test_a_matched_account_splits_the_basis_and_marks_the_full_match(): void
+    {
+        $plan = $this->plan();
+        $this->account(['monthly_contribution' => 300, 'employer_match_monthly' => 200, 'employer_match_rate_pct' => 50]);
+
+        $curve = $this->axis->build(
+            $plan, RetirementAccount::forUser()->get(), collect(),
+            $this->blindCapacity(), collect(), $this->today,
+        );
+
+        $series = $curve['series'][0];
+        $this->assertCount(2, $series['pieces']);
+        $this->assertEqualsWithDelta(400.0, $series['pieces'][1]['from'], 0.001);
+
+        $this->assertSame(400.0, $curve['contribution']['match']['threshold']);
+        $this->assertEquals([['slope' => 0.5, 'cap' => 200.0]], $curve['contribution']['match']['terms']);
+        $this->assertContains('match', array_column($curve['contribution']['markers'], 'key'));
+
+        // At $300 the pot is what $300 + $150 of match grows to; at $500, what
+        // $500 + the full $200 does. The projector's own walk agrees with both.
+        $projector = new RetirementProjector;
+        $assumptions = RetirementAssumptions::forCurrentCourse(
+            $plan, $projector->monthsToRetirement($plan, $this->today),
+            $projector->monthsToDeath($plan, $this->today), 6.0,
+        );
+        $accounts = RetirementAccount::forUser()->get();
+
+        foreach ([300.0, 500.0] as $contribution) {
+            $walk = $projector->simulate($accounts, $assumptions, $contribution, 0.0);
+            $this->assertEqualsWithDelta(
+                $walk['at_retirement'],
+                $this->axis->compose($series, $contribution, 0.0)['at_retirement'],
+                0.01,
+            );
+        }
+    }
+
     public function test_a_strategy_that_moves_the_retirement_age_moves_its_own_kink(): void
     {
         $plan = $this->plan();
@@ -429,9 +474,10 @@ class RetirementAxisTest extends TestCase
 
         // Retiring ten years early means ten fewer years of contributions, so
         // the same money buys a visibly smaller pot at the same horizon end.
+        $contribution = (float) RetirementAccount::forUser()->sum('monthly_contribution');
         $this->assertLessThan(
-            end($curve['series'][0]['a']),
-            end($curve['series'][1]['a']),
+            end($this->axis->compose($curve['series'][0], $contribution, 0.0)['balances']),
+            end($this->axis->compose($curve['series'][1], $contribution, 0.0)['balances']),
         );
     }
 

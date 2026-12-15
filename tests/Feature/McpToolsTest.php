@@ -251,6 +251,28 @@ class McpToolsTest extends TestCase
         $this->assertSame($expected->status(), $outlook['status']);
         $this->assertSame('500.00', $outlook['monthly_contribution']);
         $this->assertSame('4000.00', $outlook['retirement_spend_monthly']);
+        $this->assertSame('0.00', $outlook['employer_match_unclaimed_monthly']);
+    }
+
+    public function test_retirement_outlook_states_the_match_paid_and_left_unclaimed(): void
+    {
+        $user = User::factory()->create();
+        RetirementPlan::factory()->for($user)->create([
+            'birth_date' => now()->subYears(40)->toDateString(), 'retirement_spend_monthly' => 4000,
+        ]);
+        RetirementAccount::factory()->for($user)->create([
+            'balance' => 50000, 'monthly_contribution' => 300,
+            'employer_match_monthly' => 200, 'employer_match_rate_pct' => 50,
+        ]);
+
+        $outlook = $this->tool($user, 'retirement_outlook')['outlook'];
+        $this->assertSame('150.00', $outlook['employer_match_monthly']);
+        $this->assertSame('50.00', $outlook['employer_match_unclaimed_monthly']);
+
+        // Contributing past the $400 threshold claims all of it.
+        $data = $this->tool($user, 'retirement_outlook_at', ['monthly_contribution' => 1000]);
+        $this->assertSame('200.00', $data['what_if']['employer_match_monthly']);
+        $this->assertSame('0.00', $data['what_if']['employer_match_unclaimed_monthly']);
     }
 
     public function test_the_retirement_what_if_moves_copies_and_writes_nothing(): void

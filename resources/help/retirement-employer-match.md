@@ -14,21 +14,25 @@ the projection look worse than your plan really is.
 
 ## How Finuoso counts it
 
-Each retirement account has an **Employer match (monthly)** field, entered as a dollar amount a
-month. It is added to the account every month until you retire and earns the same return as the
-rest of the account.
+Each retirement account states its match in two parts: **what share of your contribution the
+employer adds** (100% is dollar for dollar, 50% is fifty cents on the dollar) and **the most it
+adds in a month**. Finuoso works the match out from what you contribute — the share, up to that
+limit — adds it every month until you retire, and it earns the same return as the rest of the
+account.
 
-It is a **fixed** figure. Moving the contribution slider on the Overview changes what you put
-in and leaves the match where it is, because the match is a fact about your job rather than
-something you choose each month. If your employer matches a share of what you contribute, enter
-what it adds at the amount you contribute today. If you change your own contribution for real,
-update the match too.
+So the match moves with the contribution slider on the Overview. Below the point where every
+match is full, part of it goes unpaid: the slider marks **Full employer match**, and the line under
+it says how much match your chosen contribution leaves unclaimed. The Accounts tab says the same for
+each account at what you contribute today. The minimum the Overview quotes to make the money last
+counts only the match that contribution would earn.
 
 ## Where to find the figure
 
 Look for it on a pay stub, which often shows the employer's contribution beside your own, or in
-your plan's summary or its website, which states the formula. If the plan matches a percentage
-of pay, work out the dollar amount it comes to each month.
+your plan's summary or its website, which states the formula. Most formulas read like "50% of the
+first 6% of pay". The share is the first number. For the limit, take the second percentage of
+your monthly pay and apply the share: on $6,000 a month, 6% is $360, and 50% of that is a $180
+limit.
 
 ## If there is no match
 

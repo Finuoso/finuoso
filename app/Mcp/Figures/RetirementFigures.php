@@ -105,6 +105,10 @@ class RetirementFigures
             'status' => $outlook->status(),
             'shortfall' => $money($outlook->shortfall()),
             'required_monthly_contribution' => $money($outlook->requiredContribution),
+            // Added after the tool shipped: employer match the current
+            // contributions leave unpaid, below each account's full-match level.
+            'employer_match_monthly' => Money::plain((float) $accounts->sum(fn ($a) => $a->matchOn())),
+            'employer_match_unclaimed_monthly' => Money::plain((float) $accounts->sum(fn ($a) => $a->matchUnclaimed())),
             'contribution_gap' => $money($outlook->contributionGap()),
             'sustainable_spend_monthly' => $money($outlook->sustainableSpendMonthly),
             'spend_gap' => $money($outlook->spendGap()),
@@ -135,7 +139,9 @@ class RetirementFigures
             'health_score' => $schema->integer()->nullable(),
             'status' => $schema->string()->description('on_track, at_risk, off_track or unknown'),
             'shortfall' => $schema->string()->nullable(),
-            'required_monthly_contribution' => $schema->string()->nullable(),
+            'required_monthly_contribution' => $schema->string()->nullable()->description('Total monthly contribution that makes the money last, with each employer match worked out from that contribution up to its limit.'),
+            'employer_match_monthly' => $schema->string()->description('Employer match paid each month at the current contributions: each account\'s match rate times its contribution, up to its limit.'),
+            'employer_match_unclaimed_monthly' => $schema->string()->description('Employer match the current contributions leave unpaid each month; zero when every match is full.'),
             'contribution_gap' => $schema->string()->nullable(),
             'sustainable_spend_monthly' => $schema->string()->nullable(),
             'spend_gap' => $schema->string()->nullable(),

@@ -172,7 +172,7 @@ class RetirementProjector
     public function valueAt(RetirementAccount $account, int $months, int $contributingMonths): float
     {
         $i = $account->resolvedReturn() / 100 / 12;
-        $p = (float) $account->monthly_contribution + (float) $account->employer_match_monthly;
+        $p = (float) $account->monthly_contribution + $account->matchOn();
         $balance = (float) $account->balance;
 
         $paying = max(0, min($months, $contributingMonths));
@@ -291,10 +291,10 @@ class RetirementProjector
      *
      * Contributions are split across accounts by their current weights, so
      * raising the slider funds each account in the proportion it is funded
-     * today. Employer match is *not* scaled with it: a fixed dollar match is a
-     * fact about the job, not about how much the user chooses to put in. A
-     * contribution_change milestone is the one exception, and only downward —
-     * stop contributing and the match stops too (ProjectionState::matchFactor()).
+     * today. The employer match follows each account's share of it, at the
+     * account's match rate, up to its cap (ProjectionState::matchAt()), so a
+     * contribution below the threshold collects only part of the match and a
+     * contribution_change milestone moves the match with it.
      *
      * At retirement the accounts stop being separate. The pot is drawn down as
      * one balance, because a withdrawal order across accounts is a tax question
@@ -367,7 +367,7 @@ class RetirementProjector
                 foreach ($state->indexes() as $i) {
                     $state->a[$i] = $state->a[$i] * (1 + max(-1.0, $state->rates[$i] + $shock))
                         + $state->weights[$i] * $monthlyContribution * $state->contributionFactor
-                        + $state->match[$i] * $state->matchFactor();
+                        + $state->matchAt($i, $monthlyContribution);
                 }
 
                 $pot = array_sum($state->a);
@@ -443,8 +443,19 @@ class RetirementProjector
      * needs. It is zero before retirement — a dollar cannot be held at a date
      * that has not arrived.
      *
+     * **Piecewise, because of the employer match.** A match is min(rate × C,
+     * cap), and min() is not affine, so the identity holds one piece at a time:
+     * between two contributions at which some account's match reaches its cap
+     * (one per matched account per contribution factor the timeline sets) the
+     * set of capped matches is fixed and the path is affine again. The
+     * top-level a/b/a_at_retirement/b_at_retirement are the first piece, from
+     * $0; `pieces` lists every piece with the contribution it starts `from`
+     * and is present only when there is more than one. d and k do not depend
+     * on the match and are shared. RetirementBasis::at() picks the piece for
+     * a contribution, and the browser's pieceAt() mirrors it.
+     *
      * @param  Collection<int, RetirementAccount>  $accounts
-     * @return array{a: list<float>, b: list<float>, d: list<float>, k: list<float>, a_at_retirement: float, b_at_retirement: float}
+     * @return array{a: list<float>, b: list<float>, d: list<float>, k: list<float>, a_at_retirement: float, b_at_retirement: float, pieces?: list<array{from: float, a: list<float>, b: list<float>, a_at_retirement: float, b_at_retirement: float}>}
      */
     public function basis(
         Collection $accounts,
@@ -452,11 +463,88 @@ class RetirementProjector
         ?MilestoneTimeline $timeline = null,
     ): array {
         $timeline ??= MilestoneTimeline::empty();
+        $weights = $this->contributionWeights($accounts);
+
+        $breaks = $this->matchBreakpoints($accounts, $assumptions, $timeline, $weights);
+
+        if ($breaks === []) {
+            return $this->walkBasis($accounts, $assumptions, $timeline, $weights, 0.0);
+        }
+
+        $starts = [0.0, ...$breaks];
+        $pieces = [];
+        $first = null;
+
+        foreach ($starts as $p => $from) {
+            // A point strictly inside the piece decides which matches are
+            // capped; past the last break, anything above it does.
+            $inside = isset($starts[$p + 1]) ? ($from + $starts[$p + 1]) / 2 : $from * 2 + 1;
+            $walk = $this->walkBasis($accounts, $assumptions, $timeline, $weights, $inside);
+
+            $pieces[] = ['from' => $from] + array_intersect_key($walk, array_flip(['a', 'b', 'a_at_retirement', 'b_at_retirement']));
+            $first ??= $walk;
+        }
+
+        return $first + ['pieces' => $pieces];
+    }
+
+    /**
+     * Every contribution at which some account's match reaches its cap, over
+     * the contributing months: sorted, distinct, positive.
+     *
+     * @param  Collection<int, RetirementAccount>  $accounts
+     * @param  array<int, float>  $weights
+     * @return list<float>
+     */
+    private function matchBreakpoints(
+        Collection $accounts,
+        RetirementAssumptions $assumptions,
+        MilestoneTimeline $timeline,
+        array $weights,
+    ): array {
+        $state = ProjectionState::seed($accounts, $assumptions, $weights);
+        $points = [];
+
+        for ($m = 0; $m <= $assumptions->monthsToRetirement; $m++) {
+            $timeline->applyAt($m, $state);
+
+            if ($m === 0) {
+                continue;
+            }
+
+            foreach ($state->matchBreakpoints() as $point) {
+                if (is_finite($point) && $point > 0) {
+                    $points[(string) round($point, 6)] = round($point, 6);
+                }
+            }
+        }
+
+        $points = array_values($points);
+        sort($points);
+
+        return $points;
+    }
+
+    /**
+     * One affine piece of the basis: the walk with each account's match
+     * decided as capped or not by where $pieceAt sits.
+     *
+     * @param  Collection<int, RetirementAccount>  $accounts
+     * @param  array<int, float>  $weights
+     * @return array{a: list<float>, b: list<float>, d: list<float>, k: list<float>, a_at_retirement: float, b_at_retirement: float}
+     */
+    private function walkBasis(
+        Collection $accounts,
+        RetirementAssumptions $assumptions,
+        MilestoneTimeline $timeline,
+        array $weights,
+        float $pieceAt,
+    ): array {
 
         $months = $assumptions->yearCount() * 12 - 12;
         $retireAt = $assumptions->monthsToRetirement;
 
-        $state = ProjectionState::seed($accounts, $assumptions, $this->contributionWeights($accounts));
+        $state = ProjectionState::seed($accounts, $assumptions, $weights);
 
         $growth = $assumptions->spendGrowthPct / 100;
         $monthlyGrowth = $growth <= -1 ? 0.0 : pow(1 + $growth, 1 / 12) - 1;
@@ -493,13 +581,17 @@ class RetirementProjector
                 foreach ($state->indexes() as $i) {
                     $rate = 1 + $state->rates[$i];
 
-                    // a carries the balances and the employer match —
+                    // a carries the balances and a match already at its cap —
                     // everything that happens whether or not another cent goes
-                    // in. b carries one dollar of monthly contribution.
-                    // A contribution milestone scales both by a constant for
-                    // the month, which is what keeps this affine in C.
-                    $state->a[$i] = $state->a[$i] * $rate + $state->match[$i] * $state->matchFactor();
-                    $state->b[$i] = $state->b[$i] * $rate + $state->weights[$i] * $state->contributionFactor;
+                    // in. b carries one dollar of monthly contribution, plus
+                    // the match it earns while under the cap. Which of the two
+                    // a match is in is fixed for the whole piece, which is
+                    // what keeps the piece affine in C.
+                    $capped = $state->matchCapped($i, $pieceAt);
+
+                    $state->a[$i] = $state->a[$i] * $rate + ($capped ? $state->matchCap[$i] : 0.0);
+                    $state->b[$i] = $state->b[$i] * $rate + $state->weights[$i] * $state->contributionFactor
+                        + ($capped ? 0.0 : $state->matchSlope($i));
                 }
 
                 if ($m === $retireAt) {
@@ -553,7 +645,7 @@ class RetirementProjector
      * @param  Collection<int, RetirementAccount>  $accounts
      * @return array<int, float>
      */
-    private function contributionWeights(Collection $accounts): array
+    public function contributionWeights(Collection $accounts): array
     {
         $values = $accounts->values();
         $count = $values->count();

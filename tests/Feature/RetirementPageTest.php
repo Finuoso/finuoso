@@ -670,7 +670,48 @@ class RetirementPageTest extends TestCase
         $this->get('/retirement')->assertOk()->assertDontSee('data-retirement-tax', false);
     }
 
-    // ---- How an account says what it holds --------------------------------
+    // ---- The employer match ---------------------------------------------------
+
+    /** A rate up to a limit; 100% when a caller posts only the limit. */
+    public function test_the_match_rate_is_stored_beside_its_limit(): void
+    {
+        $row = [
+            'name' => '401(k)', 'balance' => 20000, 'monthly_contribution' => 300,
+            'employer_match_monthly' => 200, 'expected_return_pct' => 7,
+        ];
+        $this->post('/retirement-accounts', $row)->assertRedirect('/retirement/accounts');
+        $account = RetirementAccount::firstOrFail();
+        $this->assertSame('100.00', $account->employer_match_rate_pct);
+
+        $this->put("/retirement-accounts/{$account->id}", $row + ['employer_match_rate_pct' => 50])
+            ->assertRedirect('/retirement/accounts');
+        $this->assertSame('50.00', $account->refresh()->employer_match_rate_pct);
+
+        $this->put("/retirement-accounts/{$account->id}", $row + ['employer_match_rate_pct' => 400])
+            ->assertSessionHasErrors('employer_match_rate_pct');
+    }
+
+    /**
+     * $300 in at 50% earns $150 of a $200 match: $50 a month is left unpaid,
+     * and the full match needs $400. Said per account, and under the slider.
+     */
+    public function test_the_match_left_unclaimed_is_shown(): void
+    {
+        $this->put('/retirement/plan', $this->situation(['retirement_spend_monthly' => 4000]))->assertRedirect('/retirement');
+        RetirementAccount::factory()->for($this->user)->create([
+            'name' => '401(k)', 'monthly_contribution' => 300,
+            'employer_match_monthly' => 200, 'employer_match_rate_pct' => 50,
+        ]);
+
+        $this->get('/retirement/accounts')->assertOk()
+            ->assertSee('50% up to')
+            ->assertSeeInOrder(['$50', '/mo unclaimed; the full match needs', '$400'], false);
+
+        $page = $this->get('/retirement')->assertOk();
+        $page->assertSee('data-match-unclaimed', false)
+            ->assertSee('Full employer match');
+        $this->assertStringNotContainsString('data-match-unclaimed hidden', $page->getContent());
+    }
 
     /**
      * The ordinary post for someone who states a mix: three shares, and the

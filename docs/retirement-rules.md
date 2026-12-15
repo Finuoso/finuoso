@@ -16,8 +16,8 @@ A retirement balance path is **exactly affine in the monthly contribution `C` an
 balance(t) = a[t] + C·b[t] − W·d[t]
 ```
 
-`a` is the current balances plus fixed employer match compounding; `b` is the contribution annuity
-per $1/mo; `d` is the withdrawal annuity per $1/yr, and is **zero before the retirement year**. A
+`a` is the current balances plus any employer match already at its cap, compounding; `b` is the
+contribution annuity per $1/mo, plus the match it earns while under the cap; `d` is the withdrawal annuity per $1/yr, and is **zero before the retirement year**. A
 fourth series, `k`, rides alongside to run the identity backwards (the required-pot rule).
 
 This is what makes *two* live sliders affordable. `RetirementAxis` does not sample its answer the
@@ -27,7 +27,9 @@ per course and the browser composes any point on either axis exactly. Nothing is
 nothing round-trips.
 
 The identity survives the drawdown recurrence, inflation-grown spend, fixed allocation weights and
-**every milestone kind**. It breaks under an IRS contribution cap, which this app does not model.
+**every milestone kind**. It breaks under an IRS contribution cap, which this app does not model,
+and it holds only **piece by piece** under the employer match, which is `min(rate × C, cap)` (the
+match rule below).
 
 **`basis()` walks month by month** rather than evaluating a closed form, because no closed form can
 express a rate that changes at 60, a fraction of one account moving into another, or a pension
@@ -47,7 +49,8 @@ and `min()` is not affine.
 
 | Effect | Affine? |
 |---|---|
-| A time-varying per-account return, drawdown return, employer match or contribution weight | yes |
+| A time-varying per-account return, drawdown return or contribution weight | yes |
+| An employer match of a rate on the contribution up to a cap | **piecewise** — one piece per cap reached (the match rule) |
 | Moving a **percentage** of one account into another | yes |
 | A one-off dollar amount in or out | yes — a constant, folds into `a[]` |
 | Recurring income from a date | yes — a constant series |
@@ -74,6 +77,41 @@ Two consequences worth knowing before touching any of it:
   operations degenerate to plain money when the `b` coefficients are left at zero — so a milestone
   kind is written **once** and both walks obey it. `simulate()`'s one production caller is the
   Monte Carlo run, which keeps it the same walk (the Monte Carlo rule).
+
+## The match rule
+
+**The employer match is worked out from the contribution: a rate on what goes in, up to a monthly
+cap.** `retirement_accounts.employer_match_rate_pct` is the rate (100 = dollar for dollar) and
+`employer_match_monthly`, the old fixed figure, is now the cap. Existing rows got 100%, which leaves
+every projection where it was wherever the account already contributes at least its stated match.
+
+A match of `min(slope × C, cap)`, with `slope = rate × the account's weight × the contribution
+factor`, is not affine in `C`, so `basis()` returns **one affine piece per interval between the
+contributions where some match reaches its cap** — one break point per matched account per
+contribution factor the timeline sets. Within a piece the set of capped matches is fixed: a capped
+match is a constant in `a`, an uncapped one adds its slope to `b`. The top-level `a`/`b`/`*_at_retirement`
+are the first piece (from $0), `pieces` lists them all with the contribution each starts `from`, and
+`d`/`k` are shared. `App\Support\RetirementBasis::at()` picks the piece for a contribution;
+`pieceAt()` in `retirement-chart.js` is its twin, and both `compose()`s go through them.
+
+**The required contribution is solved piece by piece**
+(`RetirementBasis::requiredContribution()`, `requiredContribution()` in the browser). The ending
+balance rises with `C` and is continuous across the pieces, so the first piece whose own root falls
+before the next piece starts holds the answer. That is what stops the minimum assuming the full
+match: below the threshold the match is only a share of what goes in, so the minimum there is higher
+than the old fixed-match answer. `RetirementDrawdownTest` pins every piece against `simulate()`
+(two matched accounts, a raise and a cut) and the solved minimum against the walk.
+
+The match given up below the threshold is shown, not just counted: the contribution slider marks
+*Full employer match* and says how much match the handle's position leaves unclaimed, the Accounts
+tab says it per account, and *Show my math* and MCP `retirement_outlook` carry it
+(`employer_match_unclaimed_monthly`).
+
+**Not:** the fixed dollar match it replaced, which made every minimum assume a match the user
+might not be contributing enough to earn. **Not:** stating the match as a share of salary, which
+would need a salary this module does not hold; "50% of the first 6% of a $6,000 salary" is entered
+as 50% up to $180. **Not:** a non-elective employer contribution that does not depend on yours;
+the closest statement is a match at whatever rate reaches its cap at your contribution.
 
 ## The required-pot rule
 
@@ -417,9 +455,9 @@ turns `ProjectionState::$contributionFactor`, absolute rather than cumulative li
 the walks read it as `b += weight × factor`: the factor does not depend on C, so the identity holds
 (`RetirementDrawdownTest`'s oracle carries a raise, a cut and a stop). It scales what each month
 **adds**, never `weights` — `credit()` splits an unnamed one-off by those, and a stop that zeroed them
-would make a later inheritance vanish. **The employer match follows a cut and ignores a raise**
-(`matchFactor()`, `min(1, factor)`): stopping your contribution stops the match that depends on it,
-while contributing more does not raise a match stated as a fixed figure. It bites only before
+would make a later inheritance vanish. **The employer match follows the contribution both ways, up to
+its cap** (`matchSlope()` carries the factor): a cut lowers it, a stop ends it, a raise lifts it until
+the cap, and each factor adds a break point to the piecewise basis. It bites only before
 retirement, and `notices()` says so of one dated after. `project()` scores from `outlook()`'s walk
 over the situation's milestones, so the health score sees a stop just as the pot figure does.
 
@@ -1029,8 +1067,10 @@ other. It waits on a spend figure rather than assuming one, which is what makes
 `retirement-spend-unset` worth firing.
 
 `no-employer-match` is **phrased as a question and must stay one**. A zero match may be true, and
-there is no match-cap column, so the app cannot claim money is being left on the table without
-inventing the user's benefits package.
+the app cannot claim money is being left on the table for an account whose match it has never been
+told without inventing the user's benefits package. Where a match is recorded, the match rule
+shows what a lower contribution leaves unclaimed; that is a statement about the user's own figures,
+not a guess about their job.
 
 **`RetirementReturnOptimisticRule` is a ceiling argument, made twice.** It mirrors
 `retirement-return-unset`: a zero makes every figure too low, an unreachable rate makes every figure

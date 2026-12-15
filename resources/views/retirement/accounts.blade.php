@@ -51,7 +51,18 @@
                                 </td>
                                 <td class="text-end stack-half" data-label="Balance" data-sort-value="{{ \App\Support\Money::plain($account->balance) }}"><x-money :amount="$account->balance" /></td>
                                 <td class="text-end stack-half" data-label="Monthly contribution" data-sort-value="{{ \App\Support\Money::plain($account->monthly_contribution) }}"><x-money :amount="$account->monthly_contribution" /></td>
-                                <td class="text-end stack-half" data-label="Employer match" data-sort-value="{{ \App\Support\Money::plain($account->employer_match_monthly) }}"><x-money :amount="$account->employer_match_monthly" /></td>
+                                <td class="text-end stack-half" data-label="Employer match" data-sort-value="{{ \App\Support\Money::plain($account->employer_match_monthly) }}">
+                                    @if ($account->matchThreshold() !== null)
+                                        <x-money :amount="$account->matchOn()" />
+                                        <span class="d-block small text-body-secondary">{{ rtrim(rtrim(number_format((float) $account->employer_match_rate_pct, 2), '0'), '.') }}% up to <x-money :amount="$account->employer_match_monthly" :precision="0" /></span>
+                                        @if ($account->matchUnclaimed() > 0)
+                                            {{-- The match given up below the threshold, and what reaches it. --}}
+                                            <span class="d-block small text-warning-emphasis" data-match-unclaimed-account="{{ $account->id }}"><x-money :amount="$account->matchUnclaimed()" :precision="0" />/mo unclaimed; the full match needs <x-money :amount="$account->matchThreshold()" :precision="0" />/mo</span>
+                                        @endif
+                                    @else
+                                        <x-money :amount="0" />
+                                    @endif
+                                </td>
                                 <td class="text-end stack-half" data-label="Invested as" data-sort-value="{{ $account->mix?->shorthand() }}">
                                     @if ($account->mix)
                                         <span class="d-block small text-body-secondary" title="Stocks / bonds / cash">{{ $account->mix->shorthand() }}</span>
@@ -92,6 +103,7 @@
                                             data-balance="{{ $account->balance }}"
                                             data-contribution="{{ $account->monthly_contribution }}"
                                             data-match="{{ $account->employer_match_monthly }}"
+                                            data-match-rate="{{ rtrim(rtrim($account->employer_match_rate_pct, '0'), '.') }}"
                                             data-tax="{{ $account->tax_treatment->value }}"
                                             data-return="{{ $account->expected_return_pct }}"
                                             data-mix="{{ $account->mix?->shorthand() }}"
@@ -112,8 +124,8 @@
     @if ($accounts->isNotEmpty())
         <div class="card-footer text-body-secondary small">
             Contributions here are what the Overview's slider starts from, and raising it funds each
-            account in the proportion it is funded today. An employer match is a fixed monthly
-            figure and does not scale with what you put in. Naming the budget line that funds an
+            account in the proportion it is funded today. An employer match is worked out from
+            what you put in, up to its limit, so it moves with the slider until the match is full. Naming the budget line that funds an
             account is what lets the Overview's contribution slider shade what you have budgeted
             for retirement.
         </div>
@@ -137,6 +149,7 @@ document.getElementById('accountModal').addEventListener('show.bs.modal', (e) =>
     document.getElementById('accountBalance').value = isEdit ? trigger.dataset.balance : '';
     document.getElementById('accountContribution').value = isEdit ? trigger.dataset.contribution : '0';
     document.getElementById('accountMatch').value = isEdit ? trigger.dataset.match : '0';
+    document.getElementById('accountMatchRate').value = isEdit ? trigger.dataset.matchRate : '100';
     document.getElementById('accountTax').value = isEdit ? trigger.dataset.tax : 'pre_tax';
     // Blank rather than a default. A pre-filled 7 was the app handing every
     // new account a figure nobody chose, and on an *edit* a pre-filled derived

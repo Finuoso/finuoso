@@ -15,6 +15,7 @@ class RetirementAccountFactory extends Factory
             'balance' => fake()->randomFloat(2, 0, 400000),
             'monthly_contribution' => fake()->randomFloat(2, 0, 2000),
             'employer_match_monthly' => fake()->randomFloat(2, 0, 500),
+            'employer_match_rate_pct' => 100,
             'expected_return_pct' => fake()->randomFloat(2, 3, 9),
             'allocation' => null,
         ];

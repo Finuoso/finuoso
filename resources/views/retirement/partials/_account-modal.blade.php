@@ -51,11 +51,26 @@
                     <div class="form-text">Withdrawals from a pre-tax account are taxed at your effective tax
                         rate in retirement, set on the Overview. Roth and taxable accounts are not.</div>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label fw-bold" for="accountMatch">Employer match (monthly)</label>
-                    <div class="input-group"><span class="input-group-text">$</span>
-                        <input type="text" inputmode="decimal" class="form-control money-input" id="accountMatch" name="employer_match_monthly" value="0" required></div>
-                    <div class="form-text">A fixed monthly figure. It does not scale with what you contribute.</div>
+                {{-- The match as most plans state it: a share of what you put in,
+                     up to a limit. Both halves are needed to know what a lower
+                     contribution gives up; see the match rule in
+                     docs/retirement-rules.md. --}}
+                <div class="row g-2 mb-3">
+                    <div class="col-sm-5">
+                        <label class="form-label fw-bold" for="accountMatchRate">Employer matches</label>
+                        <div class="input-group">
+                            <input type="number" step="1" min="0" max="300" class="form-control" id="accountMatchRate" name="employer_match_rate_pct" value="100" required>
+                            <span class="input-group-text">%</span>
+                        </div>
+                    </div>
+                    <div class="col-sm-7">
+                        <label class="form-label fw-bold" for="accountMatch">Up to (monthly)</label>
+                        <div class="input-group"><span class="input-group-text">$</span>
+                            <input type="text" inputmode="decimal" class="form-control money-input" id="accountMatch" name="employer_match_monthly" value="0" required></div>
+                    </div>
+                    <div class="form-text">What share of your contribution the employer adds, and the most it adds in a
+                        month. "50% of the first 6% of a $6,000 salary" is 50% up to $180. Leave the limit at $0 if
+                        there is no match.</div>
                 </div>
                 {{-- How the money is invested, which is what the return is
                      supposed to follow from. The markup is the shared

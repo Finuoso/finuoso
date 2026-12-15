@@ -26,6 +26,13 @@
 // rule this line cannot express — an IRS contribution cap is the obvious one —
 // that test fails and this module must stop composing and start asking.
 //
+// One rule it does express is the employer match, which is min(rate × C, cap)
+// and so affine only between the contributions where a match reaches its cap.
+// A series with more than one such piece carries `pieces`, each with the
+// contribution it starts `from`; pieceAt() picks the one a contribution sits
+// in, the twin of RetirementBasis::at(), and requiredContribution() solves the
+// minimum across them, the twin of RetirementBasis::requiredContribution().
+//
 // The clamp at zero is deliberately *not* in the coefficients, because
 // max(0, x) is not affine and folding it in would break the identity. It lives
 // here, in one line, alongside the depletion crossing it implies.
@@ -100,9 +107,58 @@ function geometry(width) {
 }
 
 /**
+ * The series with its a/b pair swapped for the match piece a contribution sits
+ * in. Mirrors RetirementBasis::at(); a series with one piece is itself.
+ */
+export function pieceAt(series, contribution) {
+    if (!series.pieces || series.pieces.length === 0) return series;
+
+    let chosen = series.pieces[0];
+    for (const piece of series.pieces) {
+        if (contribution >= piece.from) chosen = piece;
+    }
+
+    return {
+        ...series,
+        a: chosen.a,
+        b: chosen.b,
+        a_at_retirement: chosen.a_at_retirement,
+        b_at_retirement: chosen.b_at_retirement,
+    };
+}
+
+/**
+ * The contribution that lands the ending balance on zero, solved piece by
+ * piece. Mirrors RetirementBasis::requiredContribution(): the ending balance
+ * only rises with the contribution and is continuous across the pieces, so
+ * the first piece whose own root falls before the next one starts holds it.
+ */
+export function requiredContribution(series, annualSpend) {
+    const pieces = series.pieces && series.pieces.length > 0
+        ? series.pieces
+        : [{ from: 0, a: series.a, b: series.b }];
+    const last = series.a.length - 1;
+    const need = annualSpend * series.d[last];
+
+    if (!(pieces[0].b[last] > 0)) return null;
+
+    for (let p = 0; p < pieces.length; p += 1) {
+        const b = pieces[p].b[last];
+        if (b > 0) {
+            const root = (need - pieces[p].a[last]) / b;
+            const next = p + 1 < pieces.length ? pieces[p + 1].from : Infinity;
+            if (root < next) return Math.max(pieces[p].from, root);
+        }
+    }
+
+    return null;
+}
+
+/**
  * The browser half of the affine identity. Mirrors RetirementAxis::compose().
  */
-function compose(series, contribution, annualSpend) {
+function compose(whole, contribution, annualSpend) {
+    const series = pieceAt(whole, contribution);
     const balances = [];
     let depleted = null;
 
@@ -150,7 +206,8 @@ function insertPoint(axis, value) {
  * RetirementOutlook reads on the server — so this and the marker the page
  * rendered are the same arithmetic on the same numbers.
  */
-function tracking(series, contribution, annualSpend) {
+function tracking(whole, contribution, annualSpend) {
+    const series = pieceAt(whole, contribution);
     const last = series.a.length - 1;
     const a = series.a[last];
     const b = series.b[last];
@@ -159,7 +216,7 @@ function tracking(series, contribution, annualSpend) {
     return {
         // Guarded the way the outlook guards them: a zero coefficient means the
         // question has no answer on this course rather than an answer of zero.
-        required: b > 0 ? Math.max(0, (annualSpend * d - a) / b) : null,
+        required: b > 0 ? Math.max(0, requiredContribution(whole, annualSpend)) : null,
         sustainable: d > 0 ? Math.max(0, (a + contribution * b) / d) / 12 : null,
     };
 }
@@ -324,6 +381,7 @@ export function initRetirementChart(curve) {
         draw(el, curve, state);
         updateCourseTable(curve, state);
         updateTierChip(curve, state);
+        updateMatchUnclaimed(curve, state);
 
         clearTimeout(announceTimer);
         announceTimer = setTimeout(() => updateReadout(readout, curve, state), ANNOUNCE_DELAY);
@@ -937,8 +995,9 @@ function updateCourseTable(curve, state) {
         // RetirementAxis::compose() reads, so the cell this patches never
         // disagrees with the one the server rendered into it.
         if (pot) {
+            const piece = pieceAt(series, contribution);
             pot.textContent = wholeMoney.format(
-                series.a_at_retirement + contribution * series.b_at_retirement,
+                piece.a_at_retirement + contribution * piece.b_at_retirement,
             );
         }
 
@@ -960,6 +1019,29 @@ function updateCourseTable(curve, state) {
         runs.classList.toggle('text-success', depleted === null);
         runs.classList.toggle('text-danger', depleted !== null);
     }
+}
+
+/**
+ * The employer match the handle's position leaves unpaid: each match is its
+ * slope times the contribution, up to its cap. Hidden at or past the full match.
+ */
+export function matchUnclaimed(terms, contribution) {
+    return (terms ?? []).reduce(
+        (sum, { slope, cap }) => sum + Math.max(0, cap - slope * contribution),
+        0,
+    );
+}
+
+function updateMatchUnclaimed(curve, state) {
+    const line = document.querySelector('[data-match-unclaimed]');
+    const amount = document.querySelector('[data-match-unclaimed-amount]');
+    if (!line || !amount) return;
+
+    const contribution = curve.contribution.points[state.contributionIndex];
+    const unclaimed = matchUnclaimed(curve.contribution.match?.terms, contribution);
+
+    line.hidden = unclaimed < 0.005;
+    amount.textContent = `${wholeMoney.format(unclaimed)}/mo`;
 }
 
 /**

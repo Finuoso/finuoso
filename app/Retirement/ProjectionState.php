@@ -26,7 +26,7 @@ use Illuminate\Support\Collection;
  * The handlers in Milestones/ see only this object and cannot tell which walk
  * is driving them.
  *
- * The parameters below the accumulators — rates, weights, match, drawdownRate,
+ * The parameters below the accumulators — rates, weights, the match, drawdownRate,
  * spendFactor, spendDelta, incomes — are the *knobs*: a milestone turns one, and
  * whichever walk is running reads it on the following month. The accumulators
  * are the walk's own business.
@@ -51,8 +51,11 @@ final class ProjectionState
     /** @var array<int, float> Per account: its share of one dollar of contribution. */
     public array $weights = [];
 
-    /** @var array<int, float> Per account: employer match, a fixed monthly dollar figure. */
-    public array $match = [];
+    /** @var array<int, float> Per account: the employer match per dollar contributed (1.0 = dollar for dollar). */
+    public array $matchRate = [];
+
+    /** @var array<int, float> Per account: the most the employer adds in a month. */
+    public array $matchCap = [];
 
     /**
      * @var array<int, float> Per account: what a dollar in it is worth once it
@@ -151,7 +154,8 @@ final class ProjectionState
             $state->b[$idx] = 0.0;
             $state->rates[$idx] = ($assumptions->returnPct ?? $account->resolvedReturn()) / 100 / 12;
             $state->weights[$idx] = $weights[$idx] ?? 0.0;
-            $state->match[$idx] = (float) $account->employer_match_monthly;
+            $state->matchRate[$idx] = max(0.0, (float) ($account->employer_match_rate_pct ?? 100)) / 100;
+            $state->matchCap[$idx] = max(0.0, (float) $account->employer_match_monthly);
             $state->keep[$idx] = ($account->tax_treatment ?? RetirementTaxTreatment::PreTax)->taxedOnWithdrawal()
                 ? 1 - $assumptions->retirementTaxPct / 100
                 : 1.0;
@@ -163,15 +167,58 @@ final class ProjectionState
     }
 
     /**
-     * What share of the stated employer match is still paid: it follows a cut
-     * in contributions (stop contributing and the match stops with you) but
-     * never rises past the match the account states, since raising your own
-     * contribution does not raise a capped match. `min(1, factor)` is a
-     * constant for the month, so the match stays in `a` and the identity holds.
+     * What one more dollar of the slider's contribution adds in employer match
+     * to this account this month, while the match is under its cap: the rate,
+     * times the account's share of the dollar, times the contribution factor.
+     * A cut lowers it, a raise lifts it, a stop zeroes it.
      */
-    public function matchFactor(): float
+    public function matchSlope(int $i): float
     {
-        return min(1.0, max(0.0, $this->contributionFactor));
+        return ($this->matchRate[$i] ?? 0.0) * ($this->weights[$i] ?? 0.0) * $this->contributionFactor;
+    }
+
+    /**
+     * The employer match this month at a monthly contribution of C:
+     * min(slope × C, cap). The money walk's figure. min() is not affine, so
+     * basis() cannot carry it as one line; it carries one line per piece
+     * instead, split at C = cap ÷ slope (the match rule in
+     * docs/retirement-rules.md).
+     */
+    public function matchAt(int $i, float $contribution): float
+    {
+        return min($this->matchSlope($i) * max(0.0, $contribution), $this->matchCap[$i] ?? 0.0);
+    }
+
+    /**
+     * Whether this account's match is at its cap this month for any
+     * contribution inside the piece that $pieceAt sits in. basis() asks this
+     * at a point strictly inside a piece, so the answer holds for the whole
+     * piece.
+     */
+    public function matchCapped(int $i, float $pieceAt): bool
+    {
+        return $this->matchSlope($i) * $pieceAt >= ($this->matchCap[$i] ?? 0.0);
+    }
+
+    /**
+     * The contributions at which an account's match reaches its cap this
+     * month: one per matched account, cap ÷ slope.
+     *
+     * @return list<float>
+     */
+    public function matchBreakpoints(): array
+    {
+        $points = [];
+
+        foreach ($this->indexes() as $i) {
+            $slope = $this->matchSlope($i);
+
+            if ($slope > 0 && ($this->matchCap[$i] ?? 0.0) > 0) {
+                $points[] = $this->matchCap[$i] / $slope;
+            }
+        }
+
+        return $points;
     }
 
     /** The index holding this stored account id, or null if it is not in the plan. */
@@ -206,7 +253,8 @@ final class ProjectionState
         $this->b[$idx] = 0.0;
         $this->rates[$idx] = $annualReturnPct / 100 / 12;
         $this->weights[$idx] = 0.0;
-        $this->match[$idx] = 0.0;
+        $this->matchRate[$idx] = 0.0;
+        $this->matchCap[$idx] = 0.0;
         $this->keep[$idx] = $keep;
         $this->names[$idx] = $name;
         $this->ids[$idx] = null;

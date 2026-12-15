@@ -165,7 +165,8 @@ class RetirementMilestoneTest extends TestCase
         // A reallocation moves money that is already there. Redirecting new
         // money as well is a second statement the reader has not made.
         $this->assertSame(0.0, $state->weights[1]);
-        $this->assertSame(0.0, $state->match[1]);
+        $this->assertSame(0.0, $state->matchRate[1]);
+        $this->assertSame(0.0, $state->matchCap[1]);
     }
 
     public function test_a_shift_after_retirement_moves_nothing_and_says_so(): void
@@ -389,11 +390,11 @@ class RetirementMilestoneTest extends TestCase
 
         $handler->apply($state, ['percent' => 150], $this->context());
         $this->assertEqualsWithDelta(1.5, $state->contributionFactor, 1e-12);
-        $this->assertEqualsWithDelta(1.0, $state->matchFactor(), 1e-12, 'a raise does not raise the match');
+        $this->assertEqualsWithDelta(1.5, $state->matchSlope(0), 1e-12, 'a raise raises the match, up to its cap');
 
         $handler->apply($state, ['percent' => 0], $this->context());
         $this->assertEqualsWithDelta(0.0, $state->contributionFactor, 1e-12);
-        $this->assertEqualsWithDelta(0.0, $state->matchFactor(), 1e-12, 'a stop stops the match');
+        $this->assertEqualsWithDelta(0.0, $state->matchSlope(0), 1e-12, 'a stop stops the match');
     }
 
     /**
@@ -451,9 +452,14 @@ class RetirementMilestoneTest extends TestCase
             'Stop contributing; the employer match stops too.',
             $handler->summary($this->accounts([['employer_match_monthly' => 200]]), ['percent' => 0]),
         );
+        // A raise lifts a match worked out from the contribution, up to its limit.
+        $this->assertSame(
+            'Contribute 150% of the monthly contribution. The employer match rises with it, up to its limit.',
+            $handler->summary($this->accounts([['employer_match_monthly' => 200]]), ['percent' => 150]),
+        );
         $this->assertSame(
             'Contribute 150% of the monthly contribution.',
-            $handler->summary($this->accounts([['employer_match_monthly' => 200]]), ['percent' => 150]),
+            $handler->summary($this->accounts([['balance' => 0]]), ['percent' => 150]),
         );
     }
 

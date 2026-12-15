@@ -72,7 +72,8 @@ class ProjectedPotExplainer extends RetirementExplainer
         ['accounts' => $accounts, 'milestones' => $milestones] = $situation;
 
         $balanceToday = (float) $accounts->sum('balance');
-        $match = (float) $accounts->sum('employer_match_monthly');
+        $match = (float) $accounts->sum(fn ($a) => $a->matchOn());
+        $unclaimed = (float) $accounts->sum(fn ($a) => $a->matchUnclaimed());
         $months = $this->projector->monthsToRetirement($plan, $today);
         $years = (int) round($months / 12);
 
@@ -89,13 +90,23 @@ class ProjectedPotExplainer extends RetirementExplainer
         ];
 
         if ($match > 0) {
-            // Named separately because the sum below puts it on the other side.
-            // A reader adding the contribution row to the balance row and
-            // landing short would otherwise have no way to find the difference.
+            // Named separately because the sum below splits it. A reader adding
+            // the contribution row to the balance row and landing short would
+            // otherwise have no way to find the difference.
             $rows[] = new ExplanationRow(
                 label: 'What your employer adds',
                 value: $this->money($match).' a month',
-                note: 'Counted in the first half of the sum below, since it arrives whether or not you add anything yourself.',
+                note: 'A share of what you put in, up to the limit each account states. Below the limit it grows with '
+                    .'your contributions, in the second half of the sum below; at the limit it no longer depends on '
+                    .'what you add, and counts in the first half.',
+            );
+        }
+
+        if ($unclaimed > 0) {
+            $rows[] = new ExplanationRow(
+                label: 'Employer match left unclaimed',
+                value: $this->money($unclaimed).' a month',
+                note: 'What the employer would add if you contributed enough to reach each account\'s full match. Not in the pot.',
             );
         }
 

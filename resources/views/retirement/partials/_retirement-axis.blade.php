@@ -275,6 +275,18 @@
 
 <div id="retirementChartBands" class="payment-curve-bands retirement-axis-bands small mt-1"></div>
 
+{{-- The employer match left on the table at the handle's position: each
+     match is its rate times the contribution, up to its cap, so below the
+     "Full employer match" mark part of it is not paid. retirement-chart.js
+     rewrites it on every move from the payload's match terms. --}}
+@php($matchTerms = $contribution['match']['terms'] ?? [])
+@php($unclaimedAtOpen = collect($matchTerms)->sum(fn ($t) => max(0, $t['cap'] - $t['slope'] * $contribution['current'])))
+<p class="form-text mt-1 mb-0" data-match-unclaimed @if ($unclaimedAtOpen < 0.005) hidden @endif>
+    Leaves <strong data-match-unclaimed-amount><x-money :amount="$unclaimedAtOpen" :precision="0" />/mo</strong> of
+    employer match unclaimed: the full match starts at
+    <x-money :amount="$contribution['match']['threshold'] ?? 0" :precision="0" />/mo.
+</p>
+
 {{-- The dark band, stated in words. It renders on every branch once anything is
      linked, never only when there is room left: "you budget more than you put
      in" and "you put in more than you budget" are the two halves of one fact,

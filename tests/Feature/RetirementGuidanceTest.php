@@ -334,8 +334,8 @@ class RetirementGuidanceTest extends TestCase
     }
 
     /**
-     * The match rule asks rather than claims: a zero may be true, and the app
-     * has no match-cap column with which to say money is being left behind.
+     * The match rule asks rather than claims: a zero may be true, and with no
+     * match recorded the app cannot say money is being left behind.
      */
     public function test_the_employer_match_rule_asks_a_question(): void
     {
@@ -357,6 +357,16 @@ class RetirementGuidanceTest extends TestCase
         ]);
 
         $this->assertNull($this->rule(NoEmployerMatchRule::class)->evaluate($this->user));
+    }
+
+    /** A limit with a 0% rate pays nothing, so it is no match recorded either. */
+    public function test_the_employer_match_rule_counts_a_zero_rate_as_no_match(): void
+    {
+        RetirementAccount::factory()->for($this->user)->create([
+            'monthly_contribution' => 500, 'employer_match_monthly' => 250, 'employer_match_rate_pct' => 0,
+        ]);
+
+        $this->assertNotNull($this->rule(NoEmployerMatchRule::class)->evaluate($this->user));
     }
 
     public function test_stale_balances_fire_only_after_a_year(): void

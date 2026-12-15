@@ -13,6 +13,7 @@ use App\Retirement\MilestoneRegistry;
 use App\Retirement\MilestoneTimeline;
 use App\Services\RetirementProjector;
 use App\Support\RetirementAssumptions;
+use App\Support\RetirementBasis;
 use App\Support\RetirementOutlook;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -167,7 +168,8 @@ class RetirementDrawdownTest extends TestCase
 
             $this->assertEqualsWithDelta(
                 $walk['at_retirement'],
-                $basis['a_at_retirement'] + $contribution * $basis['b_at_retirement'],
+                RetirementBasis::at($basis, $contribution)['a_at_retirement']
+                    + $contribution * RetirementBasis::at($basis, $contribution)['b_at_retirement'],
                 0.01,
                 'the pair must name the same pot the walk stopped at',
             );
@@ -199,7 +201,8 @@ class RetirementDrawdownTest extends TestCase
                 $walk = $this->projector->simulate($accounts, $assumptions, $contribution, $annualSpend);
 
                 foreach ($walk['years'] as $k => $expected) {
-                    $composed = max(0.0, $basis['a'][$k] + $contribution * $basis['b'][$k] - $annualSpend * $basis['d'][$k]);
+                    $piece = RetirementBasis::at($basis, $contribution);
+                    $composed = max(0.0, $piece['a'][$k] + $contribution * $piece['b'][$k] - $annualSpend * $piece['d'][$k]);
 
                     $this->assertEqualsWithDelta(
                         $expected,
@@ -252,7 +255,8 @@ class RetirementDrawdownTest extends TestCase
                 $walk = $this->projector->simulate($accounts, $assumptions, $contribution, $annualSpend);
 
                 foreach ($walk['years'] as $k => $expected) {
-                    $composed = max(0.0, $basis['a'][$k] + $contribution * $basis['b'][$k] - $annualSpend * $basis['d'][$k]);
+                    $piece = RetirementBasis::at($basis, $contribution);
+                    $composed = max(0.0, $piece['a'][$k] + $contribution * $piece['b'][$k] - $annualSpend * $piece['d'][$k]);
 
                     $this->assertEqualsWithDelta(
                         $expected,
@@ -360,7 +364,8 @@ class RetirementDrawdownTest extends TestCase
                 $walk = $this->projector->simulate($accounts, $assumptions, $contribution, $annualSpend, $timeline);
 
                 foreach ($walk['years'] as $k => $expected) {
-                    $composed = max(0.0, $basis['a'][$k] + $contribution * $basis['b'][$k] - $annualSpend * $basis['d'][$k]);
+                    $piece = RetirementBasis::at($basis, $contribution);
+                    $composed = max(0.0, $piece['a'][$k] + $contribution * $piece['b'][$k] - $annualSpend * $piece['d'][$k]);
 
                     $this->assertEqualsWithDelta(
                         $expected,
@@ -410,7 +415,8 @@ class RetirementDrawdownTest extends TestCase
                 $walk = $this->projector->simulate($accounts, $assumptions, $contribution, $annualSpend, $timeline);
 
                 foreach ($walk['years'] as $k => $expected) {
-                    $composed = max(0.0, $basis['a'][$k] + $contribution * $basis['b'][$k] - $annualSpend * $basis['d'][$k]);
+                    $piece = RetirementBasis::at($basis, $contribution);
+                    $composed = max(0.0, $piece['a'][$k] + $contribution * $piece['b'][$k] - $annualSpend * $piece['d'][$k]);
 
                     $this->assertEqualsWithDelta($expected, round($composed, 2), 0.01, "year index {$k}");
                 }
@@ -437,7 +443,9 @@ class RetirementDrawdownTest extends TestCase
         ]);
 
         $assumptions = $this->assumptions(['months' => 120, 'horizon' => 240, 'post' => 4.5, 'growth' => 2.5]);
-        $basis = $this->projector->basis($accounts, $assumptions);
+        // The piece the account's own $500 sits in: past $100, where the
+        // dollar-for-dollar match reaches its $100 cap and becomes a constant.
+        $basis = RetirementBasis::at($this->projector->basis($accounts, $assumptions), 500.0);
 
         $i = 0.06 / 12;
         $annuity = (pow(1 + $i, 120) - 1) / $i;
@@ -468,7 +476,8 @@ class RetirementDrawdownTest extends TestCase
         $walk = $this->projector->simulate($accounts, $assumptions, 500.0, 48000.0);
 
         foreach ($walk['years'] as $k => $expected) {
-            $composed = max(0.0, $basis['a'][$k] + 500.0 * $basis['b'][$k] - 48000.0 * $basis['d'][$k]);
+            $piece = RetirementBasis::at($basis, 500.0);
+            $composed = max(0.0, $piece['a'][$k] + 500.0 * $piece['b'][$k] - 48000.0 * $basis['d'][$k]);
             $this->assertEqualsWithDelta($expected, round($composed, 2), 0.01, "year index {$k}");
         }
     }
@@ -490,7 +499,8 @@ class RetirementDrawdownTest extends TestCase
         $walk = $this->projector->simulate($accounts, $assumptions, 400.0, 12000.0);
 
         foreach ($walk['years'] as $k => $expected) {
-            $composed = max(0.0, $basis['a'][$k] + 400.0 * $basis['b'][$k] - 12000.0 * $basis['d'][$k]);
+            $piece = RetirementBasis::at($basis, 400.0);
+            $composed = max(0.0, $piece['a'][$k] + 400.0 * $piece['b'][$k] - 12000.0 * $basis['d'][$k]);
             $this->assertEqualsWithDelta($expected, round($composed, 2), 0.01, "year index {$k}");
         }
     }
@@ -512,7 +522,8 @@ class RetirementDrawdownTest extends TestCase
         $this->assertSame(900000.0, $walk['years'][0]);
 
         foreach ($walk['years'] as $k => $expected) {
-            $composed = max(0.0, $basis['a'][$k] + 0.0 * $basis['b'][$k] - 54000.0 * $basis['d'][$k]);
+            $piece = RetirementBasis::at($basis, 0.0);
+            $composed = max(0.0, $piece['a'][$k] + 0.0 * $piece['b'][$k] - 54000.0 * $basis['d'][$k]);
             $this->assertEqualsWithDelta($expected, round($composed, 2), 0.01, "year index {$k}");
         }
     }
@@ -565,21 +576,125 @@ class RetirementDrawdownTest extends TestCase
         $this->assertLessThan(end($flatWalk['years']), end($inflatedWalk['years']));
     }
 
-    public function test_employer_match_does_not_scale_with_the_contribution_slider(): void
+    /**
+     * The match is worked out from the contribution: rate × contribution, up
+     * to the cap. Below the threshold part of it is left unclaimed; above it
+     * the cap holds whatever goes in.
+     */
+    public function test_employer_match_follows_the_contribution_up_to_its_cap(): void
     {
         $accounts = $this->accounts([
-            ['balance' => 0, 'monthly_contribution' => 500, 'employer_match_monthly' => 200, 'expected_return_pct' => 0],
+            ['balance' => 0, 'monthly_contribution' => 500, 'employer_match_monthly' => 200,
+                'employer_match_rate_pct' => 50, 'expected_return_pct' => 0],
         ]);
 
         $assumptions = $this->assumptions(['months' => 12, 'horizon' => 12, 'post' => 0.0, 'growth' => 0.0]);
 
-        // A year at zero contribution still banks twelve months of match.
+        // Nothing in, nothing matched.
         $walk = $this->projector->simulate($accounts, $assumptions, 0.0, 0.0);
-        $this->assertSame(2400.0, end($walk['years']));
+        $this->assertSame(0.0, end($walk['years']));
 
-        // And $100/mo adds exactly $1,200 on top of it, not a scaled match.
+        // $100/mo at 50% earns $50/mo of match, under the $200 cap.
         $walk = $this->projector->simulate($accounts, $assumptions, 100.0, 0.0);
-        $this->assertSame(3600.0, end($walk['years']));
+        $this->assertSame(1800.0, end($walk['years']));
+
+        // The threshold is $400/mo; past it the match stays at $200.
+        $walk = $this->projector->simulate($accounts, $assumptions, 1000.0, 0.0);
+        $this->assertSame(14400.0, end($walk['years']));
+    }
+
+    /**
+     * The guard for the match: compose at contributions either side of every
+     * break point, with a raise and a cut that each move the break point, and
+     * demand the walk's answer to the cent. Two matched accounts at different
+     * rates and caps, so the pieces interleave.
+     */
+    public function test_a_piecewise_basis_composes_to_the_walk_across_the_match_caps(): void
+    {
+        $accounts = $this->accounts([
+            ['balance' => 40000, 'monthly_contribution' => 600, 'employer_match_monthly' => 300,
+                'employer_match_rate_pct' => 50, 'expected_return_pct' => 7],
+            ['balance' => 15000, 'monthly_contribution' => 200, 'employer_match_monthly' => 100,
+                'employer_match_rate_pct' => 100, 'expected_return_pct' => 5],
+            ['balance' => 9000, 'monthly_contribution' => 200, 'expected_return_pct' => 4],
+        ]);
+
+        $plan = $this->plan();
+        $assumptions = $this->assumptions();
+        $timeline = $this->timeline($plan, $assumptions, [
+            $this->milestone('contribution_change', ['percent' => 150], MilestoneAnchor::Age, 50, id: 1),
+            $this->milestone('contribution_change', ['percent' => 60], MilestoneAnchor::Age, 58, id: 2),
+        ]);
+
+        $basis = $this->projector->basis($accounts, $assumptions, $timeline);
+
+        // Weights 0.6 / 0.2 / 0.2. Caps reached at 300 ÷ (0.5·0.6·f) and
+        // 100 ÷ (1·0.2·f) for f in {1, 1.5, 0.6}: six break points.
+        $this->assertCount(7, $basis['pieces']);
+        $this->assertEqualsWithDelta(1000.0, $basis['pieces'][5]['from'], 0.001);
+
+        foreach ([0.0, 300.0, 499.0, 500.0, 666.0, 900.0, 1000.0, 1400.0, 1700.0, 4000.0] as $contribution) {
+            $piece = RetirementBasis::at($basis, $contribution);
+
+            foreach ([0.0, 60000.0] as $annualSpend) {
+                $walk = $this->projector->simulate($accounts, $assumptions, $contribution, $annualSpend, $timeline);
+
+                foreach ($walk['years'] as $k => $expected) {
+                    $composed = max(0.0, $piece['a'][$k] + $contribution * $piece['b'][$k] - $annualSpend * $piece['d'][$k]);
+                    $this->assertEqualsWithDelta($expected, round($composed, 2), 0.01, "year {$k} at {$contribution}");
+                }
+
+                $this->assertEqualsWithDelta(
+                    $walk['at_retirement'],
+                    $piece['a_at_retirement'] + $contribution * $piece['b_at_retirement'],
+                    0.01,
+                );
+            }
+        }
+    }
+
+    /**
+     * The required contribution is solved piece by piece, so a minimum below
+     * the threshold no longer assumes the full match: the walk at the quoted
+     * figure lands on zero.
+     */
+    public function test_the_required_contribution_is_solved_across_the_match_pieces(): void
+    {
+        $accounts = $this->accounts([
+            ['balance' => 20000, 'monthly_contribution' => 300, 'employer_match_monthly' => 400,
+                'employer_match_rate_pct' => 100, 'expected_return_pct' => 6],
+        ]);
+
+        $assumptions = $this->assumptions();
+        $basis = $this->projector->basis($accounts, $assumptions);
+
+        foreach ([12000.0, 20000.0, 45000.0, 90000.0] as $annualSpend) {
+            $required = RetirementBasis::requiredContribution($basis, $annualSpend);
+            $walk = $this->projector->simulate($accounts, $assumptions, $required, $annualSpend);
+
+            $ending = RetirementBasis::at($basis, $required);
+            $last = count($ending['a']) - 1;
+            $this->assertEqualsWithDelta(
+                0.0,
+                $ending['a'][$last] + $required * $ending['b'][$last] - $annualSpend * $ending['d'][$last],
+                0.5,
+                "at spend {$annualSpend}",
+            );
+            $this->assertLessThan($annualSpend / 12, abs(end($walk['years'])));
+        }
+
+        // At this spend the answer sits below the $400 threshold, where the
+        // match is only what goes in. The fixed-match reading — the last
+        // piece, with all $400 counted at every contribution — quotes less,
+        // and that is the minimum this replaced.
+        $required = RetirementBasis::requiredContribution($basis, 12000.0);
+        $this->assertLessThan(400.0, $required);
+        $this->assertGreaterThan(0.0, $required);
+
+        $full = end($basis['pieces']);
+        $last = count($full['a']) - 1;
+        $assumingFullMatch = (12000.0 * $basis['d'][$last] - $full['a'][$last]) / $full['b'][$last];
+        $this->assertLessThan($required, $assumingFullMatch);
     }
 
     public function test_contribution_splits_by_current_weight(): void

@@ -290,6 +290,7 @@ class RetirementMonteCarlo
             $account->mix?->shorthand(),
             (float) $account->monthly_contribution,
             (float) $account->employer_match_monthly,
+            (float) $account->employer_match_rate_pct,
             $account->tax_treatment?->value,
         ])->all();
 

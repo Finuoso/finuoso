@@ -101,6 +101,12 @@ final class RetirementOutlook
         ?float $annualSpend,
         ?float $targetOverride = null,
     ): self {
+        // The piece the stated contribution sits in: every figure below but
+        // the required contribution is read at that contribution, and the
+        // required contribution is solved across the pieces.
+        $required = $annualSpend === null ? null : RetirementBasis::requiredContribution($basis, $annualSpend);
+        $basis = RetirementBasis::at($basis, $contribution);
+
         $a = $basis['a'];
         $b = $basis['b'];
         $d = $basis['d'];
@@ -129,8 +135,8 @@ final class RetirementOutlook
             requiredPot: $answerable && $k[$last] > 0
                 ? round($projected - $ending / $k[$last], 2)
                 : null,
-            requiredContribution: $answerable && $b[$last] > 0
-                ? round(max(0.0, $contribution - $ending / $b[$last]), 2)
+            requiredContribution: $answerable && $required !== null
+                ? round(max(0.0, $required), 2)
                 : null,
             sustainableSpendMonthly: $answerable && $d[$last] > 0
                 ? round(max(0.0, $spend + $ending / $d[$last]) / 12, 2)

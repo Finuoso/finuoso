@@ -8,7 +8,6 @@ use App\Models\Account;
 use App\Models\DebtAccount;
 use App\Models\RetirementAccount;
 use App\Models\RetirementPlan;
-use App\Support\CurrentUser;
 use App\Support\StarterLineItem;
 use Illuminate\Support\Carbon;
 
@@ -151,7 +150,16 @@ class InsuranceNeedsStarter
     {
         ['source' => $source, 'year' => $year, 'groups' => $groups] = $this->spend->groupSpend($today);
 
-        $annual = round(array_sum($groups) * 12, 2);
+        // Childcare the household already pays for is its own need, with its
+        // own last year, so it is taken out of the living-expenses figure and
+        // put on the Childcare row instead. Left in both, it would be counted
+        // twice; left only in living expenses, it would run to the end of the
+        // scenario instead of stopping when the youngest no longer needs it.
+        $childcare = round($this->spend->conceptSpend($today, 'childcare') * 12, 2);
+        $annual = round(array_sum($groups) * 12 - $childcare, 2);
+        $childcareNote = $childcare > 0
+            ? ' It leaves out your childcare spending, which has its own row below; if you untick that row, add it back here.'
+            : '';
 
         $rows = [
             new StarterLineItem(
@@ -166,6 +174,7 @@ class InsuranceNeedsStarter
                     // constant here would be this service inventing one.
                     ? 'This is what the whole household spends today. Adjust it down for the costs '
                         .'that go away — but not by one person’s full share, since rent and utilities do not halve.'
+                        .$childcareNote
                     : 'What the surviving household would still spend each year. Your budget’s annual '
                         .'expense total is a good starting point.',
                 checked: $annual > 0,
@@ -173,13 +182,15 @@ class InsuranceNeedsStarter
             new StarterLineItem(
                 name: 'Childcare',
                 kind: InsuranceLineItemKind::OngoingCost,
+                amount: $childcare > 0 ? $childcare : null,
                 growthPct: 3.0,
+                source: $childcare > 0 ? $this->spendSource($source, $year) : null,
                 // The wizard has no year fields; the row's year window is set
                 // afterwards, in the needs grid's line-item editor.
                 prompt: 'Care the surviving parent would have to pay for. Once it is added, edit the row '
                     .'on the Needs Analysis tab and give it a last year, so it stops when the youngest '
                     .'no longer needs it.',
-                checked: false,
+                checked: $childcare > 0,
             ),
             new StarterLineItem(
                 name: 'Health insurance',

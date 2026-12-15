@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Enums\AccountType;
+use App\Enums\CashFlow;
 use App\Enums\InsuranceLineItemKind;
 use App\Enums\InsuranceLineItemLink;
 use App\Models\Account;
@@ -11,6 +12,7 @@ use App\Models\Category;
 use App\Models\DebtAccount;
 use App\Models\RetirementAccount;
 use App\Models\RetirementPlan;
+use App\Models\TrackingEntry;
 use App\Models\User;
 use App\Services\InsuranceNeedsStarter;
 use App\Support\StarterLineItem;
@@ -203,7 +205,7 @@ class InsuranceNeedsStarterTest extends TestCase
     {
         $category = Category::factory()->create([
             'user_id' => $this->user->id,
-            'cash_flow' => \App\Enums\CashFlow::Expense,
+            'cash_flow' => CashFlow::Expense,
             'group_name' => 'Housing',
         ]);
         Budget::factory()->create([
@@ -221,6 +223,74 @@ class InsuranceNeedsStarterTest extends TestCase
         $this->assertSame(24000.0, $row->amount);
         $this->assertNotNull($row->source);
         $this->assertTrue($row->checked);
+    }
+
+    /**
+     * Childcare is its own need, with its own last year, so its category is
+     * taken out of the living-expenses figure and put on the Childcare row.
+     * Matched by the category's name here, and by its group's name below.
+     */
+    public function test_budgeted_childcare_moves_from_living_expenses_to_its_own_row(): void
+    {
+        $housing = Category::factory()->create([
+            'user_id' => $this->user->id, 'cash_flow' => CashFlow::Expense, 'group_name' => 'Housing', 'name' => 'Rent',
+        ]);
+        $daycare = Category::factory()->create([
+            'user_id' => $this->user->id, 'cash_flow' => CashFlow::Expense, 'group_name' => 'Kids', 'name' => 'Daycare',
+        ]);
+        foreach ([[$housing, 24000], [$daycare, 9600]] as [$category, $amount]) {
+            Budget::factory()->create([
+                'user_id' => $this->user->id, 'category_id' => $category->id, 'year' => now()->year, 'amount' => $amount,
+            ]);
+        }
+
+        $living = $this->named(InsuranceLineItemKind::OngoingCost, 'Household living expenses');
+        $childcare = $this->named(InsuranceLineItemKind::OngoingCost, 'Childcare');
+
+        $this->assertSame(24000.0, $living->amount);
+        $this->assertStringContainsString('leaves out your childcare', $living->prompt);
+        $this->assertSame(9600.0, $childcare->amount);
+        $this->assertTrue($childcare->checked);
+        $this->assertNotNull($childcare->source);
+    }
+
+    /**
+     * Tracked, a group named for childcare counts whole, at the group's own
+     * monthly rate: $1,200 over two months is $600 a month, $7,200 a year.
+     */
+    public function test_tracked_childcare_is_taken_at_the_rate_the_household_figure_uses(): void
+    {
+        $food = Category::factory()->create([
+            'user_id' => $this->user->id, 'cash_flow' => CashFlow::Expense, 'group_name' => 'Food', 'name' => 'Groceries',
+        ]);
+        $sitter = Category::factory()->create([
+            'user_id' => $this->user->id, 'cash_flow' => CashFlow::Expense, 'group_name' => 'Childcare', 'name' => 'Sitter',
+        ]);
+        foreach ([[$food, 1, 500], [$food, 2, 500], [$sitter, 1, 400], [$sitter, 2, 800]] as [$category, $month, $amount]) {
+            TrackingEntry::factory()->create([
+                'user_id' => $this->user->id, 'category_id' => $category->id,
+                'year' => now()->year, 'month' => $month, 'amount' => $amount,
+            ]);
+        }
+
+        $this->assertSame(6000.0, $this->named(InsuranceLineItemKind::OngoingCost, 'Household living expenses')->amount);
+        $this->assertSame(7200.0, $this->named(InsuranceLineItemKind::OngoingCost, 'Childcare')->amount);
+    }
+
+    /** No childcare category: the household figure is whole and the row arrives blank, as before. */
+    public function test_without_childcare_spending_nothing_moves(): void
+    {
+        $category = Category::factory()->create([
+            'user_id' => $this->user->id, 'cash_flow' => CashFlow::Expense, 'group_name' => 'Housing',
+        ]);
+        Budget::factory()->create([
+            'user_id' => $this->user->id, 'category_id' => $category->id, 'year' => now()->year, 'amount' => 24000,
+        ]);
+
+        $this->assertSame(24000.0, $this->named(InsuranceLineItemKind::OngoingCost, 'Household living expenses')->amount);
+        $childcare = $this->named(InsuranceLineItemKind::OngoingCost, 'Childcare');
+        $this->assertNull($childcare->amount);
+        $this->assertFalse($childcare->checked);
     }
 
     public function test_household_expenses_arrive_blank_when_there_is_nothing_to_derive_from(): void

@@ -4,10 +4,13 @@ namespace App\Services;
 
 use App\Enums\CashFlow;
 use App\Enums\SpendingStyle;
+use App\Models\Budget;
 use App\Models\Category;
 use App\Models\DebtAccount;
 use App\Models\RetirementPlan;
 use App\Models\TrackingEntry;
+use App\Support\CategoryMatcher;
+use App\Support\Data\CategorySynonyms;
 use App\Support\RetirementSpendDerivation;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -223,6 +226,68 @@ class RetirementSpendEstimator
                 ->mapWithKeys(fn (string $g) => [$g => 0.0])
                 ->all(),
         ];
+    }
+
+    /**
+     * The monthly share of groupSpend() that is one concept's categories —
+     * `childcare`, say — read from the same tier, so it can be taken out of
+     * that total and land on its own row without the two disagreeing.
+     *
+     * A category belongs to the concept when its own name or its group's name
+     * means it (CategorySynonyms, the HealthTrackedSpendReader rule). Tracked
+     * figures are divided by the *group's* distinct months, the denominator
+     * trackedByGroup() uses, so the share is exactly the part of that group's
+     * rate these categories make up. Zero on the manual tier, where there is
+     * no figure to take a share of.
+     */
+    public function conceptSpend(Carbon $today, string $concept): float
+    {
+        ['source' => $source, 'year' => $year] = $this->groupSpend($today);
+
+        if ($year === null) {
+            return 0.0;
+        }
+
+        $ids = Category::forUser()
+            ->where('cash_flow', CashFlow::Expense)
+            ->get(['id', 'name', 'group_name'])
+            ->filter(fn (Category $c) => CategorySynonyms::conceptFor(CategoryMatcher::normalize((string) $c->name)) === $concept
+                || CategorySynonyms::conceptFor(CategoryMatcher::normalize((string) $c->group_name)) === $concept)
+            ->pluck('id')
+            ->all();
+
+        if ($ids === []) {
+            return 0.0;
+        }
+
+        if ($source === RetirementSpendDerivation::SOURCE_BUDGET) {
+            return round((float) Budget::forUser()->where('year', $year)->whereIn('category_id', $ids)->sum('amount') / 12, 2);
+        }
+
+        $totals = TrackingEntry::forUser()
+            ->join('categories', 'categories.id', '=', 'tracking_entries.category_id')
+            ->where('tracking_entries.year', $year)
+            ->whereIn('tracking_entries.category_id', $ids)
+            ->groupBy('categories.group_name')
+            ->selectRaw('categories.group_name as group_name, SUM(tracking_entries.amount) as total')
+            ->pluck('total', 'group_name');
+
+        $months = TrackingEntry::forUser()
+            ->join('categories', 'categories.id', '=', 'tracking_entries.category_id')
+            ->where('categories.cash_flow', CashFlow::Expense)
+            ->where('tracking_entries.year', $year)
+            ->whereIn('categories.group_name', $totals->keys()->all())
+            ->groupBy('categories.group_name')
+            ->selectRaw('categories.group_name as group_name, COUNT(DISTINCT tracking_entries.month) as months')
+            ->pluck('months', 'group_name');
+
+        $monthly = 0.0;
+
+        foreach ($totals as $group => $total) {
+            $monthly += (float) $total / max(1, (int) ($months[$group] ?? 1));
+        }
+
+        return round($monthly, 2);
     }
 
     /**

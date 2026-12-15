@@ -92,6 +92,13 @@ invariant.
 - Household expenses reuse **`RetirementSpendEstimator::groupSpend()`** (tracked, then budgeted, then
   the bare category groups at zero), not a second implementation. It answers monthly and this question
   is annual; the ×12 is pinned by a test, since a factor-of-twelve error is invisible on screen.
+- **Childcare the household already pays for is moved, not copied.** Categories whose name or group
+  means childcare (`CategorySynonyms`), read from the same tier by
+  `RetirementSpendEstimator::conceptSpend()`, are taken out of the living-expenses figure and seed the
+  Childcare row, ticked, whose prompt asks for a last year. Left in both rows it would be counted
+  twice; left only in living expenses it would run to the end of the scenario. The living-expenses
+  prompt says so, and to add it back if the Childcare row is unticked. **Not:** reading the wizard's
+  tick live — the steps are server-rendered, and the prompt carries the one dependency.
 
 ## The needs-analysis wizard
 

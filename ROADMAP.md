@@ -125,8 +125,9 @@ Each names the signal it would read. Class letters are the deficit classes.
 | `income-up-plan-unchanged` | E | Income YTD above budget while transfers are flat | |
 
 Fold rather than add: `goal-overfunded` into `revisit-savings-goal`, `no-goals-at-all` into
-`nothing-to-savings`. Data the app lacks: an employer match cap (so `no-employer-match` can only
-ask), and paydays.
+`nothing-to-savings`. Data the app lacks: paydays. (The employer match now has a rate and a cap, so
+the match left unclaimed is shown where a match is recorded; `no-employer-match` still only asks,
+because it fires where none is — the match rule in `docs/retirement-rules.md`.)
 
 ### Adoption candidates
 

@@ -23,8 +23,9 @@ Leaving assets out of the analysis is the most common way to overstate a need.
 ## Three ways to get the figure
 
 **Link it to your retirement savings.** The row follows the combined projected value of every
-retirement account, with contributions stopping at your retirement age. This keeps itself
-current.
+retirement account, with contributions stopping at your retirement age. Pre-tax accounts count
+after your retirement tax rate, the same as on the retirement page, since that is what the family
+could spend. This keeps itself current.
 
 **Link it to a ledger account.** A savings or investment account's balance, carried flat
 across the horizon.

@@ -117,8 +117,8 @@ enum InsuranceLineItemLink: string
         return match ($this) {
             self::DebtAccount => 'Follows a debt-advisor account\'s payoff schedule: what is still owed on it at the start of each year, reaching zero when it is paid off.',
             self::Account => 'Follows a ledger account\'s balance, carried flat across the horizon — what is owed on it for a liability, what is in it for an asset.',
-            self::RetirementTotal => 'The combined projected value of every retirement account in the year of death, with contributions stopping at your retirement age.',
-            self::RetirementIncome => 'A yearly drawdown from your retirement savings: nothing until the year you retire, then a share of the projected balance every year after.',
+            self::RetirementTotal => 'The combined projected value of every retirement account in the year of death, with contributions stopping at your retirement age. Pre-tax accounts count after your retirement tax rate, as on the retirement page.',
+            self::RetirementIncome => 'A yearly drawdown from your retirement savings: nothing until the year you retire, then a share of the projected balance, after your retirement tax rate on pre-tax accounts, every year after.',
         };
     }
 }

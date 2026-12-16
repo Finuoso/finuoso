@@ -30,8 +30,9 @@ Getting this row roughly right matters more than getting most others exactly rig
 ## Link it to your retirement drawdown
 
 One option here follows your retirement savings: nothing until the year you retire, then a
-share of the projected balance drawn down every year after. Set the withdrawal rate or leave
-it at the default 4%.
+share of the projected balance drawn down every year after. Pre-tax accounts count after your
+retirement tax rate, as on the retirement page. Set the withdrawal rate or leave it at the
+default 4%.
 
 This is the right choice when the question is "what happens if this death occurs after we have
 retired?" — where the answer is not a salary at all.

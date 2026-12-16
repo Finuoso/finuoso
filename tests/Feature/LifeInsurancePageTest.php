@@ -1261,4 +1261,35 @@ class LifeInsurancePageTest extends TestCase
             'policy_plan_id' => null,
         ])->assertNotFound();
     }
+
+    public function test_the_retirement_asset_link_agrees_with_the_retirement_page_pot(): void
+    {
+        // Two features read one account: the retirement page's pot at
+        // retirement and the insurance grid's linked asset in the same year.
+        // A pre-tax account counts after the retirement tax on both, or the
+        // insurance need comes out short by the tax.
+        $plan = RetirementPlan::factory()->for($this->user)->create([
+            'birth_date' => '1986-01-15',
+            'target_retirement_age' => 65,
+            'life_expectancy' => 90,
+            'retirement_spend_monthly' => 4200,
+            'retirement_tax_rate_pct' => 15,
+        ]);
+        RetirementAccount::factory()->for($this->user)->create([
+            'name' => '401(k)', 'balance' => 200000, 'monthly_contribution' => 800,
+            'employer_match_monthly' => 0, 'expected_return_pct' => 6, 'tax_treatment' => 'pre_tax',
+        ]);
+        $pot = (float) $this->get('/retirement')->assertOk()->viewData('projection')['projected_total'];
+        $retireYear = $plan->birth_date->copy()->addYears(65)->year;
+
+        $scenario = $this->scenario(['start_year' => now()->year, 'end_year' => $retireYear + 2]);
+        InsuranceLineItem::factory()->for($this->user)->for($scenario, 'scenario')
+            ->linkedToRetirementTotal()->asset()->create(['name' => 'Retirement savings']);
+
+        $row = collect($this->get("/life-insurance/{$scenario->id}/needs")->assertOk()->viewData('projection')['rows'])
+            ->firstWhere('name', 'Retirement savings');
+
+        $this->assertFalse($row['link_broken']);
+        $this->assertEqualsWithDelta($pot, $row['values'][$retireYear], 0.01);
+    }
 }

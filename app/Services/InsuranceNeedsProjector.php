@@ -517,6 +517,15 @@ class InsuranceNeedsProjector
             ? PHP_INT_MAX
             : $this->retirementProjector->monthsToRetirement($retirementPlan, $today);
 
+        // What the family could actually spend: a pre-tax account is worth its
+        // balance less the retirement tax, the same factor the retirement page
+        // applies (RetirementAccount::spendableShare()). Without a plan there
+        // is no rate on record, so the rate a new plan starts at stands in,
+        // and the figure does not jump the day the plan is created.
+        $taxPlan = $retirementPlan ?? new RetirementPlan;
+        $spendable = fn (RetirementAccount $account, int $months) => $this->retirementProjector
+            ->valueAt($account, $months, $contributing) * $account->spendableShare($taxPlan);
+
         if ($item->linked_type === InsuranceLineItemLink::RetirementIncome) {
             if ($retirementPlan === null) {
                 return $cache[$key] = [null, true];
@@ -526,9 +535,7 @@ class InsuranceNeedsProjector
             // is one figure, not a per-year one: what varies is *whether* it is
             // being drawn yet, which is what makes this a flow an alternate
             // income can legitimately suffix-sum.
-            $atRetirement = $retirementAccounts->sum(
-                fn ($account) => $this->retirementProjector->valueAt($account, $contributing, $contributing),
-            );
+            $atRetirement = $retirementAccounts->sum(fn ($account) => $spendable($account, $contributing));
             $rate = (float) ($item->withdrawal_pct ?? InsuranceLineItem::DEFAULT_WITHDRAWAL_PCT);
             $drawdown = $atRetirement * $rate / 100;
             $startsIn = $this->retirementProjector->retirementYear($retirementPlan, $today);
@@ -541,14 +548,12 @@ class InsuranceNeedsProjector
             return $cache[$key] = [$values, false];
         }
 
-        // RetirementTotal: combined value of every account at Jan 1, with
-        // contributions stopping at retirement and the balance compounding on.
+        // RetirementTotal: combined spendable value of every account at Jan 1,
+        // with contributions stopping at retirement and the balance compounding on.
         $values = [];
         foreach ($years as $year) {
             $months = max(0, ($year - $today->year) * 12 - ($today->month - 1));
-            $values[$year] = $retirementAccounts->sum(
-                fn ($account) => $this->retirementProjector->valueAt($account, $months, $contributing),
-            );
+            $values[$year] = $retirementAccounts->sum(fn ($account) => $spendable($account, $months));
         }
 
         return $cache[$key] = [$values, false];

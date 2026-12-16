@@ -120,14 +120,19 @@ class InsuranceNeedsProjectorTest extends TestCase
         );
     }
 
-    /** Retiring in 2036 — ten years past `today`, which is July 2026. */
-    private function retirementPlan(int $retireInYears = 10): RetirementPlan
+    /**
+     * Retiring in 2036 — ten years past `today`, which is July 2026. Untaxed
+     * unless a test says otherwise, so the timing tests read round figures;
+     * the retirement-tax tests pass their own rate.
+     */
+    private function retirementPlan(int $retireInYears = 10, float $taxPct = 0.0): RetirementPlan
     {
         return (new RetirementPlan)->forceFill([
             'id' => 1,
             'birth_date' => $this->today->copy()->subYears(50),
             'target_retirement_age' => 50 + $retireInYears,
             'target_amount' => 1000000,
+            'retirement_tax_rate_pct' => $taxPct,
         ]);
     }
 
@@ -495,9 +500,11 @@ class InsuranceNeedsProjectorTest extends TestCase
 
     public function test_linked_retirement_total_matches_future_value(): void
     {
+        // Roth, so no retirement tax applies and the series is the plain
+        // future value; the tax has its own tests below.
         $account = (new RetirementAccount)->forceFill([
-            'id' => 1, 'name' => '401(k)', 'balance' => 100000, 'monthly_contribution' => 500,
-            'employer_match_monthly' => 0, 'expected_return_pct' => 6,
+            'id' => 1, 'name' => 'Roth IRA', 'balance' => 100000, 'monthly_contribution' => 500,
+            'employer_match_monthly' => 0, 'expected_return_pct' => 6, 'tax_treatment' => 'roth',
         ]);
         $item = $this->item(InsuranceLineItemKind::Asset, ['linked_type' => 'retirement_total']);
 
@@ -669,6 +676,73 @@ class InsuranceNeedsProjectorTest extends TestCase
             $retirement->futureValue($account, $months),
             $result['rows'][0]['values'][2046],
         );
+    }
+
+    public function test_retirement_links_count_pre_tax_accounts_after_the_retirement_tax(): void
+    {
+        // The retirement page counts a pre-tax pot after the plan's retirement
+        // tax, since that is what can be spent. Both insurance links read the
+        // same accounts, so they must agree with it, or the need is understated
+        // by the tax.
+        $account = (new RetirementAccount)->forceFill([
+            'id' => 1, 'name' => '401(k)', 'balance' => 400000, 'monthly_contribution' => 0,
+            'employer_match_monthly' => 0, 'expected_return_pct' => 0, 'tax_treatment' => 'pre_tax',
+        ]);
+        $total = $this->item(InsuranceLineItemKind::Asset, ['linked_type' => 'retirement_total']);
+        $income = $this->item(InsuranceLineItemKind::AlternateIncome, [
+            'linked_type' => 'retirement_income', 'withdrawal_pct' => 4,
+        ]);
+
+        $result = $this->project(
+            $this->scenario(2036, 2036), [$total, $income], [], null, collect([$account]),
+            null, $this->retirementPlan(taxPct: 20),
+        );
+        $rows = collect($result['rows'])->keyBy('kind');
+
+        $this->assertEqualsWithDelta(320000.0, $rows['asset']['values'][2036], 0.01);
+        $this->assertEqualsWithDelta(12800.0, $rows['alternate_income']['values'][2036], 0.01);
+    }
+
+    public function test_retirement_tax_leaves_roth_and_taxable_accounts_whole(): void
+    {
+        $roth = (new RetirementAccount)->forceFill([
+            'id' => 1, 'name' => 'Roth IRA', 'balance' => 100000, 'monthly_contribution' => 0,
+            'employer_match_monthly' => 0, 'expected_return_pct' => 0, 'tax_treatment' => 'roth',
+        ]);
+        $taxable = (new RetirementAccount)->forceFill([
+            'id' => 2, 'name' => 'Brokerage', 'balance' => 50000, 'monthly_contribution' => 0,
+            'employer_match_monthly' => 0, 'expected_return_pct' => 0, 'tax_treatment' => 'taxable',
+        ]);
+        $preTax = (new RetirementAccount)->forceFill([
+            'id' => 3, 'name' => '401(k)', 'balance' => 200000, 'monthly_contribution' => 0,
+            'employer_match_monthly' => 0, 'expected_return_pct' => 0, 'tax_treatment' => 'pre_tax',
+        ]);
+        $item = $this->item(InsuranceLineItemKind::Asset, ['linked_type' => 'retirement_total']);
+
+        $result = $this->project(
+            $this->scenario(2030, 2030), [$item], [], null, collect([$roth, $taxable, $preTax]),
+            null, $this->retirementPlan(taxPct: 25),
+        );
+
+        // 100,000 + 50,000 whole, and 200,000 x 0.75
+        $this->assertEqualsWithDelta(300000.0, $result['rows'][0]['values'][2030], 0.01);
+    }
+
+    public function test_retirement_total_without_a_plan_taxes_at_the_default_rate(): void
+    {
+        // No plan means no rate on record; the rate a new plan starts at stands
+        // in, so the figure does not jump the day the plan is created.
+        $account = (new RetirementAccount)->forceFill([
+            'id' => 1, 'name' => '401(k)', 'balance' => 100000, 'monthly_contribution' => 0,
+            'employer_match_monthly' => 0, 'expected_return_pct' => 0, 'tax_treatment' => 'pre_tax',
+        ]);
+        $item = $this->item(InsuranceLineItemKind::Asset, ['linked_type' => 'retirement_total']);
+
+        $result = $this->project($this->scenario(2026, 2026), [$item], [], null, collect([$account]));
+
+        $default = (float) (new RetirementPlan)->retirement_tax_rate_pct;
+        $this->assertSame(15.0, $default);
+        $this->assertEqualsWithDelta(85000.0, $result['rows'][0]['values'][2026], 0.01);
     }
 
     public function test_year_window_masks_the_row_outside_its_years(): void

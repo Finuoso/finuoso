@@ -213,10 +213,16 @@ line-item edit. Line-item writes redirect back here, never to the Overview.
   (`retirement_total`, an Asset) or *income they receive each year* (`retirement_income`, Alternate
   income), legitimate either way and double counting if both, which is why the modal warns rather than
   hiding one.
-  - The drawdown is `Σ valueAt(account, monthsToRetirement) × withdrawal_pct` (blank = 4%) and **$0 until
-    the retirement year**, which makes it a flow a cumulative kind can honestly sum.
+  - The drawdown is `Σ valueAt(account, monthsToRetirement) × spendableShare × withdrawal_pct` (blank = 4%)
+    and **$0 until the retirement year**, which makes it a flow a cumulative kind can honestly sum.
+  - **Both count a pre-tax account after the retirement tax** (`RetirementAccount::spendableShare()`, the
+    factor `ProjectionState` applies at the merge), so the grid's asset in the retirement year is the
+    retirement page's pot. **Not:** `valueAt()` gross, which is what both links read until the retirement
+    tax landed. The need then came out short by the tax on every pre-tax dollar, with nothing on either
+    page to show it. `LifeInsurancePageTest` compares the two pages.
   - Both need a `RetirementPlan` for the retirement year: `retirement_income` reads as broken without one,
-    while `retirement_total` keeps its older uncapped behavior.
+    while `retirement_total` keeps its older uncapped behavior and taxes at the rate a new plan starts at
+    (`RetirementPlan`'s default, 15%), so the figure does not jump the day the plan is created.
   - `RetirementProjector::monthsToRetirement()`/`retirementYear()` are shared so the two projectors cannot
     derive different dates for one event. `valueAt($account, $months, $contributingMonths)` stops
     contributions at retirement and keeps compounding (no 401(k) contributions at 95); `futureValue()`

@@ -639,6 +639,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/debt-advisor/plans', [DebtPlanController::class, 'index'])->name('debt-plans.index');
     Route::get('/debt-advisor/transfer-analyzer', [TransferAnalyzerController::class, 'show'])
         ->name('debt-advisor.analyzer');
+    // The walk-through's screens. Unthrottled, unlike the analysis: a screen
+    // reads the debts and computes nothing, and Back and Next are both a post.
+    Route::post('/debt-advisor/transfer-analyzer/step', [TransferAnalyzerController::class, 'step'])
+        ->name('debt-advisor.analyzer.step');
     Route::post('/debt-advisor/transfer-analyzer', [TransferAnalyzerController::class, 'analyze'])
         ->middleware('throttle:expensive-page')->name('debt-advisor.analyzer.analyze');
     Route::post('/debt-advisor/transfer-analyzer/save', [TransferAnalyzerController::class, 'save'])

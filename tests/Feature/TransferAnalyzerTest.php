@@ -49,7 +49,7 @@ class TransferAnalyzerTest extends TestCase
         // "Offer analyzer" rather than "Balance transfer analyzer": the page
         // now weighs a consolidation loan on the same axes. The route and the
         // class names keep the older word, which is churn without benefit.
-        $this->get('/debt-advisor/transfer-analyzer')
+        $this->get('/debt-advisor/transfer-analyzer?form=1')
             ->assertOk()
             ->assertSee('Offer analyzer')
             ->assertSee('Rate after the promotion');
@@ -63,7 +63,7 @@ class TransferAnalyzerTest extends TestCase
      */
     public function test_no_balance_is_ticked_by_default(): void
     {
-        $html = $this->get('/debt-advisor/transfer-analyzer')->assertOk()->getContent();
+        $html = $this->get('/debt-advisor/transfer-analyzer?form=1')->assertOk()->getContent();
 
         preg_match('/<input[^>]*id="anSrc'.$this->card->id.'"[^>]*>/', $html, $match);
         $this->assertNotEmpty($match);
@@ -82,7 +82,7 @@ class TransferAnalyzerTest extends TestCase
             'name' => 'Old Store Card', 'balance' => 0, 'minimum_payment' => 45,
         ]);
 
-        $html = $this->get('/debt-advisor/transfer-analyzer')->assertOk()->getContent();
+        $html = $this->get('/debt-advisor/transfer-analyzer?form=1')->assertOk()->getContent();
 
         preg_match('/<input[^>]*id="anSrc'.$cleared->id.'"[^>]*>/', $html, $match);
         $this->assertNotEmpty($match);
@@ -103,7 +103,7 @@ class TransferAnalyzerTest extends TestCase
         $committed = app(DebtPayoffCalculator::class)->committedPayment($deadline->fresh());
         $this->assertGreaterThan(75.0, $committed);
 
-        $html = $this->get('/debt-advisor/transfer-analyzer')->assertOk()->getContent();
+        $html = $this->get('/debt-advisor/transfer-analyzer?form=1')->assertOk()->getContent();
 
         preg_match('/<input[^>]*id="anSrc'.$deadline->id.'"[^>]*>/', $html, $match);
         $this->assertNotEmpty($match);

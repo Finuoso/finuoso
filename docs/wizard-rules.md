@@ -4,7 +4,7 @@ The shared engine behind the app's step-by-step guided flows: `app/Wizards/` (`W
 `WizardStep`, `Carry`) and `resources/views/wizards/` (`_progress`, `_next-step`, `_back`,
 `_carry`). Use it for any new guided flow.
 
-Four flows use it today:
+Five flows use it today:
 
 | Flow | Steps come from | Content rules |
 |---|---|---|
@@ -12,6 +12,7 @@ Four flows use it today:
 | Next-year budget (`BudgetPlanWizardController`, `App\BudgetPlanning\NextYearPlan`) | the cash-flow sections the user has lines in | the next-year wizard rule in `docs/budget-planner-rules.md` |
 | First-run setup (`StarterSetupController`, `App\BudgetPlanning\StarterSetup`) | `StarterStep::cases()`, less Accounts while Accounts is off, and less Tools when no tool is left to offer | the first-run setup rule in `docs/budget-planner-rules.md` |
 | Budget review walk-through (`BudgetWalkthroughController`, `App\BudgetPlanning\BudgetWalkthrough`) | `ReviewStop::cases()`, less Where to Focus for an unbudgeted year | the walk-through rule in `docs/budget-planner-rules.md` |
+| Offer analyzer (`TransferAnalyzerController@step`, `App\DebtPlanning\OfferWizard`) | `OfferStep::cases()`, each screen's fields and labels by `OfferKind` | the transfer analyzer rule in `docs/debt-rules.md` |
 
 `/backfill`'s estimate → review is **not** one of them, and is not a candidate. It is a
 two-screen form with its own routes and a `formaction` Back, and no step index, progress bar or
@@ -71,9 +72,19 @@ given, and n+1 is the review.
   is only the step and what it is about (a month), so each screen is an address, and nothing
   above changes: `_next-step` still goes first and Back's own `step` still wins.
 
+- **A flow whose answer is a computation may post its last screen straight to it.** The offer
+  analyzer's review is the analysis itself, so its last screen's form action is `analyze` and its
+  Back takes `formaction`, as the reviews' Finish does. The step action never draws the review: asked
+  for it, it draws the last screen. That flow also refuses to draw anything past the balances screen
+  while none is ticked, a clamp rather than a validation, since every later screen is about "these
+  balances".
+
 ## Each flow lives outside the surface it writes to
 
 A guided flow you run once does not belong beside the live screens forever. The needs wizard is
 not a fourth insurance tab, and the budget wizard sits under Manage Budgets rather than in the
 planner's year navigation, since the year it plans does not exist yet. Each opens with the same
 `<x-page-header>` as the surface it belongs to, and leaving it (`_progress`'s link) costs nothing.
+
+The offer analyzer is the exception, because it writes nothing to any surface: the walk-through
+*is* its front door, and the single form stays beside it for changing an offer already analyzed.

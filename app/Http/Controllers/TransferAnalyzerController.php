@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\DebtPlanning\OfferStep;
+use App\DebtPlanning\OfferWizard;
 use App\Enums\OfferKind;
 use App\Models\DebtAccount;
 use App\Models\DebtPlan;
@@ -33,16 +35,79 @@ use Illuminate\View\View;
  */
 class TransferAnalyzerController extends Controller
 {
-    public function show(PaymentCapacityService $capacities): View
+    /**
+     * The front door. A fresh visit is the walk-through's intro; `?form=1` is
+     * the single form for a reader who would rather see every field at once;
+     * and a post the analysis refused comes back here as that same form,
+     * holding what was sent, with each message beside its own field. A
+     * walk-through that stepped back to the screen owning the field would
+     * leave the reader to find which one that was.
+     */
+    public function show(Request $request, PaymentCapacityService $capacities): View
     {
         $debts = $this->debts();
+        $old = (array) $request->old();
+
+        if ($debts->isNotEmpty() && $old === [] && ! $request->boolean('form')) {
+            return $this->renderStep($debts, OfferWizard::read([], $debts), 0);
+        }
 
         return view('debts.analyzer', [
             'debts' => $debts,
             'capacity' => $capacities->for($debts),
             'goalSeeds' => GoalSeeds::forUser(),
             'analysis' => null,
-            'input' => null,
+            'input' => $old === [] ? null : OfferWizard::read($old, $debts),
+        ]);
+    }
+
+    /**
+     * One screen of the walk-through. Next and Back are this one action: the
+     * posted `step` is where to go (docs/wizard-rules.md).
+     *
+     * Two clamps besides the engine's own. The review is the analysis, which
+     * the last screen posts to directly, so asking this action for it lands on
+     * the last screen instead. And nothing past the balances screen is drawn
+     * while no balance is ticked: every later screen talks about "these
+     * balances", and the refusal would otherwise wait three screens to be said.
+     */
+    public function step(Request $request): View|RedirectResponse
+    {
+        $debts = $this->debts();
+
+        if ($debts->isEmpty()) {
+            return redirect()->route('debt-advisor.analyzer');
+        }
+
+        $state = OfferWizard::read($request->all(), $debts);
+        $step = OfferWizard::sequence(OfferWizard::kind($state))->fromRequest($request);
+        $index = $step->isReview() ? $step->index - 1 : $step->index;
+        $balances = OfferWizard::index(OfferStep::Balances);
+        $unticked = $state['sources'] === [] && $index > $balances;
+
+        return $this->renderStep($debts, $state, $unticked ? $balances : $index, $unticked);
+    }
+
+    /**
+     * @param  Collection<int, DebtAccount>  $debts
+     * @param  array<string, mixed>  $state
+     */
+    private function renderStep(Collection $debts, array $state, int $index, bool $unticked = false): View
+    {
+        $kind = OfferWizard::kind($state);
+        $step = OfferWizard::sequence($kind)->at($index);
+        $screen = $step->payload();
+        $rendered = $step->isIntro() ? ['offer_kind'] : $screen->fields($kind);
+
+        return view($step->isIntro() ? 'debts.analyzer.intro' : 'debts.analyzer.step', [
+            'debts' => $debts,
+            'step' => $step,
+            'screen' => $screen,
+            'kind' => $kind,
+            'input' => $state,
+            'carry' => OfferWizard::carry($state, $rendered, final: $screen === OfferStep::Cash),
+            'goalSeeds' => $screen === OfferStep::Cash ? GoalSeeds::forUser() : [],
+            'unticked' => $unticked,
         ]);
     }
 
@@ -52,10 +117,7 @@ class TransferAnalyzerController extends Controller
         PaymentCapacityService $capacities,
     ): View {
         $debts = $this->debts();
-        $input = $this->validated($request);
-        $selected = $this->selected($debts, $input);
-
-        $this->checkAgainstTheDebts($input, $selected, $analyzer);
+        [$input, $selected] = $this->checked($request, $debts, $analyzer);
 
         // Every debt informs the budget reconciliation; only the ticked ones
         // set the floor. A narrowed scope must not narrow the netting, which is
@@ -88,10 +150,7 @@ class TransferAnalyzerController extends Controller
     public function save(Request $request, OfferAnalyzer $analyzer): RedirectResponse
     {
         $debts = $this->debts();
-        $input = $this->validated($request);
-        $selected = $this->selected($debts, $input);
-
-        $this->checkAgainstTheDebts($input, $selected, $analyzer);
+        [$input, $selected] = $this->checked($request, $debts, $analyzer);
 
         $kind = OfferKind::from($input['offer_kind']);
         $payment = $input['payment'] ?? $this->committed($selected);
@@ -115,6 +174,28 @@ class TransferAnalyzerController extends Controller
         }
 
         return redirect()->route('debt-plans.index')->with('status', 'Saved as a plan.');
+    }
+
+    /**
+     * The strict reading, for the analysis and the save alike. A refusal goes
+     * to the analyzer's own address, where show() draws the single form with
+     * what was sent, rather than back by the Referer: from the walk-through's
+     * last screen that is the step action, which answers only a post.
+     *
+     * @param  Collection<int, DebtAccount>  $debts
+     * @return array{0: array<string, mixed>, 1: Collection<int, DebtAccount>}
+     */
+    private function checked(Request $request, Collection $debts, OfferAnalyzer $analyzer): array
+    {
+        try {
+            $input = $this->validated($request);
+            $selected = $this->selected($debts, $input);
+            $this->checkAgainstTheDebts($input, $selected, $analyzer);
+        } catch (ValidationException $e) {
+            throw $e->redirectTo(route('debt-advisor.analyzer'));
+        }
+
+        return [$input, $selected];
     }
 
     /** @return Collection<int, DebtAccount> */

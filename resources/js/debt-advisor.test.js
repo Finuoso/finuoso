@@ -12,7 +12,13 @@
 // getBoundingClientRect stubbing is needed, unlike money-cell.test.js.
 
 import { beforeEach, describe, expect, test } from 'vitest';
-import { fillActionFields, seedPlannedPayment, setTransferPromo, syncAssetPicker } from './debt-advisor';
+import {
+    fillActionFields,
+    initDebtAdvisor,
+    seedPlannedPayment,
+    setTransferPromo,
+    syncAssetPicker,
+} from './debt-advisor';
 
 function mount(minimums) {
     document.body.innerHTML = `
@@ -246,5 +252,33 @@ describe('syncAssetPicker', () => {
         const fields = mountPicker(value);
         expect(fields.disabled).toBe(true);
         expect(fields.classList.contains('d-none')).toBe(true);
+    });
+});
+
+// The offer analyzer's walk-through screens carry the single form's id, for
+// the ticked-minimums line and the savings buttons, but no kind select: the
+// kind is chosen on the intro. A throw there would abandon every initialiser
+// after it (the page-module rule).
+describe('a walk-through screen of the offer analyzer', () => {
+    beforeEach(() => {
+        document.body.innerHTML = `
+            <form id="offerForm">
+                <div data-multi-row>
+                    <input type="checkbox" data-multi-check id="anSrc1" value="1" data-committed="150">
+                    <input type="text" data-multi-amount disabled>
+                </div>
+                <div data-source-minimums></div>
+            </form>`;
+    });
+
+    test('starts without a kind select and still says what the ticked balance costs', () => {
+        expect(() => initDebtAdvisor()).not.toThrow();
+
+        const box = document.getElementById('anSrc1');
+        box.checked = true;
+        box.dispatchEvent(new Event('change', { bubbles: true }));
+
+        expect(document.querySelector('[data-source-minimums]').textContent).toContain('$150');
+        expect(document.querySelector('[data-multi-amount]').disabled).toBe(false);
     });
 });

@@ -255,6 +255,18 @@ Read this before changing anything on those screens or in that service layer.
   `LumpSum` that spends its proceeds. The enum supplies **nouns only**; everything that differs
   between the products is already plan actions. The page is titled *Offer analyzer*; the route and
   class names keep the older word, since renaming is churn without benefit.
+  **A fresh visit is a walk-through; changing an answer is the single form.** `show()` opens
+  `App\DebtPlanning\OfferWizard` (`docs/wizard-rules.md`): the kind, then the balances, the terms,
+  the rate and the cash, each its own screen, so the go-to rate gets a screen and its warning
+  instead of one box among a dozen. The last screen posts to `analyze`, so the strict reading is the
+  one it always was. The answer folds the single form above it under *Change the offer*, because
+  re-running with a different fee or rate is the page's commonest use and a walk back through four
+  screens would tax it. `?form=1` opens that form outright. **A refused analysis or save comes back
+  as the single form**, holding what was sent, each message under its field (`debts/analyzer/fields/`,
+  the partials both ways in share). The refusal is sent to the analyzer's address rather than back by
+  the Referer, which from the last screen is the post-only step action. Before this, a refusal
+  redirected to an empty form and lost everything typed. **Not:** sending the error back to the
+  screen that owns the field, which leaves the reader to work out which one that was.
 
 - **Payoff constraint rule**: `balance_target` and `pay_by_date` are **not a pair**, and the modal
   block exists to say so. A target is a **floor** — it only ever *lowers* what gets paid, capping

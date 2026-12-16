@@ -604,8 +604,8 @@ function fillMinimumRule(prefix, params) {
 }
 
 /**
- * The offer analyzer's form: swap the fieldset for the kind of offer, and let a
- * savings balance seed the lump sum.
+ * The offer analyzer's form, and each screen of its walk-through: swap the
+ * fieldset for the kind of offer, and let a savings balance seed the lump sum.
  *
  * Same show-and-disable contract as the action modal above, for the same
  * reason — a hidden input still posts, and the server's rules differ by kind
@@ -641,6 +641,7 @@ function initOfferForm() {
     };
 
     const sync = () => {
+        if (!kind) return;
         form.querySelectorAll('[data-offer-fields]').forEach((set) => {
             const on = set.dataset.offerFields === kind.value;
             set.classList.toggle('d-none', !on);
@@ -654,7 +655,11 @@ function initOfferForm() {
         });
     };
 
-    kind.addEventListener('change', sync);
+    // The walk-through's screens share this form's id for the minimums line
+    // and the savings buttons, but the kind is chosen on its intro and there
+    // is no select to follow. A throw here would abandon every initialiser
+    // after this one (the page-module rule).
+    kind?.addEventListener('change', sync);
 
     form.addEventListener('change', (e) => {
         if (!e.target.matches('[data-multi-check]')) return;

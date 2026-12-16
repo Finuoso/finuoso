@@ -420,6 +420,40 @@ describe('initLedgerBulk', () => {
             expect(window.sessionStorage.getItem('finuoso-bulk-mode')).toBeNull();
         });
 
+        /**
+         * Categorize's "From now on" tick (ledger-rules.js) is handed the
+         * selection as the dialog opens and rides on the batch it is sent with.
+         */
+        test('a ticked rule offer travels with the batch', async () => {
+            mount();
+            document.querySelector('#bulkCategoryModal').insertAdjacentHTML('beforeend', `
+                <div class="d-none" data-bulk-rule data-derive-url="/accounts/7/rules/derive">
+                    <input type="checkbox" data-bulk-rule-on>
+                    <div class="d-none" data-bulk-rule-body><div data-rule-fields data-reach-url="/r">
+                        <input data-rule-pattern><select data-rule-match-field><option value="payee">payee</option></select>
+                        <div data-rule-reach></div>
+                        <div class="d-none" data-rule-waiting><input type="checkbox" checked data-rule-file-waiting><label data-rule-waiting-label></label></div>
+                    </div></div>
+                </div>`);
+            const request = vi.fn(async (url) => (url.includes('derive') ? { pattern: 'Payee', payees: 1 } : { message: 'Categorized 1' }));
+            const reload = vi.fn();
+            initLedgerBulk(document, request, reload);
+
+            subline(3).click();
+            await vi.waitFor(() => expect(document.querySelector('[data-bulk-rule]').classList.contains('d-none')).toBe(false));
+            expect(request.mock.calls[0]).toEqual(['/accounts/7/rules/derive', { method: 'POST', body: { ids: [3] } }]);
+
+            document.querySelector('[data-bulk-rule-on]').checked = true;
+            document.getElementById('bulkCategory').value = '9';
+            submitCategory();
+            await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+
+            expect(request.mock.calls.at(-1)[1].body).toEqual({
+                action: 'category', category_id: 9, ids: [3],
+                rule: { pattern: 'Payee', match_field: 'payee', file_waiting: false },
+            });
+        });
+
         test('closing the dialog hands it back to the selection', async () => {
             mount();
             const request = vi.fn().mockResolvedValue({ message: 'ok' });

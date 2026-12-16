@@ -58,6 +58,7 @@ use App\Http\Controllers\InsuranceScenarioController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\LedgerExportController;
+use App\Http\Controllers\LedgerRuleController;
 use App\Http\Controllers\LedgerSuggestionController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LifeInsuranceController;
@@ -572,6 +573,13 @@ Route::middleware('auth')->group(function () {
         // The answers to a ledger's category suggestions, a merchant at a time
         // (the suggestion-review rule in docs/bank-sync-rules.md).
         Route::post('/accounts/{account}/suggestions', [LedgerSuggestionController::class, 'store'])->name('ledger.suggestions');
+        // The two reads behind a payee rule written from the ledger: what a
+        // pattern would claim, and the pattern a selection shares. The rule is
+        // saved with the edit or the batch it rides on (the ledger-rule rule in
+        // docs/csv-import-rules.md). derive is a POST only because a selection
+        // can be ten thousand ids.
+        Route::get('/accounts/{account}/rules/reach', [LedgerRuleController::class, 'reach'])->name('ledger.rules.reach');
+        Route::post('/accounts/{account}/rules/derive', [LedgerRuleController::class, 'derive'])->name('ledger.rules.derive');
         Route::put('/transactions/{transaction}', [TransactionController::class, 'update'])->name('transactions.update');
         Route::delete('/transactions/{transaction}', [TransactionController::class, 'destroy'])->name('transactions.destroy');
         Route::put('/transactions/{transaction}/status', [TransactionController::class, 'status'])->name('transactions.status');

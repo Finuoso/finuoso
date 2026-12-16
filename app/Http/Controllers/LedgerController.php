@@ -6,8 +6,10 @@ use App\BankSync\HeldReview;
 use App\BankSync\SuggestionReview;
 use App\Models\Account;
 use App\Models\Category;
+use App\Models\CategoryRule;
 use App\Models\RemoteAccount;
 use App\Models\Transaction;
+use App\Support\CategoryRuleMatcher;
 use App\Support\CurrentUser;
 use App\Support\LedgerFilter;
 use Illuminate\Http\Request;
@@ -107,12 +109,54 @@ class LedgerController extends Controller
             'feedHeld' => config('finuoso.bank_sync.enabled')
                 ? (app(HeldReview::class)->counts((int) $account->user_id)[$account->id] ?? 0)
                 : 0,
+            // The payee rule that matches each row on this page, for the edit
+            // dialog's "Your rule … files this payee" line and its Edit rule
+            // button (the ledger-rule rule in docs/csv-import-rules.md).
+            'rowRules' => $this->rowRules($transactions->items()),
             'currentBalance' => $account->currentBalance(),
             'clearedBalance' => $account->clearedBalance(),
             'categories' => Category::forUser()->ordered()->get(),
             'accounts' => Account::forUser()->where('active', true)
                 ->orderBy('name')->get(),
         ]);
+    }
+
+    /**
+     * The first of the user's rules that matches each row, the one that would
+     * file it, keyed by transaction id. A rule match is unbadged everywhere,
+     * so this is the only place the ledger names it.
+     *
+     * Re-matched as the page is drawn rather than stored, because no column
+     * says which rule filed a row (`remote_transactions.resolved_via` keeps
+     * only the tier, and imported and hand-entered rows keep nothing), and
+     * because what the reader needs is the rule to edit *now*. So the dialog
+     * says "files" or "would file", never "filed". Fifty rows against the
+     * rule list in memory is substring checks, no query per row. Transfer legs
+     * and split rows are left out: a rule never files either.
+     *
+     * @param  list<Transaction>  $pageItems
+     * @return array<int, CategoryRule>
+     */
+    private function rowRules(array $pageItems): array
+    {
+        $rules = CategoryRule::forUser()->with('category')->ordered()->orderBy('id')->get();
+        if ($rules->isEmpty()) {
+            return [];
+        }
+
+        $matcher = new CategoryRuleMatcher($rules);
+        $found = [];
+        foreach ($pageItems as $transaction) {
+            if ($transaction->transfer_id !== null || $transaction->splits->isNotEmpty()) {
+                continue;
+            }
+            $rule = $matcher->match((string) $transaction->payee, $transaction->memo);
+            if ($rule !== null) {
+                $found[$transaction->id] = $rule;
+            }
+        }
+
+        return $found;
     }
 
     /**

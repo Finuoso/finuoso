@@ -497,6 +497,21 @@ See `docs/frontend-rules.md`.
 - **Reconciliation**, then gate inline and modal edits on it. No such concept exists yet.
 - **Bulk:** memo (nobody has asked); a date shift (relative, and moves rows out of the filter); across
   accounts (really a global search page); undo (needs soft deletes on `transactions`).
+- **Payee rules** (the ledger-rule rule in `docs/csv-import-rules.md`; writing one from a row, from a
+  selection, and naming the rule that matches a row are built):
+  - **Offer a rule just after a category change** on a row (the inline picker or the edit dialog).
+    Deferred twice for the same reason: a rule list that grows faster than it earns its keep is worse
+    than none. If built: only when the payee already has another row in the same category, never
+    pre-ticked, and a refusal recorded as `dismissed_suggestions.kind` `rule`, which already exists, so
+    a one-off is not asked about again.
+  - **Amount or direction conditions** ("VENMO *JANE DOE*, outflows under $50"). A rule is a substring
+    and nothing else; this needs columns on `category_rules`, the matcher, the Import Memory card and
+    both authoring dialogs. Wait for a reader with a payee that files two ways by amount.
+  - **Reach across accounts.** `GET rules/reach` and *file waiting* read this account only, while a
+    rule is per user. Widen both together, and name the account in the counts.
+  - **Who filed a row.** The dialog re-matches rules as the page is drawn, so it can only say *files*
+    or *would file*. Saying *filed* needs a rule id stored on the row by each writer (sync, CSV,
+    *file waiting*), which no one has needed yet.
 
 ## Developer stack
 

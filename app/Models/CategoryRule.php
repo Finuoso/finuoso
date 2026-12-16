@@ -43,9 +43,10 @@ class CategoryRule extends Model
     /**
      * The validation a posted rule must pass, wherever it was posted from.
      *
-     * Lives here rather than in CategoryRuleController because a rule can now
-     * be authored from two screens — the Import Memory settings card and the
-     * ledger import preview's per-row button — and the two must not drift.
+     * Lives here rather than in CategoryRuleController because a rule is
+     * authored from several screens (the Import Memory settings card, the
+     * ledger import preview's per-row button, and the ledger itself: its edit
+     * dialog and bulk Categorize), and they must not drift.
      *
      * @return array<string, array<int, mixed>>
      */

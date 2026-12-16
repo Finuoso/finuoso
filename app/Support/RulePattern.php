@@ -18,9 +18,10 @@ namespace App\Support;
  * what is returned is a slice of the payee itself — which also preserves the
  * descriptor's own casing, so the field reads "AMAZON" rather than "amazon".
  *
- * This is a suggestion in an editable field, not a decision: deriving a shared
- * pattern across several descriptors, and offering a rule without the user
- * asking, are both deliberately out of scope (see ROADMAP).
+ * This is a suggestion in an editable field, not a decision. shared() does the
+ * same for several descriptors at once (a suggestion-review line, a ledger
+ * selection); offering a rule without the user asking stays out of scope
+ * (see ROADMAP).
  */
 final class RulePattern
 {
@@ -114,6 +115,53 @@ final class RulePattern
         }
 
         return array_values(array_unique($found));
+    }
+
+    /**
+     * One pattern that every descriptor contains, or null.
+     *
+     * forPayee() guarantees a pattern matches the row it came from; a group
+     * needs the same guarantee for *every* row, so every proposal from every
+     * descriptor is checked against all of them and the longest that survives
+     * wins: `SHELL OIL` for `SHELL OIL 5721` and `SHELL OIL 1180`,
+     * `TRADER JOE'S` for `TRADER JOE'S #552` and `Trader Joe's #101`. Every
+     * proposal is pooled, not just each descriptor's best, because the best is
+     * its most specific form and two descriptors of one merchant can spell that
+     * form differently. Null rather than a guess when none survives, and then no
+     * rule is offered.
+     *
+     * @param  list<string>  $payees
+     */
+    public static function shared(array $payees): ?string
+    {
+        $payees = array_values(array_unique(array_map('trim', $payees)));
+        if ($payees === [] || in_array('', $payees, true)) {
+            return null;
+        }
+
+        $proposals = [];
+        foreach ($payees as $payee) {
+            foreach ([...self::candidates($payee), self::forPayee($payee)] as $proposal) {
+                $proposals[mb_strtolower($proposal)] ??= $proposal;
+            }
+        }
+        $proposals = array_values($proposals);
+        usort($proposals, fn (string $a, string $b) => mb_strlen($b) <=> mb_strlen($a));
+
+        foreach ($proposals as $pattern) {
+            if (mb_strlen($pattern) < self::MIN_LENGTH) {
+                continue;
+            }
+            foreach ($payees as $payee) {
+                if (mb_stripos($payee, $pattern) === false) {
+                    continue 2;
+                }
+            }
+
+            return $pattern;
+        }
+
+        return null;
     }
 
     /** The stretch of the payee that spells these key words, or null. */

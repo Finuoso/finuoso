@@ -572,7 +572,10 @@ one without reading its paragraph first.
   opaque background of its own, since `.card-body` is transparent.
   **The category picker is cloned from `#txnCategory`, never rendered** — a fourth
   `<x-category-options>` breaks `CategoryOptionsTest` — and the action disables itself if the source is
-  missing.
+  missing. The same dialog carries the "From now on" rule tick, which `resources/js/ledger-rules.js`
+  owns and `ledger-bulk.js` only hands the selection and asks for a payload; its rules are the
+  ledger-rule rule in `docs/csv-import-rules.md`, and so are those of the edit dialog's rule section,
+  whose fields (`ledger/partials/_rule-fields.blade.php`) the two dialogs share.
   A write **reloads rather than patches**: balances, totals, the filter summary and the row set all
   move, and the row handlers are bound per element at load. The success message is stashed in
   `sessionStorage` and flushed by `flushBulkMessage()` on the page that comes back, and **the mode

@@ -40,9 +40,6 @@ final class SuggestionReview
 
     public const ANSWERS = [self::USE, self::SKIP, self::DISMISS];
 
-    /** Below this a pattern claims far too much; RulePattern's own floor. */
-    private const MIN_PATTERN = 3;
-
     /** What the manual run calls a suggestion one of the user's own rules made. */
     public const VIA_RULE = 'rule';
 
@@ -116,7 +113,7 @@ final class SuggestionReview
             $first = $rows[0];
             // A group one of the user's own rules already answers needs no
             // second rule offered beside it.
-            $pattern = $first['via'] === self::VIA_RULE ? null : self::sharedPattern(array_column($rows, 'payee'));
+            $pattern = $first['via'] === self::VIA_RULE ? null : RulePattern::shared(array_column($rows, 'payee'));
 
             return new SuggestionGroup(
                 token: substr(sha1($name), 0, 16),
@@ -187,7 +184,7 @@ final class SuggestionReview
             ->map(function (array $rows, string $name) use ($categories) {
                 $first = $rows[0];
                 $payees = array_map(fn (Transaction $r) => (string) $r->payee, $rows);
-                $pattern = self::sharedPattern($payees);
+                $pattern = RulePattern::shared($payees);
 
                 return new AutoFiledGroup(
                     token: substr(sha1($name), 0, 16),
@@ -217,7 +214,7 @@ final class SuggestionReview
      *    single shopping spree is not mistaken for a recurring charge;
      *  - none of its rows is already matched by one of the user's rules;
      *  - one pattern is in every descriptor, rows still waiting included,
-     *    since Remember files those too (the sharedPattern guarantee);
+     *    since Remember files those too (the RulePattern::shared() guarantee);
      *  - the pair was not refused as a rule before (kind `rule`), and it is
      *    not already a suggestion line, whose own tick says the same thing.
      *
@@ -268,7 +265,7 @@ final class SuggestionReview
                     continue 2;
                 }
             }
-            $pattern = self::sharedPattern(array_map(fn (Transaction $r) => (string) $r->payee, $merchant['rows']));
+            $pattern = RulePattern::shared(array_map(fn (Transaction $r) => (string) $r->payee, $merchant['rows']));
             if ($pattern === null) {
                 continue;
             }
@@ -580,52 +577,5 @@ final class SuggestionReview
         ]);
 
         return true;
-    }
-
-    /**
-     * One rule pattern that every descriptor in the group contains, or null.
-     *
-     * RulePattern proposes patterns per descriptor and guarantees each matches
-     * the row it came from; a group needs the same guarantee for *every* row,
-     * so every proposal from every descriptor is checked against all of them
-     * and the longest that survives wins — `SHELL OIL` for `SHELL OIL 5721`
-     * and `SHELL OIL 1180`, `TRADER JOE'S` for `TRADER JOE'S #552` and
-     * `Trader Joe's #101`. Every proposal is pooled, not just each
-     * descriptor's best, because the best is its most specific form and two
-     * descriptors of one merchant can spell that form differently. Null rather
-     * than a guess when none survives, and then no rule is offered.
-     *
-     * @param  list<string>  $payees
-     */
-    private static function sharedPattern(array $payees): ?string
-    {
-        $payees = array_values(array_unique(array_map('trim', $payees)));
-        if ($payees === [] || in_array('', $payees, true)) {
-            return null;
-        }
-
-        $proposals = [];
-        foreach ($payees as $payee) {
-            foreach ([...RulePattern::candidates($payee), RulePattern::forPayee($payee)] as $proposal) {
-                $proposals[mb_strtolower($proposal)] ??= $proposal;
-            }
-        }
-        $proposals = array_values($proposals);
-        usort($proposals, fn (string $a, string $b) => mb_strlen($b) <=> mb_strlen($a));
-
-        foreach ($proposals as $pattern) {
-            if (mb_strlen($pattern) < self::MIN_PATTERN) {
-                continue;
-            }
-            foreach ($payees as $payee) {
-                if (mb_stripos($payee, $pattern) === false) {
-                    continue 2;
-                }
-            }
-
-            return $pattern;
-        }
-
-        return null;
     }
 }

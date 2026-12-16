@@ -112,6 +112,29 @@ class RulePatternTest extends TestCase
         $this->assertStringContainsStringIgnoringCase($pattern, $payee);
     }
 
+    /**
+     * shared(): one pattern in every descriptor of a group, the longest that
+     * survives, or null rather than a guess. A suggestion-review line and a
+     * ledger selection both lean on it.
+     */
+    public function test_shared_finds_the_longest_pattern_every_descriptor_contains(): void
+    {
+        $this->assertSame('SHELL OIL', RulePattern::shared(['SHELL OIL 5721', 'SHELL OIL 1180']));
+        $this->assertSame("TRADER JOE'S", RulePattern::shared(["TRADER JOE'S #552", "Trader Joe's #101"]));
+    }
+
+    public function test_shared_of_one_descriptor_is_its_own_proposal(): void
+    {
+        $this->assertSame(RulePattern::forPayee('7-ELEVEN 33812'), RulePattern::shared(['7-ELEVEN 33812', '7-ELEVEN 33812']));
+    }
+
+    public function test_shared_is_null_when_nothing_survives_every_descriptor(): void
+    {
+        $this->assertNull(RulePattern::shared(['SHELL OIL 5721', 'CORNER GROCER']));
+        $this->assertNull(RulePattern::shared([]));
+        $this->assertNull(RulePattern::shared(['SHELL OIL 5721', '  ']));
+    }
+
     public static function payees(): array
     {
         return [

@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\RuleMatchField;
 use App\Enums\TransactionStatus;
 use App\Exceptions\CodedHttpException;
 use App\Http\Resources\TransactionResource;
 use App\Models\Account;
+use App\Models\CategoryRule;
 use App\Models\Transaction;
+use App\Services\LedgerRuleService;
 use App\Services\TransactionSplitWriter;
 use App\Services\TransferService;
 use App\Support\CurrentUser;
@@ -15,6 +18,7 @@ use App\Support\PlainTransactionInput;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
@@ -26,6 +30,7 @@ class TransactionController extends Controller
     public function __construct(
         private readonly TransferService $transfers,
         private readonly TransactionSplitWriter $splits,
+        private readonly LedgerRuleService $rules,
     ) {}
 
     public function store(Request $request, Account $account): RedirectResponse
@@ -94,17 +99,25 @@ class TransactionController extends Controller
                 ->with('status', 'Transaction updated.');
         }
 
+        // The dialog's "Always file payees like this" section (the ledger-rule
+        // rule in docs/csv-import-rules.md), saved with the row so Cancel writes
+        // neither. Not offered on a split row, whose category is dormant, so a
+        // posted one there is not a decision anybody made.
+        $rule = $mode === null && $transaction->isSplit() ? null : $this->validatedRule($request, $validated);
+
         if ($mode === false) {
             // An explicit un-split ("Remove split" in the modal): the picker's
             // category, which is the dormant one unless the reader changed it,
             // becomes the operative fact again.
-            DB::transaction(function () use ($transaction, $validated) {
+            $status = DB::transaction(function () use ($transaction, $validated, $rule) {
                 $transaction->update($validated);
                 $this->splits->clear($transaction);
+
+                return $this->saveRule($transaction, $rule);
             });
 
             return redirect()->route('ledger.index', $transaction->account_id)
-                ->with('status', 'Transaction updated.');
+                ->with('status', $status);
         }
 
         // No split_mode at all is a post that did not come from the split
@@ -123,10 +136,79 @@ class TransactionController extends Controller
             $this->authorizeAmountCoversSplits($transaction, (float) $validated['amount']);
         }
 
-        $transaction->update($validated);
+        $status = DB::transaction(function () use ($transaction, $validated, $rule) {
+            $transaction->update($validated);
+
+            return $this->saveRule($transaction, $rule);
+        });
 
         return redirect()->route('ledger.index', $transaction->account_id)
-            ->with('status', 'Transaction updated.');
+            ->with('status', $status);
+    }
+
+    /**
+     * The rule posted beside an edit, or null when the section was not opened.
+     * Validated before anything is written. A rule files into the category the
+     * dialog's picker holds, so it is refused beside "— Uncategorized —"
+     * rather than dropped: the reader opened the section.
+     *
+     * @param  array{category_id: ?int}  $validated
+     * @return ?array{rule: ?CategoryRule, attributes: array{pattern: string, match_field: RuleMatchField, category_id: int}, file_waiting: bool}
+     */
+    private function validatedRule(Request $request, array $validated): ?array
+    {
+        if (! $request->boolean('rule.open')) {
+            return null;
+        }
+
+        $rules = Arr::except(CategoryRule::validationRules(), 'category_id');
+        $data = $request->validate(
+            [
+                'rule.id' => ['nullable', 'integer'],
+                ...Arr::prependKeysWith($rules, 'rule.'),
+                'rule.file_waiting' => ['sometimes', 'boolean'],
+            ],
+            [],
+            ['rule.pattern' => 'pattern', 'rule.match_field' => 'match'],
+        )['rule'];
+
+        if ($validated['category_id'] === null) {
+            throw ValidationException::withMessages([
+                'category_id' => 'Choose a category for the rule to file into, or leave the rule out.',
+            ]);
+        }
+
+        return [
+            'rule' => isset($data['id']) ? CategoryRule::forUser()->findOrFail($data['id']) : null,
+            'attributes' => [
+                'pattern' => $data['pattern'],
+                'match_field' => RuleMatchField::from($data['match_field']),
+                'category_id' => (int) $validated['category_id'],
+            ],
+            'file_waiting' => (bool) ($data['file_waiting'] ?? false),
+        ];
+    }
+
+    /**
+     * Write the rule, if one came with the edit, and say what happened.
+     *
+     * @param  ?array{rule: ?CategoryRule, attributes: array{pattern: string, match_field: RuleMatchField, category_id: int}, file_waiting: bool}  $rule
+     */
+    private function saveRule(Transaction $transaction, ?array $rule): string
+    {
+        if ($rule === null) {
+            return 'Transaction updated.';
+        }
+
+        $saved = $this->rules->save(
+            $transaction->account,
+            $rule['attributes'],
+            $rule['rule'],
+            $rule['file_waiting'],
+            [(int) $transaction->id],
+        );
+
+        return 'Transaction updated · '.LedgerRuleService::sentence($saved).'.';
     }
 
     public function destroy(Transaction $transaction): RedirectResponse

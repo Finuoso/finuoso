@@ -3,16 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Enums\BulkAction;
+use App\Enums\RuleMatchField;
 use App\Models\Account;
-use App\Models\Transaction;
+use App\Models\CategoryRule;
+use App\Services\LedgerRuleService;
 use App\Services\TransactionBulkEditor;
 use App\Support\CurrentUser;
-use App\Support\LedgerFilter;
+use App\Support\LedgerSelection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The ledger's bulk edit: one action applied to many rows.
@@ -20,15 +23,23 @@ use Illuminate\Validation\Rule;
  * Its own controller rather than a ninth method on TransactionController, which
  * is already eight actions of single-row work. The split is not size but kind:
  * every endpoint there takes a route-bound Transaction and this one takes a
- * *selection*, which is the only interesting thing about it.
+ * *selection*, which is the only interesting thing about it. Which rows a
+ * selection names is App\Support\LedgerSelection's.
  *
  * Validation is two passes because the payload depends on the action — there is
  * no rule set that is right for both "set this category" and "delete these" —
  * and BulkAction::rules() is where each action states its own.
+ *
+ * Categorize can also carry a payee rule, the dialog's "From now on" tick (the
+ * ledger-rule rule in docs/csv-import-rules.md). It is written in the same
+ * transaction as the batch, so a refused rule writes no category either.
  */
 class TransactionBulkController extends Controller
 {
-    public function __construct(private readonly TransactionBulkEditor $editor) {}
+    public function __construct(
+        private readonly TransactionBulkEditor $editor,
+        private readonly LedgerRuleService $rules,
+    ) {}
 
     public function __invoke(Request $request, Account $account): JsonResponse
     {
@@ -36,49 +47,58 @@ class TransactionBulkController extends Controller
 
         $request->validate([
             'action' => ['required', Rule::enum(BulkAction::class)],
-            // Exactly one of the two selection modes. `accepted` on `all` rather
-            // than `boolean` so `all: false` is a malformed request instead of a
-            // silent no-op that reports "Nothing to change" — the caller is
-            // stating a mode, not answering a question.
-            'ids' => ['required_without:all', 'array', 'max:10000'],
-            'ids.*' => ['integer'],
-            'all' => ['sometimes', 'accepted'],
-            'filter' => ['sometimes', 'array'],
-            ...Arr::prependKeysWith(LedgerFilter::rules(), 'filter.'),
+            ...LedgerSelection::rules(),
         ]);
 
         $action = BulkAction::from((string) $request->input('action'));
         $payload = $request->validate($action->rules());
+        $rule = $action === BulkAction::SetCategory ? $this->validatedRule($request, $payload) : null;
+        $ids = LedgerSelection::ids($request, $account);
 
-        return response()->json(
-            $this->editor->apply($account, $this->select($request, $account), $action, $payload)->toArray()
-        );
+        return DB::transaction(function () use ($account, $ids, $action, $payload, $rule) {
+            $result = $this->editor->apply($account, $ids, $action, $payload)->toArray();
+
+            if ($rule !== null) {
+                $saved = $this->rules->save($account, $rule['attributes'], null, $rule['file_waiting'], $ids->all());
+                $result['message'] .= ' · '.LedgerRuleService::sentence($saved);
+            }
+
+            return response()->json($result);
+        });
     }
 
     /**
-     * Turn either selection mode into a plain id list, and do it here so that
-     * nothing downstream ever sees a builder it could mutate.
+     * The optional rule beside a bulk Categorize. A rule must file into a
+     * category, so it is refused beside "— Uncategorized —" rather than
+     * dropped: the reader ticked it.
      *
-     * Both modes start from the *same seed* LedgerController::index() and
-     * LedgerExportService::transactions() use — this account's rows, this user's
-     * rows — which is what makes "the rows written" and "the rows the page
-     * showed" one sentence rather than two that can drift.
-     *
-     * `all` cannot widen anything: every LedgerFilter clause is a `where`, so a
-     * hand-built filter naming another user's category matches nothing rather
-     * than reaching across, and there is no parameter that could add rows. Ids
-     * take the same seed, so a foreign or stale id simply does not match — no
-     * per-id 404, and a row deleted in another tab costs a count rather than a
-     * 500. Either way the reported figure is what actually happened.
-     *
-     * @return Collection<int, int>
+     * @param  array<string, mixed>  $payload
+     * @return ?array{attributes: array{pattern: string, match_field: RuleMatchField, category_id: int}, file_waiting: bool}
      */
-    private function select(Request $request, Account $account): Collection
+    private function validatedRule(Request $request, array $payload): ?array
     {
-        $query = Transaction::query()->forUser()->where('account_id', $account->id);
+        if (! $request->filled('rule')) {
+            return null;
+        }
 
-        return $request->boolean('all')
-            ? LedgerFilter::fromArray($request->input('filter', []))->apply($query)->pluck('id')
-            : $query->whereIn('id', $request->input('ids', []))->pluck('id');
+        $rules = Arr::except(CategoryRule::validationRules(), 'category_id');
+        $validated = $request->validate(
+            [...Arr::prependKeysWith($rules, 'rule.'), 'rule.file_waiting' => ['sometimes', 'boolean']],
+            [],
+            ['rule.pattern' => 'pattern', 'rule.match_field' => 'match'],
+        )['rule'];
+
+        if (($payload['category_id'] ?? null) === null) {
+            throw ValidationException::withMessages(['rule.pattern' => 'Choose a category for the rule to file into.']);
+        }
+
+        return [
+            'attributes' => [
+                'pattern' => $validated['pattern'],
+                'match_field' => RuleMatchField::from($validated['match_field']),
+                'category_id' => (int) $payload['category_id'],
+            ],
+            'file_waiting' => (bool) ($validated['file_waiting'] ?? false),
+        ];
     }
 }

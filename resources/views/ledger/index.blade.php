@@ -441,6 +441,19 @@
                                             data-category="{{ $transaction->category_id }}"
                                             data-transfer="{{ $transaction->isTransfer() ? '1' : '' }}"
                                             data-transfer-account="{{ $transaction->transferPeer?->account_id }}"
+                                            {{-- The edit dialog's payee-rule section (ledger-rules.js): the
+                                                 pattern a new rule starts from, and the rule that already
+                                                 matches this row, if any (LedgerController::rowRules()). --}}
+                                            @unless ($transaction->isTransfer())
+                                                data-rule-proposal="{{ \App\Support\RulePattern::forPayee((string) $transaction->payee) }}"
+                                            @endunless
+                                            @isset ($rowRules[$transaction->id])
+                                                data-rule-id="{{ $rowRules[$transaction->id]->id }}"
+                                                data-rule-pattern="{{ $rowRules[$transaction->id]->pattern }}"
+                                                data-rule-field="{{ $rowRules[$transaction->id]->match_field->value }}"
+                                                data-rule-category="{{ $rowRules[$transaction->id]->category_id }}"
+                                                data-rule-category-name="{{ $rowRules[$transaction->id]->category?->name }}"
+                                            @endisset
                                             {{-- The rows the modal's split editor opens with
                                                  (ledger-splits.js); an empty list opens the plain
                                                  picker. Never rewritten in place: every split change
@@ -608,6 +621,33 @@
                         </div>
                         <div id="txnSplitList"></div>
                         <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="txnAddSplitBtn">+ Add split</button>
+                    </div>
+                </div>
+                {{-- A payee rule from this row (the ledger-rule rule in
+                     docs/csv-import-rules.md). One control with two modes, chosen by
+                     the row: no rule matches it, so "Always file payees like this"
+                     adds one; a rule does, so the line names it and Edit rule opens
+                     that one, since a new rule goes last and could never beat it.
+                     Its fields post with this form, so Save writes the row and the
+                     rule together and Cancel writes neither — the split editor rule's
+                     reason for living in here rather than in a dialog of its own.
+                     Edit only, and never on a transfer leg or in split mode, where a
+                     rule files nothing; ledger-rules.js shows and hides it. --}}
+                <div class="mb-3 d-none" id="txnRuleField">
+                    <div class="small text-body-secondary d-none" data-rule-holder>
+                        <span data-rule-holder-text></span>
+                        <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-rule-edit>Edit rule</button>
+                    </div>
+                    <button type="button" class="btn btn-link btn-sm p-0" data-rule-add>Always file payees like this&hellip;</button>
+                    <div class="border rounded p-2 mt-1 d-none" data-rule-editor>
+                        <input type="hidden" name="rule[open]" value="0" data-rule-open>
+                        <input type="hidden" name="rule[id]" value="" data-rule-id>
+                        <div class="d-flex justify-content-between align-items-baseline">
+                            <span class="fw-bold" data-rule-editor-title>New payee rule</span>
+                            <button type="button" class="btn btn-link btn-sm p-0" data-rule-cancel>Leave out</button>
+                        </div>
+                        <p class="small text-body-secondary mb-2" data-rule-intro></p>
+                        @include('ledger.partials._rule-fields', ['prefix' => 'txnRule', 'named' => true])
                     </div>
                 </div>
                 <div class="mb-3">
@@ -817,6 +857,21 @@
                 <div class="form-text" id="bulkCategoryHint">
                     Transfers and already-split transactions keep the category they have.
                 </div>
+                {{-- The selection as a rule's template (the ledger-rule rule in
+                     docs/csv-import-rules.md): offered only when every row's payee
+                     shares one pattern (POST rules/derive), as the suggestion
+                     review's tick is, and never ticked for the reader. Written in
+                     the same transaction as the batch. --}}
+                <div class="mt-3 d-none" data-bulk-rule data-derive-url="{{ route('ledger.rules.derive', $account, false) }}">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="bulkRuleOn" data-bulk-rule-on>
+                        <label class="form-check-label" for="bulkRuleOn">From now on, file payees like these here</label>
+                    </div>
+                    <div class="ms-4 mt-2 d-none" data-bulk-rule-body>
+                        @include('ledger.partials._rule-fields', ['prefix' => 'bulkRule', 'named' => false])
+                    </div>
+                </div>
+                <p class="form-text d-none" data-bulk-rule-none></p>
                 <div class="alert alert-danger d-none mt-3" data-bulk-error role="alert"></div>
             </div>
             <div class="modal-footer">

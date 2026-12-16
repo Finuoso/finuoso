@@ -439,6 +439,7 @@ Everything below this line is cross-cutting: it applies wherever you are working
   | `HealthPlanCostCalculator` | a health plan's year at each care level and in the worst case; query-free, `prepare()` once and `run()` many times | `health-insurance-rules.md` |
   | `TransferService` | a transfer as two cross-linked transactions (`transfer_id`); a category on the outflow leg only | `csv-import-rules.md` |
   | `CsvImportService` | bank CSV parse, mapping, preview and commit; its source-agnostic half is `app/Import/`, shared with bank sync | `csv-import-rules.md`, `bank-sync-rules.md` |
+  | `LedgerRuleService` | what a payee rule written from the ledger would claim in the account, and saving it with the rows it files | `csv-import-rules.md` (ledger-rule rule) |
   | `TrackingCsvService` | worksheet CSV export and import | `csv-import-rules.md` |
   | `App\Support\CategoryMatcher` | a foreign category name onto one of the user's: aliases, then names, then meaning | `csv-import-rules.md` (concept) |
   | `App\Support\CategoryRuleMatcher` | the user's own payee rules; the first match in `sort_order` wins | `csv-import-rules.md` (category rule tier) |

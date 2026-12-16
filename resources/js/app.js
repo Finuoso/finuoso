@@ -51,6 +51,7 @@ import { initBalanceReview } from './balances';
 import { initLedgerExport } from './ledger-export';
 import { initLedgerBulk, flushBulkMessage } from './ledger-bulk';
 import { initLedgerSplits } from './ledger-splits';
+import { initTransactionRule } from './ledger-rules';
 import { initLedgerReview } from './ledger-review';
 import { initTrackingMonths } from './tracking-months';
 import { initMilestoneModal } from './retirement-milestones';
@@ -217,6 +218,7 @@ if (document.readyState === 'loading') {
         initLedgerExport();
         initLedgerBulk();
         initLedgerSplits();
+        initTransactionRule();
         initLedgerReview();
         flushBulkMessage();
         initTrackingMonths();
@@ -251,6 +253,7 @@ if (document.readyState === 'loading') {
     initLedgerExport();
     initLedgerBulk();
     initLedgerSplits();
+    initTransactionRule();
     initLedgerReview();
     flushBulkMessage();
     initTrackingMonths();

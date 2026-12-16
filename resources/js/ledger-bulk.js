@@ -21,6 +21,7 @@
 // to rewire them. Reload is the honest answer and the one modal-form.js prefers.
 
 import { releaseModalScrollLock } from './modal-scroll-lock';
+import { initBulkRuleOffer } from './ledger-rules';
 
 /**
  * @param {Document|HTMLElement} root
@@ -60,6 +61,10 @@ export function initLedgerBulk(
     const boxes = () => [...card.querySelectorAll('[data-bulk-check]')];
 
     seedCategoryPicker(root);
+
+    // Categorize's "From now on" tick (ledger-rules.js): handed the selection
+    // as the dialog opens, asked for its rule as the batch is sent.
+    const ruleOffer = initBulkRuleOffer(root, request);
 
     // A write reloads the page, and coming back *out* of the mode it was done in
     // is its own small lie: the bar disappears, so the restored scroll position is
@@ -173,6 +178,7 @@ export function initLedgerBulk(
         clearError(modal);
         const summary = modal.querySelector('[data-bulk-summary]');
         if (summary) summary.textContent = describeSelection();
+        if (selector === '#bulkCategoryModal') ruleOffer?.open(selectionBody());
 
         window.bootstrap?.Modal.getOrCreateInstance(modal).show();
     }
@@ -228,7 +234,11 @@ export function initLedgerBulk(
             const value = modal.querySelector('#bulkCategory')?.value ?? '';
             // An empty option is "— Uncategorized —", a real answer rather than a
             // missing one, so it goes as an explicit null (the rule is `present`).
-            return { category_id: value === '' ? null : Number(value) };
+            const payload = { category_id: value === '' ? null : Number(value) };
+            const rule = ruleOffer?.payload();
+            if (rule) payload.rule = rule;
+
+            return payload;
         }
         if (action === 'payee') {
             return { payee: modal.querySelector('#bulkPayee')?.value ?? '' };

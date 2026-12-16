@@ -208,6 +208,41 @@ the user's payee rules, then the merchant tier. The CSV preview and bank sync as
     suggestion-review rule in `docs/bank-sync-rules.md`), which also owns the one thing that can
     *withhold* a suggestion: `ImportCategoryResolver` drops a (merchant, category) pair the user
     dismissed there, for a CSV preview as much as a sync, inside the nothing-resolved branch.
+- **Ledger-rule rule**: a rule is also written from the ledger, where a synced row is looked at, since a
+  bank sync has no preview. **Three ways in, one writer** (`App\Services\LedgerRuleService`):
+  - **From one row**, in the edit dialog. The same **one control with two modes** as the preview, chosen
+    by the row: no rule matches it → *Always file payees like this…*, **add**; a rule does → the dialog
+    names it ("Your rule “SHELL” files / would file this payee under Fuel") and offers **Edit rule**
+    only, since a new rule goes last and could never beat it. The matching rule is re-matched as the page
+    is drawn (`LedgerController::rowRules()`), not stored: no column says which rule filed a row
+    (`resolved_via` keeps the tier), so the dialog says *files* or *would file*, never *filed*. The
+    proposal is `RulePattern::forPayee()`, as on the preview.
+  - **From a selection**, as a tick in the bulk Categorize dialog: "From now on, file payees like
+    these here". Offered only when every selected row shares one pattern (`POST rules/derive` over
+    `RulePattern::shared()`, the suggestion review's guarantee), never ticked for the reader, and not
+    offered past `LedgerRuleController::DERIVE_MAX_PAYEES` different payees. The selection is read
+    through `App\Support\LedgerSelection`, the bulk edit's own, so the rule's template and the rows
+    written are one reading. Transfer legs and split rows never shape the pattern.
+  - **The rule rides on its act.** The edit dialog's fields post with its form (`rule[...]`, handled in
+    `TransactionController::update()`), and the tick with the batch (`TransactionBulkController`), each
+    in one transaction, so Cancel writes neither and a refused rule writes no row. That is the split
+    editor rule's reason for a section inside the dialog rather than a dialog of its own. **Not:** a
+    rule modal opened from the edit dialog, the handoff the split editor rule records as a failure.
+  - **A rule files into the dialog's own category**, so it is refused beside "— Uncategorized —" rather
+    than dropped, and an edit that changes the picker moves the rule too. The editor says so before
+    Save ("Will file into Groceries instead of Fuel"). An edit keeps its `sort_order`, as on the preview.
+  - **The ledger can say what a pattern would claim before it is saved**, which the preview cannot:
+    `GET rules/reach` counts the account's rows by where each sits now (already in the category,
+    uncategorized, under other categories with an example payee, filed first by an earlier rule), and
+    for an edit the rows it would let go. That is where an over-broad pattern shows itself, the job the
+    preview's before-and-after diff does for one file. `reachLine()` in `resources/js/ledger-rules.js`
+    owns the copy. Transfer legs and split rows are left out of every count: a rule files neither.
+  - **A rule never re-files a row someone filed.** The one write beyond the rule is filing rows still
+    *uncategorized* in this account that it now decides, behind a checkbox shown only when there are
+    some, as Remember does in the review. Rows under other categories are counted and left; the review's
+    manual run is where a rule matching an old row is offered (the suggestion-review rule).
+  - **A second rule with the same pattern on the same field is refused**, not appended: it could never
+    decide a row, since the first always wins. The preview's add does not check this; the ledger's does.
 - **Concept rule** (`App\Support\Data\CategorySynonyms`, `CategoryMatcher::conceptMatch()`): the
   matcher can compare *meaning*. Every other `suggest()` tier compares letters, and no threshold
   reaches a synonym: `Restaurants` is ten edits from `Dining Out` with no shared token, `Healthcare`

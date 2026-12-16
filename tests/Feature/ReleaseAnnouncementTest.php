@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\EmailList;
 use App\Mail\ReleaseNotesMail;
 use App\Models\ReleaseAnnouncement;
 use App\Models\User;
@@ -44,6 +45,9 @@ class ReleaseAnnouncementTest extends TestCase
         Mail::assertQueuedCount(3);
         Mail::assertQueued(ReleaseNotesMail::class, fn ($mail) => $mail->version === self::VERSION
             && $mail->notes === ['Note one', 'Note two']);
+        $first = User::query()->orderBy('id')->first();
+        Mail::assertQueued(ReleaseNotesMail::class, fn ($mail) => $mail->hasTo($first->email)
+            && $mail->unsubscribeUrl === EmailList::Release->unsubscribeUrl($first));
 
         $row = ReleaseAnnouncement::query()->where('version', self::VERSION)->sole();
         $this->assertSame(2, $row->notes_count);
@@ -180,10 +184,16 @@ class ReleaseAnnouncementTest extends TestCase
 
     public function test_the_mailable_renders_the_version_and_its_notes(): void
     {
-        $mail = new ReleaseNotesMail('0.1.4', ['Something changed']);
+        $mail = new ReleaseNotesMail('0.1.4', ['Something changed'], 'https://finuoso.test/email/unsubscribe/7/release?signature=abc');
 
         $mail->assertHasSubject("What's new in Finuoso 0.1.4");
         $mail->assertSeeInHtml('0.1.4');
         $mail->assertSeeInHtml('Something changed');
+        $mail->assertSeeInOrderInHtml(['Click here to unsubscribe', 'Change your preferences under', 'Settings → General'], false);
+        $mail->assertSeeInText('Unsubscribe: https://finuoso.test/email/unsubscribe/7/release?signature=abc');
+        $this->assertSame([
+            'List-Unsubscribe' => '<https://finuoso.test/email/unsubscribe/7/release?signature=abc>',
+            'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click',
+        ], $mail->headers()->text);
     }
 }

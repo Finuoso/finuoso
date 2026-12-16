@@ -6,6 +6,7 @@ use App\BankSync\Exceptions\ProviderAuthFailed;
 use App\BankSync\Exceptions\ProviderPaymentRequired;
 use App\BankSync\ProviderRegistry;
 use App\Enums\BankConnectionStatus;
+use App\Enums\EmailList;
 use App\Mail\BankConnectionAttentionMail;
 use App\Models\BankConnection;
 use App\Models\RemoteAccount;
@@ -71,7 +72,8 @@ class BankAttentionMailTest extends TestCase
         Mail::assertQueued(BankConnectionAttentionMail::class, fn (BankConnectionAttentionMail $mail) => $mail->hasTo($this->user->email)
             && $mail->stopped
             && $mail->label === 'Fake Bank'
-            && str_contains($mail->reason, 'refused this connection'));
+            && str_contains($mail->reason, 'refused this connection')
+            && $mail->unsubscribeUrl === EmailList::Bank->unsubscribeUrl($this->user));
         Mail::assertQueuedCount(1);
 
         // Still broken on later saves: nothing more is sent.
@@ -147,7 +149,7 @@ class BankAttentionMailTest extends TestCase
     /** The reason is text the bank sync service wrote; a markdown mail must not turn it into a link. */
     public function test_the_reason_cannot_smuggle_markdown_into_the_mail(): void
     {
-        $mail = new BankConnectionAttentionMail('Fake Bank', 'See [here](https://evil.test) <b>now</b>', 'Mar 20, 2026', true);
+        $mail = new BankConnectionAttentionMail('Fake Bank', 'See [here](https://evil.test) <b>now</b>', 'Mar 20, 2026', true, 'https://finuoso.test/email/unsubscribe/7/bank?signature=abc');
 
         $html = $mail->render();
 

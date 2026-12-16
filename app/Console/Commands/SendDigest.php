@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\EmailList;
 use App\Mail\DigestMail;
 use App\Models\User;
 use App\Services\DigestComposer;
@@ -63,7 +64,7 @@ class SendDigest extends Command
                 Mail::to($user->email)->queue(new DigestMail(array_map(
                     fn (array $item) => array_intersect_key($item, array_flip(['title', 'body', 'ctaLabel', 'ctaUrl'])),
                     $items,
-                )));
+                ), EmailList::Digest->unsubscribeUrl($user)));
                 $composer->record($user, $items);
             }
         });

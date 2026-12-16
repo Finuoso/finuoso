@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Mail\Concerns\HasUnsubscribeLink;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -18,14 +19,16 @@ use Illuminate\Queue\SerializesModels;
  * round trips to the mail provider.
  *
  * @param  list<string>  $notes  One changelog entry's notes — that version's only.
+ * @param  string  $unsubscribeUrl  EmailList::Release->unsubscribeUrl() for the recipient.
  */
 class ReleaseNotesMail extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use HasUnsubscribeLink, Queueable, SerializesModels;
 
     public function __construct(
         public string $version,
         public array $notes,
+        public string $unsubscribeUrl,
     ) {}
 
     public function envelope(): Envelope

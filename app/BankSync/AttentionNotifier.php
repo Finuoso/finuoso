@@ -3,6 +3,7 @@
 namespace App\BankSync;
 
 use App\Enums\BankConnectionStatus;
+use App\Enums\EmailList;
 use App\Mail\BankConnectionAttentionMail;
 use App\Models\BankConnection;
 use Carbon\CarbonImmutable;
@@ -70,6 +71,7 @@ final class AttentionNotifier
             reason: (string) $connection->last_error,
             since: $since->toFormattedDateString(),
             stopped: $connection->status === BankConnectionStatus::NeedsAttention,
+            unsubscribeUrl: EmailList::Bank->unsubscribeUrl($user),
         ));
     }
 

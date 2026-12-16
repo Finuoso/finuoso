@@ -99,8 +99,8 @@ by the two.
   digest is on). Anyone signing in already sees all of it. An account that has not signed in
   since the column existed counts by its age, so yesterday's account is not "quiet". Not
   suspended, not the honey account, and not opted out (`user_settings.digest_emails`, on
-  Settings → General while the digest is on; matched with `whereDoesntHave` for the
-  release-notes reason). An account with nothing to say gets no email. **Why 22:** the clock is
+  Settings → General while the digest is on, or the mail's own unsubscribe link; matched with
+  `whereDoesntHave` for the release-notes reason). An account with nothing to say gets no email. **Why 22:** the clock is
   the last sign-in, so a reader last seen on the 31st is first mailed `quiet_days` plus up to a
   week later. At 30 that lands at the next month's end, two months untracked; at 22 it lands
   inside the month that is owed. Fewer pesters a reader on a three-week rhythm. Not: a

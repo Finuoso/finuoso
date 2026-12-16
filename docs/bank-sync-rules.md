@@ -561,7 +561,8 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
   - It hangs off **`BankConnection`'s saved hook**, not each writer, so a writer added later cannot
     leave an owner unwarned. Its own two columns are written by query update and **read from the row,
     not the instance**, because a model loaded earlier still carries their old values.
-  - The opt-out is `user_settings.bank_emails`, a column beside `release_emails`; a suspended user or
+  - The opt-out is `user_settings.bank_emails`, a column beside `release_emails`, and the mail's
+    unsubscribe link turns it off (the unsubscribe rule in `docs/architecture.md`); a suspended user or
     one with Accounts off is not mailed. The mail names the connection and the reason and nothing else,
     and **defuses Markdown in the reason**, which is provider-written text in a markdown mailable.
 - **Billing rule.** A lapsed Bridge subscription (SimpleFIN's 402) is `ProviderPaymentRequired`, a

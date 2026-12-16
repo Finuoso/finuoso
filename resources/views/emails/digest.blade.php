@@ -19,8 +19,7 @@ Open Finuoso
 
 You get this only after {{ config('finuoso.digest.quiet_days') }} days without signing in, and no item more than once a month.
 
-{{-- A labeled markdown link, not a bare URL, for the reason the release-notes mail gives. --}}
-Don't want these? Turn them off under [Settings → General]({{ route('settings.general') }}).
+<x-mail::opt-out :url="$unsubscribeUrl" />
 
 Thanks,<br>
 Finuoso

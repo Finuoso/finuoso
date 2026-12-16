@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\EmailList;
 use App\Mail\ReleaseNotesMail;
 use App\Models\ReleaseAnnouncement;
 use App\Models\User;
@@ -75,7 +76,7 @@ class AnnounceRelease extends Command
 
         $this->recipients()->chunkById(100, function ($users) use ($version, $notes): void {
             foreach ($users as $user) {
-                Mail::to($user)->send(new ReleaseNotesMail($version, $notes));
+                Mail::to($user)->send(new ReleaseNotesMail($version, $notes, EmailList::Release->unsubscribeUrl($user)));
             }
         });
 

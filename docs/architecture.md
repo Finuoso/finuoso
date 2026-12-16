@@ -191,8 +191,8 @@ Everything below this line is cross-cutting: it applies wherever you are working
   `Model::create($request->all())` cannot let a caller choose whose row it writes. It is set only by
   the trait's creating hook, or by an explicit `forceFill` in a writer that knows the owner is not
   whoever is signed in (the invite-time `CategorySetInstaller`, `SocialAuthController`,
-  `TransferService`, `CsvImportService`, `DebtPlanApplier`, `ImportLayout::remember`,
-  `CategoryAlias::remember`). `MassAssignmentTest` pins it over every model. A null owner needs no
+  `EmailUnsubscribeController`, `TransferService`, `CsvImportService`, `DebtPlanApplier`,
+  `ImportLayout::remember`, `CategoryAlias::remember`). `MassAssignmentTest` pins it over every model. A null owner needs no
   guard, because `CurrentUser::id()` throws rather than answering null.
 - **Suspension rule**: `users.suspended_at` is the operator's lever over an account
   (`/settings/users`, `App\Services\UserSuspender`). `App\Http\Middleware\EnsureNotSuspended` is
@@ -401,6 +401,24 @@ Everything below this line is cross-cutting: it applies wherever you are working
   `whereDoesntHave`, since most users have no settings row and the default is opt-in. A honey
   account (`ALERT_HONEY_EMAILS`) is left out by address, never opted out by a settings row: nobody
   can sign in as it, and its address must appear in no mail. The weekly digest does the same.
+- **Unsubscribe rule**: every email a user can stop (`App\Enums\EmailList`: release notes, the
+  digest, the bank attention mail) ends with a one-click link that turns off **that email's**
+  column and nothing else, and Settings → General beneath it in smaller type as the place to turn
+  it back on (the `<x-mail::opt-out>` component, `resources/views/vendor/mail/{html,text}/`). The
+  link is a signed URL that never expires, signed **relative** to the site and made absolute after,
+  so a proxy reaching the app as plain http cannot fail a link signed as https; `APP_PREVIOUS_KEYS`
+  keeps links alive across a key rotation. The mailable takes the finished link as a string, not
+  the user, for the digest's reason, and sends RFC 8058's `List-Unsubscribe` and
+  `List-Unsubscribe-Post` so the reader's mail client offers its own button.
+  `EmailUnsubscribeController` needs no sign-in and checks the signature itself, so a bad link
+  gets a page pointing at Settings rather than a 403. **Opening the link writes nothing.** The GET
+  draws a page with one button, and the POST is the write, with Resubscribe beside it for a
+  mistaken click. **Why:** Outlook's Safe Links, Gmail's prefetch and corporate scanners open every
+  link in a message, so an unsubscribe on GET would quietly turn the email off for every reader
+  behind one. A mail client's one-click POST is safe because no scanner sends it, and it carries
+  no session to take a token from, so `email/unsubscribe/*` is exempt from the CSRF check in
+  `bootstrap/app.php`. **Not:** a link to Settings alone, which made a signed-out reader sign in
+  to stop an email.
 - **Money** is `DECIMAL(12,2)` with `decimal:2` casts; aggregate in SQL (`SUM`), format with the
   `<x-money>` Blade component (`Number::currency`) — in whole dollars on the dashboard, see the
   widget fit rule in `docs/frontend-rules.md`. Its *plain* form — data attributes, CSV cells, JSON

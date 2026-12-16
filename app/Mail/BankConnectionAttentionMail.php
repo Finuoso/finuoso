@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Mail\Concerns\HasUnsubscribeLink;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -21,7 +22,7 @@ use Illuminate\Queue\SerializesModels;
  */
 class BankConnectionAttentionMail extends Mailable implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use HasUnsubscribeLink, Queueable, SerializesModels;
 
     public function __construct(
         public string $label,
@@ -29,6 +30,8 @@ class BankConnectionAttentionMail extends Mailable implements ShouldQueue
         public string $since,
         /** True when nothing will sync until the owner acts; false when it is still retrying. */
         public bool $stopped,
+        /** EmailList::Bank->unsubscribeUrl() for the recipient. */
+        public string $unsubscribeUrl,
     ) {}
 
     public function envelope(): Envelope

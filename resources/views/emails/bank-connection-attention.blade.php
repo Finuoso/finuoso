@@ -22,8 +22,7 @@ Open Bank connections
 Reconnecting keeps every ledger link and picks up where it stopped.
 @endif
 
-{{-- A labeled markdown link, not a bare URL, for the reason the release-notes mail gives. --}}
-Don't want these? Turn them off under [Settings → General]({{ route('settings.general') }}).
+<x-mail::opt-out :url="$unsubscribeUrl" />
 
 Thanks,<br>
 Finuoso

@@ -115,7 +115,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // check stands down under runningUnitTests(). The route is an
         // unauthenticated, throttled write that stores nothing it is handed
         // (see CspReportController), so a forged report costs a log line.
-        $middleware->preventRequestForgery(except: ['csp-report']);
+        // An email's unsubscribe POST is the same kind of caller: a mail client's
+        // one-click button (RFC 8058) has no session to carry a token from, and
+        // the link's signature is the proof (EmailUnsubscribeController).
+        $middleware->preventRequestForgery(except: ['csp-report', 'email/unsubscribe/*']);
 
         $middleware->alias([
             'accounts-enabled' => EnsureAccountsEnabled::class,

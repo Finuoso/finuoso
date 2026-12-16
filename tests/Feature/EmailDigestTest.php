@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\EmailList;
 use App\Mail\DigestMail;
 use App\Models\Category;
 use App\Models\TrackingEntry;
@@ -86,6 +87,8 @@ class EmailDigestTest extends TestCase
         $this->assertStringContainsString('Walk through May', $html);
         $this->assertStringContainsString(e(route('reports.budget.walkthrough', ['year' => 2026, 'month' => 5])), $html);
         $this->assertStringContainsString(route('settings.general'), $html);
+        $this->assertSame(EmailList::Digest->unsubscribeUrl($prompted), $mail->unsubscribeUrl);
+        $this->assertStringContainsString(e($mail->unsubscribeUrl), $html);
         $this->assertNotNull(UserNudge::query()->where('user_id', $guided->id)->where('key', 'track-last-month')->value('emailed_at'));
         $this->assertNotNull(UserPrompt::query()->where('user_id', $prompted->id)->where('key', 'month-review')->value('emailed_at'));
 

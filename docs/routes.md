@@ -54,6 +54,7 @@ One row per page or endpoint group: where it is, what serves it, and the doc tha
 | Review held transactions | `/bank-review` (+ `POST /bank-review/{remoteTransaction}`, `POST /bank-review/bulk`) | `BankReviewController` + `App\BankSync\HeldReview`. 404s while bank sync or Accounts is off. The held-review rule in `docs/bank-sync-rules.md` |
 | CSV import | `/accounts/{account}/import` (+ `POST …/import/rule`, `PUT …/rule/{rule}`) | `ImportController`: upload, map, preview, commit, parked via `StagesCsvUploads`. The "Authoring a rule from the preview" and remembered-layout rules in `docs/csv-import-rules.md` |
 | Ledger export | `/accounts/{account}/export` | `LedgerExportController` + `App\Services\LedgerExportService`, CSV or QIF. The ledger export rules in `docs/csv-import-rules.md` |
+| Email unsubscribe | `/email/unsubscribe/{user}/{list}` (GET asks, POST writes) | `EmailUnsubscribeController` over `App\Enums\EmailList`, outside the `auth` group and proved by its signature. The unsubscribe rule in `docs/architecture.md` |
 | Privacy policy / Terms | `/privacy`, `/terms` | `LegalController` over `resources/legal/*.md`, outside the `auth` group. The legal pages rule in `docs/help-rules.md` |
 | Login / 2FA / password reset | `/login`, `/two-factor-challenge`, `/forgot-password`, `/reset-password/{token}` | Fortify's routes; views bound in `FortifyServiceProvider`, pages in `resources/views/auth/` |
 | Invite accept | `/invite/{token}` (+ `/invite/{token}/google`) | `Auth\InviteAcceptController` (guest, throttled) |

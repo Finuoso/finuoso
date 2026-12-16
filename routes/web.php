@@ -29,6 +29,7 @@ use App\Http\Controllers\DebtCloseoutController;
 use App\Http\Controllers\DebtPlanActionController;
 use App\Http\Controllers\DebtPlanController;
 use App\Http\Controllers\EmailChangeController;
+use App\Http\Controllers\EmailUnsubscribeController;
 use App\Http\Controllers\EnactmentController;
 use App\Http\Controllers\EnactmentItemController;
 use App\Http\Controllers\ExplainController;
@@ -119,6 +120,16 @@ Route::get('/auth/{provider}/callback', [SocialAuthController::class, 'callback'
 // nothing it was handed; see its docblock.
 Route::post('/csp-report', [CspReportController::class, 'store'])
     ->middleware('throttle:20,1')->name('csp.report');
+
+// An email's unsubscribe link: outside every group, since the reader is often
+// signed out, and proved by its signature, which the controller checks so a bad
+// link gets a page rather than a 403. The GET only asks; the POST writes, and is
+// what a mail client's own Unsubscribe button sends (exempt from the CSRF check in
+// bootstrap/app.php). The unsubscribe rule in docs/architecture.md.
+Route::get('/email/unsubscribe/{user}/{list}', [EmailUnsubscribeController::class, 'show'])
+    ->whereNumber('user')->middleware('throttle:20,1')->name('email.unsubscribe');
+Route::post('/email/unsubscribe/{user}/{list}', [EmailUnsubscribeController::class, 'update'])
+    ->whereNumber('user')->middleware('throttle:20,1')->name('email.unsubscribe.update');
 
 // Outside every group on purpose: the moment somebody most wants to read a
 // privacy policy is while deciding whether to accept an invitation, which is

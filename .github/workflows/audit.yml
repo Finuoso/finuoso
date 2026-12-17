@@ -5,7 +5,7 @@ name: Audit
 #
 # Why this exists beside Dependabot: GitHub's security updates and tests.yml's
 # scheduled run both see only the default branch (master). A patch line such as
-# 0.3.x stays in production while master is the next minor, and nothing else
+# 0.4.x stays in production while master is the next minor, and nothing else
 # would tell anyone that its composer.lock carries an advisory. Dependabot's
 # `target-branch` cannot fill that gap: it applies to version updates only, so
 # pointing it at the patch line would open monthly upgrade PRs there and still
@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [master, 0.3.x]
+        ref: [master, 0.4.x]
 
     name: audit (${{ matrix.ref }})
 

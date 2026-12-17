@@ -28,7 +28,4 @@ confusing, **Feedback** in the menu under your name reaches the people who run i
 
 @endif
 This invitation expires {{ $invitation->expires_at->toFormattedDateString() }}. If you weren't expecting it, you can ignore this email.
-
-Thanks,<br>
-Finuoso
 </x-mail::message>

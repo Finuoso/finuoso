@@ -46,7 +46,4 @@ account's other sessions out from Settings → Security, and reset its password.
 
 Further alerts about this {{ $reason === 'account_cap' ? 'account' : 'address' }} are suppressed for {{ $cooldownMinutes }} minutes,
 so treat this as the start of something rather than the whole of it.
-
-Thanks,<br>
-Finuoso
 </x-mail::message>

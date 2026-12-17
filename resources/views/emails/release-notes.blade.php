@@ -1,5 +1,5 @@
 <x-mail::message>
-# What's new in Finuoso {{ $version }}
+# What's new in {{ $version }}
 
 Finuoso has been updated. Here is what changed in this version:
 
@@ -12,7 +12,4 @@ Open Finuoso
 </x-mail::button>
 
 <x-mail::opt-out :url="$unsubscribeUrl" />
-
-Thanks,<br>
-Finuoso
 </x-mail::message>

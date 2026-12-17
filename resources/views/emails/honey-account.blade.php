@@ -39,7 +39,4 @@ it. Then check the hosting operator's tripwire notes for what else should have f
 
 Further mail about this address is suppressed for a while. The auth log and the
 fail2ban ban are not.
-
-Thanks,<br>
-Finuoso
 </x-mail::message>

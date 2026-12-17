@@ -20,7 +20,4 @@ Open Finuoso
 You get this only after {{ config('finuoso.digest.quiet_days') }} days without signing in, and no item more than once a month.
 
 <x-mail::opt-out :url="$unsubscribeUrl" />
-
-Thanks,<br>
-Finuoso
 </x-mail::message>

@@ -23,7 +23,4 @@ Reconnecting keeps every ledger link and picks up where it stopped.
 @endif
 
 <x-mail::opt-out :url="$unsubscribeUrl" />
-
-Thanks,<br>
-Finuoso
 </x-mail::message>

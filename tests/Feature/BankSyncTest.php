@@ -10,6 +10,7 @@ use App\BankSync\ProviderAccount;
 use App\BankSync\ProviderCapabilities;
 use App\BankSync\ProviderRegistry;
 use App\BankSync\ProviderTransaction;
+use App\Contracts\AccountAccess;
 use App\Enums\BankConnectionStatus;
 use App\Enums\RemoteTransactionState;
 use App\Enums\RuleMatchField;
@@ -28,6 +29,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\FakeBankProvider;
+use Tests\Support\ReadOnlyAccess;
 use Tests\TestCase;
 
 /**
@@ -545,6 +547,23 @@ class BankSyncTest extends TestCase
 
         Queue::assertPushed(SyncBankConnection::class, 1);
         Queue::assertPushed(SyncBankConnection::class, fn ($job) => $job->bankConnection->is($this->connection));
+    }
+
+    public function test_the_command_skips_a_read_only_account(): void
+    {
+        // A lapsed account keeps what it has but stops gathering more: the
+        // scheduled sync is a write made on its behalf. docs/access-rules.md.
+        Queue::fake();
+        $other = User::factory()->create();
+        $theirs = new BankConnection(['provider' => 'fake']);
+        $theirs->credentials = [];
+        $theirs->forceFill(['user_id' => $other->id])->save();
+        $this->app->instance(AccountAccess::class, new ReadOnlyAccess([$this->user->id]));
+
+        $this->artisan('finuoso:bank-sync')->assertSuccessful();
+
+        Queue::assertPushed(SyncBankConnection::class, 1);
+        Queue::assertPushed(SyncBankConnection::class, fn ($job) => $job->bankConnection->is($theirs));
     }
 
     public function test_a_connection_synced_just_after_the_last_tick_is_due_at_the_next_one(): void

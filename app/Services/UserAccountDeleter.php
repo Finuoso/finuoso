@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\Events\AccountClosing;
 use App\Models\BankConnection;
 use App\Models\User;
 use App\Support\AdminRoster;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 /**
  * Closing an account, for real: every row goes, and nothing is left holding a
@@ -81,6 +83,17 @@ class UserAccountDeleter
         $id = $user->id;
         $email = $user->email;
         $connections = BankConnection::query()->where('user_id', $id)->get();
+
+        // For an operator's package with something to undo outside the database
+        // (docs/access-rules.md). Before the transaction, while the row exists.
+        // A listener's failure is reported, never allowed to stop the delete:
+        // the owner asked to leave, and the exit rule says nothing added may
+        // stand in the way.
+        try {
+            event(new AccountClosing($user));
+        } catch (Throwable $e) {
+            report($e);
+        }
 
         DB::transaction(function () use ($user, $id, $email) {
             DB::table('sessions')->where('user_id', $id)->delete();

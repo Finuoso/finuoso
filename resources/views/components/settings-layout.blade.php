@@ -11,6 +11,13 @@
         ['route' => 'settings.import-mappings', 'label' => 'Import Memory'],
         ['route' => 'settings.security', 'label' => 'Security'],
         ['route' => 'settings.data', 'label' => 'Your data'],
+    ];
+
+    // An operator's package may add tabs (finuoso.extensions.settings_tabs, see
+    // docs/access-rules.md). They sit before About, which stays last.
+    $tabs = [
+        ...$tabs,
+        ...config('finuoso.extensions.settings_tabs', []),
         ['route' => 'settings.about', 'label' => 'About'],
     ];
 

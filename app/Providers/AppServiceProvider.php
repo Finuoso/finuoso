@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Actions\DeletePasskeyWithLockoutGuard;
+use App\Contracts\AccountAccess;
 use App\Events\EmailChanged;
 use App\Events\EmailChangeRequested;
 use App\Events\SignedOutElsewhere;
@@ -23,6 +24,7 @@ use App\Services\GuidanceEvaluator;
 use App\Services\PromptInbox;
 use App\Support\CspAllowances;
 use App\Support\CspNonce;
+use App\Support\OpenAccess;
 use App\Support\PasswordPolicy;
 use App\Support\RowQuota;
 use Carbon\CarbonInterval;
@@ -64,6 +66,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // The account-access seam (docs/access-rules.md). singletonIf, so an
+        // operator's package that binds its own answer wins whichever provider
+        // registers first; an install with no package gets full access for all.
+        $this->app->singletonIf(AccountAccess::class, OpenAccess::class);
+
         // The package's delete action has no lockout rule, and its controller
         // resolves it from the container — so binding ours is what keeps the
         // single DELETE endpoint from removing an account's last way in.

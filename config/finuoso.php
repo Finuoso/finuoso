@@ -505,6 +505,48 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Account access and extension slots
+    |--------------------------------------------------------------------------
+    |
+    | Empty on every install that adds nothing. An operator's own package fills
+    | them from its service provider; docs/access-rules.md is the contract.
+    |
+    | `access.always_open` names the routes (patterns allowed, as routeIs takes
+    | them) that a read-only account may still write to: the exits. Signing out,
+    | securing the account and closing it stay in core so that nothing a package
+    | adds can stand between an owner and leaving. The data export is a GET and
+    | needs no entry. A package appends its own routes, such as its billing pages.
+    |
+    | `extensions.banners` lists views drawn under the demo banner on every
+    | signed-in page; `extensions.settings_tabs` lists extra Settings tabs, each
+    | ['route' => name, 'label' => text], placed before About.
+    |
+    */
+
+    'access' => [
+        'always_open' => [
+            'logout',
+            'password.confirm.store',
+            'user-password.update',
+            'two-factor.*',
+            'passkey.*',
+            'settings.security.*',
+            'settings.appearance.update',
+            'settings.view-preference.update',
+            'guidance.update',
+            'guidance.refresh',
+            'prompts.update',
+            'settings.data.destroy',
+        ],
+    ],
+
+    'extensions' => [
+        'banners' => [],
+        'settings_tabs' => [],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | About page
     |--------------------------------------------------------------------------
     |

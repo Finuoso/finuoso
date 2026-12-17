@@ -244,7 +244,7 @@ before changing any of it.
   JSON callers never see the envelope — `apiFetch` reads today's shapes, and the label is scoped to
   `api/*`. Codes in use: `unauthenticated`, `missing_scope`, `forbidden`, `not_found`,
   `method_not_allowed`, `validation_failed`, `unprocessable`, `rate_limited`, `upgrade_required`,
-  `server_error`, and the specific `category_not_editable`, `not_dismissible`,
+  `server_error`, and the specific `category_not_editable`, `not_dismissible`, `read_only`,
   `idempotency_mismatch`, `invalid_idempotency_key`, `request_in_progress`.
 
 - **Idempotent capture.** `POST /api/v1/accounts/{a}/transactions` takes an optional

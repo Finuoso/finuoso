@@ -90,6 +90,7 @@ is present on `validation_failed` only. Codes:
 | 401 | `invalid_token` | The token was issued to an AI assistant's MCP connection, not to an app. Sign in again through your own client id. |
 | 403 | `missing_scope` | The token lacks this route's scope. Do not retry; sign in asking for it. |
 | 403 | `forbidden`, `not_dismissible` | Refused for this user or this item. |
+| 403 | `read_only` | The account can read but not change its data; `message` says why. Every read still works. Show the message and do not retry the write. |
 | 404 | `not_found` | No such record **for this user** — another user's id answers the same. Also every `/accounts` route while the user has the ledger turned off (`/me.accounts_enabled` false). |
 | 405 | `method_not_allowed` | A client bug. |
 | 409 | `request_in_progress` | The same idempotent request is still being handled; retry shortly. |

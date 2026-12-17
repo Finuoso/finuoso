@@ -140,6 +140,7 @@ undo.
 | `docs/status-reporting.md` | the admin status page and `finuoso:status`: counts-never-rows, stock vs flow, people vs visits, the limit watches, the scheduler |
 | `docs/backup-rules.md` | the nightly dump: SQLite mode, asymmetric encryption, the offsite copy and what its key cannot stop, the restore drill, the empty-dump check, the heartbeat file, blank as the off switch, the two thresholds, rollback |
 | **`docs/frontend-rules.md`** | page width, page header and footer, category pickers and category search, narrow-width wrapping (button labels, `.section-head`), chart marker labels, modal forms, scroll lock, note popovers, money cells, frozen columns, sticky headers, grid zoom, ledger columns, stacked tables, dashboard widget fit |
+| `docs/access-rules.md` | the account-access seam for an operator's package: full or read-only and nothing else, where it is enforced, the exit rule (`finuoso.access.always_open`), `AccountClosing`, the two view slots, why it is not the module contract |
 | `docs/user-accounts.md` | sign-in, first-run setup, invitations, the email-change rule, admin 2FA, suspension (by hand and automatic) and the People page, export and delete, sign-in limits |
 | `docs/google-sign-in.md` | Google sign-in: what it needs first, the Cloud console setup, checking it works, and every failure mode |
 | `docs/routes.md` | every page and endpoint, with its controller |

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\BankSync\BankSyncer;
+use App\Contracts\AccountAccess;
 use App\Enums\BankConnectionStatus;
 use App\Jobs\SyncBankConnection;
 use App\Models\BankConnection;
@@ -34,7 +35,7 @@ class BankSync extends Command
      */
     private const GRACE_MINUTES = 30;
 
-    public function handle(BankSyncer $syncer): int
+    public function handle(BankSyncer $syncer, AccountAccess $access): int
     {
         if (! config('finuoso.bank_sync.enabled')) {
             $this->warn('Bank sync is turned off (BANK_SYNC_ENABLED).');
@@ -44,7 +45,12 @@ class BankSync extends Command
 
         $connections = $this->option('connection')
             ? BankConnection::query()->whereKey($this->option('connection'))->get()
-            : BankConnection::query()->where('status', BankConnectionStatus::Active)->get()->filter($this->isDue(...));
+            : BankConnection::query()->where('status', BankConnectionStatus::Active)->with('user')->get()
+                ->filter($this->isDue(...))
+                // A read-only account (docs/access-rules.md) can change nothing,
+                // so a sync it cannot act on is a provider call spent for nobody.
+                // An operator naming one with --connection still gets it.
+                ->reject(fn (BankConnection $connection) => $access->levelFor($connection->user)->isReadOnly());
 
         foreach ($connections as $connection) {
             if ($this->option('now')) {

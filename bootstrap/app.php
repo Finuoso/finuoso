@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAccountAccess;
 use App\Http\Middleware\EnsureAccountsEnabled;
 use App\Http\Middleware\EnsureApiEnabled;
 use App\Http\Middleware\EnsureMcpEnabled;
@@ -49,6 +50,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // full reasoning; do not move this without reading it.
         $middleware->web(append: [EnsureNotSuspended::class]);
 
+        // The read-only rule (docs/access-rules.md): right after suspension, and
+        // on the web group for the same reason, so Fortify's and the passkey
+        // routes are covered. A read never asks; only a write from an account
+        // AccountAccess holds to read-only is refused.
+        $middleware->web(append: [EnsureAccountAccess::class]);
+
         // The throttle-strike rule: wraps the backstop below and every
         // route-level limiter, so each 429 a signed-in user draws is counted
         // against the account. See the class.
@@ -88,6 +95,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'auth:api',
             EnsureTokenAudience::class.':api',
             EnsureNotSuspended::class,
+            EnsureAccountAccess::class,
             RecordThrottleStrikes::class,
             ThrottleRequests::class.':api',
             SubstituteBindings::class,

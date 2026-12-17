@@ -26,6 +26,13 @@
          unless finuoso.demo.snapshot is on. --}}
     @include('partials.demo-banner')
 
+    {{-- Banners an operator's package adds (finuoso.extensions.banners, see
+         docs/access-rules.md), such as one saying the account is read-only.
+         Nothing here on an install that adds none. --}}
+    @foreach (config('finuoso.extensions.banners', []) as $banner)
+        @include($banner)
+    @endforeach
+
     {{-- Inside main for the same reason as the banner below — it takes the page's
          own width — and above it, since a post that was thrown away is more urgent
          than a suggestion. Renders nothing unless the flash is set. --}}

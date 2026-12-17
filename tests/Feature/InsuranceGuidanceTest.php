@@ -190,7 +190,8 @@ class InsuranceGuidanceTest extends TestCase
 
         $this->assertNotNull($nudge);
         $this->assertSame(Severity::Warning, $nudge->severity);
-        $this->assertStringContainsString((string) ($this->year + 5), $nudge->title);
+        // Named in the heading: a banner on the dashboard has no page around it to say so.
+        $this->assertSame('Life insurance falls short from '.($this->year + 5), $nudge->title);
         $this->assertSame($this->year + 5, $nudge->context['first_gap_year']);
         $this->assertSame(100000.0, (float) $nudge->context['peak_gap']);
         // Covered today is the whole point: it fires before the gap opens.
@@ -241,7 +242,7 @@ class InsuranceGuidanceTest extends TestCase
 
         $this->assertNotNull($nudge);
         $this->assertSame(Severity::Warning, $nudge->severity);
-        $this->assertStringContainsString('$60,000.00', $nudge->title);
+        $this->assertSame('Your life insurance is $60,000.00 short', $nudge->title);
         $this->assertSame(60000.0, (float) $nudge->context['current_gap']);
     }
 

@@ -186,7 +186,7 @@ class GuidanceArrivalTest extends TestCase
         $this->get(Arrival::url(route('insurance.scenarios.index'), 'insurance-no-insured', $scenario->id, 'insured'))
             ->assertOk()
             ->assertSee('data-guidance-arrival="insured"', false)
-            ->assertSee('If Sam dies does not say who it is about');
+            ->assertSee('If Sam dies does not say who is insured');
     }
 
     // ---- closing the loop -------------------------------------------------

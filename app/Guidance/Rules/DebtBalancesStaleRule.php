@@ -128,7 +128,7 @@ class DebtBalancesStaleRule extends GuidanceRule
             key: $this->key(),
             title: $count > 1
                 ? "{$count} debt balances have not moved since {$since}"
-                : "Is your {$stale->first()->name} balance still right?",
+                : "Is what you owe on {$stale->first()->name} still right?",
             body: $count > 1
                 ? "Nothing has changed on {$count} of your debts since {$since}, and Finuoso cannot "
                     .'see the payments you have made against them. Every payoff date and plan '

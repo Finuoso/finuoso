@@ -112,7 +112,7 @@ class DebtChargesUnmodelledRule extends GuidanceRule
 
             return new Nudge(
                 key: $this->key(),
-                title: Number::currency($charged).'/mo is still going onto '.$debt->name,
+                title: Number::currency($charged).'/mo is still being charged to '.$debt->name,
                 body: 'Your payoff date for '.$debt->name.' assumes nothing new gets charged to it, but '
                     .'it has been taking on about '.Number::currency($charged).' a month while '
                     .$movement.'. Telling the advisor what you expect to keep charging makes every '

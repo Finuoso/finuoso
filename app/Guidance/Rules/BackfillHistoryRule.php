@@ -127,8 +127,8 @@ class BackfillHistoryRule extends GuidanceRule
             // Names what the user gets, not what we want them to do. "Your
             // history is incomplete" is a complaint; this is an offer.
             title: $priorYears === 0
-                ? 'Add a past year and the report starts comparing'
-                : 'One more past year completes the comparison',
+                ? 'Add a past year and the budget report starts comparing'
+                : 'One more past year completes the budget comparison',
             body: $priorYears === 0
                 ? 'Biggest Movers, the savings-rate trend and the year-by-year totals all need a '
                     .'year to measure against, so they are empty until '.($current - 1).' has '

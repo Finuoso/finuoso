@@ -43,7 +43,7 @@ class InsuranceNoInsuredRule extends GuidanceRule
 
     public function label(): string
     {
-        return 'A needs analysis with no insured';
+        return 'A life insurance scenario with no insured';
     }
 
     public function helpKey(): ?string
@@ -86,7 +86,7 @@ class InsuranceNoInsuredRule extends GuidanceRule
 
         return new Nudge(
             key: $this->key(),
-            title: $scenario->name.' does not say who it is about',
+            title: $scenario->name.' does not say who is insured',
             body: 'A scenario models one person\'s death, and only the policies written on that '
                 .'person count as coverage. Until '.$scenario->name.' names someone, it counts '
                 .'none of yours and reports your whole need as a gap.'

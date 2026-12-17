@@ -58,7 +58,7 @@ class InsuranceCoverageRunsOutRule extends GuidanceRule
 
     public function label(): string
     {
-        return 'Your cover stops keeping up';
+        return 'Life insurance stops keeping up';
     }
 
     public function helpKey(): ?string
@@ -130,7 +130,7 @@ class InsuranceCoverageRunsOutRule extends GuidanceRule
 
         return new Nudge(
             key: $this->key(),
-            title: 'Your cover falls short from '.$summary['first_gap_year'],
+            title: 'Life insurance falls short from '.$summary['first_gap_year'],
             body: 'You are covered today, but on '.$scenario->name.' the cover you hold stops '
                 .'meeting your need in '.$summary['first_gap_year'].$window.' — short by as much as '
                 .Number::currency((float) $summary['peak_gap'])

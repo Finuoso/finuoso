@@ -50,7 +50,7 @@ class InsuranceUnderinsuredRule extends GuidanceRule
 
     public function label(): string
     {
-        return 'Your cover falls short of your need';
+        return 'Life insurance short of your need';
     }
 
     public function helpKey(): ?string
@@ -112,7 +112,7 @@ class InsuranceUnderinsuredRule extends GuidanceRule
 
         return new Nudge(
             key: $this->key(),
-            title: 'You are '.Number::currency($gap).' short of cover',
+            title: 'Your life insurance is '.Number::currency($gap).' short',
             body: $scenario->name.' asks for '.Number::currency((float) $summary['current_need'])
                 .' of cover this year and '.Number::currency((float) $summary['current_coverage'])
                 .' is in force, leaving '.Number::currency($gap).'. '

@@ -1,5 +1,5 @@
 # Kept on the same patch release as Dockerfile.prod's app stage.
-FROM php:8.4.27-fpm
+FROM php:8.6.0-fpm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git \

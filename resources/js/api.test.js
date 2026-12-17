@@ -55,6 +55,27 @@ describe('apiFetch on a demo page', () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 
+    test('moving and removing dashboard widgets quietly succeed, for the visit only', async () => {
+        const fetch = vi.fn();
+        vi.stubGlobal('fetch', fetch);
+
+        await expect(apiFetch('/dashboard/widgets/order', { method: 'PUT', body: { ids: [2, 1] } })).resolves.toEqual({});
+        await expect(apiFetch('https://example.test/dashboard/widgets/7', { method: 'DELETE' })).resolves.toEqual({});
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    test('the rest of the dashboard\'s writes are still refused', async () => {
+        const fetch = vi.fn();
+        vi.stubGlobal('fetch', fetch);
+
+        // Pointing a spotlight elsewhere answers with markup the demo cannot make.
+        await expect(apiFetch('/dashboard/widgets/7', { method: 'PUT', body: {} })).rejects.toThrow(DEMO_WRITE_MESSAGE);
+        await expect(apiFetch('/dashboard/widgets', { method: 'POST', body: {} })).rejects.toThrow(DEMO_WRITE_MESSAGE);
+        await expect(apiFetch('/dashboard/widgets/defaults', { method: 'POST' })).rejects.toThrow(DEMO_WRITE_MESSAGE);
+        await expect(apiFetch('/dashboard/widgets/order', { method: 'DELETE' })).rejects.toThrow(DEMO_WRITE_MESSAGE);
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
     test('a read falls back to the bare file when its query was never snapshotted', async () => {
         const fetch = vi.fn()
             .mockResolvedValueOnce(htmlResponse()) // the static host's fallback page

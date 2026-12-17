@@ -1,7 +1,10 @@
 // Demo mode: the app rendered as a static snapshot with no server behind it,
 // flagged by `data-demo` on <body> (config `finuoso.demo.snapshot`). Reads and
 // writes through apiFetch are answered in resources/js/api.js; this module makes
-// sure the reader is never invited to change anything in the first place.
+// sure the reader is never invited to change anything in the first place. The
+// one exception is the dashboard's edit mode: moving and removing widgets is
+// answered in the browser and lasts until a reload (LOCAL_LISTS below, and
+// DEMO_LOCAL_WRITES in api.js).
 //
 // Refusing a save is not enough on its own: by the time it is refused the
 // reader has already typed, ticked or dragged, and the page shows a change that
@@ -152,19 +155,28 @@ export function initDemoGuard(notify = (message) => window.showToast?.(message, 
     return true;
 }
 
+// Drag lists a demo reader may rearrange for the length of the visit. Each one's
+// save must be answered locally in api.js (DEMO_LOCAL_WRITES); otherwise the
+// refusal arrives after the row has moved, which is the reason every other list
+// is locked.
+export const LOCAL_LISTS = '#dashboardGrid';
+
 /**
  * The SortableJS constructor the page scripts are handed on a demo page: every
  * list is created disabled and cannot be re-enabled, since a drag moves the row
- * on screen before its save is ever refused.
+ * on screen before its save is ever refused. The exception is a list in
+ * LOCAL_LISTS, which behaves as on a real page.
  */
 export function demoSortable(Sortable) {
     class DemoSortable extends Sortable {
         constructor(el, options = {}) {
-            super(el, { ...options, disabled: true });
+            const local = el instanceof Element && el.matches(LOCAL_LISTS);
+            super(el, local ? options : { ...options, disabled: true });
+            this.demoLocal = local;
         }
 
         option(name, value) {
-            return name === 'disabled' && value !== undefined
+            return name === 'disabled' && value !== undefined && !this.demoLocal
                 ? super.option(name, true)
                 : super.option(name, value);
         }

@@ -90,8 +90,8 @@ class DebtChargesDriftedRule extends GuidanceRule
             return new Nudge(
                 key: $this->key(),
                 title: $observed > $stored
-                    ? $debt->name.' is being charged more than your plan assumes'
-                    : 'You are charging less on '.$debt->name.' than your plan assumes',
+                    ? $debt->name.' is being charged more than your payoff plan assumes'
+                    : 'You are charging less on '.$debt->name.' than your payoff plan assumes',
                 body: $notice->text.' Re-opening the debt reads the card again and updates the figure.',
                 ctaLabel: 'Update the forecast',
                 ctaUrl: Arrival::url(route('debt-advisor.debts'), $this->key(), $debt->id, 'charges'),

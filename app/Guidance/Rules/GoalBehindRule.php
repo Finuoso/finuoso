@@ -128,7 +128,7 @@ class GoalBehindRule extends GuidanceRule
 
         return new Nudge(
             key: $this->key(),
-            title: sprintf('%s needs about %s a month from here', $goal->name, Number::currency($pace->monthly, precision: 0)),
+            title: sprintf('Saving for %s now needs about %s a month', $goal->name, Number::currency($pace->monthly, precision: 0)),
             body: sprintf(
                 // Named in the body too: the /guidance page shows the rule's
                 // label and this body, never the title.

@@ -117,7 +117,7 @@ class RevisitSavingsGoalRule extends GuidanceRule
         if ($count > 1) {
             return new Nudge(
                 key: $this->key(),
-                title: "{$count} ongoing goals haven't been looked at in a while",
+                title: "{$count} ongoing savings goals haven't been checked in a year",
                 body: "{$count} of your goals have no target date, and none of their targets has "
                     .'changed in a year. Worth a minute to check the amounts still match what you '
                     .'want set aside.',
@@ -131,7 +131,7 @@ class RevisitSavingsGoalRule extends GuidanceRule
 
         return new Nudge(
             key: $this->key(),
-            title: "Is your {$goal->name} target still right?",
+            title: "Is your {$goal->name} savings target still right?",
             body: $goal->isFullyFunded()
                 ? "You've passed the target you set for {$goal->name}, and it hasn't changed in a "
                     .'year. An ongoing goal has no finish date, so nothing else will ask — is that '

@@ -79,7 +79,7 @@ class NoEmployerMatchRule extends GuidanceRule
 
         return new Nudge(
             key: $this->key(),
-            title: 'Does your employer match what you pay in?',
+            title: 'Does your employer match your retirement savings?',
             body: count($accounts) === 1
                 ? 'You contribute to '.$accounts[0].' every month with no employer match recorded. '
                     .'If there is one, adding it here counts it toward your projection; if there '

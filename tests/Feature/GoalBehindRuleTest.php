@@ -62,7 +62,7 @@ class GoalBehindRuleTest extends TestCase
 
         $this->assertNotNull($nudge);
         // $10,000 left over the 12 months to December 2027.
-        $this->assertSame('Roof Fund needs about $833 a month from here', $nudge->title);
+        $this->assertSame('Saving for Roof Fund now needs about $833 a month', $nudge->title);
         $this->assertStringStartsWith('Roof Fund has $2,000.00 of $12,000.00 saved', $nudge->body);
         $this->assertStringContainsString('$10,000.00 still to go, over the 12 months left, comes to $833.33 a month', $nudge->body);
         $this->assertSame(route('savings-goals.index'), $nudge->ctaUrl);
@@ -75,7 +75,7 @@ class GoalBehindRuleTest extends TestCase
 
         $nudge = $this->rule()->evaluate($this->user);
 
-        $this->assertStringStartsWith('Car Fund', $nudge->title);
+        $this->assertStringStartsWith('Saving for Car Fund', $nudge->title);
         $this->assertStringContainsString('1 other goal is behind too.', $nudge->body);
         $this->assertCount(2, $nudge->context['goal_ids']);
     }

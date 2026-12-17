@@ -155,7 +155,7 @@ class StaleBalanceNudgeTest extends TestCase
         $this->get('/debt-advisor')
             ->assertOk()
             ->assertSee('data-guidance-nudge="debt-balances-stale"', false)
-            ->assertSee('Is your Personal Loan balance still right?');
+            ->assertSee('Is what you owe on Personal Loan still right?');
     }
 
     public function test_every_debt_tab_carries_it(): void

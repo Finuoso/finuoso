@@ -35,7 +35,7 @@
                 },
                 {
                     "key": "backfill-history",
-                    "title": "Add a past year and the report starts comparing",
+                    "title": "Add a past year and the budget report starts comparing",
                     "body": "Biggest Movers, the savings-rate trend and the year-by-year totals all need a year to measure against, so they are empty until 2025 has something in it. A rough estimate counts — you can refine it later, and typing over an estimated figure replaces it.",
                     "severity": "info",
                     "cta_label": "Add past years",

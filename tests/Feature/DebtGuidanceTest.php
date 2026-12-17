@@ -559,7 +559,7 @@ class DebtGuidanceTest extends TestCase
 
         $this->assertNotNull($nudge);
         $this->assertSame(Severity::Warning, $nudge->severity);
-        $this->assertStringContainsString('more than your plan assumes', $nudge->title);
+        $this->assertStringContainsString('more than your payoff plan assumes', $nudge->title);
     }
 
     /**

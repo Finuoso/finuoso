@@ -61,6 +61,14 @@ one class in `Rules/` plus one line in `GuidanceRegistry::TYPES`**, no migration
     advisor's header. It exists because the banner reaches only the landing page.
   - **Email**: a rule whose `channels()` lists `Channel::Email` is in the weekly digest for a reader who
     has stopped signing in, read from the same snapshot (the digest section of `docs/prompt-rules.md`).
+- **The topic rule.** A title is mostly read away from the page it is about (the dashboard, the landing
+  page, an email), so it names its topic: *Life insurance falls short from 2034*, not *Your cover falls
+  short from 2034*. A word that already does the job counts (*retirement*, *budget*, *savings*, *owe*,
+  *charged*), but a name the reader chose does not: *Primary Earner Protection* or *"Avalanche"* says
+  nothing about which tool it belongs to. `label()`, which `/guidance` shows in place of the title, follows
+  the same rule. Titles stay short enough for one line, so put the topic in place of a vaguer word
+  rather than in front of the sentence, and keep a new title shorter than the longest one already there,
+  `debt-unplanned`'s loan title.
 - **The off switch** is `guidance.enabled` in `ViewPreference::KEYS`, the one key there not scoped to a
   view and whose control is not on the page it acts on (Settings → General). It is honoured once inside
   the evaluator, so a new surface cannot forget to ask.

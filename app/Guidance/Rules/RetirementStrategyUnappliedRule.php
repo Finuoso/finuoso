@@ -46,7 +46,7 @@ class RetirementStrategyUnappliedRule extends GuidanceRule
 
     public function label(): string
     {
-        return 'A better strategy you have not applied';
+        return 'A better retirement strategy you have not applied';
     }
 
     public function description(): string
@@ -130,7 +130,7 @@ class RetirementStrategyUnappliedRule extends GuidanceRule
 
         return new Nudge(
             key: $this->key(),
-            title: '"'.$best->name.'" projects '.Number::currency($gain).' more than your current course',
+            title: '"'.$best->name.'" would add '.Number::currency($gain).' to your retirement savings',
             body: 'You saved this strategy but never applied it, so your accounts are still running '
                 .'on the old assumptions — it projects '.Number::currency($bestTotal).' against '
                 .Number::currency($current).' today. Applying writes its contribution and rate onto '

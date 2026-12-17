@@ -148,7 +148,7 @@ class RetirementContributionHeadroomRule extends GuidanceRule
 
         return new Nudge(
             key: $this->key(),
-            title: Number::currency($spare).'/mo of your budget is unassigned',
+            title: Number::currency($spare).'/mo of your budget could go to retirement',
             body: 'Your '.$capacity->year.' budget leaves '.Number::currency($spare).' a month '
                 .'going nowhere in particular, and your retirement is '.Number::currency($gap)
                 .' a month short of its target. Moving '.Number::currency($useful).' of it into '

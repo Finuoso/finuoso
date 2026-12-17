@@ -51,7 +51,7 @@ class DebtPlanUnappliedRule extends GuidanceRule
 
     public function label(): string
     {
-        return 'A better plan you have not applied';
+        return 'A better debt plan you have not applied';
     }
 
     public function helpKey(): ?string
@@ -154,10 +154,9 @@ class DebtPlanUnappliedRule extends GuidanceRule
             $title = '"'.$plan->name.'" pays your debts off — your current course never does';
         } else {
             $monthsClause = $monthsSaved !== null && $monthsSaved > 0
-                ? ' and pays off '.$monthsSaved.' month'.($monthsSaved === 1 ? '' : 's').' sooner'
+                ? ' and clear them '.$monthsSaved.' month'.($monthsSaved === 1 ? '' : 's').' sooner'
                 : '';
-            $title = '"'.$plan->name.'" would save '.Number::currency($bestSaved).$monthsClause
-                .' versus your current course';
+            $title = '"'.$plan->name.'" would save '.Number::currency($bestSaved).' on your debts'.$monthsClause;
         }
 
         return new Nudge(

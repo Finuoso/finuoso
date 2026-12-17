@@ -155,7 +155,12 @@ export function requiredContribution(series, annualSpend) {
 }
 
 /**
- * The browser half of the affine identity. Mirrors RetirementAxis::compose().
+ * The browser half of the affine identity. Mirrors RetirementAxis::compose(),
+ * including `atRetirement`: the pot at the exact retirement month, from the
+ * pair basis() picked up where the walk arrived. A figure that names the pot at
+ * retirement reads that, never `balances` at the rounded offset — that is the
+ * nearest January, before the merge that counts pre-tax money after tax, so it
+ * once quoted a gross figure beside the Outlook's net one.
  */
 function compose(whole, contribution, annualSpend) {
     const series = pieceAt(whole, contribution);
@@ -172,7 +177,11 @@ function compose(whole, contribution, annualSpend) {
         balances.push(Math.max(0, value));
     }
 
-    return { balances, depleted };
+    return {
+        balances,
+        depleted,
+        atRetirement: series.a_at_retirement + contribution * series.b_at_retirement,
+    };
 }
 
 /**
@@ -988,18 +997,13 @@ function updateCourseTable(curve, state) {
     const annualSpend = curve.spend.points[state.spendIndex] * 12;
 
     for (const series of curve.series) {
-        const { balances, depleted } = compose(series, contribution, annualSpend);
+        const { depleted, atRetirement } = compose(series, contribution, annualSpend);
 
         const pot = document.querySelector(`[data-course-pot="${series.key}"]`);
         // The exact retirement month, not the nearest January — the same pair
         // RetirementAxis::compose() reads, so the cell this patches never
         // disagrees with the one the server rendered into it.
-        if (pot) {
-            const piece = pieceAt(series, contribution);
-            pot.textContent = wholeMoney.format(
-                piece.a_at_retirement + contribution * piece.b_at_retirement,
-            );
-        }
+        if (pot) pot.textContent = wholeMoney.format(atRetirement);
 
         const runs = document.querySelector(`[data-course-depleted="${series.key}"]`);
         if (!runs) continue;
@@ -1071,8 +1075,7 @@ function updateReadout(el, curve, state) {
     const contribution = curve.contribution.points[state.contributionIndex];
     const spend = curve.spend.points[state.spendIndex];
     const first = curve.series[0];
-    const { balances, depleted } = compose(first, contribution, spend * 12);
-    const index = Math.min(Math.round(first.retirement_offset), balances.length - 1);
+    const { depleted, atRetirement } = compose(first, contribution, spend * 12);
 
     const lasts = depleted === null
         ? `and still has money past ${curve.years[curve.years.length - 1]}`
@@ -1080,17 +1083,16 @@ function updateReadout(el, curve, state) {
 
     el.textContent = `Paying in ${wholeMoney.format(contribution)} a month and spending `
         + `${wholeMoney.format(spend)} a month in today's money, ${first.label} reaches `
-        + `${wholeMoney.format(balances[index] ?? 0)} by ${curve.retirement_year} ${lasts}.`;
+        + `${wholeMoney.format(atRetirement)} by ${curve.retirement_year} ${lasts}.`;
 }
 
 function describe(curve, composed, contribution, annualSpend, end = curve.years.length - 1) {
-    const parts = composed.map(({ series, balances, depleted }) => {
-        const index = Math.min(Math.round(series.retirement_offset), balances.length - 1);
+    const parts = composed.map(({ series, depleted, atRetirement }) => {
         const end = depleted === null
             ? `lasting past ${curve.years[curve.years.length - 1]}`
             : `running out in ${curve.years[depleted]}`;
 
-        return `${series.label} reaches ${wholeMoney.format(balances[index] ?? 0)}, ${end}`;
+        return `${series.label} reaches ${wholeMoney.format(atRetirement)}, ${end}`;
     });
 
     // The span drawn, but each course's own fate over the whole horizon: a zoom

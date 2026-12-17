@@ -586,7 +586,7 @@ return [
     ],
 
     'about' => [
-        'version' => env('APP_VERSION', '0.4.1'),
+        'version' => env('APP_VERSION', '0.4.2'),
         // The Beta badge on About and the invitation's "in beta" paragraph.
         // On through every 0.x release, released or not; 1.0.0 turns it off.
         'beta' => true,
@@ -667,6 +667,18 @@ return [
         'fees' => env('FINUOSO_TERMS_FEES', ''),
 
         'changelog' => [
+            [
+                'version' => '0.4.2',
+                'notes' => [
+                    'The offer analyzer walks you through a balance transfer or consolidation offer one question at a time.',
+                    'Every email you can turn off now ends with a one-click unsubscribe link.',
+                    'From the ledger, you can turn a transaction or a selection into a payee rule, and see which rule already files a payee.',
+                    'Retirement counts pre-tax accounts after an estimated tax in retirement (15% unless you change it), and works out your employer match from what you contribute, up to its cap. Your projection may come out lower than before.',
+                    'Life insurance now counts each future year\'s costs in today\'s dollars, allowing for what the payout earns (4% unless you change it), and counts linked pre-tax retirement money after tax. Your coverage need will change.',
+                    'Health insurance comparisons ask for your tax rates instead of assuming 0%.',
+                    'Fixes and polish: a refused offer keeps what you typed, a new needs-analysis row starts at 3% growth like guided setup, and childcare spending gets its own row instead of being counted in living expenses.',
+                ],
+            ],
             [
                 'version' => '0.4.1',
                 'notes' => [

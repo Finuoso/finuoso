@@ -49,6 +49,23 @@ To change a compose setting, put only the change in a file of your own, such as
 the original with `git checkout -- compose.yaml`. `docker compose config` shows the result. To
 deploy a changed host file anyway, add `--allow-local-changes`.
 
+## 0.4.2
+
+**Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile
+changed since 0.4.1, and there are no new `.env` keys. Rolling back to 0.4.1 needs no restore: three
+of 0.4.2's four migrations add columns with defaults, which 0.4.1 ignores, and the fourth makes the
+health comparison's tax rates nullable, which 0.4.1 reads as 0%, as it did before.
+
+**Good to know:**
+
+- Retirement figures can move without anyone editing them. Pre-tax accounts now count after an
+  effective tax rate in retirement (15% by default, set on the plan), and an existing employer
+  match becomes 100% of the contribution up to the monthly figure it already had.
+- Life insurance needs can move too. Recurring costs and income are discounted by a return on the
+  payout (4% by default, set per scenario), and linked pre-tax retirement money counts after tax.
+- A health comparison left at 0% federal and 0% state is treated as never answered, and its
+  Overview asks for the rates.
+
 ## 0.4.1
 
 **Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile

@@ -32,7 +32,4 @@ If that is not you, suspend the account from the console
 fail2ban-client status finuoso-abuse
 grep '"user_id":{{ $userId }}' storage/logs/auth.log | tail -50
 ```
-
-Thanks,<br>
-Finuoso
 </x-mail::message>

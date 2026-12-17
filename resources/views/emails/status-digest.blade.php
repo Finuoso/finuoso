@@ -87,7 +87,4 @@ Open the status page
 </x-mail::button>
 
 Running v{{ $report->build['version'] }} on {{ $report->build['environment'] }}.
-
-Thanks,<br>
-{{ $appName }}
 </x-mail::message>

@@ -6,7 +6,4 @@ This is a test message from Finuoso. If it reached your inbox, the
 all configured correctly.
 
 Sent {{ $sentAt }}.
-
-Thanks,<br>
-Finuoso
 </x-mail::message>

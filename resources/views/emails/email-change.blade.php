@@ -10,7 +10,4 @@ Confirm this address
 
 The link works for {{ $hours }} hours, and only while you are signed in to the account that asked.
 If you didn't ask for this, ignore this email and nothing changes.
-
-Thanks,<br>
-Finuoso
 </x-mail::message>

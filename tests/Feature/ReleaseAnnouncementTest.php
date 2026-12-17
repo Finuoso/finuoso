@@ -187,9 +187,16 @@ class ReleaseAnnouncementTest extends TestCase
         $mail = new ReleaseNotesMail('0.1.4', ['Something changed'], 'https://finuoso.test/email/unsubscribe/7/release?signature=abc');
 
         $mail->assertHasSubject("What's new in Finuoso 0.1.4");
-        $mail->assertSeeInHtml('0.1.4');
+        // The subject names the app for the inbox list; the heading, read once the mail is open, does not.
+        $mail->assertSeeInHtml("What's new in 0.1.4", false);
+        $mail->assertDontSeeInHtml("What's new in Finuoso", false);
         $mail->assertSeeInHtml('Something changed');
         $mail->assertSeeInOrderInHtml(['Click here to unsubscribe', 'Change your preferences under', 'Settings → General'], false);
+        // The CSS inliner gives the strong its own style attribute, so its tags are matched by their names.
+        $mail->assertSeeInOrderInHtml(['Don\'t want these? <strong', 'Click here to unsubscribe</a>.</strong>'], false);
+        // No sign-off: the opt-out is the last thing in the body, nothing after it but the footer.
+        $mail->assertDontSeeInHtml('Thanks,', false);
+        $mail->assertDontSeeInText('Thanks,');
         $mail->assertSeeInText('Unsubscribe: https://finuoso.test/email/unsubscribe/7/release?signature=abc');
         $this->assertSame([
             'List-Unsubscribe' => '<https://finuoso.test/email/unsubscribe/7/release?signature=abc>',

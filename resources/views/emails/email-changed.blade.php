@@ -12,7 +12,4 @@ the address back under Settings → Security, and choose Sign out everywhere els
 @if (filled($support))
 If you can no longer sign in, contact {{ $support }}.
 @endif
-
-Thanks,<br>
-Finuoso
 </x-mail::message>

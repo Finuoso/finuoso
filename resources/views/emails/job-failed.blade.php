@@ -22,7 +22,4 @@ docker compose -f docker-compose.prod.yml exec app php artisan finuoso:mail-test
 ```
 
 `queue:retry <id>` re-queues the job once the cause is fixed.
-
-Thanks,<br>
-Finuoso
 </x-mail::message>

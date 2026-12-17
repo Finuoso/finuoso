@@ -122,6 +122,40 @@ const chip = () => document.querySelector('[data-contribution-tier]');
 const bandLabels = () => [...document.querySelectorAll('#retirementChartBands .payment-band-item')]
     .map((el) => el.textContent);
 
+describe('the pot a sentence names at retirement', () => {
+    // Retiring a quarter into the second year: the January sample before it
+    // (500) is gross and three months early, and the exact-month pair (850,
+    // net of the merge's tax) is what the Outlook and the course table print.
+    const offCycle = () => curve({
+        series: [{
+            key: 'now',
+            label: 'Current course',
+            slot: 1,
+            retirement_offset: 1.25,
+            a_at_retirement: 850,
+            b_at_retirement: 12,
+            a: [0, 500, 1000],
+            b: [0, 6, 12],
+            d: [0, 0, 0],
+        }],
+    });
+
+    test('the readout quotes the exact retirement month, not the nearest January', () => {
+        initRetirementChart(offCycle());
+
+        const text = document.getElementById('retirementReadout').textContent;
+        expect(text).toContain('Current course reaches $850 by 2028');
+        expect(text).not.toContain('$500');
+    });
+
+    test('the chart description quotes the same figure', () => {
+        initRetirementChart(offCycle());
+
+        const label = document.querySelector('#retirementChart [aria-label]').getAttribute('aria-label');
+        expect(label).toContain('Current course reaches $850,');
+    });
+});
+
 describe('the funding key', () => {
     test('names each tier the contribution grid crosses, in the payload\'s own words', () => {
         initRetirementChart(curve());

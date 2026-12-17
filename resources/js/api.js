@@ -82,6 +82,24 @@ export const DEMO_READ_MESSAGE = 'That is not part of the demo.';
 // can see worked, so they quietly succeed instead.
 const DEMO_SILENT_WRITES = ['/settings/view-preference', '/settings/appearance'];
 
+// Edits a demo reader may make for the length of the visit: moving and removing
+// dashboard widgets. Nothing is kept: each save quietly succeeds, the page moves
+// or drops the card as it would after a real save, and a reload puts the
+// snapshot's dashboard back. Matched on the
+// method as well as the path, because PUT /dashboard/widgets/{id} (pointing a
+// spotlight elsewhere) answers with markup the demo cannot make, and is refused
+// like any other write. A drag list exempted in demo.js (LOCAL_LISTS) needs its
+// save listed here, or the refusal undoes the drag.
+const DEMO_LOCAL_WRITES = [
+    ['PUT', /^\/dashboard\/widgets\/order$/],
+    ['DELETE', /^\/dashboard\/widgets\/\d+$/],
+];
+
+export function isDemoLocalWrite(method, path) {
+    const verb = method.toUpperCase();
+    return DEMO_LOCAL_WRITES.some(([m, pattern]) => m === verb && pattern.test(path));
+}
+
 export function isDemo() {
     return typeof document !== 'undefined' && document.body?.dataset.demo !== undefined;
 }
@@ -110,7 +128,7 @@ async function demoFetch(url, method) {
     const path = new URL(url, 'https://demo.invalid').pathname;
 
     if (method.toUpperCase() !== 'GET') {
-        if (DEMO_SILENT_WRITES.includes(path)) {
+        if (DEMO_SILENT_WRITES.includes(path) || isDemoLocalWrite(method, path)) {
             return {};
         }
         throw new ApiError(403, DEMO_WRITE_MESSAGE);

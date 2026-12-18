@@ -144,7 +144,7 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     where it was agreed (`source`: `web` or `console`), IP address, browser and time. Written before the provider is asked, so it stays even when the
     claim then fails (its connection id stays null). Both keys null on delete: it outlives a
     disconnect, a purge and a closed account with no link back to the person. Whether it should
-    outlive the account at all is an open legal question. It is in the user's data export.
+    outlive the account at all is open (ROADMAP.md, under bank sync). It is in the user's data export.
   - **The console asks too** (`finuoso:bank-connect`). Before a connect, and before a repair the card
     would ask about (`neededFor()`), it prints the card's wording (`text()`) and asks whether the
     owner has read it and agreed. No is the default, so `--no-interaction` refuses, and a refusal

@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-07
+updated: 2026-12-18
 ---
 # Privacy policy
 
@@ -196,11 +196,15 @@ Both are self-service, under **Settings → Your data**:
 - **Delete your account**, which removes every record listed above permanently,
   bank connections included.
 
-Two things outlive a deleted account, and neither describes what you did with it.
+Three things outlive a deleted account, and none describes what you did with it.
 Entries in the sign-in security log remain: that log exists to notice attacks, and
-a record that anyone could erase on request would not serve its purpose. And an
+a record that anyone could erase on request would not serve its purpose. An
 invitation you sent to somebody who accepted it remains as their record of how
-their account began — your name comes off it.
+their account began — your name comes off it. And if you connected a bank, the
+record that you agreed to how Finuoso uses bank data remains, so the bank connection
+service can still be shown that agreement: which wording you agreed to and when, and
+if you agreed on the website, the address and browser you agreed from. Your account
+comes off it.
 
 ## Keeping it safe
 

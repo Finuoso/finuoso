@@ -22,8 +22,8 @@ class BankConsentTermsTest extends TestCase
      */
     public function test_the_wording_is_pinned_to_its_version(): void
     {
-        $this->assertSame(1, BankConsentTerms::VERSION);
-        $this->assertSame('ae3bcf978d6f0e513361408f9b20f2ff2b80e41d709c3675bf018e012434afd3', (new BankConsentTerms)->hash(new FakeBankProvider));
+        $this->assertSame(2, BankConsentTerms::VERSION);
+        $this->assertSame('065bb4e344acc89ff351a5fccaa205f377cd5ab9df7fd330d4db94a0bc462830', (new BankConsentTerms)->hash(new FakeBankProvider));
     }
 
     /** Schedule 1 §1(a): the data, its use and storage, who else handles it, how to revoke, and an express acceptance. */

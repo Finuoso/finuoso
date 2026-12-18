@@ -25,7 +25,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class BankConsentTerms
 {
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     /**
      * @return array{
@@ -51,7 +51,8 @@ final class BankConsentTerms
                     'heading' => 'What Finuoso receives',
                     'text' => "For each account you choose at {$name}: its name, its bank's name, its currency and balance, "
                         .'and its transactions (dates, amount, payee and description, and whether each is still pending). '
-                        .'Finuoso does not receive your bank password or your account numbers.',
+                        .'Finuoso never receives your bank password, and does not ask for or keep your full account numbers. '
+                        ."An account's name from your bank may include its last few digits.",
                 ],
                 [
                     'heading' => 'What Finuoso does with it',
@@ -60,7 +61,8 @@ final class BankConsentTerms
                 ],
                 [
                     'heading' => 'Where it is kept',
-                    'text' => 'On this server, until you delete it or close your account.',
+                    'text' => 'On this server, until you delete it or close your account. '
+                        .'Encrypted backups of the server keep a copy for a while after that, until they age out.',
                 ],
                 [
                     'heading' => 'Who else handles it',
@@ -72,7 +74,7 @@ final class BankConsentTerms
                         ],
                         [
                             'name' => 'The companies that run this server',
-                            'text' => 'such as its hosting, email and backup providers, which only run the service.',
+                            'text' => 'such as its hosting and email providers, which only run the service, and its backup store, which holds only encrypted copies.',
                         ],
                         [
                             'name' => 'An AI assistant',

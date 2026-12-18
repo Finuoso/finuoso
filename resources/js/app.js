@@ -162,7 +162,7 @@ window.printFromModal = printFromModal;
 window.initPaymentCurve = initPaymentCurve;
 // And the retirement Overview's, for the same reason.
 window.initRetirementChart = initRetirementChart;
-// On a demo page every list is created disabled — see demoSortable().
+// On a demo page every list but the dashboard grid is created disabled — see demoSortable().
 window.Sortable = isDemo() ? demoSortable(Sortable) : Sortable;
 window.cleanMoneyValue = cleanMoneyValue;
 // Same "inline module blocks Vite never sees" reason as the three above: the

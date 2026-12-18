@@ -134,3 +134,18 @@ test('a demo list cannot be dragged, even when the page asks', () => {
     expect(sortable.option('disabled')).toBe(true);
     list.remove();
 });
+
+test('the dashboard grid can be rearranged on a demo page, as on a real one', () => {
+    const grid = document.createElement('div');
+    grid.id = 'dashboardGrid';
+    document.body.append(grid);
+    const DemoSortable = demoSortable(Sortable);
+
+    const sortable = new DemoSortable(grid, { disabled: true });
+    expect(sortable.option('disabled')).toBe(true);
+    sortable.option('disabled', false);
+    expect(sortable.option('disabled')).toBe(false);
+    sortable.option('disabled', true);
+    expect(sortable.option('disabled')).toBe(true);
+    grid.remove();
+});

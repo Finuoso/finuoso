@@ -5084,9 +5084,25 @@ th[aria-sort='descending'] .sort-btn::after {
 body[data-demo] {
     // A nudge's Later / Dismiss / Done goes too: it removes the nudge before
     // its save is answered, so a refusal would arrive after the change.
-    :is(#editDashboardBtn, #dashboardHint, #editCategoriesBtn,
+    :is(#dashboardHint, #editCategoriesBtn,
         [data-toolbar-action="Select"], [data-tracking-months], [data-guidance-action]) {
         display: none !important;
+    }
+
+    // The dashboard's edit mode is the one left open: moving and removing a
+    // widget are answered in the browser (api.js, DEMO_LOCAL_WRITES) and last
+    // until a reload. What it offers beyond that needs a server, so it goes:
+    // Add widget, Restore defaults and a spotlight's Change, in the header and
+    // in the emptied dashboard's buttons. An emptied dashboard says how to get
+    // its widgets back instead.
+    :is(#addWidgetBtn, #restoreDefaultsForm, #dashboardGrid .widget-configure, #dashboardEmpty :is(button, form)) {
+        display: none !important;
+    }
+
+    #dashboardEmpty::after {
+        content: 'Reload the page to bring the widgets back.';
+        display: block;
+        color: var(--bs-secondary-color);
     }
 
     // A locked cell still takes focus (readonly, not disabled — see demo.js);

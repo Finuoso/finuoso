@@ -1349,7 +1349,8 @@ return [
         // overdue nudge speaks. Counted from when the row entered the ledger,
         // so a first sync of months of history is not overdue on its first day.
         'review_after_days' => (int) env('BANK_SYNC_REVIEW_AFTER_DAYS', 30),
-        // The one provider a *new* connection is made through. Exactly one, so
+        // The provider a *new* connection is made through, unless the operator
+        // assigned a user another (users.bank_sync_provider). One per user, so
         // nothing a user sees ever asks which aggregator to use.
         'provider' => (string) env('BANK_SYNC_PROVIDER', 'simplefin'),
         // Each switch says whether a provider is *served*: its existing

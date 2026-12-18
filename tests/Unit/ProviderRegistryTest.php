@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\BankSync\ProviderRegistry;
+use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Tests\Support\FakeBankProvider;
@@ -10,7 +11,8 @@ use Tests\TestCase;
 
 /**
  * The offered-and-served rule in docs/bank-sync-rules.md: one provider takes
- * new connections, and every provider still switched on keeps its old ones.
+ * each user's new connections, and every provider still switched on keeps its
+ * old ones.
  */
 class ProviderRegistryTest extends TestCase
 {
@@ -22,6 +24,12 @@ class ProviderRegistryTest extends TestCase
         config()->set('finuoso.bank_sync.providers', ['fake' => ['enabled' => true], 'retiring' => ['enabled' => true]]);
     }
 
+    /** Nobody the operator has assigned a provider: the instance's applies. */
+    private function user(?string $assigned = null): User
+    {
+        return (new User)->forceFill(['bank_sync_provider' => $assigned]);
+    }
+
     private function registry(): ProviderRegistry
     {
         return new ProviderRegistry($this->app, ['fake' => FakeBankProvider::class, 'retiring' => FakeBankProvider::class]);
@@ -31,7 +39,7 @@ class ProviderRegistryTest extends TestCase
     {
         config()->set('finuoso.bank_sync.enabled', false);
 
-        $this->assertNull($this->registry()->offered());
+        $this->assertNull($this->registry()->offered($this->user()));
         $this->assertSame([], $this->registry()->served());
     }
 
@@ -39,7 +47,7 @@ class ProviderRegistryTest extends TestCase
     {
         $registry = $this->registry();
 
-        $this->assertSame($registry->get('fake'), $registry->offered());
+        $this->assertSame($registry->get('fake'), $registry->offered($this->user()));
         $this->assertSame(['fake', 'retiring'], array_keys($registry->served()));
     }
 
@@ -54,11 +62,30 @@ class ProviderRegistryTest extends TestCase
         $this->assertSame(['retiring'], array_keys($this->registry()->served()));
     }
 
+    /** A user kept on a retiring provider connects through it while it is served. */
+    public function test_a_provider_assigned_to_a_user_is_offered_to_them_alone(): void
+    {
+        $registry = $this->registry();
+
+        $this->assertSame($registry->get('retiring'), $registry->offered($this->user('retiring')));
+        $this->assertSame($registry->get('fake'), $registry->offered($this->user()));
+    }
+
+    /** Switching the retiring provider off is what ends it: its users fall back to the instance's. */
+    public function test_an_assigned_provider_no_longer_served_falls_back_to_the_instances(): void
+    {
+        config()->set('finuoso.bank_sync.providers.retiring.enabled', false);
+        $registry = $this->registry();
+
+        $this->assertSame($registry->get('fake'), $registry->offered($this->user('retiring')));
+        $this->assertSame($registry->get('fake'), $registry->offered($this->user('long-gone')));
+    }
+
     public function test_the_offered_provider_needs_its_own_switch_on(): void
     {
         config()->set('finuoso.bank_sync.providers.fake.enabled', false);
 
-        $this->assertNull($this->registry()->offered());
+        $this->assertNull($this->registry()->offered($this->user()));
     }
 
     /**
@@ -72,7 +99,7 @@ class ProviderRegistryTest extends TestCase
         $fake->configured = false;
         $this->app->instance(FakeBankProvider::class, $fake);
 
-        $this->assertNull($this->registry()->offered());
+        $this->assertNull($this->registry()->offered($this->user()));
         $this->assertSame([], $this->registry()->served());
     }
 
@@ -82,8 +109,8 @@ class ProviderRegistryTest extends TestCase
         Log::spy();
         $registry = $this->registry();
 
-        $this->assertNull($registry->offered());
-        $this->assertNull($registry->offered());
+        $this->assertNull($registry->offered($this->user()));
+        $this->assertNull($registry->offered($this->user()));
 
         Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message) => str_contains($message, '[simplefim]'));
     }

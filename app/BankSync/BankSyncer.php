@@ -219,9 +219,10 @@ class BankSyncer
             $connection->status !== BankConnectionStatus::Active => 'the connection is '.$connection->status->label(),
             // A draining connection whose ledgers have all moved has nothing
             // left to feed; syncing it would only spend the owner's provider
-            // quota. Limited to draining ones: a connection on the offered
-            // provider still stages history for accounts not linked yet.
-            $this->providers->offered()?->key() !== $connection->provider
+            // quota. Limited to draining ones: a connection on the provider
+            // offered to its owner still stages history for accounts not
+            // linked yet.
+            $this->providers->offered($user)?->key() !== $connection->provider
                 && ! $connection->remoteAccounts()->whereNotNull('account_id')->exists() => 'its accounts have all moved to another feed',
             $user->isSuspended() => 'the account is suspended',
             // The accounts-off rule: hiding the ledger touches no row, and a

@@ -112,6 +112,7 @@ final class UserDataManifest
                     // would be a privilege escalation by file upload.
                     'is_admin' => 'platform: a role granted by the operator',
                     'suspended_at' => 'platform: the operator\'s lever',
+                    'bank_sync_provider' => 'platform: which bank sync provider the operator assigned, which another instance may not offer',
                     'last_sign_in_at' => 'platform: when this instance last saw a sign-in, which a restored account has not had',
                 ]),
             new UserDataSection('settings', 'settings', $own(UserSetting::class),

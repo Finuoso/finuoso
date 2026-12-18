@@ -173,9 +173,20 @@ Arriving with a year of history should cost minutes and leaving should be possib
 a reason not to try the planning half. Export (ledger CSV and QIF) and remembered mappings are built.
 
 - **Bank sync** (`docs/bank-sync-rules.md`):
-  - **Plaid, under evaluation, not committed.** It would reuse the widget connect seam
-    (`CspAllowances`, `WidgetNonces`, `verifyConnect()`, `bank-widget.js`); its proof is the
-    server-side token exchange. An evaluation has to price its app credentials and per-item billing.
+  - **Plaid, committed, beside SimpleFIN.** Each user is offered one provider
+    (`users.bank_sync_provider`, built); what remains, in order:
+    - A command that keeps on SimpleFIN the users holding a live SimpleFIN connection, run just
+      before an instance's default becomes Plaid, so everyone else, old accounts included, gets
+      Plaid. The same command is the operator's way to put one user back on SimpleFIN. There is no
+      self-service way back: that would be a provider picker.
+    - **Move to Plaid**, a one-way button on the Bank connections card for a kept user. It clears
+      their assignment, and the drain and handover move their ledgers.
+    - The adapter, on the widget connect seam (`CspAllowances`, `WidgetNonces`, `verifyConnect()`,
+      `bank-widget.js`). Its proof is the server-side token exchange. Settle in the sandbox: date
+      windows (`/transactions/get`) or a cursor (`/transactions/sync`), the sign of money out,
+      update mode for Reconnect, the OAuth redirect URI, and the popup under
+      `Cross-Origin-Opener-Policy`. Each connected item is billed monthly, so revoke on disconnect
+      (`/item/remove`) is a cost control. A bank Plaid cannot reach points to CSV import.
   - **Reconciliation.** Does not exist; the provider's reported balance is stored on
     `remote_accounts` as the figure to compare against. Also what gates inline ledger edits.
   - **MCC as a category hint** beside `category_hint` in `ImportCategoryResolver`.

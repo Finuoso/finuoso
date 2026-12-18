@@ -3,6 +3,7 @@
 namespace App\BankSync;
 
 use App\BankSync\Contracts\BankDataProvider;
+use App\Models\User;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -19,9 +20,12 @@ use InvalidArgumentException;
  *   (`finuoso.bank_sync.providers.<key>.enabled`, under the master
  *   `finuoso.bank_sync.enabled`) is on and whose adapter isConfigured(). Its
  *   existing connections sync, reconnect and revoke.
- * - **offered()** — the *one* served provider a new connection is made
- *   through, named by `finuoso.bank_sync.provider`. A pivot changes that name
- *   and leaves the old provider served while its connections drain.
+ * - **offered($user)** — the *one* served provider that user's new
+ *   connections are made through: the one the operator assigned them
+ *   (`users.bank_sync_provider`) while it is served, otherwise the instance's,
+ *   named by `finuoso.bank_sync.provider`. One per user, never a choice. A
+ *   pivot changes a name and leaves the old provider served while its
+ *   connections drain.
  *
  * A connection made through a provider later switched off must still resolve
  * its adapter — to revoke, to say what it is — so has()/get() stay complete and
@@ -88,15 +92,25 @@ class ProviderRegistry
         return $served;
     }
 
-    /** The one provider a new connection is made through, or null when none is. */
-    public function offered(): ?BankDataProvider
+    /**
+     * The one provider $user's new connections are made through, or null when
+     * none is. Their own assignment wins while it is served; one that is not
+     * (switched off, its credentials gone) falls back to the instance's, so
+     * retiring a provider moves its users without touching their rows.
+     */
+    public function offered(User $user): ?BankDataProvider
     {
         if (! config('finuoso.bank_sync.enabled')) {
             return null;
         }
 
+        $served = $this->served();
+        if ($user->bank_sync_provider !== null && isset($served[$user->bank_sync_provider])) {
+            return $served[$user->bank_sync_provider];
+        }
+
         $key = (string) config('finuoso.bank_sync.provider');
-        $offered = $this->served()[$key] ?? null;
+        $offered = $served[$key] ?? null;
 
         // Bank sync is on and still nothing can be connected: say why once,
         // where the operator looks, rather than leaving every user's Connect

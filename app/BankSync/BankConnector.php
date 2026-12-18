@@ -47,7 +47,7 @@ class BankConnector
      * one for a widget flow, and the console none — its operator pastes a
      * credential by hand and is the trusted party.
      *
-     * @param  string  $provider  the key whose connectFlow() collected $input — must be the offered one
+     * @param  string  $provider  the key whose connectFlow() collected $input — must be the one offered to $user
      * @param  array<string, mixed>  $input  what the provider's connectFlow() collected
      *
      * @throws ConnectionRefused
@@ -55,7 +55,7 @@ class BankConnector
      */
     public function connect(User $user, string $provider, array $input, ?string $widgetNonce = null): BankConnection
     {
-        $adapter = $this->providers->offered();
+        $adapter = $this->providers->offered($user);
         if ($adapter === null || $adapter->key() !== $provider) {
             throw new ConnectionRefused("New connections through [{$provider}] are not offered on this server.");
         }
@@ -571,8 +571,8 @@ class BankConnector
 
     /**
      * Whether the feed holding a ledger keeps it against $remote: it does while
-     * its connection is Active, unless it is on a retiring provider and
-     * $remote is on the one now offered. Public so a ledger picker offers
+     * its connection is Active, unless it is on a provider no longer offered
+     * to its owner and $remote is on the one that is. Public so a ledger picker offers
      * exactly the ledgers link() will accept.
      */
     public function keeps(RemoteAccount $holder, RemoteAccount $remote): bool
@@ -581,8 +581,8 @@ class BankConnector
             return false;
         }
 
-        $offered = $this->providers->offered()?->key();
-        $remote->loadMissing('connection');
+        $remote->loadMissing('connection.user');
+        $offered = $this->providers->offered($remote->connection->user)?->key();
 
         return $offered === null
             || $holder->connection->provider === $offered

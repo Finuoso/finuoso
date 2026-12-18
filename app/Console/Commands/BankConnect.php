@@ -51,7 +51,7 @@ class BankConnect extends Command
             } elseif ($id = $this->option('connection')) {
                 $connection = $this->owned($user, $id);
             } else {
-                $provider = $registry->offered();
+                $provider = $registry->offered($user);
                 if ($provider === null) {
                     $this->error('No provider is offered. Set BANK_SYNC_ENABLED=true, BANK_SYNC_PROVIDER, that provider\'s own switch, and any credentials it needs.');
 

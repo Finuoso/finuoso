@@ -61,7 +61,7 @@ class ConnectionsPanel
             return ['enabled' => false, 'offered' => null, 'connections' => collect(), 'ledgerChoices' => [], 'starts' => [], 'held' => [], 'draining' => [], 'nextSync' => [], 'reconnectable' => [], 'feedStatus' => [], 'setup' => [], 'expanded' => false, 'connectWidget' => null, 'repairWidgets' => [], 'widgetNonce' => null, 'csp' => []];
         }
 
-        $offered = $this->providers->offered();
+        $offered = $this->providers->offered($user);
         $served = $this->providers->served();
 
         // A disconnected connection is kept only so its rows' identities
@@ -71,7 +71,9 @@ class ConnectionsPanel
             ->where('status', '!=', BankConnectionStatus::Disconnected)
             ->with(['remoteAccounts' => fn ($q) => $q->orderBy('name'), 'remoteAccounts.account'])
             ->orderBy('id')
-            ->get();
+            ->get()
+            // keeps() asks each feed's owner which provider is offered to them.
+            ->each->setRelation('user', $user);
 
         $ledgers = Account::query()->where('user_id', $user->id)->where('active', true)->orderBy('name')->get();
         $holders = RemoteAccount::query()

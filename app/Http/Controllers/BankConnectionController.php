@@ -49,7 +49,7 @@ class BankConnectionController extends Controller
     public function store(Request $request, ProviderRegistry $registry): RedirectResponse
     {
         $this->ensureEnabled();
-        $provider = $registry->offered();
+        $provider = $registry->offered(CurrentUser::get());
         abort_if($provider === null, 404);
         $flow = $provider->connectFlow();
         $data = $request->validate(['provider' => ['required', 'string']]);

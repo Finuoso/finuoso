@@ -2,8 +2,9 @@
 
 Transactions pulled from an aggregator instead of uploaded as a file. One adapter today, **SimpleFIN
 Bridge**, the one a self-hoster needs nothing to offer. The engine is built for several, **one offered
-at a time**: an environment offers exactly one (`BANK_SYNC_PROVIDER`), and on a pivot the other is
-**drained** rather than cut off. Everything is off until `BANK_SYNC_ENABLED=true`.
+to each user**: an environment offers one by default (`BANK_SYNC_PROVIDER`), the operator may keep a
+user on another, and a connection off its owner's provider is **drained** rather than cut off.
+Everything is off until `BANK_SYNC_ENABLED=true`.
 
 Connections are made, repaired, linked and disconnected on the Accounts page's **Bank connections**
 card (`BankConnectionController`, drawn from `App\BankSync\ConnectionsPanel`) or with
@@ -46,17 +47,27 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
   - **Served** (`ProviderRegistry::served()`): every provider whose switch
     (`finuoso.bank_sync.providers.<key>.enabled`) is on and whose `isConfigured()` holds. Its existing
     connections sync, reconnect and revoke.
-  - **Offered** (`offered()`): the *one* served provider new connections are made through, named by
-    `finuoso.bank_sync.provider` (`BANK_SYNC_PROVIDER`, default `simplefin`), or null with one logged
-    warning saying why. **Not:** two at once, which needs a provider picker, two sets of failure modes,
-    two categorization behaviors and mixed billing, for a choice no user is equipped to make. The
-    hosted instance and a self-hoster may offer different ones.
-  - A **pivot** renames the offered provider and leaves the old one on: its connections keep syncing
-    (**the drain**) while each owner moves their ledgers over (the handover rule), and switching it off
-    ends the drain. `connect()` names the provider whose flow collected its input and is refused unless
-    that is the offered one, so a form rendered before a pivot cannot hand a SimpleFIN token to the new
-    provider. `reconnect()` and the sync skip guard ask `served()`, so a draining connection stays
-    repairable and a pivot never stops anyone's sync.
+  - **Offered** (`offered($user)`): the *one* served provider that user's new connections are made
+    through. It is the operator's assignment, `users.bank_sync_provider`, while that provider is
+    served, and otherwise the instance's, `finuoso.bank_sync.provider` (`BANK_SYNC_PROVIDER`, default
+    `simplefin`), or null with one logged warning saying why. Null in the column, which is every row
+    until the operator writes one, means the instance's, so an install that never sets it has one
+    provider for everybody. **Not:** a choice, which needs a provider picker and asks something no user
+    is equipped to answer. Two providers can be live at once, but each user sees one. **Not:** a
+    user's setting either, since it is the operator's assignment (beside `is_admin`), and the data
+    export omits it. The hosted instance and a self-hoster may offer different ones.
+  - **A connection is draining when it is not on its owner's offered provider.** That one test is
+    the whole of mixing providers: a user kept on a retiring provider connects, keeps ledgers and
+    syncs exactly as everyone did before a pivot, while the same provider's connections drain for
+    everybody else. An assignment whose provider is switched off falls back to the instance's, so
+    switching the retiring provider off moves its last users without writing a row.
+  - A **pivot** renames the offered provider (the instance's, or one user's) and leaves the old one
+    on: its connections keep syncing (**the drain**) while each owner moves their ledgers over (the
+    handover rule), and switching it off ends the drain. `connect()` names the provider whose flow
+    collected its input and is refused unless that is the one offered to that user, so a form
+    rendered before a pivot cannot hand a SimpleFIN token to the new provider. `reconnect()` and the
+    sync skip guard ask `served()`, so a draining connection stays repairable and a pivot never stops
+    anyone's sync.
 - **Per-user credential rule.** Two kinds of secret, never in one home.
   - A *user's* credential is whatever `claim()` returned (a SimpleFIN Access URL's basic-auth pair, or
     a widget provider's access token), stored encrypted on **that user's connection row** and handed
@@ -120,8 +131,8 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     the dead one, since a ledger has exactly one feed.
   - A **live** feed keeps its ledger, and linking another to it is refused (`BankConnector::keeps()`,
     which the console's picker asks too). A feed from a connection no longer Active gives its ledger up
-    to whoever links it next, in one transaction, and so does a live feed on a **retiring** provider
-    when the new feed is on the offered one (the drain, one ledger at a time). A draining connection
+    to whoever links it next, in one transaction, and so does a live feed on a provider no longer
+    offered to its owner when the new feed is on the one that is (the drain, one ledger at a time). A draining connection
     with nothing linked is skipped rather than synced, since it would only spend its owner's quota.
   - `disconnect()` releases the links, wipes the credential, revokes it where the provider allows, and
     **keeps the written rows** as the record of what the connection brought in. Every row it never wrote

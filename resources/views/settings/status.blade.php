@@ -433,7 +433,7 @@
                                 <td>
                                     {{ $provider }}
                                     @if ($provider === config('finuoso.bank_sync.provider'))
-                                        <span class="badge text-bg-secondary ms-1">offered</span>
+                                        <span class="badge text-bg-secondary ms-1" title="New users connect through this one; a user the operator assigned another keeps theirs">default</span>
                                     @endif
                                 </td>
                                 @foreach (\App\Enums\BankConnectionStatus::cases() as $status)

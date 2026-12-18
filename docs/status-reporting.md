@@ -214,7 +214,9 @@ trains the reader to ignore banners. Full reasoning in `docs/backup-rules.md`.
 Connections are counted by provider × status (`StatusReport::$bankConnections`), drawn once any
 exist: a stock, never a list (no label, institution or owner). Its job is a provider pivot (the
 offered-and-served rule in `docs/bank-sync-rules.md`): the retiring provider's Active count is the
-drain still to go, and a NeedsAttention count rising on one provider is that provider failing.
+drain still to go, plus the users the operator kept on it, and a NeedsAttention count rising on one
+provider is that provider failing. The badge marks the instance's **default**, not the only provider
+offered, since a kept user is offered their own.
 
 Status alone misses the commonest trouble: a lapsed subscription, a provider down or one bank wanting
 a sign-in leaves a connection **Active** while every sync errors. So the panel also counts, per

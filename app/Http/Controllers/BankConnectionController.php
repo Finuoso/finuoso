@@ -10,6 +10,7 @@ use App\BankSync\ConnectKind;
 use App\BankSync\Exceptions\ConnectionRefused;
 use App\BankSync\Exceptions\ProviderException;
 use App\BankSync\Exceptions\SyncOutlastedRequest;
+use App\BankSync\ProviderAssignment;
 use App\BankSync\ProviderRegistry;
 use App\BankSync\WidgetNonces;
 use App\Jobs\SyncBankConnection;
@@ -73,6 +74,23 @@ class BankConnectionController extends Controller
         return redirect()->route('accounts.index')->with('status', trim(
             "Connected to {$provider->label()}. Choose a ledger for each account below. ".implode(' ', $warnings)
         ));
+    }
+
+    /**
+     * Move a user kept on a retiring provider to the instance's, for good:
+     * nothing they can reach moves them back. Their old connections drain from
+     * here, which the card then says over each one (the offered-and-served rule).
+     */
+    public function move(ProviderAssignment $assignment): RedirectResponse
+    {
+        $this->ensureEnabled();
+        $target = $assignment->move(CurrentUser::get());
+
+        // A second tab, or a page drawn before the provider changed: there is
+        // nothing to move to, so say where they stand rather than refuse.
+        return redirect()->route('accounts.index')->with('status', $target === null
+            ? 'Your bank connections already go through the provider this server offers.'
+            : "New bank connections now go through {$target->label()}. Connect your bank through it, then pick each ledger below its new account.");
     }
 
     /** Reconnect: new credentials on the same connection, links intact. */

@@ -72,6 +72,12 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     with no assignment, so a second run never pulls back someone moved since. Naming one user is how
     the operator puts someone back on the old provider. **Not:** a way for a user to do that
     themselves, which would be a provider picker.
+  - **A kept user may move, one way.** The card offers **Move to** the instance's provider to anyone
+    whose own assignment is not it (`ProviderAssignment::moveTarget()`), behind a confirm modal, and
+    `PUT /bank-provider` writes that provider's key onto them: written, not cleared, so a later
+    `--keep-live` cannot pull them back while their old connections drain. From there the drain and
+    the handover rule move each ledger as they link it. There is no button back. A stale page that
+    posts with nothing to move to is told where it stands rather than refused.
   - A **pivot** renames the offered provider (the instance's, or one user's) and leaves the old one
     on: its connections keep syncing (**the drain**) while each owner moves their ledgers over (the
     handover rule), and switching it off ends the drain. `connect()` names the provider whose flow

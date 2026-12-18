@@ -624,6 +624,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/bank-connections/{bankConnection}/links', [BankConnectionController::class, 'linkAll'])->name('bank-connections.links');
         Route::get('/remote-accounts/{remoteAccount}/link/preview', [BankConnectionController::class, 'previewLink'])->name('remote-accounts.link.preview');
         Route::put('/remote-accounts/{remoteAccount}/link', [BankConnectionController::class, 'link'])->name('remote-accounts.link');
+        Route::put('/bank-provider', [BankConnectionController::class, 'move'])->name('bank-provider.move');
         // What a sync held back as a possible duplicate, and its owner's answer
         // to each. The held-review rule in docs/bank-sync-rules.md.
         Route::get('/bank-review', [BankReviewController::class, 'index'])->name('bank-review.index');

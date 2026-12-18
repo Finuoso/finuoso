@@ -19,6 +19,7 @@
     $canConnect = $offeredFlow !== null;
     $connectWidget = $bankSync['connectWidget'];
     $expanded = $bankSync['expanded'];
+    $moveTo = $bankSync['moveTo'];
 @endphp
 <div class="card mb-4" id="bankConnections">
     <div class="card-header section-head">
@@ -50,6 +51,17 @@
         </div>
     </div>
     <div class="card-body collapse{{ $expanded ? ' show' : '' }}" id="bankConnectionsBody">
+        @if ($moveTo)
+            {{-- Only for a user the operator kept on another provider (ProviderAssignment::moveTarget()).
+                 One-way, so it asks first; there is no button back. --}}
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border rounded p-3 mb-3" data-bank-move>
+                <p class="small mb-0">
+                    New banks on this server now connect through {{ $moveTo->label() }}. Yours connect through
+                    {{ $offered->label() }}, and can stay there; move when you are ready to connect them again.
+                </p>
+                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#bankMoveModal">Move to {{ $moveTo->label() }}</button>
+            </div>
+        @endif
         @if ($bankSync['connections']->isEmpty())
             <p class="text-muted mb-0">
                 @if ($canConnect)
@@ -442,6 +454,32 @@
         </div>
     </div>
 </div>
+
+@if ($moveTo)
+<div class="modal fade" id="bankMoveModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Move to {{ $moveTo->label() }}?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>New bank connections will go through {{ $moveTo->label() }}. Your {{ $offered->label() }} connections
+                    keep syncing while you connect each bank again and pick its ledger, and each ledger carries on from
+                    the last transaction the old connection wrote.</p>
+                <p class="mb-0">You cannot move back yourself once you have moved.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary me-auto" data-bs-dismiss="modal">Cancel</button>
+                <form class="d-inline" method="post" action="{{ route('bank-provider.move') }}">
+                    @csrf @method('PUT')
+                    <button type="submit" class="btn btn-primary">Move</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
 
 @push('scripts')
 <script type="module" @cspNonce>

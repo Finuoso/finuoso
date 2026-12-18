@@ -126,4 +126,54 @@ class BankProviderAssignmentTest extends TestCase
         $this->assertSame('old', app(ConnectionsPanel::class)->for($this->kept)['offered']->key());
         $this->assertTrue(app(ConnectionsPanel::class)->for($other)['draining'][$otherOld->id]);
     }
+
+    public function test_only_a_kept_user_is_offered_the_move(): void
+    {
+        $this->connection($this->kept, 'old');
+
+        $this->signIn($this->kept);
+        $this->get(route('accounts.index'))->assertOk()
+            ->assertSee('data-bank-move', false)
+            ->assertSee('id="bankMoveModal"', false);
+
+        $this->signIn(User::factory()->create());
+        $this->get(route('accounts.index'))->assertOk()
+            ->assertDontSee('data-bank-move', false)
+            ->assertDontSee('id="bankMoveModal"', false);
+    }
+
+    /** Written as the new key, not cleared, so a later --keep-live cannot pull them back. */
+    public function test_moving_puts_a_kept_user_on_the_instances_provider_and_drains_their_old_connections(): void
+    {
+        $old = $this->connection($this->kept, 'old');
+        $this->signIn($this->kept);
+
+        $this->put(route('bank-provider.move'))
+            ->assertRedirect(route('accounts.index'))
+            ->assertSessionHas('status', fn (string $s) => str_contains($s, 'now go through Fake Bank'));
+
+        $this->assertSame('fake', $this->kept->fresh()->bank_sync_provider);
+        $panel = app(ConnectionsPanel::class)->for($this->kept->fresh());
+        $this->assertTrue($panel['draining'][$old->id]);
+        $this->assertNull($panel['moveTo']);
+    }
+
+    public function test_moving_with_nothing_to_move_to_writes_nothing(): void
+    {
+        $user = $this->signIn(User::factory()->create());
+
+        $this->put(route('bank-provider.move'))
+            ->assertRedirect(route('accounts.index'))
+            ->assertSessionHas('status', fn (string $s) => str_contains($s, 'already go through'));
+
+        $this->assertNull($user->fresh()->bank_sync_provider);
+    }
+
+    /** Kept on a provider since switched off, they are on the instance's already: nothing to move. */
+    public function test_a_kept_user_whose_provider_is_switched_off_has_nothing_to_move_to(): void
+    {
+        config()->set('finuoso.bank_sync.providers.old.enabled', false);
+
+        $this->assertNull(app(ConnectionsPanel::class)->for($this->kept)['moveTo']);
+    }
 }

@@ -33,12 +33,13 @@ class ConnectionsPanel
      */
     public const STALE_AFTER_DAYS = 3;
 
-    public function __construct(private ProviderRegistry $providers, private BankConnector $connector, private WidgetNonces $nonces) {}
+    public function __construct(private ProviderRegistry $providers, private BankConnector $connector, private WidgetNonces $nonces, private ProviderAssignment $assignment) {}
 
     /**
      * @return array{
      *     enabled: bool,
      *     offered: ?BankDataProvider,
+     *     moveTo: ?BankDataProvider,
      *     connections: Collection<int, BankConnection>,
      *     ledgerChoices: array<int, list<array{id: int, name: string, moving: ?string, keptBy: ?string}>>,
      *     starts: array<int, array{floor: string, today: string, choices: array<string, array{default: array<string, string>, options: list<array<string, string>>, ask: bool}>}>,
@@ -58,7 +59,7 @@ class ConnectionsPanel
     public function for(User $user): array
     {
         if (! config('finuoso.bank_sync.enabled')) {
-            return ['enabled' => false, 'offered' => null, 'connections' => collect(), 'ledgerChoices' => [], 'starts' => [], 'held' => [], 'draining' => [], 'nextSync' => [], 'reconnectable' => [], 'feedStatus' => [], 'setup' => [], 'expanded' => false, 'connectWidget' => null, 'repairWidgets' => [], 'widgetNonce' => null, 'csp' => []];
+            return ['enabled' => false, 'offered' => null, 'moveTo' => null, 'connections' => collect(), 'ledgerChoices' => [], 'starts' => [], 'held' => [], 'draining' => [], 'nextSync' => [], 'reconnectable' => [], 'feedStatus' => [], 'setup' => [], 'expanded' => false, 'connectWidget' => null, 'repairWidgets' => [], 'widgetNonce' => null, 'csp' => []];
         }
 
         $offered = $this->providers->offered($user);
@@ -146,6 +147,7 @@ class ConnectionsPanel
         return [
             'enabled' => true,
             'offered' => $offered,
+            'moveTo' => $this->assignment->moveTarget($user),
             'connections' => $connections,
             'ledgerChoices' => $ledgerChoices,
             'starts' => $starts,

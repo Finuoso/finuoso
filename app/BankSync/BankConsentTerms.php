@@ -149,14 +149,32 @@ final class BankConsentTerms
     /** Write the record, before the provider is asked for anything. */
     public function record(User $user, BankDataProvider $provider, Request $request, ?BankConnection $connection = null): BankConsent
     {
+        return $this->write($user, $provider, $connection, 'web',
+            $request->ip(), Str::limit((string) $request->userAgent(), 252, '...') ?: null);
+    }
+
+    /**
+     * The same record from finuoso:bank-connect, once its operator has shown
+     * the user's terms and affirmed that the user agreed to them. There is no
+     * browser and no address of the user's to keep, so `source` is what says
+     * the agreement was vouched for at the console rather than given on the card.
+     */
+    public function recordFromConsole(User $user, BankDataProvider $provider, ?BankConnection $connection = null): BankConsent
+    {
+        return $this->write($user, $provider, $connection, 'console', null, null);
+    }
+
+    private function write(User $user, BankDataProvider $provider, ?BankConnection $connection, string $source, ?string $ip, ?string $agent): BankConsent
+    {
         return BankConsent::query()->forceCreate([
             'user_id' => $user->id,
             'bank_connection_id' => $connection?->id,
             'provider' => $provider->key(),
             'version' => self::VERSION,
             'text_hash' => $this->hash($provider),
-            'ip_address' => $request->ip(),
-            'user_agent' => Str::limit((string) $request->userAgent(), 252, '...') ?: null,
+            'source' => $source,
+            'ip_address' => $ip,
+            'user_agent' => $agent,
             'accepted_at' => now(),
         ]);
     }

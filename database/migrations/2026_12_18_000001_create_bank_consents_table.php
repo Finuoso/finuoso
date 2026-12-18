@@ -28,6 +28,9 @@ return new class extends Migration
             $table->string('provider', 32);
             $table->unsignedSmallInteger('version');
             $table->char('text_hash', 64);
+            // Where it was agreed: 'web', the card's own form, or 'console', where
+            // the operator running finuoso:bank-connect affirmed the user agreed.
+            $table->string('source', 16)->default('web');
             $table->string('ip_address', 45)->nullable();
             $table->string('user_agent', 255)->nullable();
             $table->timestamp('accepted_at');

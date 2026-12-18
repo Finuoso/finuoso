@@ -206,7 +206,7 @@ final class UserDataManifest
             // What the user agreed to before each bank connection, as a record of
             // it: the wording by version and hash, when, and from where.
             new UserDataSection('bank-consents', 'bank-consent', $own(BankConsent::class),
-                keep: ['provider', 'version', 'text_hash', 'ip_address', 'user_agent', 'accepted_at'],
+                keep: ['provider', 'version', 'text_hash', 'source', 'ip_address', 'user_agent', 'accepted_at'],
                 refs: ['bank_connection_id' => 'bank-connections']),
 
             new UserDataSection('savings-goals', 'goal', $own(SavingsGoal::class),

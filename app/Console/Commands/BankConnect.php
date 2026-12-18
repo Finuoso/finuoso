@@ -3,7 +3,9 @@
 namespace App\Console\Commands;
 
 use App\BankSync\BankConnector;
+use App\BankSync\BankConsentTerms;
 use App\BankSync\ConnectFlow;
+use App\BankSync\Contracts\BankDataProvider;
 use App\BankSync\Exceptions\ConnectionRefused;
 use App\BankSync\Exceptions\ProviderException;
 use App\BankSync\ProviderRegistry;
@@ -25,6 +27,11 @@ use Illuminate\Validation\ValidationException;
  * Claiming spends a setup token, so it is asked for as a secret and never
  * echoed. A widget provider has no token to paste in real use; for a sandbox
  * run, paste what its widget returned.
+ *
+ * A connect, and a repair the card would ask about, first shows the same terms
+ * the card does and asks the operator to affirm the owner agreed to them, then
+ * records that as the card does, marked as from the console. Re-linking claims
+ * nothing, so it asks nothing. The consent rule in docs/bank-sync-rules.md.
  */
 class BankConnect extends Command
 {
@@ -34,7 +41,7 @@ class BankConnect extends Command
 
     protected $description = 'Connect a user to a bank sync provider and link its accounts to their ledgers';
 
-    public function handle(BankConnector $connector, ProviderRegistry $registry): int
+    public function handle(BankConnector $connector, ProviderRegistry $registry, BankConsentTerms $terms): int
     {
         $user = User::query()->where('email', Str::lower(trim((string) $this->argument('email'))))->first();
         if (! $user) {
@@ -46,6 +53,13 @@ class BankConnect extends Command
         try {
             if ($id = $this->option('reconnect')) {
                 $connection = $this->owned($user, $id);
+                // Asked again only when the card would ask (neededFor()).
+                if ($terms->neededFor($connection)) {
+                    if (! $this->agreed($terms, $connection->provider(), $user, 'repaired')) {
+                        return self::FAILURE;
+                    }
+                    $terms->recordFromConsole($user, $connection->provider(), $connection);
+                }
                 $connector->reconnect($connection, $this->ask_($connection->provider()->connectFlow()));
                 $this->info("Connection #{$connection->id} is active again.");
             } elseif ($id = $this->option('connection')) {
@@ -57,7 +71,15 @@ class BankConnect extends Command
 
                     return self::FAILURE;
                 }
-                $connection = $connector->connect($user, $provider->key(), $this->ask_($provider->connectFlow()));
+                if (! $this->agreed($terms, $provider, $user, 'connected')) {
+                    return self::FAILURE;
+                }
+                $input = $this->ask_($provider->connectFlow());
+                // Recorded before the provider is asked, as the card records it,
+                // so it stays on record even if the claim then fails.
+                $consent = $terms->recordFromConsole($user, $provider);
+                $connection = $connector->connect($user, $provider->key(), $input);
+                $consent->forceFill(['bank_connection_id' => $connection->id])->save();
                 $this->info("Connected to {$provider->label()} (connection #{$connection->id}).");
             }
 
@@ -88,6 +110,27 @@ class BankConnect extends Command
         $this->info("Done. Sync it with: php artisan finuoso:bank-sync --connection={$connection->id} --now");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Show the terms the card shows and ask whether the owner agreed to them.
+     * No by default, and so under --no-interaction: an unattended run cannot
+     * vouch for anyone.
+     */
+    private function agreed(BankConsentTerms $terms, BankDataProvider $provider, User $user, string $verb): bool
+    {
+        $this->newLine();
+        foreach (explode("\n", $terms->text($provider)) as $line) {
+            $this->line($line);
+        }
+        $this->newLine();
+
+        if ($this->confirm("Has {$user->email} read these terms and agreed to them?", false)) {
+            return true;
+        }
+        $this->error("Nothing was {$verb}: the owner has to agree to how Finuoso uses their bank data first.");
+
+        return false;
     }
 
     private function owned(User $user, string $id): BankConnection

@@ -141,13 +141,19 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     (`neededFor()`, which the card reads through `ConnectionsPanel`'s `consent`). A connection made
     before consent was asked for has none, so its first Reconnect asks.
   - **The record** (`bank_consents`): user, connection, provider, version, the SHA-256 of the text,
-    IP address, browser and time. Written before the provider is asked, so it stays even when the
+    where it was agreed (`source`: `web` or `console`), IP address, browser and time. Written before the provider is asked, so it stays even when the
     claim then fails (its connection id stays null). Both keys null on delete: it outlives a
     disconnect, a purge and a closed account with no link back to the person. Whether it should
     outlive the account at all is an open legal question. It is in the user's data export.
-  - **The console asks nothing** (`finuoso:bank-connect`): its operator pastes a credential for a
-    user, who has agreed to nothing there, so no record is written. Use it only for your own account
-    or with that user's agreement given elsewhere.
+  - **The console asks too** (`finuoso:bank-connect`). Before a connect, and before a repair the card
+    would ask about (`neededFor()`), it prints the card's wording (`text()`) and asks whether the
+    owner has read it and agreed. No is the default, so `--no-interaction` refuses, and a refusal
+    comes before the token is asked for. A yes is recorded as the card records it, before the
+    provider is asked, through `recordFromConsole()`: same version and hash, `source` `console`, and
+    no address or browser, since there is no request of the user's. **Not:** writing nothing, which
+    left a connection with no agreement on record, nor a record that looks like the card's. The
+    operator vouches for the owner's agreement here, and `source` is what keeps that distinction
+    on record. Re-linking (`--connection`) claims nothing and asks nothing.
 - **Widget rule.** A widget's answer travels through the browser, so on its own it proves nothing.
   Three pieces close that.
   - **The page widens only its own CSP.** `ConnectionsPanel` collects the `cspSources` of every widget

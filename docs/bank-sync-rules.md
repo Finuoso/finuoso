@@ -61,6 +61,17 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     syncs exactly as everyone did before a pivot, while the same provider's connections drain for
     everybody else. An assignment whose provider is switched off falls back to the instance's, so
     switching the retiring provider off moves its last users without writing a row.
+  - **The column has one writer**, `App\BankSync\ProviderAssignment`, behind
+    `finuoso:bank-provider`. It refuses a provider that is not served, since that assignment would
+    fall back without a word, and logs every write. Changing an instance's provider is two steps, in
+    this order: `finuoso:bank-provider <old> --keep-live` keeps on the old provider everyone holding
+    a **live** connection there, then `BANK_SYNC_PROVIDER` names the new one. Everyone else gets the
+    new provider, old accounts that never connected a bank included, since keeping those would hand
+    the outgoing provider's setup to people who never chose it. Done the other way round, a sync or a
+    connect in between sees the old provider's users as draining. `--keep-live` writes only users
+    with no assignment, so a second run never pulls back someone moved since. Naming one user is how
+    the operator puts someone back on the old provider. **Not:** a way for a user to do that
+    themselves, which would be a provider picker.
   - A **pivot** renames the offered provider (the instance's, or one user's) and leaves the old one
     on: its connections keep syncing (**the drain**) while each owner moves their ledgers over (the
     handover rule), and switching it off ends the drain. `connect()` names the provider whose flow

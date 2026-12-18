@@ -174,13 +174,12 @@ a reason not to try the planning half. Export (ledger CSV and QIF) and remembere
 
 - **Bank sync** (`docs/bank-sync-rules.md`):
   - **Plaid, committed, beside SimpleFIN.** Each user is offered one provider
-    (`users.bank_sync_provider`, built); what remains, in order:
-    - A command that keeps on SimpleFIN the users holding a live SimpleFIN connection, run just
-      before an instance's default becomes Plaid, so everyone else, old accounts included, gets
-      Plaid. The same command is the operator's way to put one user back on SimpleFIN. There is no
-      self-service way back: that would be a provider picker.
-    - **Move to Plaid**, a one-way button on the Bank connections card for a kept user. It clears
-      their assignment, and the drain and handover move their ledgers.
+    (`users.bank_sync_provider` and `finuoso:bank-provider`, built); what remains, in order:
+    - **Move to Plaid**, a one-way button on the Bank connections card for a kept user. It writes
+      the instance's provider onto them through `ProviderAssignment` (explicitly, not null, so a
+      second `finuoso:bank-provider --keep-live` cannot pull them back), and the drain and handover
+      move their ledgers. Keeping users and putting one back is `finuoso:bank-provider` (built);
+      there is no self-service way back, since that would be a provider picker.
     - The adapter, on the widget connect seam (`CspAllowances`, `WidgetNonces`, `verifyConnect()`,
       `bank-widget.js`). Its proof is the server-side token exchange. Settle in the sandbox: date
       windows (`/transactions/get`) or a cursor (`/transactions/sync`), the sign of money out,

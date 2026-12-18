@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { fillAnswer, loadScript, openWidget } from './bank-widget.js';
+import { askConsent, connectWithConsent, fillAnswer, loadScript, openWidget, showTerms } from './bank-widget.js';
 
 function page() {
     document.body.innerHTML = `
@@ -86,5 +86,81 @@ describe('bank-widget', () => {
         expect(document.querySelector('[data-bank-widget-note]').textContent).toMatch(/could not be opened/);
         loadScript('https://cdn.example.test/broken.js');
         expect(document.head.querySelectorAll('script[src*="broken.js"]')).toHaveLength(2);
+    });
+
+    describe('the agreement before the widget opens', () => {
+        function withConsent() {
+            const [button, form] = page();
+            button.dataset.consent = '1';
+            button.dataset.consentVersion = '3';
+            form.insertAdjacentHTML('beforeend', '<input name="consent" value="">');
+            document.body.insertAdjacentHTML('beforeend', `
+                <template data-bank-consent-terms="example"><p class="terms">What Finuoso receives</p></template>
+                <div id="bankConsentModal"><div id="bankConsentModalTerms"></div><button id="bankConsentAgree"></button></div>`);
+            return [button, form];
+        }
+
+        it('opens nothing until the agreement is accepted, then carries its version', () => {
+            const [button, form] = withConsent();
+            const open = vi.fn();
+            let agree;
+            const ask = vi.fn((provider, onAgree) => { agree = onAgree; return true; });
+
+            connectWithConsent(button, form, { ask, open });
+            expect(ask).toHaveBeenCalledWith('example', expect.any(Function));
+            expect(open).not.toHaveBeenCalled();
+            expect(form.querySelector('[name="consent"]').value).toBe('');
+
+            agree();
+            expect(form.querySelector('[name="consent"]').value).toBe('3');
+            expect(open).toHaveBeenCalledWith(button, form);
+        });
+
+        it('opens straight away when this connection already agreed, posting no version', () => {
+            const [button, form] = withConsent();
+            button.dataset.consent = '';
+            form.querySelector('[name="consent"]').value = '3';
+            const open = vi.fn();
+            const ask = vi.fn();
+
+            connectWithConsent(button, form, { ask, open });
+            expect(ask).not.toHaveBeenCalled();
+            expect(open).toHaveBeenCalled();
+            expect(form.querySelector('[name="consent"]').value).toBe('');
+        });
+
+        it('says so rather than opening when the page has no wording for the provider', () => {
+            const [button, form] = withConsent();
+            button.dataset.widgetProvider = 'missing';
+            const open = vi.fn();
+
+            connectWithConsent(button, form, { ask: () => false, open });
+            expect(open).not.toHaveBeenCalled();
+            expect(document.querySelector('[data-bank-widget-note]').textContent).toMatch(/could not be started/);
+        });
+
+        it('copies the provider wording into the modal and runs the callback on Agree only', () => {
+            withConsent();
+            const modal = { show: vi.fn(), hide: vi.fn() };
+            window.bootstrap = { Modal: { getOrCreateInstance: () => modal } };
+            const onAgree = vi.fn();
+
+            expect(askConsent('example', onAgree)).toBe(true);
+            expect(document.querySelector('#bankConsentModalTerms .terms').textContent).toBe('What Finuoso receives');
+            expect(modal.show).toHaveBeenCalled();
+            expect(onAgree).not.toHaveBeenCalled();
+
+            document.getElementById('bankConsentAgree').click();
+            expect(modal.hide).toHaveBeenCalled();
+            expect(onAgree).toHaveBeenCalledTimes(1);
+            delete window.bootstrap;
+        });
+
+        it('refuses a provider key that is not a plain identifier', () => {
+            withConsent();
+            const holder = document.createElement('div');
+            expect(showTerms(holder, 'example"] , template[x')).toBe(false);
+            expect(showTerms(holder, 'example')).toBe(true);
+        });
     });
 });

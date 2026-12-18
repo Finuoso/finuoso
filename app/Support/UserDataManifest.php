@@ -7,6 +7,7 @@ use App\Enums\TransactionSource;
 use App\Models\Account;
 use App\Models\Asset;
 use App\Models\BankConnection;
+use App\Models\BankConsent;
 use App\Models\Budget;
 use App\Models\BudgetItem;
 use App\Models\Category;
@@ -202,6 +203,11 @@ final class UserDataManifest
                     'transaction_id' => 'transactions',
                     'matched_transaction_id' => 'transactions',
                 ]),
+            // What the user agreed to before each bank connection, as a record of
+            // it: the wording by version and hash, when, and from where.
+            new UserDataSection('bank-consents', 'bank-consent', $own(BankConsent::class),
+                keep: ['provider', 'version', 'text_hash', 'ip_address', 'user_agent', 'accepted_at'],
+                refs: ['bank_connection_id' => 'bank-connections']),
 
             new UserDataSection('savings-goals', 'goal', $own(SavingsGoal::class),
                 keep: ['name', 'target_amount', 'target_date', 'current_amount', 'started_on', 'target_source', 'closed_at', 'closed_spent', 'closed_note'],

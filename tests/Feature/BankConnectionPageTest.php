@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\BankSync\BankConnector;
+use App\BankSync\BankConsentTerms;
 use App\BankSync\BankSyncer;
 use App\BankSync\ConnectFlow;
 use App\BankSync\ConnectionsPanel;
@@ -53,9 +54,14 @@ class BankConnectionPageTest extends TestCase
         $this->user = $this->signIn();
     }
 
+    /**
+     * Posts as the connect modal does, agreement ticked: the consent rule has
+     * its own tests (BankConsentTest), and every other test here is about what
+     * happens after it.
+     */
     private function modalPost(string $uri, array $data, string $method = 'POST')
     {
-        return $this->withHeaders(['X-Modal-Form' => '1'])->json($method, $uri, $data);
+        return $this->withHeaders(['X-Modal-Form' => '1'])->json($method, $uri, $data + ['consent' => BankConsentTerms::VERSION]);
     }
 
     private function connection(BankConnectionStatus $status = BankConnectionStatus::Active): BankConnection
@@ -723,14 +729,14 @@ class BankConnectionPageTest extends TestCase
         $nonce = $this->issuedNonce();
         $answer = json_encode(['accessToken' => 'tok_widget', 'signed_for' => $nonce]);
 
-        $this->post('/bank-connections', ['provider' => 'fake', 'widget' => $answer, 'nonce' => $nonce])
+        $this->post('/bank-connections', ['provider' => 'fake', 'widget' => $answer, 'nonce' => $nonce, 'consent' => BankConsentTerms::VERSION])
             ->assertRedirect('/accounts')->assertSessionHasNoErrors();
 
         $this->assertSame(['token' => 'tok_widget'], BankConnection::query()->sole()->credentials);
         $this->assertSame($nonce, $this->fake->verified[0]['nonce']);
 
         // Replayed, the same answer finds its nonce spent and reaches nobody.
-        $this->post('/bank-connections', ['provider' => 'fake', 'widget' => $answer, 'nonce' => $nonce])
+        $this->post('/bank-connections', ['provider' => 'fake', 'widget' => $answer, 'nonce' => $nonce, 'consent' => BankConsentTerms::VERSION])
             ->assertSessionHasErrors('bank');
         $this->assertCount(1, $this->fake->claims);
         $this->assertSame(1, BankConnection::query()->count());
@@ -743,12 +749,12 @@ class BankConnectionPageTest extends TestCase
         $nonce = $this->issuedNonce();
 
         // A nonce of the poster's own choosing: refused before the provider hears of it.
-        $this->post('/bank-connections', ['provider' => 'fake', 'widget' => json_encode(['accessToken' => 'x', 'signed_for' => 'mine']), 'nonce' => 'mine'])
+        $this->post('/bank-connections', ['provider' => 'fake', 'widget' => json_encode(['accessToken' => 'x', 'signed_for' => 'mine']), 'nonce' => 'mine', 'consent' => BankConsentTerms::VERSION])
             ->assertSessionHasErrors('bank');
         $this->assertSame([], $this->fake->verified);
 
         // Our nonce, but an answer the provider did not sign over it.
-        $this->post('/bank-connections', ['provider' => 'fake', 'widget' => json_encode(['accessToken' => 'x', 'signed_for' => 'other']), 'nonce' => $nonce])
+        $this->post('/bank-connections', ['provider' => 'fake', 'widget' => json_encode(['accessToken' => 'x', 'signed_for' => 'other']), 'nonce' => $nonce, 'consent' => BankConsentTerms::VERSION])
             ->assertSessionHasErrors('bank');
 
         // A paste field posted at a widget flow is no answer at all.
@@ -770,7 +776,7 @@ class BankConnectionPageTest extends TestCase
         $this->assertContains(['token' => 'tok'], $this->fake->repairing, 'the flow was asked to repair this connection');
         $nonce = $this->issuedNonce();
 
-        $this->put("/bank-connections/{$connection->id}", ['widget' => json_encode(['accessToken' => 'tok', 'signed_for' => $nonce]), 'nonce' => $nonce])
+        $this->put("/bank-connections/{$connection->id}", ['widget' => json_encode(['accessToken' => 'tok', 'signed_for' => $nonce]), 'nonce' => $nonce, 'consent' => BankConsentTerms::VERSION])
             ->assertRedirect('/accounts')->assertSessionHasNoErrors();
 
         $this->assertSame(BankConnectionStatus::Active, $connection->fresh()->status);

@@ -82,10 +82,64 @@ export async function openWidget(button, form, registry = widgets) {
     }
 }
 
+/**
+ * Copy a provider's agreement wording (the page's
+ * <template data-bank-consent-terms="key">, from BankConsentTerms) into
+ * holder. False when the page has none for it, so nothing opens unagreed.
+ */
+export function showTerms(holder, provider, root = document) {
+    const template = /^[a-z0-9_-]+$/.test(provider || '')
+        ? root.querySelector(`template[data-bank-consent-terms="${provider}"]`)
+        : null;
+    holder.replaceChildren(...(template ? [template.content.cloneNode(true)] : []));
+    return template !== null;
+}
+
+let agreed = null;
+
+/** Show the agreement in #bankConsentModal; onAgree runs on Agree and connect, and nothing runs on Cancel. */
+export function askConsent(provider, onAgree, root = document) {
+    const modal = root.getElementById('bankConsentModal');
+    if (!modal || !showTerms(root.getElementById('bankConsentModalTerms'), provider, root)) return false;
+    const agree = root.getElementById('bankConsentAgree');
+    if (!agree.dataset.bound) {
+        agree.dataset.bound = '1';
+        agree.addEventListener('click', () => {
+            window.bootstrap.Modal.getOrCreateInstance(modal).hide();
+            const run = agreed;
+            agreed = null;
+            run?.();
+        });
+    }
+    agreed = onAgree;
+    window.bootstrap.Modal.getOrCreateInstance(modal).show();
+    return true;
+}
+
+/**
+ * Open the widget, asking for the agreement first when the button says this
+ * connection needs it (ConnectionsPanel's consent). The agreed version goes on
+ * the answer form only once Agree and connect is pressed; the server refuses a
+ * post without it (the consent rule in docs/bank-sync-rules.md).
+ */
+export function connectWithConsent(button, form, { ask = askConsent, open = openWidget } = {}) {
+    const consent = form.querySelector('[name="consent"]');
+    if (button.dataset.consent !== '1') {
+        if (consent) consent.value = '';
+        return open(button, form);
+    }
+    const shown = ask(button.dataset.widgetProvider, () => {
+        consent.value = button.dataset.consentVersion;
+        open(button, form);
+    });
+    if (!shown) say(button, 'The bank connection could not be started. Reload the page and try again.');
+    return undefined;
+}
+
 export function initBankWidget(root = document) {
     const form = root.querySelector('#bankWidgetForm');
     if (!form) return;
     root.querySelectorAll('[data-bank-widget]').forEach((button) => {
-        button.addEventListener('click', () => openWidget(button, form));
+        button.addEventListener('click', () => connectWithConsent(button, form));
     });
 }

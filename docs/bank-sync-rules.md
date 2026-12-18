@@ -120,6 +120,34 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
   - `connectFlow($repairing)` is handed the stored secret of a connection being reconnected, so a
     widget that repairs in place can name its enrollment. What it adds is rendered into the page, so it
     may be an identifier, never a credential.
+- **Consent rule.** Nothing is connected or repaired until its owner has agreed to how Finuoso uses
+  their bank data, and the agreement is recorded. Plaid's End User Data addendum (Schedule 1 §1(a))
+  asks for consent that names the data, its use and storage, who else handles it and how to revoke,
+  is expressly accepted, and is kept on record; the same holds for every provider, so SimpleFIN asks
+  too.
+  - **One wording, stated once.** `App\BankSync\BankConsentTerms::sections()` is what the card shows
+    (`accounts/partials/bank-consent-terms.blade.php`, a `<template>` per provider the card can open)
+    and what `text()` flattens for the hash, so the hash is of the words shown. A provider's own
+    privacy policy is linked from `ConnectFlow::$privacyPolicy`, set only to an address read off its
+    own site (null for SimpleFIN until one is). **Change a word, bump `VERSION`**:
+    `BankConsentTermsTest` pins the hash so the bump cannot be forgotten.
+  - **The server decides.** `BankConnectionController` refuses a connect without `consent` equal to
+    today's `VERSION` (`ensureAccepted()`) before the answer is read, so a refused widget post leaves
+    its nonce unspent and the provider is never asked. A page drawn before the wording changed posts
+    the old version and is refused, rather than recorded as agreeing to words it never showed.
+  - **Paste flows** tick a box in the connect modal; **widget flows** show `#bankConsentModal` first and
+    open the provider's window only on Agree and connect (`bank-widget.js`, `connectWithConsent()`).
+  - **Reconnect asks again** only when no record for that connection agrees to today's version
+    (`neededFor()`, which the card reads through `ConnectionsPanel`'s `consent`). A connection made
+    before consent was asked for has none, so its first Reconnect asks.
+  - **The record** (`bank_consents`): user, connection, provider, version, the SHA-256 of the text,
+    IP address, browser and time. Written before the provider is asked, so it stays even when the
+    claim then fails (its connection id stays null). Both keys null on delete: it outlives a
+    disconnect, a purge and a closed account with no link back to the person. Whether it should
+    outlive the account at all is an open legal question. It is in the user's data export.
+  - **The console asks nothing** (`finuoso:bank-connect`): its operator pastes a credential for a
+    user, who has agreed to nothing there, so no record is written. Use it only for your own account
+    or with that user's agreement given elsewhere.
 - **Widget rule.** A widget's answer travels through the browser, so on its own it proves nothing.
   Three pieces close that.
   - **The page widens only its own CSP.** `ConnectionsPanel` collects the `cspSources` of every widget

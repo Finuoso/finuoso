@@ -33,7 +33,7 @@ class ConnectionsPanel
      */
     public const STALE_AFTER_DAYS = 3;
 
-    public function __construct(private ProviderRegistry $providers, private BankConnector $connector, private WidgetNonces $nonces, private ProviderAssignment $assignment) {}
+    public function __construct(private ProviderRegistry $providers, private BankConnector $connector, private WidgetNonces $nonces, private ProviderAssignment $assignment, private BankConsentTerms $consent) {}
 
     /**
      * @return array{
@@ -54,12 +54,13 @@ class ConnectionsPanel
      *     repairWidgets: array<int, array<string, mixed>>,
      *     widgetNonce: ?string,
      *     csp: array<string, list<string>>,
+     *     consent: array{version: int, terms: array<string, array<string, mixed>>, needed: array<int, bool>},
      * }
      */
     public function for(User $user): array
     {
         if (! config('finuoso.bank_sync.enabled')) {
-            return ['enabled' => false, 'offered' => null, 'moveTo' => null, 'connections' => collect(), 'ledgerChoices' => [], 'starts' => [], 'held' => [], 'draining' => [], 'nextSync' => [], 'reconnectable' => [], 'feedStatus' => [], 'setup' => [], 'expanded' => false, 'connectWidget' => null, 'repairWidgets' => [], 'widgetNonce' => null, 'csp' => []];
+            return ['enabled' => false, 'offered' => null, 'moveTo' => null, 'connections' => collect(), 'ledgerChoices' => [], 'starts' => [], 'held' => [], 'draining' => [], 'nextSync' => [], 'reconnectable' => [], 'feedStatus' => [], 'setup' => [], 'expanded' => false, 'connectWidget' => null, 'repairWidgets' => [], 'widgetNonce' => null, 'csp' => [], 'consent' => ['version' => BankConsentTerms::VERSION, 'terms' => [], 'needed' => []]];
         }
 
         $offered = $this->providers->offered($user);
@@ -158,8 +159,35 @@ class ConnectionsPanel
             'feedStatus' => $feedStatus,
             'setup' => $setup,
             'expanded' => $expanded,
+            'consent' => $this->consent($offered, $connections, $reconnectable),
             ...$this->widgets($offered, $connections, $reconnectable),
         ];
+    }
+
+    /**
+     * The agreement asked before connecting (BankConsentTerms), worded for each
+     * provider the card can open — the offered one, and each Reconnect's, which
+     * may be a draining provider's — and, per connection, whether its Reconnect
+     * asks again. The consent rule in docs/bank-sync-rules.md.
+     *
+     * @param  Collection<int, BankConnection>  $connections
+     * @param  array<int, bool>  $reconnectable
+     * @return array{version: int, terms: array<string, array<string, mixed>>, needed: array<int, bool>}
+     */
+    private function consent(?BankDataProvider $offered, Collection $connections, array $reconnectable): array
+    {
+        $terms = $needed = [];
+        if ($offered !== null) {
+            $terms[$offered->key()] = $this->consent->sections($offered);
+        }
+        foreach ($connections as $connection) {
+            $needed[$connection->id] = $reconnectable[$connection->id] && $this->consent->neededFor($connection);
+            if ($needed[$connection->id]) {
+                $terms[$connection->provider] ??= $this->consent->sections($connection->provider());
+            }
+        }
+
+        return ['version' => BankConsentTerms::VERSION, 'terms' => $terms, 'needed' => $needed];
     }
 
     /**

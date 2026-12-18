@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\BankSync\BankConnector;
+use App\BankSync\BankConsentTerms;
 use App\BankSync\BankSyncer;
 use App\BankSync\ConnectFlow;
 use App\BankSync\ConnectionsPanel;
@@ -45,7 +46,7 @@ class BankConnectionController extends Controller
      */
     private const INLINE_BUDGET_SECONDS = 20;
 
-    public function __construct(private BankConnector $connector, private WidgetNonces $nonces) {}
+    public function __construct(private BankConnector $connector, private WidgetNonces $nonces, private BankConsentTerms $consent) {}
 
     public function store(Request $request, ProviderRegistry $registry): RedirectResponse
     {
@@ -54,11 +55,18 @@ class BankConnectionController extends Controller
         abort_if($provider === null, 404);
         $flow = $provider->connectFlow();
         $data = $request->validate(['provider' => ['required', 'string']]);
+        // Before the answer is read, so a refusal here leaves a widget's nonce
+        // unspent (the consent rule in docs/bank-sync-rules.md).
+        $this->consent->ensureAccepted($request, $this->consentField($flow));
         [$input, $nonce, $field] = $this->flowInput($request, $flow);
 
+        // Recorded before the provider is asked for anything: the agreement
+        // comes first, and stays on record even if the claim then fails.
+        $consent = $this->consent->record(CurrentUser::get(), $provider, $request);
         $connection = $this->attempt($field, fn () => $this->connector->connect(
             CurrentUser::get(), $data['provider'], $input, $nonce,
         ));
+        $consent->forceFill(['bank_connection_id' => $connection->id])->save();
 
         // The connection exists from here on, so a failure listing its accounts
         // — the provider's, or the row quota's — is its state on the page, not
@@ -102,8 +110,17 @@ class BankConnectionController extends Controller
         // which would revive a connection past the cap.
         abort_unless($panel->reconnectable($bankConnection), 404);
         $flow = $bankConnection->provider()->connectFlow($bankConnection->credentials ?? []);
+        // Asked again only when nothing on record agrees to today's wording
+        // for this connection (BankConsentTerms::neededFor()), as the card shows.
+        $asking = $this->consent->neededFor($bankConnection);
+        if ($asking) {
+            $this->consent->ensureAccepted($request, $this->consentField($flow));
+        }
         [$input, $nonce, $field] = $this->flowInput($request, $flow);
 
+        if ($asking) {
+            $this->consent->record(CurrentUser::get(), $bankConnection->provider(), $request, $bankConnection);
+        }
         $this->attempt($field, fn () => $this->connector->reconnect($bankConnection, $input, $nonce));
         try {
             $this->connector->discover($bankConnection);
@@ -454,6 +471,12 @@ class BankConnectionController extends Controller
         }
 
         return [$answer, $data['nonce'], 'bank'];
+    }
+
+    /** Where a missing agreement is said: the modal's checkbox, or the card for a widget, which has no form of its own. */
+    private function consentField(ConnectFlow $flow): string
+    {
+        return $flow->kind === ConnectKind::Paste ? 'consent' : 'bank';
     }
 
     /**

@@ -57,6 +57,13 @@ final readonly class ConnectFlow
          * a hint in the browser; claim() decides.
          */
         public ?string $tokenShape = null,
+        /**
+         * The provider's own privacy policy for the people whose bank data it
+         * handles, linked from the consent the card asks for before connecting
+         * (App\BankSync\BankConsentTerms). Null words the consent without a
+         * link; set it only to an address read off the provider's own site.
+         */
+        public ?string $privacyPolicy = null,
     ) {}
 
     /**
@@ -71,11 +78,13 @@ final readonly class ConnectFlow
         array $repairSteps = [],
         ?string $helpLabel = null,
         ?string $tokenShape = null,
+        ?string $privacyPolicy = null,
     ): self {
         return new self(
             ConnectKind::Paste, $label, $help,
             consoleField: $field, consolePrompt: $label,
             steps: $steps, repairSteps: $repairSteps, helpLabel: $helpLabel, tokenShape: $tokenShape,
+            privacyPolicy: $privacyPolicy,
         );
     }
 }

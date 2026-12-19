@@ -28,8 +28,13 @@ final class BankConsentTerms
     public const VERSION = 2;
 
     /**
+     * Two layers, both shown and both hashed: a short summary the reader sees
+     * first, and the full terms one click below it ("Read the full terms").
+     * The summary leaves nothing out that the full terms add to, it only says
+     * it shorter; the layered notice rule in docs/bank-sync-rules.md.
+     *
      * @return array{
-     *     title: string,
+     *     summary: list<array{label: string, text: string}>,
      *     intro: string,
      *     sections: list<array{heading: string, text?: string, items?: list<array{name: string, text: string, url?: ?string}>}>,
      *     policy: string,
@@ -42,9 +47,20 @@ final class BankConsentTerms
         $revoke = $provider->capabilities()->revocable
             ? ", and asks {$name} to end the connection"
             : ". {$name} cannot be told to end it from here, so end it there as well";
+        // Whoever runs this server is who receives the data (the legal pages'
+        // {{operator}}); Finuoso is only the software. Blank says nothing
+        // rather than leaving a gap.
+        $operator = trim((string) config('finuoso.about.operator_name'));
+        $server = $operator === '' ? 'On this server' : "On this server, run by {$operator}";
 
         return [
-            'title' => "Connect your bank with {$name}",
+            'summary' => [
+                ['label' => 'What Finuoso gets', 'text' => "Your chosen accounts' names, balances and transactions, through {$name}. Never your bank password."],
+                ['label' => 'What it is for', 'text' => 'Showing and planning your money inside Finuoso. It is never sold or used for advertising.'],
+                ['label' => 'Where it is kept', 'text' => "{$server}, until you delete it. Encrypted backups age out after that."],
+                ['label' => 'Who else handles it', 'text' => "{$name}, and the companies that run this server."],
+                ['label' => 'How to stop', 'text' => 'Press Disconnect at any time.'],
+            ],
             'intro' => "Finuoso uses {$name} to read your bank data. Your bank login goes to {$name}, never to Finuoso.",
             'sections' => [
                 [
@@ -61,7 +77,7 @@ final class BankConsentTerms
                 ],
                 [
                     'heading' => 'Where it is kept',
-                    'text' => 'On this server, until you delete it or close your account. '
+                    'text' => "{$server}, until you delete it or close your account. "
                         .'Encrypted backups of the server keep a copy for a while after that, until they age out.',
                 ],
                 [
@@ -73,12 +89,12 @@ final class BankConsentTerms
                             'url' => $provider->connectFlow()->privacyPolicy,
                         ],
                         [
-                            'name' => 'The companies that run this server',
-                            'text' => 'such as its hosting and email providers, which only run the service, and its backup store, which holds only encrypted copies.',
+                            'name' => "This server's hosting and email providers",
+                            'text' => 'only run the service. Its backup store holds only encrypted copies it cannot read.',
                         ],
                         [
                             'name' => 'An AI assistant',
-                            'text' => 'only if you connect one to Finuoso yourself. It can then read the transactions you allow it to see.',
+                            'text' => 'can read the transactions you allow it to see, but only if you connect one to Finuoso yourself.',
                         ],
                     ],
                 ],
@@ -89,22 +105,26 @@ final class BankConsentTerms
                 ],
             ],
             'policy' => "More detail is in this server's privacy policy.",
-            'acceptance' => 'By agreeing, you allow Finuoso to receive and use your bank data as described above.',
+            'acceptance' => 'By agreeing, you allow Finuoso to receive and use your bank data as described here.',
         ];
     }
 
-    /** The shown wording as one string, the input to the hash. */
+    /** The shown wording, both layers, as one string: the input to the hash. */
     public function text(BankDataProvider $provider): string
     {
         $terms = $this->sections($provider);
-        $lines = [$terms['title'], $terms['intro']];
+        $lines = [];
+        foreach ($terms['summary'] as $line) {
+            $lines[] = "{$line['label']}: {$line['text']}";
+        }
+        $lines[] = $terms['intro'];
         foreach ($terms['sections'] as $section) {
             $lines[] = $section['heading'];
             if (isset($section['text'])) {
                 $lines[] = $section['text'];
             }
             foreach ($section['items'] ?? [] as $item) {
-                $lines[] = trim("{$item['name']}, {$item['text']} ".($item['url'] ?? ''));
+                $lines[] = trim("{$item['name']} {$item['text']} ".($item['url'] ?? ''));
             }
         }
         $lines[] = $terms['policy'];

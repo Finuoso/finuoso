@@ -32,6 +32,7 @@
                         data-widget-options="{{ json_encode($connectWidget['options']) }}"
                         data-action="{{ route('bank-connections.store') }}"
                         data-consent="1"
+                        data-consent-provider="{{ $connectWidget['provider'] }}"
                         data-consent-version="{{ $bankSync['consent']['version'] }}"
                         data-method="POST">Connect a bank</button>
             @elseif ($canConnect)
@@ -39,6 +40,7 @@
                         data-mode="new"
                         data-consent="1"
                         data-consent-provider="{{ $offered->key() }}"
+                        data-consent-version="{{ $bankSync['consent']['version'] }}"
                         data-field="{{ $offeredFlow->consoleField }}"
                         data-label="{{ $offeredFlow->label }}"
                         data-steps="{{ json_encode($offeredFlow->steps) }}"
@@ -119,7 +121,9 @@
                                     data-widget-options="{{ json_encode($repair['options']) }}"
                                     data-action="{{ route('bank-connections.update', $connection) }}"
                                     data-consent="{{ $bankSync['consent']['needed'][$connection->id] ? '1' : '' }}"
+                                    data-consent-provider="{{ $repair['provider'] }}"
                                     data-consent-version="{{ $bankSync['consent']['version'] }}"
+                                    data-name="{{ $connection->label }}"
                                     data-method="PUT">Reconnect</button>
                         @elseif ($bankSync['reconnectable'][$connection->id])
                             <button type="button" class="btn btn-sm btn-warning"
@@ -127,6 +131,7 @@
                                     data-mode="reconnect"
                                     data-consent="{{ $bankSync['consent']['needed'][$connection->id] ? '1' : '' }}"
                                     data-consent-provider="{{ $connection->provider }}"
+                                    data-consent-version="{{ $bankSync['consent']['version'] }}"
                                     data-id="{{ $connection->id }}"
                                     data-name="{{ $connection->label }}"
                                     data-field="{{ $flow->consoleField }}"
@@ -361,50 +366,59 @@
 
 {{-- Connect and Reconnect share one form: the trigger's data attributes name the
      provider's own field and wording, since a draining connection's provider is not
-     the one a new connection uses. --}}
-<div class="modal fade" id="bankConnectModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+     the one a new connection uses. Two steps, one shown at a time (bank-connect.js):
+     the agreement, when this connection needs one, then the work. A widget button
+     opens the agreement step alone, and its Agree and continue opens the provider's
+     own window instead of the second step. The layered notice rule in
+     docs/bank-sync-rules.md. --}}
+<div class="modal fade" id="bankConnectModal" tabindex="-1" aria-hidden="true" aria-labelledby="bankConnectTitle" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <form class="modal-content" method="post" data-modal-form id="bankConnectForm" action="{{ route('bank-connections.store') }}">
+        <form class="modal-content" method="post" data-modal-form id="bankConnectForm"
+              action="{{ route('bank-connections.store') }}" data-store-action="{{ route('bank-connections.store') }}">
             @csrf
             <input type="hidden" name="_method" id="bankConnectMethod" value="POST">
             <input type="hidden" name="provider" id="bankConnectProvider" value="{{ $offered?->key() }}">
+            {{-- The agreed version, set only by Agree and continue and disabled
+                 otherwise, so nothing is posted for it on a Reconnect that already
+                 has an agreement to today's wording on record. The server refuses
+                 a connect without it (BankConsentTerms::ensureAccepted()). --}}
+            <input type="hidden" name="consent" id="bankConsentValue" value="" disabled>
             <div class="modal-header">
-                <h5 class="modal-title" id="bankConnectTitle">Connect a bank</h5>
+                <h5 class="modal-title" id="bankConnectTitle" tabindex="-1">Connect a bank</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                {{-- The agreement, first: what Finuoso receives and does with it, copied
-                     from the provider's template below by the script, and a box the
-                     server requires ticked (BankConsentTerms::ensureAccepted()). Hidden
-                     and disabled, so not posted, on a Reconnect that already has an
-                     agreement to today's wording on record. --}}
-                <div class="mb-3" id="bankConsent" hidden>
-                    <div class="border rounded p-2 bg-body-tertiary" id="bankConsentTerms"></div>
-                    <div class="form-check mt-2">
-                        <input class="form-check-input" type="checkbox" name="consent" value="{{ $bankSync['consent']['version'] }}"
-                               id="bankConsentCheck" required disabled>
-                        <label class="form-check-label" for="bankConsentCheck">I agree to let Finuoso receive and use my bank data as described above.</label>
-                    </div>
+                {{-- Step one: what Finuoso receives and does with it, copied from the
+                     provider's template below by the script. --}}
+                <div data-connect-step="agree" hidden>
+                    <p class="text-body-secondary small mb-2" data-connect-step-label>Step 1 of 2 · Before you connect</p>
+                    <div id="bankConsentTerms"></div>
                 </div>
-                {{-- The provider's own steps (ConnectFlow::$steps, or $repairSteps for a
-                     Reconnect), filled by the script below from the trigger. Most people
-                     have never heard of the service the token comes from, so the modal
-                     says what to do there before it asks for anything. --}}
-                <ol class="small ps-3" id="bankConnectSteps" hidden></ol>
-                <p class="mb-3" id="bankConnectHelpLink" hidden></p>
-                <label class="form-label fw-bold" for="bankConnectToken" id="bankConnectLabel">Setup token</label>
-                <textarea class="form-control font-monospace" id="bankConnectToken" name="setup_token" rows="3"
-                          required autocomplete="off" spellcheck="false" data-allow-digits></textarea>
-                {{-- Filled by bank-token.js when a pasted token looks cut short or is
-                     the wrong thing. A hint only: the form still submits. --}}
-                <div class="form-text text-warning-emphasis" id="bankConnectCheck" role="status" hidden></div>
-                <div class="form-text" id="bankConnectHelp">
-                    Paste it here. It works once: Finuoso trades it for its own access, stored encrypted, and never shows it again.
+                {{-- Step two: the provider's own steps (ConnectFlow::$steps, or
+                     $repairSteps for a Reconnect), filled by the script from the
+                     trigger. Most people have never heard of the service the token
+                     comes from, so the modal says what to do there before it asks for
+                     anything. --}}
+                <div data-connect-step="task" hidden>
+                    <p class="text-body-secondary small mb-2" data-connect-step-label hidden>Step 2 of 2 · Connect</p>
+                    <ol class="small ps-3" id="bankConnectSteps" hidden></ol>
+                    <p class="mb-3" id="bankConnectHelpLink" hidden></p>
+                    <label class="form-label fw-bold" for="bankConnectToken" id="bankConnectLabel">Setup token</label>
+                    <textarea class="form-control font-monospace" id="bankConnectToken" name="setup_token" rows="3"
+                              required autocomplete="off" spellcheck="false" data-allow-digits></textarea>
+                    {{-- Filled by bank-token.js when a pasted token looks cut short or is
+                         the wrong thing. A hint only: the form still submits. --}}
+                    <div class="form-text text-warning-emphasis" id="bankConnectCheck" role="status" hidden></div>
+                    <div class="form-text" id="bankConnectHelp">
+                        Paste it here. It works once: Finuoso trades it for its own access, stored encrypted, and never shows it again.
+                    </div>
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary" id="bankConnectSubmit">Connect</button>
+                <button type="button" class="btn btn-secondary me-auto" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-outline-secondary" data-connect-back hidden>Back</button>
+                <button type="button" class="btn btn-primary" data-connect-agree hidden>Agree and continue</button>
+                <button type="submit" class="btn btn-primary" id="bankConnectSubmit" hidden>Connect</button>
             </div>
         </form>
     </div>
@@ -421,27 +435,10 @@
         <input type="hidden" name="provider" value="{{ $offered?->key() }}">
         <input type="hidden" name="widget" value="">
         <input type="hidden" name="nonce" value="{{ $bankSync['widgetNonce'] }}">
-        {{-- The agreed version, set by bank-widget.js once Agree and connect is pressed. --}}
+        {{-- The agreed version, set by bank-widget.js once Agree and continue is pressed. --}}
         <input type="hidden" name="consent" value="">
     </form>
 
-    {{-- A widget opens the provider's own window, so the agreement is asked here
-         first, and the window opens only on Agree and connect (bank-widget.js). --}}
-    <div class="modal fade" id="bankConsentModal" tabindex="-1" aria-hidden="true" aria-labelledby="bankConsentModalTitle">
-        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="bankConsentModalTitle">Before you connect</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body" id="bankConsentModalTerms"></div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="button" class="btn btn-primary" id="bankConsentAgree">Agree and connect</button>
-                </div>
-            </div>
-        </div>
-    </div>
 @endif
 
 {{-- The agreement's wording, one per provider the card can open. --}}
@@ -531,60 +528,6 @@
 
 @push('scripts')
 <script type="module" @cspNonce>
-document.getElementById('bankConnectModal').addEventListener('show.bs.modal', (e) => {
-    const trigger = e.relatedTarget;
-    const reconnect = trigger.dataset.mode === 'reconnect';
-    const token = document.getElementById('bankConnectToken');
-    document.getElementById('bankConnectTitle').textContent = reconnect ? `Reconnect ${trigger.dataset.name}` : 'Connect a bank';
-    document.getElementById('bankConnectSubmit').textContent = reconnect ? 'Reconnect' : 'Connect';
-    document.getElementById('bankConnectMethod').value = reconnect ? 'PUT' : 'POST';
-    document.getElementById('bankConnectProvider').disabled = reconnect;
-    document.getElementById('bankConnectForm').action = reconnect
-        ? `/bank-connections/${trigger.dataset.id}`
-        : '{{ route('bank-connections.store') }}';
-    document.getElementById('bankConnectLabel').textContent = trigger.dataset.label;
-    token.name = trigger.dataset.field;
-    token.value = '';
-    // What a token of this provider looks like, for bank-token.js; the change
-    // event is how it hears the field was emptied and drops a stale hint.
-    token.dataset.tokenShape = trigger.dataset.tokenShape || '';
-    token.dispatchEvent(new Event('change'));
-    // The agreement: shown and required when the trigger asks for it, else
-    // hidden and disabled so nothing is posted for it.
-    const asking = trigger.dataset.consent === '1';
-    const terms = asking ? document.querySelector(`template[data-bank-consent-terms="${trigger.dataset.consentProvider}"]`) : null;
-    document.getElementById('bankConsentTerms').replaceChildren(...(terms ? [terms.content.cloneNode(true)] : []));
-    document.getElementById('bankConsent').hidden = !asking;
-    const consentCheck = document.getElementById('bankConsentCheck');
-    consentCheck.disabled = !asking;
-    consentCheck.checked = false;
-    // Built with textContent: the steps and the help URL are the adapter's, but
-    // nothing here assembles markup from a string.
-    const steps = document.getElementById('bankConnectSteps');
-    let list = [];
-    try { list = JSON.parse(trigger.dataset.steps || '[]'); } catch { list = []; }
-    steps.replaceChildren(...list.map((text) => {
-        const item = document.createElement('li');
-        item.className = 'mb-1';
-        item.textContent = text;
-        return item;
-    }));
-    steps.hidden = list.length === 0;
-
-    const holder = document.getElementById('bankConnectHelpLink');
-    holder.replaceChildren();
-    holder.hidden = !trigger.dataset.helpUrl;
-    if (trigger.dataset.helpUrl) {
-        const link = document.createElement('a');
-        link.href = trigger.dataset.helpUrl;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.className = 'btn btn-sm btn-outline-primary';
-        link.textContent = trigger.dataset.helpLabel || 'Get one here';
-        holder.append(link);
-    }
-});
-
 document.getElementById('bankDisconnectModal').addEventListener('show.bs.modal', (e) => {
     const trigger = e.relatedTarget;
     document.querySelectorAll('#bankDisconnectModal .bankDisconnectName').forEach((el) => el.textContent = trigger.dataset.name);

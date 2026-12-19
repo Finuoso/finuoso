@@ -95,7 +95,7 @@ class BankConnectCommandTest extends TestCase
         $user = User::factory()->create(['email' => 'owner@example.test']);
 
         $this->artisan('finuoso:bank-connect', ['email' => 'owner@example.test'])
-            ->expectsOutputToContain('Connect your bank with Fake Bank')
+            ->expectsOutputToContain('What Finuoso gets: ')
             ->expectsOutputToContain('What Finuoso receives')
             ->expectsConfirmation(self::AGREED, 'yes')
             ->expectsQuestion('Setup token', 'good-token')

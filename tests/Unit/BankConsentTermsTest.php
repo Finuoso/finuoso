@@ -22,8 +22,35 @@ class BankConsentTermsTest extends TestCase
      */
     public function test_the_wording_is_pinned_to_its_version(): void
     {
+        config(['finuoso.about.operator_name' => '']);
+
         $this->assertSame(2, BankConsentTerms::VERSION);
-        $this->assertSame('065bb4e344acc89ff351a5fccaa205f377cd5ab9df7fd330d4db94a0bc462830', (new BankConsentTerms)->hash(new FakeBankProvider));
+        $this->assertSame('1da273a643275ea9e4fae6f46e5217e62b5180a7e375eb280d4d3b9b7f98d2b6', (new BankConsentTerms)->hash(new FakeBankProvider));
+    }
+
+    /** Whoever runs the server receives the data, so the wording names them; blank leaves no gap. */
+    public function test_the_wording_names_the_operator_when_there_is_one(): void
+    {
+        $terms = new BankConsentTerms;
+        config(['finuoso.about.operator_name' => '']);
+        $this->assertStringContainsString('Where it is kept: On this server, until you delete it.', $terms->text(new FakeBankProvider));
+
+        config(['finuoso.about.operator_name' => 'Example Co']);
+        $text = $terms->text(new FakeBankProvider);
+        $this->assertStringContainsString('Where it is kept: On this server, run by Example Co, until you delete it.', $text);
+        $this->assertStringContainsString('On this server, run by Example Co, until you delete it or close your account.', $text);
+    }
+
+    /** The layered notice: a summary first, which names every part the full terms cover. */
+    public function test_the_summary_covers_every_part_of_the_full_terms(): void
+    {
+        $terms = (new BankConsentTerms)->sections(new FakeBankProvider);
+
+        $this->assertSame(
+            ['What Finuoso gets', 'What it is for', 'Where it is kept', 'Who else handles it', 'How to stop'],
+            array_column($terms['summary'], 'label'),
+        );
+        $this->assertCount(count($terms['sections']), $terms['summary']);
     }
 
     /** Schedule 1 §1(a): the data, its use and storage, who else handles it, how to revoke, and an express acceptance. */

@@ -45,6 +45,7 @@ import { initHealthCompare } from './health-compare';
 import { initGiving } from './giving';
 import { initCloseout } from './closeout';
 import { initBankLink } from './bank-link';
+import { initBankConnect } from './bank-connect';
 import { initBankWidget } from './bank-widget';
 import { initBankToken } from './bank-token';
 import { initBalanceReview } from './balances';
@@ -210,6 +211,7 @@ if (document.readyState === 'loading') {
         initDebtAdvisor();
         initCloseout();
         initBankLink();
+        initBankConnect();
         initBankWidget();
         initBankToken();
         initBalanceReview();
@@ -245,6 +247,7 @@ if (document.readyState === 'loading') {
     initDebtAdvisor();
     initCloseout();
     initBankLink();
+    initBankConnect();
     initBankWidget();
     initBankToken();
     initBalanceReview();

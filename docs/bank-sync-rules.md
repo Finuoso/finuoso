@@ -130,13 +130,30 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     and what `text()` flattens for the hash, so the hash is of the words shown. A provider's own
     privacy policy is linked from `ConnectFlow::$privacyPolicy`, set only to an address read off its
     own site (null for SimpleFIN until one is). **Change a word, bump `VERSION`**:
-    `BankConsentTermsTest` pins the hash so the bump cannot be forgotten.
+    `BankConsentTermsTest` pins the hash so the bump cannot be forgotten. The operator's name
+    (`about.operator_name`) is in the wording, since whoever runs the server is who receives the
+    data. Renaming them changes the hash but not the version: each record keeps the hash of the
+    words it was shown, and nobody needs asking again over a name.
+  - **Layered notice.** The reader sees a five-line summary (`summary`) first, with the full terms
+    one click below in a native `<details>`, "Read the full terms". Both layers are shown and both
+    are hashed. The summary says what the full terms say, only shorter, and leaves nothing out.
+    **Not:** the full terms as one block, about 300 words the reader had to get past before the
+    work they came to do. Plaid Link also opens with its own consent screen, so a second wall of
+    text would ask a Plaid user twice.
   - **The server decides.** `BankConnectionController` refuses a connect without `consent` equal to
     today's `VERSION` (`ensureAccepted()`) before the answer is read, so a refused widget post leaves
     its nonce unspent and the provider is never asked. A page drawn before the wording changed posts
     the old version and is refused, rather than recorded as agreeing to words it never showed.
-  - **Paste flows** tick a box in the connect modal; **widget flows** show `#bankConsentModal` first and
-    open the provider's window only on Agree and connect (`bank-widget.js`, `connectWithConsent()`).
+  - **Agreeing is a step, not a checkbox.** `#bankConnectModal` shows one step at a time
+    (`bank-connect.js`). Step 1 is the agreement, ended by **Agree and continue**, which puts the
+    version on the form's hidden `consent`. Step 2 is the work: the provider's steps and its token
+    field. **Back** returns to step 1 and takes the agreement back. A connection that needs no
+    agreement opens straight at step 2. A **widget** button opens the same step 1 through
+    `askConsent()`, and its Agree and continue opens the provider's window instead of step 2
+    (`bank-widget.js`, `connectWithConsent()`). **Not:** a checkbox above the token field, which
+    the reader ticked unread to reach the steps below it, and which worked differently from the
+    widget's button. Focus moves with each step (to the token field going forward, to the title
+    going back), which is how a screen reader hears the step change.
   - **Reconnect asks again** only when no record for that connection agrees to today's version
     (`neededFor()`, which the card reads through `ConnectionsPanel`'s `consent`). A connection made
     before consent was asked for has none, so its first Reconnect asks.

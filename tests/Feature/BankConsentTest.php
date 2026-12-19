@@ -86,19 +86,23 @@ class BankConsentTest extends TestCase
         );
     }
 
-    public function test_the_connect_modal_shows_the_agreement_and_a_box_to_tick(): void
+    public function test_the_connect_modal_asks_in_a_step_of_its_own(): void
     {
         $terms = app(BankConsentTerms::class)->sections($this->fake);
 
         $this->get('/accounts')->assertOk()
             ->assertSee('data-consent="1"', false)
+            ->assertSee('data-consent-version="'.BankConsentTerms::VERSION.'"', false)
             ->assertSee('data-bank-consent-terms="fake"', false)
-            ->assertSee($terms['title'])
-            ->assertSee('What Finuoso receives')
+            // The summary first, the full terms behind a disclosure.
+            ->assertSee($terms['summary'][0]['text'])
+            ->assertSeeInOrder(['What Finuoso gets', '<details', 'Read the full terms', 'What Finuoso receives'], false)
             ->assertSee('Finuoso never sells your data')
-            ->assertSee('How to stop')
-            ->assertSee('I agree to let Finuoso receive and use my bank data as described above.')
-            ->assertSee('name="consent" value="'.BankConsentTerms::VERSION.'"', false);
+            ->assertSee('data-connect-step="agree"', false)
+            ->assertSee('Agree and continue')
+            // No box to tick: the version goes on a hidden field, disabled until Agree.
+            ->assertDontSee('type="checkbox" name="consent"', false)
+            ->assertSee('name="consent" id="bankConsentValue" value="" disabled', false);
     }
 
     public function test_connecting_without_agreeing_is_refused_before_the_provider_is_asked(): void
@@ -177,7 +181,8 @@ class BankConsentTest extends TestCase
     public function test_a_widget_asks_first_and_an_unagreed_answer_leaves_its_nonce_unspent(): void
     {
         $this->widgetFlow();
-        $this->get('/accounts')->assertSee('bankConsentModal', false)->assertSee('Agree and connect')
+        $this->get('/accounts')->assertDontSee('bankConsentModal', false)->assertSee('Agree and continue')
+            ->assertSee('data-consent-provider="fake"', false)
             ->assertSee('data-consent-version="'.BankConsentTerms::VERSION.'"', false);
         $nonce = last(session('bank_sync.widget_nonces'));
         $answer = json_encode(['accessToken' => 'tok_widget', 'signed_for' => $nonce]);

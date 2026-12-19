@@ -88,6 +88,7 @@
                 $draining = $bankSync['draining'][$connection->id];
                 $held = $bankSync['held'][$connection->id] ?? 0;
                 $setup = $bankSync['setup'][$connection->id] ?? null;
+                $agreedAt = $bankSync['consent']['agreedAt'][$connection->id] ?? null;
             @endphp
             <div class="bank-connection border rounded p-3 {{ $loop->last ? '' : 'mb-3' }}" data-connection="{{ $connection->id }}">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
@@ -152,6 +153,31 @@
 
                 @if ($connection->last_error)
                     <p class="small mb-0 mt-2 {{ $needsAttention ? 'text-danger' : 'text-warning-emphasis' }}">{{ $connection->last_error }}</p>
+                @endif
+                {{-- The agreement, for a connection that works: asked in place when
+                     nothing on record agrees to today's wording (ConnectionsPanel's
+                     review), else when it was given. A connection whose Reconnect
+                     asks says neither, since its Reconnect is the ask. --}}
+                @if ($bankSync['consent']['review'][$connection->id] ?? false)
+                    <div class="d-flex flex-wrap align-items-center gap-2 small mt-2" data-consent-review>
+                        <span>
+                            @if ($agreedAt)
+                                How Finuoso uses your bank data was reworded since you agreed on {{ $agreedAt->format('M j, Y') }}.
+                            @else
+                                Finuoso now asks you to agree to how it uses your bank data.
+                            @endif
+                        </span>
+                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                data-bs-toggle="modal" data-bs-target="#bankConnectModal"
+                                data-mode="review"
+                                data-consent="1"
+                                data-consent-provider="{{ $connection->provider }}"
+                                data-consent-version="{{ $bankSync['consent']['version'] }}"
+                                data-id="{{ $connection->id }}"
+                                data-name="{{ $connection->label }}">Review and agree</button>
+                    </div>
+                @elseif ($agreedAt && ! ($bankSync['consent']['needed'][$connection->id] ?? false))
+                    <p class="small text-muted mb-0 mt-2" data-consent-agreed>Agreed to how Finuoso uses your bank data on {{ $agreedAt->format('M j, Y') }}.</p>
                 @endif
                 @if ($draining)
                     <p class="small mb-0 mt-2">

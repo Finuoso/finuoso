@@ -619,6 +619,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/bank-connections/{bankConnection}', [BankConnectionController::class, 'update'])
             ->middleware('throttle:bank-connect')->name('bank-connections.update');
         Route::delete('/bank-connections/{bankConnection}', [BankConnectionController::class, 'destroy'])->name('bank-connections.destroy');
+        Route::post('/bank-connections/{bankConnection}/consent', [BankConnectionController::class, 'consent'])->name('bank-connections.consent');
         Route::post('/bank-connections/{bankConnection}/sync', [BankConnectionController::class, 'sync'])
             ->middleware('throttle:bank-sync-now')->name('bank-connections.sync');
         Route::put('/bank-connections/{bankConnection}/links', [BankConnectionController::class, 'linkAll'])->name('bank-connections.links');

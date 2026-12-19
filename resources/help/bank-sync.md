@@ -19,7 +19,8 @@ needs Accounts turned on in **Settings → General**.
 
 ## Connecting
 
-Choose **Connect a bank**. You first need an account at **SimpleFIN Bridge**, which is a separate
+Choose **Connect a bank**. Finuoso first asks you to agree to how it uses your bank data (see
+below), and then shows what to do. You need an account at **SimpleFIN Bridge**, which is a separate
 service run by SimpleFIN and paid for separately (about $1.50 a month or $15 a year). You
 connect your banks there, signing in to each bank on the Bridge and never in Finuoso, and then
 ask the Bridge for a **setup token** for a new app. Paste that token into Finuoso. It works
@@ -27,6 +28,22 @@ only once: Finuoso trades it for its own access to your accounts, keeps that enc
 never shows it again. One token covers every bank you connected at the Bridge.
 
 The connection then lists every account the service reported. Nothing is written yet.
+
+## Agreeing to how your bank data is used
+
+Before a bank is connected, or reconnected after the wording has changed, Finuoso shows a short
+summary: what it gets, what it is for, where it is kept, who else handles it and how to stop.
+**Read the full terms** opens the complete wording beneath it. Choosing **Agree and continue**
+records your agreement: which wording you agreed to, when, and the address and browser you agreed
+from. Then it moves on to connecting. **Back** takes the agreement back before anything is sent.
+
+A connection made before Finuoso asked, or one whose wording has changed since you agreed, shows
+**Review and agree** on the card. That records your agreement without reconnecting. Once you have
+agreed, the card shows the date.
+
+To stop, **Disconnect** (below). That also marks your agreement as withdrawn. The record stays,
+so it can still be shown which wording you agreed to and when you stopped, and it stays with your
+name taken off it if you close your account. The privacy policy says more.
 
 ## Choosing a ledger for each account
 
@@ -199,6 +216,7 @@ and you can disconnect it.
 
 ## What Finuoso never stores
 
-No account numbers, and not your bank sign-in. What it stores is the access the sync service
+No full account numbers, and not your bank sign-in. An account's name, as your bank reports it,
+may include its last few digits. What it stores is the access the sync service
 gave it, encrypted, plus each account's name, institution and balance as the service reports
 them.

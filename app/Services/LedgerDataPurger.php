@@ -6,6 +6,7 @@ use App\Dashboard\WidgetRegistry;
 use App\Dashboard\WidgetType;
 use App\Models\Account;
 use App\Models\BankConnection;
+use App\Models\BankConsent;
 use App\Models\CategoryRule;
 use App\Models\DashboardWidget;
 use App\Models\DismissedSuggestion;
@@ -87,6 +88,8 @@ class LedgerDataPurger
             CategoryRule::forUser()->delete();
             DismissedSuggestion::forUser()->delete();
             $this->ledgerWidgets()->delete();
+            // Every connection goes, so every agreement ends with it.
+            BankConsent::withdraw(BankConsent::query()->where('user_id', CurrentUser::id()));
             BankConnection::forUser()->delete();
         });
 

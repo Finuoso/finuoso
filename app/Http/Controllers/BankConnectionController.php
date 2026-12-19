@@ -14,6 +14,7 @@ use App\BankSync\Exceptions\SyncOutlastedRequest;
 use App\BankSync\ProviderAssignment;
 use App\BankSync\ProviderRegistry;
 use App\BankSync\WidgetNonces;
+use App\Enums\BankConnectionStatus;
 use App\Jobs\SyncBankConnection;
 use App\Models\Account;
 use App\Models\BankConnection;
@@ -131,6 +132,30 @@ class BankConnectionController extends Controller
         }
 
         return redirect()->route('accounts.index')->with('status', "{$bankConnection->label} is connected again.");
+    }
+
+    /**
+     * Agree for a working connection, in place: one made before consent was
+     * asked for, or whose agreement predates today's wording. The card offers
+     * it so a connection that never needs a Reconnect is still asked (the
+     * consent rule in docs/bank-sync-rules.md). Nothing is claimed or synced.
+     */
+    public function consent(Request $request, BankConnection $bankConnection): RedirectResponse
+    {
+        $this->ensureEnabled();
+        $this->authorizeConnection($bankConnection);
+        abort_if($bankConnection->status === BankConnectionStatus::Disconnected, 404);
+
+        $label = $bankConnection->label ?? $bankConnection->provider()->label();
+        // A second tab, or a page drawn before the agreement landed: say where
+        // it stands rather than record it twice.
+        if (! $this->consent->neededFor($bankConnection)) {
+            return redirect()->route('accounts.index')->with('status', "Your agreement for {$label} is already on record.");
+        }
+        $this->consent->ensureAccepted($request, 'consent');
+        $this->consent->record(CurrentUser::get(), $bankConnection->provider(), $request, $bankConnection);
+
+        return redirect()->route('accounts.index')->with('status', "Thanks. Your agreement for {$label} is on record.");
     }
 
     public function destroy(BankConnection $bankConnection): RedirectResponse

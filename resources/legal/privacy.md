@@ -202,8 +202,8 @@ a record that anyone could erase on request would not serve its purpose. An
 invitation you sent to somebody who accepted it remains as their record of how
 their account began — your name comes off it. And if you connected a bank, the
 record that you agreed to how Finuoso uses bank data remains, so the bank connection
-service can still be shown that agreement: which wording you agreed to and when, and
-if you agreed on the website, the address and browser you agreed from. Your account
+service can still be shown that agreement: which wording you agreed to, when, and when
+you stopped, and if you agreed on the website, the address and browser you agreed from. Your account
 comes off it.
 
 ## Keeping it safe

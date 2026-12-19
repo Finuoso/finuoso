@@ -157,8 +157,20 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
   - **Reconnect asks again** only when no record for that connection agrees to today's version
     (`neededFor()`, which the card reads through `ConnectionsPanel`'s `consent`). A connection made
     before consent was asked for has none, so its first Reconnect asks.
+  - **A working connection is asked in place.** One with no agreement to today's version that does
+    not need a Reconnect shows **Review and agree** on the card (`ConnectionsPanel`'s `review`). It
+    opens the modal's agreement step alone, and its **Agree** posts to
+    `POST /bank-connections/{id}/consent` (`BankConnectionController::consent()`), which records it
+    and claims nothing. **Why:** a healthy connection may never need a Reconnect, so asking only
+    there left it unasked for as long as it worked. **Not:** a sign-in prompt. "No agreement on
+    record" is a condition that holds until it is met, not an occasion (`docs/prompt-rules.md`'s
+    test), and the card is where the bank lives. Once agreed, the card shows the date (`agreedAt`).
+    One query serves every connection's `needed`, `review` and `agreedAt`.
   - **The record** (`bank_consents`): user, connection, provider, version, the SHA-256 of the text,
-    where it was agreed (`source`: `web` or `console`), IP address, browser and time. Written before the provider is asked, so it stays even when the
+    where it was agreed (`source`: `web` or `console`), IP address, browser and time, and
+    `withdrawn_at`, set by `BankConsent::withdraw()` from every way a connection ends: Disconnect
+    (`BankConnector::disconnect()`), the ledger purge and closing the account. The agreement says
+    Disconnect is how to stop, so the record shows when that happened. Written before the provider is asked, so it stays even when the
     claim then fails (its connection id stays null). Both keys null on delete: it outlives a
     disconnect, a purge and a closed account with no link back to the person. Whether it should
     outlive the account at all is open (ROADMAP.md, under bank sync). It is in the user's data export.

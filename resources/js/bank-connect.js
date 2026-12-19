@@ -14,7 +14,10 @@
  * the agreement is its own step, so the reader reaches the token field only
  * through it, and Back returns to it and takes the agreement back. A widget
  * button (bank-widget.js) opens the agreement step alone, and its Agree and
- * continue opens the provider's own window instead of a second step.
+ * continue opens the provider's own window instead of a second step. A review
+ * (the card's "Review and agree" for a connection that already works) is the
+ * agreement step alone too, and its Agree posts it to the connection's consent
+ * endpoint: there is no work to do after it.
  */
 
 const modalId = 'bankConnectModal';
@@ -41,15 +44,18 @@ export function showTerms(holder, provider, root = document) {
  * which decides Back and the "Step N of 2" labels; `widget` drops the second
  * step's Connect button, since a widget's second step is the provider's window.
  */
-export function setStep(modal, step, { asked, widget = false, focus = false } = {}) {
+export function setStep(modal, step, { asked, widget = false, review = false, focus = false } = {}) {
     modal.querySelectorAll('[data-connect-step]').forEach((pane) => {
         pane.hidden = pane.dataset.connectStep !== step;
     });
     const agreeing = step === 'agree';
     modal.querySelector('[data-connect-agree]').hidden = !agreeing;
-    modal.querySelector('#bankConnectSubmit').hidden = agreeing || widget;
+    modal.querySelector('#bankConnectSubmit').hidden = agreeing || widget || review;
     modal.querySelector('[data-connect-back]').hidden = agreeing || !asked;
-    // The second step says "Step 2 of 2" only when there was a first.
+    // "Step N of 2" only when there are two: a second step that had a first,
+    // and never on a review, which has one.
+    const agreeLabel = modal.querySelector('[data-connect-step="agree"] [data-connect-step-label]');
+    if (agreeLabel) agreeLabel.hidden = review;
     const taskLabel = modal.querySelector('[data-connect-step="task"] [data-connect-step-label]');
     if (taskLabel) taskLabel.hidden = !asked;
     if (focus) {
@@ -91,19 +97,28 @@ function fillSteps(modal, trigger) {
 /** Fill the modal for the trigger that is opening it, and pick its first step. */
 export function prepare(modal, trigger, root = document) {
     const widget = 'bankWidget' in trigger.dataset;
+    const review = trigger.dataset.mode === 'review';
     const reconnect = trigger.dataset.mode === 'reconnect' || (widget && trigger.dataset.method === 'PUT');
-    const asked = widget || trigger.dataset.consent === '1';
+    const asked = widget || review || trigger.dataset.consent === '1';
     const form = modal.querySelector('form');
     const consent = modal.querySelector('#bankConsentValue');
+    const token = modal.querySelector('#bankConnectToken');
 
-    modal.querySelector('#bankConnectTitle').textContent = reconnect && trigger.dataset.name
-        ? `Reconnect ${trigger.dataset.name}`
-        : (reconnect ? 'Reconnect your bank' : 'Connect a bank');
+    let title = reconnect ? 'Reconnect your bank' : 'Connect a bank';
+    if (reconnect && trigger.dataset.name) title = `Reconnect ${trigger.dataset.name}`;
+    if (review) title = 'How Finuoso uses your bank data';
+    modal.querySelector('#bankConnectTitle').textContent = title;
+    modal.querySelector('[data-connect-agree]').textContent = review ? 'Agree' : 'Agree and continue';
     consent.value = '';
     consent.disabled = true;
+    // A review posts no token: disabled, its `required` cannot hold the form back.
+    token.disabled = review;
 
-    if (!widget) {
-        const token = modal.querySelector('#bankConnectToken');
+    if (review) {
+        modal.querySelector('#bankConnectMethod').value = 'POST';
+        modal.querySelector('#bankConnectProvider').disabled = true;
+        form.action = `/bank-connections/${trigger.dataset.id}/consent`;
+    } else if (!widget) {
         modal.querySelector('#bankConnectSubmit').textContent = reconnect ? 'Reconnect' : 'Connect';
         modal.querySelector('#bankConnectMethod').value = reconnect ? 'PUT' : 'POST';
         modal.querySelector('#bankConnectProvider').disabled = reconnect;
@@ -128,8 +143,8 @@ export function prepare(modal, trigger, root = document) {
         holder.replaceChildren(note);
     }
 
-    current = { trigger, widget, asked };
-    setStep(modal, asked ? 'agree' : 'task', { asked, widget });
+    current = { trigger, widget, review, asked };
+    setStep(modal, asked ? 'agree' : 'task', { asked, widget, review });
     modal.querySelector('[data-connect-agree]').disabled = asked && !shown;
 }
 
@@ -146,6 +161,11 @@ export function agree(modal) {
     const consent = modal.querySelector('#bankConsentValue');
     consent.value = current.trigger.dataset.consentVersion || '';
     consent.disabled = false;
+    if (current.review) {
+        // Through modal-form.js, like Connect: a refusal paints in the open modal.
+        modal.querySelector('form').requestSubmit();
+        return;
+    }
     setStep(modal, 'task', { asked: true, focus: true });
 }
 

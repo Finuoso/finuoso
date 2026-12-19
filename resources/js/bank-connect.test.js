@@ -13,6 +13,8 @@ function page() {
                 data-field="setup_token" data-label="Setup token" data-steps="[]">Reconnect</button>
         <button type="button" id="widget" data-bank-widget data-widget-provider="example"
                 data-consent="1" data-consent-provider="example" data-consent-version="2" data-method="POST">Connect a bank</button>
+        <button type="button" id="review" data-mode="review" data-consent="1" data-consent-provider="example"
+                data-consent-version="2" data-id="9" data-name="Everyday Bank">Review and agree</button>
         <template data-bank-consent-terms="example"><p class="terms">What Finuoso gets</p></template>
         <div id="bankConnectModal">
             <form data-store-action="/bank-connections" action="/somewhere-else">
@@ -174,6 +176,36 @@ describe('bank-connect', () => {
         open('connect');
         q('[data-connect-agree]').click();
         expect(onAgree).not.toHaveBeenCalled();
+    });
+
+    it('reviews a working connection in one step, posting the agreement and no token', () => {
+        page();
+        open('review');
+
+        expect(visible('[data-connect-step="agree"]')).toBe(true);
+        expect(visible('[data-connect-step="agree"] [data-connect-step-label]')).toBe(false);
+        expect(q('[data-connect-agree]').textContent).toBe('Agree');
+        expect(q('#bankConnectTitle').textContent).toBe('How Finuoso uses your bank data');
+        expect(q('#bankConnectToken').disabled).toBe(true);
+
+        const form = q('#bankConnectModal form');
+        const submit = vi.spyOn(form, 'requestSubmit').mockImplementation(() => {});
+        q('[data-connect-agree]').click();
+        expect(form.getAttribute('action')).toBe('/bank-connections/9/consent');
+        expect(q('#bankConnectMethod').value).toBe('POST');
+        expect(q('#bankConnectProvider').disabled).toBe(true);
+        expect(q('#bankConsentValue').disabled).toBe(false);
+        expect(q('#bankConsentValue').value).toBe('2');
+        expect(submit).toHaveBeenCalledOnce();
+        // No second step to go to.
+        expect(visible('[data-connect-step="task"]')).toBe(false);
+
+        // The next Connect gets its token field and wording back.
+        open('connect');
+        expect(q('#bankConnectToken').disabled).toBe(false);
+        expect(q('[data-connect-agree]').textContent).toBe('Agree and continue');
+        expect(visible('[data-connect-step="agree"] [data-connect-step-label]')).toBe(true);
+        expect(q('#bankConnectProvider').disabled).toBe(false);
     });
 
     it('refuses a provider key that is not a plain identifier', () => {

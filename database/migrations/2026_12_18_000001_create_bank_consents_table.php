@@ -34,6 +34,9 @@ return new class extends Migration
             $table->string('ip_address', 45)->nullable();
             $table->string('user_agent', 255)->nullable();
             $table->timestamp('accepted_at');
+            // When the agreement ended: a Disconnect, a ledger purge or a closed
+            // account (BankConsent::withdraw()). Null while it stands.
+            $table->timestamp('withdrawn_at')->nullable();
             $table->timestamps();
         });
     }

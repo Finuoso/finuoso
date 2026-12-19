@@ -11,6 +11,7 @@ use App\Models\BankConnection;
 use App\Models\BankConsent;
 use App\Models\RemoteAccount;
 use App\Models\User;
+use App\Services\LedgerDataPurger;
 use App\Services\UserAccountDeleter;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -202,14 +203,112 @@ class BankConsentTest extends TestCase
         $connection = BankConnection::query()->sole();
         $this->flushHeaders();
 
+        $this->travel(1)->days();
         $this->delete("/bank-connections/{$connection->id}")->assertRedirect('/accounts');
-        $this->assertSame($connection->id, BankConsent::query()->sole()->bank_connection_id);
+        $consent = BankConsent::query()->sole();
+        $this->assertSame($connection->id, $consent->bank_connection_id);
+        // Disconnect is how a person stops, so the record says when.
+        $this->assertSame('2026-03-21 12:00:00', $consent->withdrawn_at->toDateTimeString());
 
+        $this->travel(1)->days();
         app(UserAccountDeleter::class)->delete($this->user);
 
         $consent = BankConsent::query()->sole();
         $this->assertNull($consent->user_id);
         $this->assertNull($consent->bank_connection_id);
         $this->assertSame(BankConsentTerms::VERSION, $consent->version);
+        // Withdrawn once: closing the account keeps the first date.
+        $this->assertSame('2026-03-21 12:00:00', $consent->withdrawn_at->toDateTimeString());
+    }
+
+    public function test_closing_the_account_withdraws_an_agreement_still_standing(): void
+    {
+        $this->agreed($this->connection(BankConnectionStatus::Active));
+
+        app(UserAccountDeleter::class)->delete($this->user);
+
+        $this->assertSame(now()->toDateTimeString(), BankConsent::query()->sole()->withdrawn_at->toDateTimeString());
+    }
+
+    public function test_purging_ledger_data_withdraws_every_agreement(): void
+    {
+        $this->agreed($this->connection(BankConnectionStatus::Active));
+        $this->user->settings->forceFill(['accounts_enabled' => false])->save();
+
+        app(LedgerDataPurger::class)->purge();
+
+        $consent = BankConsent::query()->sole();
+        $this->assertNull($consent->bank_connection_id);
+        $this->assertNotNull($consent->withdrawn_at);
+    }
+
+    public function test_a_working_connection_without_an_agreement_is_asked_on_the_card(): void
+    {
+        $connection = $this->connection(BankConnectionStatus::Active);
+
+        $this->get('/accounts')->assertOk()
+            ->assertSee('data-consent-review', false)
+            ->assertSee('Finuoso now asks you to agree to how it uses your bank data.')
+            ->assertSee('data-mode="review"', false)
+            ->assertSee('Review and agree')
+            ->assertDontSee('data-consent-agreed', false);
+
+        $this->agreed($connection);
+        $this->get('/accounts')->assertOk()
+            ->assertDontSee('data-consent-review', false)
+            ->assertSee('Agreed to how Finuoso uses your bank data on Mar 20, 2026.');
+    }
+
+    public function test_a_connection_agreed_to_older_wording_is_told_it_changed(): void
+    {
+        $this->agreed($this->connection(BankConnectionStatus::Active), BankConsentTerms::VERSION - 1);
+
+        $this->get('/accounts')->assertOk()
+            ->assertSee('How Finuoso uses your bank data was reworded since you agreed on Mar 20, 2026.')
+            ->assertSee('Review and agree');
+    }
+
+    public function test_a_connection_whose_reconnect_asks_gets_no_second_notice(): void
+    {
+        $this->connection();
+
+        $html = $this->get('/accounts')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression(self::RECONNECT_ASKS, $html);
+        $this->assertStringNotContainsString('data-consent-review', $html);
+    }
+
+    public function test_agreeing_in_place_records_it_without_reconnecting(): void
+    {
+        $connection = $this->connection(BankConnectionStatus::Active);
+        $post = fn (array $data) => $this->withHeaders(['X-Modal-Form' => '1', 'User-Agent' => 'TestBrowser/1.0'])
+            ->json('POST', "/bank-connections/{$connection->id}/consent", $data);
+
+        $post([])->assertUnprocessable()->assertJsonValidationErrors(['consent']);
+        $this->assertSame(0, BankConsent::query()->count());
+
+        $post(['consent' => BankConsentTerms::VERSION])->assertOk()->assertJson(['redirect' => url('/accounts')]);
+        $consent = BankConsent::query()->sole();
+        $this->assertSame($connection->id, $consent->bank_connection_id);
+        $this->assertSame($this->user->id, $consent->user_id);
+        $this->assertSame('TestBrowser/1.0', $consent->user_agent);
+        $this->assertSame([], $this->fake->claims);
+
+        // A second tab: said, not recorded twice.
+        $post(['consent' => BankConsentTerms::VERSION])->assertOk();
+        $this->assertSame(1, BankConsent::query()->count());
+    }
+
+    public function test_agreeing_in_place_is_refused_for_a_connection_that_is_not_yours_or_is_gone(): void
+    {
+        $connection = $this->connection(BankConnectionStatus::Disconnected);
+        $this->post("/bank-connections/{$connection->id}/consent", ['consent' => BankConsentTerms::VERSION])->assertNotFound();
+
+        $other = User::factory()->create();
+        $theirs = new BankConnection(['provider' => 'fake', 'label' => 'Theirs', 'status' => BankConnectionStatus::Active]);
+        $theirs->credentials = ['token' => 'tok'];
+        $theirs->forceFill(['user_id' => $other->id])->save();
+        $this->post("/bank-connections/{$theirs->id}/consent", ['consent' => BankConsentTerms::VERSION])->assertNotFound();
+
+        $this->assertSame(0, BankConsent::query()->count());
     }
 }

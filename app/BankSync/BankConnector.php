@@ -13,6 +13,7 @@ use App\Enums\TransactionSource;
 use App\Import\DuplicateDetector;
 use App\Models\Account;
 use App\Models\BankConnection;
+use App\Models\BankConsent;
 use App\Models\RemoteAccount;
 use App\Models\RemoteTransaction;
 use App\Models\Transaction;
@@ -615,6 +616,8 @@ class BankConnector
             $connection->remoteAccounts()->update(['account_id' => null]);
             $connection->credentials = [];
             $connection->forceFill(['status' => BankConnectionStatus::Disconnected])->save();
+            // Disconnect is how a person stops (the consent's "How to stop").
+            BankConsent::withdraw(BankConsent::query()->where('bank_connection_id', $connection->id));
         });
 
         // After the commit: an outbound call that fails must not undo the

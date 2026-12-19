@@ -8,6 +8,7 @@ use App\Enums\RemoteTransactionState;
 use App\Enums\TransactionSource;
 use App\Models\Account;
 use App\Models\BankConnection;
+use App\Models\BankConsent;
 use App\Models\RemoteAccount;
 use App\Models\RemoteTransaction;
 use App\Models\Transaction;
@@ -54,13 +55,13 @@ class ConnectionsPanel
      *     repairWidgets: array<int, array<string, mixed>>,
      *     widgetNonce: ?string,
      *     csp: array<string, list<string>>,
-     *     consent: array{version: int, terms: array<string, array<string, mixed>>, needed: array<int, bool>},
+     *     consent: array{version: int, terms: array<string, array<string, mixed>>, needed: array<int, bool>, review: array<int, bool>, agreedAt: array<int, ?\Carbon\CarbonInterface>},
      * }
      */
     public function for(User $user): array
     {
         if (! config('finuoso.bank_sync.enabled')) {
-            return ['enabled' => false, 'offered' => null, 'moveTo' => null, 'connections' => collect(), 'ledgerChoices' => [], 'starts' => [], 'held' => [], 'draining' => [], 'nextSync' => [], 'reconnectable' => [], 'feedStatus' => [], 'setup' => [], 'expanded' => false, 'connectWidget' => null, 'repairWidgets' => [], 'widgetNonce' => null, 'csp' => [], 'consent' => ['version' => BankConsentTerms::VERSION, 'terms' => [], 'needed' => []]];
+            return ['enabled' => false, 'offered' => null, 'moveTo' => null, 'connections' => collect(), 'ledgerChoices' => [], 'starts' => [], 'held' => [], 'draining' => [], 'nextSync' => [], 'reconnectable' => [], 'feedStatus' => [], 'setup' => [], 'expanded' => false, 'connectWidget' => null, 'repairWidgets' => [], 'widgetNonce' => null, 'csp' => [], 'consent' => ['version' => BankConsentTerms::VERSION, 'terms' => [], 'needed' => [], 'review' => [], 'agreedAt' => []]];
         }
 
         $offered = $this->providers->offered($user);
@@ -166,28 +167,47 @@ class ConnectionsPanel
 
     /**
      * The agreement asked before connecting (BankConsentTerms), worded for each
-     * provider the card can open — the offered one, and each Reconnect's, which
-     * may be a draining provider's — and, per connection, whether its Reconnect
-     * asks again. The consent rule in docs/bank-sync-rules.md.
+     * provider the card can open — the offered one, and each Reconnect's or
+     * review's, which may be a draining provider's — and, per connection, what
+     * the card does about it. The consent rule in docs/bank-sync-rules.md.
+     *
+     * - `needed`: its Reconnect asks again, since nothing on record agrees to
+     *   today's wording.
+     * - `review`: a working connection with no such agreement, which the card
+     *   asks to agree in place (BankConnectionController::consent()), so it is
+     *   not left unasked until a Reconnect that may never come.
+     * - `agreedAt`: when its latest agreement standing was given, for the card's
+     *   "Agreed" line, or null.
+     *
+     * One query for every connection's agreements, rather than neededFor() each.
      *
      * @param  Collection<int, BankConnection>  $connections
      * @param  array<int, bool>  $reconnectable
-     * @return array{version: int, terms: array<string, array<string, mixed>>, needed: array<int, bool>}
+     * @return array{version: int, terms: array<string, array<string, mixed>>, needed: array<int, bool>, review: array<int, bool>, agreedAt: array<int, ?\Carbon\CarbonInterface>}
      */
     private function consent(?BankDataProvider $offered, Collection $connections, array $reconnectable): array
     {
-        $terms = $needed = [];
+        $terms = $needed = $review = $agreedAt = [];
         if ($offered !== null) {
             $terms[$offered->key()] = $this->consent->sections($offered);
         }
+        $records = BankConsent::query()
+            ->whereIn('bank_connection_id', $connections->pluck('id'))
+            ->whereNull('withdrawn_at')
+            ->get(['bank_connection_id', 'provider', 'version', 'accepted_at'])
+            ->groupBy('bank_connection_id');
         foreach ($connections as $connection) {
-            $needed[$connection->id] = $reconnectable[$connection->id] && $this->consent->neededFor($connection);
-            if ($needed[$connection->id]) {
+            $own = ($records[$connection->id] ?? collect())->where('provider', $connection->provider);
+            $current = $own->contains('version', BankConsentTerms::VERSION);
+            $agreedAt[$connection->id] = $own->max('accepted_at');
+            $needed[$connection->id] = $reconnectable[$connection->id] && ! $current;
+            $review[$connection->id] = ! $reconnectable[$connection->id] && ! $current;
+            if ($needed[$connection->id] || $review[$connection->id]) {
                 $terms[$connection->provider] ??= $this->consent->sections($connection->provider());
             }
         }
 
-        return ['version' => BankConsentTerms::VERSION, 'terms' => $terms, 'needed' => $needed];
+        return ['version' => BankConsentTerms::VERSION, 'terms' => $terms, 'needed' => $needed, 'review' => $review, 'agreedAt' => $agreedAt];
     }
 
     /**

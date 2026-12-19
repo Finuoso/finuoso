@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Events\AccountClosing;
 use App\Models\BankConnection;
+use App\Models\BankConsent;
 use App\Models\User;
 use App\Support\AdminRoster;
 use Illuminate\Support\Facades\DB;
@@ -99,6 +100,9 @@ class UserAccountDeleter
             DB::table('sessions')->where('user_id', $id)->delete();
             DB::table('password_reset_tokens')->where('email', $email)->delete();
             app(ConnectedApps::class)->purge($user);
+            // Closing the account withdraws every agreement, which outlives it
+            // with its owner nulled (the consent rule in docs/bank-sync-rules.md).
+            BankConsent::withdraw(BankConsent::query()->where('user_id', $id));
 
             $user->delete();
         });

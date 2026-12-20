@@ -384,8 +384,32 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
   `skipReason()`, so a draining, suspended or accounts-off feed still writes nothing.
   - **Create a new ledger** (`account_id=new`, `BankConnector::createLedgerFor()`) serves a bank the
     user has no ledger for. It is named for the bank account (made unique), typed from its name, and
-    opened at the bank's balance *less* the staged rows from the start date, so it agrees with the bank
-    once they are written. Created and linked in one transaction; a refused link leaves no orphan.
+    opened at the bank's balance on the day the bank read it (`balance_as_of`, never later than today).
+    The history written next lands inside that balance and the opening-balance rule takes it back out.
+    Created and linked in one transaction; a refused link leaves no orphan.
+- **Opening-balance rule.** A ledger's starting balance is its balance at the **end** of `started_on`,
+  so a feed row dated on or before that day is already inside it. Writing one lowers the opening by the
+  row's amount instead of moving the balance, and the opening date moves back to the day before the
+  feed's first day (`sync_from`, or its oldest row if older). `App\BankSync\OpeningBalance::absorb()`,
+  called in the same transaction as the write from both places a feed writes rows: the sync's promotion
+  and *Add* in the held review.
+  - **Why:** `Account::currentBalance()` is the opening plus every row, and `started_on` bounded
+    nothing. A ledger opened at today's balance (the first-run setup, the Accounts page) took the
+    own-history rule's 90 days on top of a balance that already held them. So did *Create a new ledger*
+    on a fresh connection, which subtracted the staged rows when there were none yet: a connection
+    fetches its history only on its first link, after the ledger is made.
+  - **Not at link time.** Rebasing the opening when the feed is linked misses the same rows, for the
+    same reason. Applying it as rows are written works however they arrive: inline, from a first sync
+    that outlasted the request and finished as a job, or added from the held review.
+  - **Not a suggested start at the opening date.** It fixed only a ledger whose owner kept the default,
+    did nothing for a new ledger, and left out the history that is most of the reason to connect a bank.
+  - **The opening date moving back is what closes it.** After it, a row the bank posts late and dates
+    before the link (pending at the link, say) counts, as it should: it was never in the balance.
+  - **Limits.** A held row from the first batch that its owner adds after that batch closed the window
+    counts on top, since nothing records the original opening date; this needs a ledger with rows of
+    its own overlapping the feed. The rows moving in with a feed (*Move*) are not passed through it:
+    *Create new* subtracts them, and an existing ledger takes them as it always did. Ledgers already off
+    before this rule are not repaired; their owner corrects the starting balance.
 - **Feed-change rule.** Pointing a linked bank account elsewhere, moving its start date, unlinking it,
   or taking a ledger another live feed keeps must be **confirmed**, and the confirm says what it does.
   The form asks `GET /remote-accounts/{id}/link/preview` (`BankConnector::previewLink()` → `LinkImpact`)
@@ -400,7 +424,8 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     already holds (same bank id, same fingerprint, or a same-amount row inside the near-match window),
     which stays behind and is counted. The move is one `UPDATE` in the link's transaction, since nothing
     a fingerprint reads changes. A feed that moves rows keeps its own start date.
-  - **Create new** opens the ledger at the bank's balance less the staged rows *and* the rows moving in.
+  - **Create new** opens the ledger at the bank's balance less the rows moving in; the staged rows
+    then go through the opening-balance rule.
     An **earlier start date** writes what is already staged from that date and asks the provider nothing.
   - **Taking a ledger** from a live feed is `link(takeOver: true)`, reachable only through a confirmed
     change. The picker lists such a ledger under *Already fed* and names its feed in a note once picked,

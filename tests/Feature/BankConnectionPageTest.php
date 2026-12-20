@@ -418,8 +418,12 @@ class BankConnectionPageTest extends TestCase
         $ledger = Account::query()->where('name', 'Everyday Checking')->sole();
         $this->assertSame($this->user->id, $ledger->user_id);
         $this->assertSame('Fake Bank', $ledger->institution);
+        // Opened at the bank's 1000 on the day it was read, then the history
+        // landed inside it (the opening-balance rule): the opening moves back
+        // to the end of the day before the feed's first day.
         $this->assertSame('1042.10', $ledger->starting_balance);
-        $this->assertSame('2026-03-01', $ledger->started_on->toDateString());
+        $this->assertSame('2026-02-28', $ledger->started_on->toDateString());
+        $this->assertSame(1000.0, $ledger->currentBalance());
         $this->assertSame($ledger->id, $remote->fresh()->account_id);
         $this->assertSame(1, Transaction::query()->where('account_id', $ledger->id)->count());
     }

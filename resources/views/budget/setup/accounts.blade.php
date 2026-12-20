@@ -55,9 +55,8 @@
     <p class="small text-body-secondary">For a credit card, enter what you owe today, as the Accounts page asks
         for it; enter it as negative if the card is in credit instead.</p>
     {{-- Not "it can fill these ledgers": a feed's first link pre-picks only a
-         ledger of the same name, and a first feed into a ledger opened at
-         today's balance brings its history in on top of that balance (ROADMAP,
-         bank sync). Creating its own ledger is the path that agrees with the bank. --}}
+         ledger of the same name. Either path agrees with the bank (the
+         opening-balance rule, docs/bank-sync-rules.md). --}}
     @if (\App\Support\CurrentUser::canConnectBank())
         <p class="small text-body-secondary" id="setupBankHint">Prefer your transactions to arrive on their own?
             Connect a bank from Accounts once you finish; it can make its own ledgers.</p>

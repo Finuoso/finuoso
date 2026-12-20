@@ -212,7 +212,7 @@ class BankConnectionController extends Controller
 
                 if ($creating) {
                     $from ??= $this->connector->suggestedStart($remoteAccount, null)[0];
-                    $ledger = $this->connector->createLedgerFor($remoteAccount, $from, $move ? $impact->move->sum : 0.0);
+                    $ledger = $this->connector->createLedgerFor($remoteAccount, $move ? $impact->move->sum : 0.0);
                 }
                 $this->connector->link($remoteAccount, $ledger, $from, takeOver: $confirmed && $impact->takeOverFrom !== null);
                 if ($move) {
@@ -321,7 +321,7 @@ class BankConnectionController extends Controller
                     $from = isset($starts[$remoteId])
                         ? CarbonImmutable::parse($starts[$remoteId])->max($remote->availableFrom())
                         : $this->connector->suggestedStart($remote, $ledger)[0];
-                    $ledger ??= $this->connector->createLedgerFor($remote, $from);
+                    $ledger ??= $this->connector->createLedgerFor($remote);
                     $this->connector->link($remote, $ledger, $from);
                     $linked[] = $remote;
                 }

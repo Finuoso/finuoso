@@ -230,20 +230,22 @@ class BankConnector
     /**
      * A new ledger for a bank account the user has no ledger for yet, ready to
      * be linked. Named for the bank account (made unique among the owner's
-     * ledgers), typed from its name, and opened with a starting balance that
-     * makes the ledger agree with the bank once the staged rows from
-     * $syncFrom on are written: the reported balance less what is about to
-     * land in it — the staged rows, and $carrying, the written rows moving in
-     * with the feed from the ledger it leaves. Not linked here — link() does that, so the two share one
-     * rule about who may hold a ledger.
+     * ledgers), typed from its name, and opened at the bank's reported
+     * balance on the day the bank read it, less $carrying, the written rows
+     * moving in with the feed from the ledger it leaves. Not linked here —
+     * link() does that, so the two share one rule about who may hold a ledger.
+     *
+     * The history the feed writes next is dated inside that balance, so the
+     * opening-balance rule (OpeningBalance) takes it back out as it lands.
+     * Subtracting the staged rows here instead was right only once the
+     * connection had synced: a fresh connection fetches its history after the
+     * link, so the ledger opened at the bank's balance and then took up to 90
+     * days on top of it.
      */
-    public function createLedgerFor(RemoteAccount $remote, CarbonImmutable $syncFrom, float $carrying = 0.0): Account
+    public function createLedgerFor(RemoteAccount $remote, float $carrying = 0.0): Account
     {
-        $toBeWritten = (float) $remote->remoteTransactions()
-            ->where('state', RemoteTransactionState::Staged)
-            ->whereNotNull('posted_on')
-            ->whereDate('posted_on', '>=', $syncFrom->toDateString())
-            ->sum('amount');
+        $today = CarbonImmutable::today();
+        $readOn = $remote->balance_as_of === null ? $today : CarbonImmutable::parse($remote->balance_as_of->toDateString())->min($today);
 
         $base = mb_substr(trim($remote->name) ?: 'Bank account', 0, 60);
         $name = $base;
@@ -260,8 +262,8 @@ class BankConnector
                 default => AccountType::Checking,
             },
             'institution' => $remote->institution === null ? null : mb_substr($remote->institution, 0, 60),
-            'starting_balance' => round(((float) $remote->balance) - $toBeWritten - $carrying, 2),
-            'started_on' => $syncFrom->toDateString(),
+            'starting_balance' => round(((float) $remote->balance) - $carrying, 2),
+            'started_on' => $readOn->toDateString(),
             'active' => true,
             'show_in_menu' => true,
         ]);

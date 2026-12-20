@@ -13,6 +13,7 @@ use App\Models\RemoteAccount;
 use App\Models\RemoteTransaction;
 use App\Models\Transaction;
 use App\Support\Money;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -366,6 +367,9 @@ final class HeldReview
                     ])->save();
                 },
             );
+            // The opening-balance rule, as for a row the sync writes itself.
+            $feedFrom = RemoteAccount::query()->whereKey($rows->first()->remote_account_id)->value('sync_from');
+            OpeningBalance::absorb($account, $batch, $feedFrom === null ? null : CarbonImmutable::parse($feedFrom));
 
             return $rows->count();
         });

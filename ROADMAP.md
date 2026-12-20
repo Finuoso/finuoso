@@ -322,11 +322,6 @@ See `docs/debt-rules.md`.
 - **Timed plan actions.** Every action applies at month 0. A lump sum in month 6 or a future rate
   change needs an `$events` parameter in `DebtPayoffCalculator::simulate()` and a `start_month` per
   action. Blocks several offer-analyzer items below.
-- **Leave recognized interest out of the charge forecast.** `CardChargeObserver` counts every outflow
-  on a linked card, interest included, while the engine also charges interest from the APR, and
-  `ChargeNotice::interestCaveat()` can only ask the reader to turn the figure down. Since
-  `App\Support\InterestCharges` (built for `debt-unplanned`) recognizes the rows, the observer could
-  skip them and the caveat could go.
 - **`promo_starts_on`**, so deferred interest already accrued on a running promo is exact rather
   than a floor.
 - **Extra payment that stacks on the monthly amount**, as a conditional top-up triggered by data the

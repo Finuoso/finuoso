@@ -18,6 +18,8 @@ use App\Enums\ChargeStat;
  * amounts summed and negated, with refunds (positive non-transfer amounts)
  * netted against them and the month floored at zero. Transfers are excluded
  * because that is how a card payment is recorded, and a payment is not a charge.
+ * Recognized interest is excluded too, and totalled in `interestLeftOut`,
+ * because the payoff engine charges interest from the APR (CardChargeObserver).
  *
  * **Whether the balance is actually falling is a separate question from how much
  * is charged**, and it is the one that decides whether a forecast is offered at
@@ -38,6 +40,7 @@ final class ChargeObservation
         public readonly array $topCategories,
         public readonly string $windowStart,
         public readonly string $windowEnd,
+        public readonly float $interestLeftOut,
     ) {}
 
     /**
@@ -53,6 +56,7 @@ final class ChargeObservation
         array $topCategories,
         string $windowStart,
         string $windowEnd,
+        float $interestLeftOut = 0.0,
     ): self {
         return new self(
             $accountId,
@@ -63,6 +67,7 @@ final class ChargeObservation
             array_values($topCategories),
             $windowStart,
             $windowEnd,
+            round($interestLeftOut, 2),
         );
     }
 
@@ -222,6 +227,7 @@ final class ChargeObservation
             'window_start' => $this->windowStart,
             'window_end' => $this->windowEnd,
             'top_categories' => $this->topCategories,
+            'interest_left_out' => $this->interestLeftOut,
             'meaningful' => $this->isMeaningful(),
             'transactor' => $this->isTransactor(),
         ];

@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\TransactionSplit;
 use App\Support\ChargeObservation;
+use App\Support\InterestCharges;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -40,16 +41,19 @@ use Illuminate\Support\Collection;
  * over six months and `[account_id, date, id]` already indexes them, so
  * fetching and grouping in PHP costs nothing and cannot be dialect-wrong.
  *
- * **Interest posted to the ledger is not stripped.** If the issuer's monthly
- * interest arrives as a transaction it lands in `charged` — and the engine also
- * accrues interest from apr_pct, so the two double-count. There is no reliable
- * signal to tell that transaction from any other outflow, so the answer is
- * disclosure rather than machinery: topCategories() puts the line on screen,
- * the modal says so, and the user turns the percentage down. Stripping it
- * per-category is what the deferred worksheet buys.
+ * **Recognized interest is left out.** The engine accrues interest from apr_pct,
+ * so an issuer's interest line counted as a charge would be counted twice. A row
+ * App\Support\InterestCharges recognizes, by its payee or its category, is
+ * dropped from the charges, the gross figure and the category list, and its
+ * total is reported as `interestLeftOut` so the modal can say so. The balance
+ * readings still count it, because it really is on the balance. An interest
+ * line posted under a payee the lexicon does not know is still counted, which
+ * is why the category list stays on screen.
  */
 class CardChargeObserver
 {
+    public function __construct(private InterestCharges $interest = new InterestCharges) {}
+
     /** How many top categories the modal lists as "what is in this number". */
     private const TOP_CATEGORIES = 5;
 
@@ -78,11 +82,16 @@ class CardChargeObserver
             // transfers is what leaves `charged` describing spending only.
             ->whereNull('transfer_id')
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-            ->get(['id', 'date', 'amount', 'category_id']);
+            ->get(['id', 'date', 'amount', 'category_id', 'payee']);
 
         if ($rows->isEmpty()) {
             return null;
         }
+
+        // After the emptiness check: a card whose only rows are interest has
+        // still been seen, and its honest reading is "charged nothing".
+        $interestCategories = $this->interest->categoryIds();
+        [$interest, $rows] = $rows->partition(fn (Transaction $row) => InterestCharges::isCharge($row, $interestCategories));
 
         return ChargeObservation::make(
             accountId: $account->id,
@@ -106,6 +115,7 @@ class CardChargeObserver
             topCategories: $this->topCategories($rows),
             windowStart: $start->toDateString(),
             windowEnd: $end->toDateString(),
+            interestLeftOut: round(-(float) $interest->sum('amount'), 2),
         );
     }
 
@@ -236,8 +246,8 @@ class CardChargeObserver
     /**
      * The largest spending categories in the window, so the modal can show what
      * is actually inside the figure. Read-only: this drives no arithmetic, it
-     * exists so a user can *see* an "Interest Charged" or "Annual Fee" line
-     * sitting in a number the engine will also compute from the APR.
+     * exists so a user can *see* an "Annual Fee" line, or an interest line under
+     * a name InterestCharges does not know, sitting in the figure.
      *
      * @param  Collection<int, Transaction>  $rows
      * @return list<array{name: string, total: float}>

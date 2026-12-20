@@ -237,17 +237,19 @@ class CardChargeObserverTest extends TestCase
     {
         $card = $this->card();
         $groceries = Category::factory()->for($this->user)->create(['name' => 'Groceries']);
-        $interest = Category::factory()->for($this->user)->create(['name' => 'Interest Charged']);
+        // A fee, not interest: recognized interest is out of the figure, so
+        // a fee is what this list is there to make findable.
+        $fee = Category::factory()->for($this->user)->create(['name' => 'Annual Fee']);
 
         $this->charge($card, '2026-06-01', -300, ['category_id' => $groceries->id]);
-        $this->charge($card, '2026-06-02', -40, ['category_id' => $interest->id]);
+        $this->charge($card, '2026-06-02', -40, ['category_id' => $fee->id]);
         $this->charge($card, '2026-06-03', -10);
 
         $observation = $this->observer->observe($card, $this->today);
 
         $this->assertSame('Groceries', $observation->topCategories[0]['name']);
         $this->assertSame(300.0, $observation->topCategories[0]['total']);
-        $this->assertSame('Interest Charged', $observation->topCategories[1]['name']);
+        $this->assertSame('Annual Fee', $observation->topCategories[1]['name']);
         $this->assertSame('Uncategorized', $observation->topCategories[2]['name']);
     }
 
@@ -334,5 +336,53 @@ class CardChargeObserverTest extends TestCase
         $this->assertNull($this->observer->paymentsBetween(
             $card, Carbon::parse('2026-04-10'), Carbon::parse('2026-06-30'),
         ));
+    }
+
+    public function test_recognized_interest_is_left_out_and_reported(): void
+    {
+        // The engine charges interest from the APR, so a posted interest line
+        // counted as a charge would be counted twice.
+        $card = $this->card(-3000);
+        $interest = Category::factory()->for($this->user)->create(['name' => 'Credit Card Interest']);
+
+        foreach (['2026-04', '2026-05', '2026-06'] as $month) {
+            $this->charge($card, $month.'-05', -300, ['payee' => 'Grocery Outlet']);
+            $this->charge($card, $month.'-20', -45, ['payee' => 'INTEREST CHARGE ON PURCHASES']);
+        }
+        // By category, under a payee the lexicon does not know.
+        $this->charge($card, '2026-06-25', -5, ['payee' => 'MONTHLY ADJ', 'category_id' => $interest->id]);
+
+        $observation = $this->observer->observe($card, $this->today);
+
+        $this->assertSame([300.0, 300.0, 300.0], array_slice($observation->values(), -3));
+        $this->assertSame(900.0, $observation->grossCharges);
+        $this->assertSame(140.0, $observation->interestLeftOut);
+        $this->assertNotContains('Credit Card Interest', array_column($observation->topCategories, 'name'));
+        $this->assertSame(140.0, $observation->toArray()['interest_left_out']);
+    }
+
+    public function test_the_balance_readings_still_count_interest(): void
+    {
+        // It really is on the balance.
+        $card = $this->card(-1000);
+        $this->charge($card, '2026-06-20', -50, ['payee' => 'PURCHASE INTEREST CHARGE']);
+
+        $observation = $this->observer->observe($card, $this->today);
+
+        $this->assertSame(1050.0, $observation->closingOwed);
+        $this->assertSame(0.0, $observation->total());
+    }
+
+    public function test_an_interest_credit_is_not_interest_charged(): void
+    {
+        // A reversal is money back, netted against the month like any refund.
+        $card = $this->card(-1000);
+        $this->charge($card, '2026-06-05', -200, ['payee' => 'Hardware Store']);
+        $this->charge($card, '2026-06-21', 30, ['payee' => 'INTEREST CHARGE REVERSAL']);
+
+        $observation = $this->observer->observe($card, $this->today);
+
+        $this->assertSame(0.0, $observation->interestLeftOut);
+        $this->assertSame(170.0, $observation->months[array_key_last($observation->months)]['charged']);
     }
 }

@@ -148,10 +148,13 @@ export function createChargeForecast(els, fetchObservation) {
         show(els.categories, offer && rows.length > 0);
         if (!offer || rows.length === 0) return;
 
+        // Recognized interest is already out of the figure, and the notice above
+        // says how much (ChargeNotice::interestNote). What is left here is
+        // what a reader can still find: an annual fee, or an interest line
+        // under a name the app does not know, which the dial can turn down.
         els.categories.textContent = 'Mostly: '
             + rows.map((r) => `${r.name} (${formatMoney(r.total)})`).join(', ')
-            + '. This counts everything posted to the card — if your interest charges show up as '
-            + 'transactions, they are already counted through the APR.';
+            + '. If a fee or an interest charge is in this list, turn the figure down to leave it out.';
     };
 
     const renderDial = () => {

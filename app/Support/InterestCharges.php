@@ -10,12 +10,12 @@ use Illuminate\Database\Eloquent\Builder;
 /**
  * Interest a lender charged, recognized in the ledger.
  *
- * Until this existed nothing could tell an interest line from any other card
- * outflow (ChargeNotice::interestCaveat() still says so, and is still right
- * about the charge forecast, which does not use this). It is the evidence the
- * debt-unplanned rule rests on: interest posted to an account is proof that a
- * balance was carried, where a balance alone is not, since a card paid in full
- * every month shows one all month too (the honesty test).
+ * Two readers. It is the evidence the debt-unplanned rule rests on: interest
+ * posted to an account is proof that a balance was carried, where a balance
+ * alone is not, since a card paid in full every month shows one all month too
+ * (the honesty test). And CardChargeObserver leaves these rows out of a card's
+ * charge forecast, because the payoff engine already charges interest from the
+ * APR and counting the posted line too would count it twice.
  *
  * Two ways a row reads as interest, either one enough:
  *
@@ -83,6 +83,23 @@ class InterestCharges
     }
 
     /**
+     * Whether one ledger row is an interest charge: an outflow whose payee or
+     * category says so. The row-by-row twin of byAccount()'s query, for a caller
+     * that already holds the rows.
+     *
+     * @param  list<int>  $categoryIds  categoryIds(), read once by the caller
+     */
+    public static function isCharge(Transaction $row, array $categoryIds): bool
+    {
+        if ((float) $row->amount >= 0) {
+            return false;
+        }
+
+        return self::isInterestPayee($row->payee)
+            || ($row->category_id !== null && in_array((int) $row->category_id, $categoryIds, true));
+    }
+
+    /**
      * Interest charged on each of the given accounts since a date, as positive
      * dollars keyed by account id. An account with none is absent, not zero.
      *
@@ -95,7 +112,7 @@ class InterestCharges
             return [];
         }
 
-        $categoryIds = $this->interestCategoryIds();
+        $categoryIds = $this->categoryIds();
 
         $rows = Transaction::forUser()
             ->whereIn('account_id', $accountIds)
@@ -122,8 +139,12 @@ class InterestCharges
         return $totals;
     }
 
-    /** @return list<int> */
-    private function interestCategoryIds(): array
+    /**
+     * The user's categories named for interest charged.
+     *
+     * @return list<int>
+     */
+    public function categoryIds(): array
     {
         return Category::forUser()->get(['id', 'name'])
             ->filter(fn (Category $category) => self::isInterestCategory($category->name))

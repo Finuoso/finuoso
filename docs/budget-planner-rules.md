@@ -119,6 +119,12 @@ before changing anything it covers.
     through `formatDisplay()`, so flipping **Amounts** never repaints a color.
   - Only the chip hides in Edit Categories mode. The Summary stays, since adding, moving and deleting
     categories all recompute it.
+  - Two guidance rules read it for the calendar year's plan, never what was tracked.
+    `budget-over-allocated` speaks below zero and **not in the amber band**, since a budget with a few
+    dollars left has given every dollar a job, which many readers aim for. `income-not-budgeted`
+    speaks when spending is budgeted and no income is, and the first steps aside there, because a
+    budget with no income is short by every dollar and that is the wrong thing to tell someone who has
+    not entered their paycheck yet.
 - **Category-deletion rule**: `DELETE /categories/{category}` is reached only from **Delete** in the
   planner's Edit Category modal, opened from the mode or a row's **pencil**, which hands off to
   `#deleteCategoryModal` (the confirm-handoff rule).

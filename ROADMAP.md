@@ -100,8 +100,6 @@ Each names the signal it would read. Class letters are the deficit classes.
 | `overdrawn-account` | C | `currentBalance() < 0` on checking, savings or cash | |
 | `thin-cash-buffer` | D | Liquid balances under a month of budgeted outflow | read the emergency-fund ladder's fund where one exists |
 | `closed-account-nonzero` | F | Inactive account with a non-zero balance | |
-| `budget-over-allocated` | B | `BudgetRemaining` < 0 for the current year; amber band as branching copy | highest value of the budget set |
-| `income-not-budgeted` | A | No income budgeted while expenses are | |
 | `nothing-to-savings` | B | No transfer budget while Budget Remaining > 0 | CTA a savings goal |
 | `budget-chronically-wrong` | C | A line over its prorated budget in ≥ 3 months | CTA the planner |
 | `budget-never-spent` | E | Under ~40% of expected with ≥ 6 months gone | |

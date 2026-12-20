@@ -18,6 +18,10 @@ class GuidanceRegistry
     private const TYPES = [
         'set-up-categories' => Rules\SetUpCategoriesRule::class,
         'create-budget' => Rules\CreateBudgetRule::class,
+        // The plan's own two: no income in it, or more out than in. Disjoint by
+        // construction, the second stepping aside wherever the first applies.
+        'income-not-budgeted' => Rules\IncomeNotBudgetedRule::class,
+        'budget-over-allocated' => Rules\BudgetOverAllocatedRule::class,
         'track-last-month' => Rules\TrackLastMonthRule::class,
         'plan-next-year' => Rules\PlanNextYearRule::class,
         'backfill-history' => Rules\BackfillHistoryRule::class,

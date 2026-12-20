@@ -865,18 +865,21 @@ class GuidanceTest extends TestCase
         // Mid-year, so PlanNextYearRule's window is shut.
         $this->travelTo(now()->setMonth(6)->setDay(15));
 
-        $category = Category::factory()->for($this->user)->create();
-        Budget::factory()->for($this->user)->for($category)->create([
-            'year' => now()->year,
-            'amount' => 1200,
-        ]);
+        // Income as well as spending, and no more out than in, so neither of
+        // the plan's own rules has anything to say.
+        foreach ([Category::factory()->for($this->user)->income()->create(), Category::factory()->for($this->user)->create()] as $category) {
+            Budget::factory()->for($this->user)->for($category)->create([
+                'year' => now()->year,
+                'amount' => 1200,
+            ]);
 
-        // Last month fully entered, and bang on its monthly share so no variance
-        // alert fires either.
-        TrackingEntry::factory()->for($this->user)->for($category)->create([
-            'year' => now()->subMonthNoOverflow()->year,
-            'month' => now()->subMonthNoOverflow()->month,
-            'amount' => 100,
-        ]);
+            // Last month fully entered, and bang on its monthly share so no variance
+            // alert fires either.
+            TrackingEntry::factory()->for($this->user)->for($category)->create([
+                'year' => now()->subMonthNoOverflow()->year,
+                'month' => now()->subMonthNoOverflow()->month,
+                'amount' => 100,
+            ]);
+        }
     }
 }

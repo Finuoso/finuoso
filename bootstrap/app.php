@@ -11,6 +11,7 @@ use App\Http\Middleware\RecordThrottleStrikes;
 use App\Http\Middleware\RedirectAsJson;
 use App\Http\Middleware\RequiresRecentAuthentication;
 use App\Http\Middleware\SecurityHeaders;
+use App\Listeners\AlertOnError;
 use App\Support\ApiErrorEnvelope;
 use App\Support\ProxyTrust;
 use Illuminate\Foundation\Application;
@@ -246,6 +247,13 @@ return Application::configure(basePath: dirname(__DIR__))
             ]);
 
             return null;
+        });
+
+        // Mail the operator when a page breaks (ALERT_EMAIL). A report callback,
+        // so it sees only what the handler reports, and returns nothing, so the
+        // handler still logs it. App\Listeners\AlertOnError says why it never throws.
+        $exceptions->report(function (Throwable $e): void {
+            app(AlertOnError::class)->report($e);
         });
 
         // The client API's error envelope: every /api/v1 error carries a stable

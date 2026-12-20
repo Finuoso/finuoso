@@ -142,6 +142,9 @@
                                             @if ($arrival?->opens($debt->id, 'charges'))
                                                 data-guidance-arrival="charges"
                                             @endif
+                                            @if ($arrival?->opens($debt->id, 'asset'))
+                                                data-guidance-arrival="asset"
+                                            @endif
                                             aria-label="Edit {{ $debt->name }}" title="Edit"
                                     ><span class="d-none d-md-inline">Edit</span><x-icon-pencil class="d-md-none" /></button>
                                     <form class="d-inline" method="post" action="{{ route('debts.destroy', $debt) }}"

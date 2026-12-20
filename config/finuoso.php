@@ -204,6 +204,8 @@ return [
         'adoption' => [
             'interest_months' => 3,
             'interest_floor' => 5.00,
+            // savings-without-goal: a savings account below this is a float, not savings.
+            'savings_floor' => 500.00,
         ],
     ],
 

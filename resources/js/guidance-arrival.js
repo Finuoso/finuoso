@@ -33,6 +33,7 @@ export const FOCUSES = {
     closeout: {},
     finish: {},
     cushion: { mark: '#goalCushion', focus: true },
+    asset: { press: '#assetAdd', mark: '#assetFields', noteBefore: true },
 };
 
 function isShowing(el) {

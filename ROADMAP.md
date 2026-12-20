@@ -128,15 +128,13 @@ because it fires where none is — the match rule in `docs/retirement-rules.md`.
 ### Adoption candidates
 
 Rules that point a reader at a tool they are not using, from evidence elsewhere in their data (the
-adoption rule in `docs/guidance-framework.md`; `debt-unplanned` is built). One rule per tool, Class A.
+adoption rule in `docs/guidance-framework.md`; `debt-unplanned`, `savings-without-goal`,
+`retirement-unplanned` and `debt-without-asset` are built). One rule per tool, Class A.
 
 | Key | Tool | Evidence | Note |
 |---|---|---|---|
-| `savings-without-goal` | Savings goals | No open goal, and a visible Savings account above a floor, or a `transfer`-concept line ("To Savings") budgeted this year | money set aside with no purpose recorded; disjoint from `nothing-to-savings` (its opposite) |
-| `retirement-unplanned` | Retirement | No `RetirementAccount` and no `RetirementPlan`, and a visible Investment account, or a line named 401(k)/IRA/Retirement with money on it | an investment account may be a brokerage, so the copy asks |
 | `giving-tool-off` | Giving (module) | Offered and off for this reader; a line named Charity/Donations/Tithe/Giving/Church with money this year | not bare "Gifts", which is presents; the module branch of the adoption rule |
 | `life-insurance-tool-off` | Life insurance (module) | Offered and off; a line named Life Insurance with money this year | they pay for cover the needs analysis would size |
-| `debt-without-asset` | Assets | An open debt named or categorised as a mortgage or auto loan with no `asset_id` | net worth shows the loan but not the home or car |
 | `imports-could-sync` | Bank sync | Bank sync offered; an account imported into in 3 of the last 4 months with no remote link | Class E rather than A |
 
 Not adoption rules: a **card balance alone** (a pay-in-full card has one; why `debt-not-in-plan`

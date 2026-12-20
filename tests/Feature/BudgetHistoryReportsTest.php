@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\BudgetReport;
 use App\Enums\CashFlow;
+use App\Models\Category;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -128,6 +129,16 @@ class BudgetHistoryReportsTest extends TestCase
             ->assertSeeInOrder(['Furthest over a twelfth of budget', 'Groceries', '+$300.00', 'Unlike recent months', 'Gifts'])
             ->assertSee(route('reports.budget.month', ['year' => 2026, 'month' => 8]), false)
             ->assertDontSee(route('reports.budget.month', ['year' => 2026, 'month' => 3]), false);
+    }
+
+    public function test_month_in_review_lines_open_their_category_detail(): void
+    {
+        $this->monthHousehold();
+        $groceries = Category::query()->where('name', 'Groceries')->firstOrFail();
+
+        $this->get('/reports/budget/2026/month')
+            ->assertOk()
+            ->assertSee('href="'.route('reports.budget.category', ['year' => 2026, 'category' => $groceries->id]).'">Groceries</a>', false);
     }
 
     public function test_month_in_review_takes_the_month_from_the_address(): void

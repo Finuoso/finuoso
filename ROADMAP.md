@@ -279,8 +279,7 @@ See `docs/budget-planner-rules.md`.
 - **Forecast:** a cumulative left-over chart; a savings-goal figure on *Where it could go* that
   follows goal status.
 - **Plan Accuracy and Month in Review:** a typical-miss chart; top payees for the month; year
-  arrows that carry the month; Month in Review's lines linking to Category Detail.
-- **Category Detail:** a payee opening the ledger filtered to it.
+  arrows that carry the month.
 
 ## Tracking worksheet and import
 

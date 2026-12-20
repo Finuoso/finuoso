@@ -140,7 +140,7 @@
                         @foreach ($review['overBudget'] as $row)
                             <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
                                 <span>
-                                    {{ $row->name }}
+                                    <a href="{{ route('reports.budget.category', ['year' => $year, 'category' => $row->category_id]) }}">{{ $row->name }}</a>
                                     <span class="text-secondary small">(<x-money :amount="$row->actual" /> against <x-money :amount="$row->budget" />)</span>
                                 </span>
                                 <span class="fw-semibold text-nowrap text-danger">{{ $signed($row->vs_budget) }}</span>
@@ -170,7 +170,7 @@
                         @foreach ($review['unusual'] as $row)
                             <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
                                 <span>
-                                    {{ $row->name }}
+                                    <a href="{{ route('reports.budget.category', ['year' => $year, 'category' => $row->category_id]) }}">{{ $row->name }}</a>
                                     <span class="text-secondary small">(<x-money :amount="$row->actual" /> · usually <x-money :amount="$row->recent" />)</span>
                                 </span>
                                 <span class="fw-semibold text-nowrap {{ $tone($out, $row->vs_recent) }}">{{ $signed($row->vs_recent) }}</span>
@@ -206,7 +206,8 @@
                 @foreach ($review['sections'][$flow->value] as $row)
                     <tr>
                         <td class="sticky-col">
-                            {{ $row->name }}
+                            {{-- Each line drills into its own month-by-month page, as Where to Focus's do. --}}
+                            <a href="{{ route('reports.budget.category', ['year' => $year, 'category' => $row->category_id]) }}">{{ $row->name }}</a>
                             <div class="small text-secondary">{{ $row->group_name }}</div>
                         </td>
                         <td class="text-end fw-semibold"><x-money :amount="$row->actual" /></td>

@@ -49,6 +49,29 @@ To change a compose setting, put only the change in a file of your own, such as
 the original with `git checkout -- compose.yaml`. `docker compose config` shows the result. To
 deploy a changed host file anyway, add `--allow-local-changes`.
 
+## 0.4.3
+
+**Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile
+changed since 0.4.2, there are no migrations, and no new `.env` key is required. Rolling back to
+0.4.2 needs no restore.
+
+**New, and on wherever `ALERT_EMAIL` is set:**
+
+- A page that breaks for someone (a server error) now mails `ALERT_EMAIL`: once per spot in the
+  code per cooldown, and no more than a set number an hour across all of them. Three optional keys
+  tune it, and none is in the template because the defaults suit most installs.
+  `ERROR_ALERT_COOLDOWN` is the cooldown in minutes (60). `ERROR_ALERT_MAX_PER_HOUR` is the hourly
+  cap (6). `ERROR_ALERT_CACHE` is the cache store that counts them (`file`). Leave it on `file`:
+  the stock store is the database, which fails in the very outage the alert should report.
+
+**Good to know:**
+
+- A bank feed's first download no longer counts history from before the link twice. Ledgers linked
+  before 0.4.3 keep the balance they have, so a user who linked a bank may need to correct an
+  account's starting balance. The release notes ask them to check.
+- The locked dependencies take Symfony 8.1.15's, Guzzle 7.19.1's and phpdotenv 5.8.1's security
+  fixes.
+
 ## 0.4.2
 
 **Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile

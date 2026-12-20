@@ -588,7 +588,7 @@ return [
     ],
 
     'about' => [
-        'version' => env('APP_VERSION', '0.4.2'),
+        'version' => env('APP_VERSION', '0.4.3'),
         // The Beta badge on About and the invitation's "in beta" paragraph.
         // On through every 0.x release, released or not; 1.0.0 turns it off.
         'beta' => true,
@@ -669,6 +669,17 @@ return [
         'fees' => env('FINUOSO_TERMS_FEES', ''),
 
         'changelog' => [
+            [
+                'version' => '0.4.3',
+                'notes' => [
+                    'On the tracking worksheet, Copy a month copies one month\'s figures onto the months you choose, marked as estimates. Before it does, it tells you which figures it will replace.',
+                    'A linked bank account now ends up at the balance your bank shows, even when its first download brings in history from before you linked it.',
+                    'If you linked a bank account before this version, check that each one shows the same balance as your bank. If it doesn\'t, correct its Starting balance (Amount owed, for a card) on the Accounts page.',
+                    'Each line in Month in Review opens its Category Detail, and a top payee in Category Detail opens its transactions in the ledger.',
+                    'A card\'s charge forecast leaves out the interest your card issuer charges, since the payoff plan already counts it.',
+                    'Fixes and polish: a few new suggestions about your budget and plans, no more asking about months from before you joined, suggestion headings that name their topic, emails without a sign-off, and security updates.',
+                ],
+            ],
             [
                 'version' => '0.4.2',
                 'notes' => [

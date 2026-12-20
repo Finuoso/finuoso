@@ -267,7 +267,7 @@ class DebtAdvisorController extends Controller
         return view('debts.debts', $context + [
             // A reader sent here by a nudge's button: which row's modal to open,
             // and which section of it. See the arrival rule.
-            'arrival' => Arrival::fromRequest($request, $evaluator, ['charges', 'closeout']),
+            'arrival' => Arrival::fromRequest($request, $evaluator, ['charges', 'closeout', 'asset']),
             'progress' => $debts->mapWithKeys(fn (DebtAccount $debt) => [
                 $debt->id => DebtProgress::of($debt, $debt->balanceReadings, $calculator, $observer),
             ])->filter(),

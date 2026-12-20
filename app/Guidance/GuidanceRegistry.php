@@ -75,6 +75,12 @@ class GuidanceRegistry
         // DebtAccount points at. Disjoint from the family above, which speaks
         // only about DebtAccounts; see the class docblock.
         'debt-unplanned' => Rules\DebtUnplannedRule::class,
+        // The other adoption rules (the adoption rule in docs/guidance-framework.md),
+        // one per tool, each speaking only where its tool holds nothing that
+        // points at the evidence. See each class docblock for the disjointness.
+        'savings-without-goal' => Rules\SavingsWithoutGoalRule::class,
+        'retirement-unplanned' => Rules\RetirementUnplannedRule::class,
+        'debt-without-asset' => Rules\DebtWithoutAssetRule::class,
         'high-apr-vs-savings' => Rules\HighAprVersusSavingsRule::class,
         // The emergency-fund ladder's other two rungs (docs/savings-goal-rules.md):
         // the cushion before the debt, and a goal racing its own debt's deadline.

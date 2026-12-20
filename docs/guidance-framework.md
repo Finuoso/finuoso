@@ -172,7 +172,10 @@ Every tool's own rules are dormant until the tool holds something ("once you hav
 who never opened a tool hears nothing from it, however plainly their data needs it. An **adoption
 rule** reads the evidence a need leaves *elsewhere* (the ledger, the budget, the worksheet) and points
 at the tool. `debt-unplanned` is the first: interest charged on an account no debt is linked to, or a
-loan line with money on it and no debt linked (`docs/debt-rules.md`).
+loan line with money on it and no debt linked (`docs/debt-rules.md`). `savings-without-goal` (a
+savings account or line and no open goal), `retirement-unplanned` (a retirement line with money on it,
+or an investment account, and no retirement account or plan) and `debt-without-asset` (a mortgage or
+car loan by its own name or its line's, with no `asset_id`) followed.
 
 - **Evidence, never inference.** The signal must prove the need, which is the honesty test applied
   hard: interest proves a carried balance, a card balance does not (a card paid in full shows one all
@@ -237,7 +240,7 @@ off the address so a reload does not reopen.
   the target is always an id the rule picked for this user. A hand-edited URL renders an ordinary visit,
   never a 404. No text travels in the URL: the note's sentence is the nudge's title, read from the
   snapshot.
-- **The page owns its focus whitelist**, passed to `fromRequest()` (debts: `charges`, `closeout`; savings:
+- **The page owns its focus whitelist**, passed to `fromRequest()` (debts: `charges`, `closeout`, `asset`; savings:
   `finish`, `cushion`; scenarios: `insured`), and the JS looks each section up *inside the opened modal*.
 - **It goes through the real trigger, never around it.** Each modal's `show.bs.modal` handler fills the
   form from `relatedTarget`'s `data-*`, so clicking the button is the only way to get it filled exactly as
@@ -262,8 +265,8 @@ off the address so a reload does not reopen.
 - **Adopting it** is one `Arrival::url()` in the rule, the focus in the page's whitelist, an `@if` on that
   row's trigger (on its own lines, never mid-line) and, for a new section, a `FOCUSES` entry. Users:
   `debt-charges-unmodelled`, `debt-charges-drifted`, `debt-paid-off`, `goal-reached`,
-  `insurance-no-insured`, `emergency-cushion` (savings: `cushion`) and `debt-goal-deadline` (savings:
-  `finish`). A rule whose next step is a *page* rather than a modal (most retirement ones) stays a plain
+  `insurance-no-insured`, `emergency-cushion` (savings: `cushion`), `debt-goal-deadline` (savings:
+  `finish`) and `debt-without-asset` (debts: `asset`, which presses *Pays for a home or car?*). A rule whose next step is a *page* rather than a modal (most retirement ones) stays a plain
   `route()`.
 
 ## The Next Steps widget carousel

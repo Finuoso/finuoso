@@ -81,7 +81,7 @@ final readonly class ChargeNotice
             'info',
             'This card has taken on '.self::money($observation->median()).'/mo in new charges lately, '
                 .$movement.' over the same months.',
-            self::interestCaveat(),
+            self::interestNote($observation),
         );
     }
 
@@ -120,20 +120,20 @@ final readonly class ChargeNotice
     }
 
     /**
-     * The one thing a reader cannot otherwise discover about the number.
-     *
-     * A card's own interest charge, if the issuer posts it as a transaction,
-     * is inside the observed figure — and the engine also computes interest
-     * from the APR, so the two count it twice. There is no signal that
-     * separates that transaction from any other outflow, so this is disclosure
-     * rather than machinery; the category breakdown beside it is what makes the
-     * line findable.
+     * What the figure leaves out. Recognized interest is not counted as a charge,
+     * because the engine already charges interest from the APR, and a reader
+     * comparing the figure with their statement would otherwise find it short
+     * by that much with nothing to say why. Null when none was recognized:
+     * there is then nothing left out to explain.
      */
-    public static function interestCaveat(): string
+    public static function interestNote(ChargeObservation $observation): ?string
     {
-        return 'This counts everything posted to the card. If your interest charges show up as '
-            .'transactions, they are already counted through the card\'s APR — turn the figure down '
-            .'to leave them out.';
+        if ($observation->interestLeftOut <= 0) {
+            return null;
+        }
+
+        return 'It leaves out the '.self::money($observation->interestLeftOut).' of interest charged '
+            .'over those months, because your payoff dates already count interest from the card\'s APR.';
     }
 
     /** @return array{level: string, text: string, caveat: string|null} */

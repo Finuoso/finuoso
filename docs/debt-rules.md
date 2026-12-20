@@ -579,9 +579,17 @@ Read this before changing anything on those screens or in that service layer.
   `isTransactor()` compares `closingOwed` against `transactor_cycle_multiple` months of gross
   spending. It **gates the offer, not the column**: the finding renders with its evidence and the
   field stays editable. `CardChargeObserverTest` pins all three shapes.
-  **Interest posted to the ledger is not stripped**, and cannot be: nothing separates an issuer's
-  interest transaction from any other outflow, so the two double-count. The answer is disclosure —
-  `topCategories()` puts the line on screen and the copy says so.
+  **Recognized interest is left out of the forecast.** The engine charges interest from the APR, so
+  an issuer's interest line counted as a charge was counted twice. `CardChargeObserver` drops every
+  row `App\Support\InterestCharges` recognizes (by payee or by a category named for interest, outflows
+  only) from the monthly charges, the gross figure and `topCategories()`, and reports the total as
+  `interestLeftOut`, which `ChargeNotice::interestNote()` names so the figure is not short of the
+  statement with nothing to say why. The opening and closing balances still count it, since it is
+  on the balance. An interest line under a payee the lexicon does not know still counts, which is
+  why the category list stays on screen and its sentence says to turn the figure down for one.
+  **Not:** a standing caveat that interest *might* be in the figure, which was all the app could say
+  before `InterestCharges` existed. `chargesBetween()` (DebtHistory's half) is unchanged: there the
+  question is what moved the balance, and interest did.
   **Five edits in `DebtPayoffCalculator`, each load-bearing.** (1) The charge posts **after
   interest, before the payment**, the promo charge-date rule's convention, so a charge earns nothing
   until the next month. (2) The never-pays-off guard reads `$recurringInterest + $recurringCharge`;
@@ -803,5 +811,4 @@ no debt's `category_id` on it. **Not:** a card with a balance, which a pay-in-fu
 nor a "Credit Card Payment" line, which a pay-in-full reader may budget too; card debt rests on
 interest alone. Mortgages are left out of both. A reader with an unlinked debt is told to link it
 rather than add one, because naming which debt is the matching-by-name guess this rule exists not
-to make. `ChargeNotice::interestCaveat()` still discloses rather than subtracts: the charge
-forecast does not read `InterestCharges` yet (ROADMAP).
+to make. The charge forecast reads the same recognizer (below).

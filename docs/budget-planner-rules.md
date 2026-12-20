@@ -703,8 +703,8 @@ while the account is empty (the category-onboarding rule).
   the *Credit card* row a checking account with its balance read backwards. While
   `CurrentUser::canConnectBank()`, one line under the rows names bank sync, the first mention before
   Accounts, and says a bank "can make its own ledgers". **Not:** "it can fill these ledgers": a
-  feed's first link pre-picks only a same-named ledger, and a first feed into a ledger opened at
-  today's balance counts its history twice (ROADMAP, bank sync). A card's figure is what is owed, entered positive and stored negative,
+  feed's first link pre-picks only a same-named ledger. (A first feed into one of these ledgers does
+  agree with the bank, by the opening-balance rule in `docs/bank-sync-rules.md`.) A card's figure is what is owed, entered positive and stored negative,
   as the Accounts page does it. A name already taken is skipped and the review says so, rather than
   failing at Create. The step is out of the sequence while Accounts is off, and Create ignores posted
   rows.

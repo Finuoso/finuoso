@@ -649,21 +649,26 @@ class BankSyncer
                 $clean[$key] = $row;
             }
 
-            $this->writer->write(
-                $account,
-                $clean,
-                TransactionSource::Sync,
-                TransactionStatus::Cleared,
-                function (Transaction $transaction, int $key) use ($byKey, $clean) {
-                    $byKey[$key]->forceFill([
-                        'state' => RemoteTransactionState::Written,
-                        'transaction_id' => $transaction->id,
-                        'suggested_category_id' => $clean[$key]['category_id'] === null ? $clean[$key]['suggested_id'] : null,
-                        'suggested_via' => $clean[$key]['category_id'] === null && $clean[$key]['suggested_id'] !== null ? $clean[$key]['suggested_via'] : null,
-                        'resolved_via' => $clean[$key]['resolved_via'] ?? null,
-                    ])->save();
-                },
-            );
+            // The opening-balance rule: history dated inside the ledger's
+            // opening balance lowers the opening rather than moving the balance.
+            DB::transaction(function () use ($account, $clean, $byKey, $remote) {
+                $this->writer->write(
+                    $account,
+                    $clean,
+                    TransactionSource::Sync,
+                    TransactionStatus::Cleared,
+                    function (Transaction $transaction, int $key) use ($byKey, $clean) {
+                        $byKey[$key]->forceFill([
+                            'state' => RemoteTransactionState::Written,
+                            'transaction_id' => $transaction->id,
+                            'suggested_category_id' => $clean[$key]['category_id'] === null ? $clean[$key]['suggested_id'] : null,
+                            'suggested_via' => $clean[$key]['category_id'] === null && $clean[$key]['suggested_id'] !== null ? $clean[$key]['suggested_via'] : null,
+                            'resolved_via' => $clean[$key]['resolved_via'] ?? null,
+                        ])->save();
+                    },
+                );
+                OpeningBalance::absorb($account, $clean, $remote->sync_from ? CarbonImmutable::instance($remote->sync_from) : null);
+            });
             $written += count($clean);
         }
 

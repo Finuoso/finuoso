@@ -9,7 +9,7 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
-    describeBudgetFill, describeClear, describeFill, initTrackingMonths, monthNames,
+    defaultSource, describeBudgetFill, describeClear, describeCopy, describeFill, initTrackingMonths, monthNames,
 } from './tracking-months';
 import { releaseModalScrollLock } from './modal-scroll-lock';
 
@@ -327,5 +327,84 @@ describe('copy', () => {
             .toBe('Every March figure your ledger covers is already on the worksheet — there is nothing to add.');
         expect(describeFill({ months: [3], cells: 0, occupied: 0 })[0])
             .toBe('Your ledger has no categorized March transactions to add.');
+    });
+});
+
+describe('copy a month', () => {
+    /** mount(), plus the copy button and its modal, with January and February filled. */
+    function mountCopy() {
+        const mounted = mount();
+        bar().insertAdjacentHTML('beforeend', '<button data-months-open="#copyMonthModal" disabled>Copy</button>');
+        document.body.insertAdjacentHTML('beforeend', `
+            <div class="modal" id="copyMonthModal">
+                <form>
+                    <h5 class="modal-title"></h5>
+                    <select data-copy-from name="from">
+                        <option value="1">January 2026</option>
+                        <option value="2">February 2026</option>
+                    </select>
+                    <ul></ul>
+                    <div class="alert d-none"></div>
+                    <div data-months-fields></div>
+                    <button type="submit" disabled></button>
+                </form>
+            </div>`);
+        return mounted;
+    }
+
+    const impact = (over = {}) => ({
+        year: 2026, from: 2, months: [3], source: 5, cells: 3, replaced: 2, categories: 5, ...over,
+    });
+
+    test('it starts from the latest filled month before the selection, and sends it', async () => {
+        mountCopy();
+        const request = vi.fn().mockResolvedValue(impact());
+        initTrackingMonths(document, request);
+
+        heading(3).click();
+        document.querySelector('[data-months-open="#copyMonthModal"]').click();
+        await vi.waitFor(() => expect(request).toHaveBeenCalled());
+
+        expect(document.querySelector('[data-copy-from]').value).toBe('2');
+        expect(request).toHaveBeenCalledWith('/tracking/2026/copy-impact?months[]=3&from=2');
+        expect(document.querySelector('#copyMonthModal [type="submit"]').disabled).toBe(false);
+    });
+
+    test('changing the source counts again, so the confirm never quotes another month', async () => {
+        mountCopy();
+        const request = vi.fn()
+            .mockResolvedValueOnce(impact())
+            .mockResolvedValueOnce(impact({ from: 1, cells: 0, replaced: 0 }));
+        initTrackingMonths(document, request);
+
+        heading(3).click();
+        document.querySelector('[data-months-open="#copyMonthModal"]').click();
+        await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+
+        const from = document.querySelector('[data-copy-from]');
+        from.value = '1';
+        from.dispatchEvent(new Event('change'));
+        await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+
+        expect(request).toHaveBeenLastCalledWith('/tracking/2026/copy-impact?months[]=3&from=1');
+        await vi.waitFor(() => expect(document.querySelector('#copyMonthModal [type="submit"]').disabled).toBe(true));
+    });
+
+    test('the default skips the months being copied onto', () => {
+        expect(defaultSource([1, 2, 5], [3, 4])).toBe(2);
+        expect(defaultSource([5, 6], [3])).toBe(6);
+        expect(defaultSource([3], [3])).toBe(3);
+    });
+
+    test('what it replaces is said apart from what it writes', () => {
+        expect(describeCopy(impact())).toEqual([
+            '3 empty cells will be filled in from February.',
+            "2 figures already on the worksheet will be replaced with February's.",
+            '5 categories in all, marked as estimates.',
+        ]);
+        expect(describeCopy(impact({ cells: 0, replaced: 0 }))[0])
+            .toBe('March already matches February — there is nothing to change.');
+        expect(describeCopy(impact({ source: 0 }))[0])
+            .toBe('February holds no figures — there is nothing to copy.');
     });
 });

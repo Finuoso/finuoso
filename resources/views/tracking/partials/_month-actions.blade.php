@@ -1,7 +1,7 @@
 {{--
     The month actions strip.
 
-    Expects $year, $month, $monthMode, $months, $accountsEnabled.
+    Expects $year, $month, $monthMode, $months, $accountsEnabled, $filledMonths.
 
     It sits between the toolbar and the grid rather than in the toolbar, the
     ledger bulk-edit rule's reasoning: that row is already carrying the zoom
@@ -49,6 +49,13 @@
                 data-months-open="#fillBudgetModal" @unless ($monthMode) disabled @endunless>
             Fill from budget&hellip;
         </button>
+        {{-- Only once some month holds a figure: there is nothing to copy before. --}}
+        @if ($filledMonths !== [])
+            <button type="button" class="btn btn-sm btn-outline-secondary"
+                    data-months-open="#copyMonthModal" @unless ($monthMode) disabled @endunless>
+                Copy a month&hellip;
+            </button>
+        @endif
         <button type="button" class="btn btn-sm btn-outline-danger"
                 data-months-open="#clearMonthsModal" @unless ($monthMode) disabled @endunless>
             Clear entries&hellip;

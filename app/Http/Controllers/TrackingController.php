@@ -26,6 +26,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -106,6 +107,8 @@ class TrackingController extends Controller
             // Counted from what this page already loaded. TrackLastMonthRule asks
             // the same question of the database — one definition, two callers.
             'progress' => TrackingProgress::fromLoaded($categories, $entries, $month),
+            // The months Copy a month can copy from: those holding a figure.
+            'filledMonths' => $entries->pluck('month')->unique()->sort()->values()->all(),
             'categories' => $grouped,
             'entries' => $entries,
             // The ledger ghosts are advisory hints, so a user who has turned
@@ -336,6 +339,97 @@ class TrackingController extends Controller
                 ? "Nothing to fill — every {$where} cell with a budget already has a figure."
                 : "Filled in {$count} ".Str::plural('cell', $count)." for {$where} from your budget.",
         );
+    }
+
+    /**
+     * What copying one month onto the selected ones would do, for its confirm:
+     * the empty cells it writes and the figures it replaces, named apart.
+     */
+    public function copyImpact(Request $request, int $year): JsonResponse
+    {
+        $this->guardYear($year);
+        [$from, $targets] = $this->copyScope($request);
+        $parts = WorksheetFill::partition(WorksheetFill::copyCells($year, $from, $targets), $year);
+        $touched = array_keys($parts['write'] + $parts['replace']);
+
+        return response()->json([
+            'year' => $year,
+            'from' => $from,
+            'months' => $targets,
+            'source' => TrackingEntry::forUser()->where('year', $year)->where('month', $from)->count(),
+            'cells' => count($parts['write']),
+            'replaced' => count($parts['replace']),
+            'categories' => count(array_unique(array_map(fn (string $key) => explode('_', $key)[0], $touched))),
+        ]);
+    }
+
+    /**
+     * Copy one month's figures onto the selected months: a seed for a partly
+     * tracked year whose months look alike (an empty one is the backfill
+     * wizard's). Unlike the fills it **overwrites**, and its confirm says how
+     * many figures it replaces apart from how many it writes. Every cell it
+     * touches is stored as `Estimate`, a seed to edit rather than a record, so
+     * typing over one promotes it to Manual and the reports flag the year. A
+     * replaced cell keeps its note; only the amount is the copy's.
+     */
+    public function copyMonth(Request $request, GuidanceEvaluator $guidance, int $year): RedirectResponse
+    {
+        $this->guardYear($year);
+        [$from, $targets] = $this->copyScope($request);
+        $parts = WorksheetFill::partition(WorksheetFill::copyCells($year, $from, $targets), $year);
+
+        DB::transaction(function () use ($parts, $year) {
+            foreach ($parts['write'] + $parts['replace'] as $key => $amount) {
+                [$categoryId, $month] = explode('_', $key);
+
+                TrackingEntry::forUser()->updateOrCreate(
+                    ['category_id' => (int) $categoryId, 'year' => $year, 'month' => (int) $month],
+                    ['amount' => $amount, 'source' => TrackingSource::Estimate],
+                );
+            }
+        });
+
+        // The same reason upsertCell() gives: guidance reads these figures.
+        $guidance->forget($request->user());
+
+        $written = count($parts['write']);
+        $replaced = count($parts['replace']);
+        $where = MonthParam::list($targets).' '.$year;
+        $source = MonthParam::label($from);
+
+        return redirect()->route('tracking.index', ['year' => $year])->with(
+            'status',
+            $written + $replaced === 0
+                ? "Nothing to copy — {$where} already matches {$source}."
+                : "Copied {$source} onto {$where}: "
+                    .collect([
+                        $written > 0 ? $written.' '.Str::plural('cell', $written).' filled in' : null,
+                        $replaced > 0 ? $replaced.' '.Str::plural('figure', $replaced).' replaced' : null,
+                    ])->filter()->implode(', ').', marked as estimates.',
+        );
+    }
+
+    /**
+     * The source month and the months it is copied onto, the source never
+     * among them. Shared by the impact and the write, as MONTH_RULES is.
+     *
+     * @return array{0: int, 1: array<int, int>}
+     */
+    private function copyScope(Request $request): array
+    {
+        $valid = $request->validate(self::MONTH_RULES + [
+            'from' => ['required', 'integer', 'between:1,12'],
+        ]);
+
+        $from = (int) $valid['from'];
+        $targets = array_values(array_diff(array_unique(array_map('intval', $valid['months'])), [$from]));
+        sort($targets);
+
+        if ($targets === []) {
+            throw ValidationException::withMessages(['months' => 'Choose a month to copy onto other than the one being copied.']);
+        }
+
+        return [$from, $targets];
     }
 
     /**

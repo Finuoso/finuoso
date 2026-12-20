@@ -167,9 +167,10 @@ Read this before changing anything it covers.
   - The progress meter ("18 of 24 entered") counts **categories touched**, so an explicit `0` counts, and
     the browser recounts it from the DOM after each save the way the server counts it.
 - **Month-actions rule**: a month column heading is a **selector**, and a selection takes **Clear
-  entries**, **Fill from ledger** or **Fill from budget**. The first two are the halves of one round
-  trip: a stored cell suppresses its ghost, so clearing is the only way back to *what does my ledger
-  say*, and filling accepts the answer. The third stands in for months nobody can reconstruct.
+  entries**, **Fill from ledger**, **Fill from budget** or **Copy a month**. The first two are the
+  halves of one round trip: a stored cell suppresses its ghost, so clearing is the only way back to
+  *what does my ledger say*, and filling accepts the answer. The third stands in for months nobody can
+  reconstruct, and the fourth for months that look like one already tracked.
   - The controls sit in **their own strip between the toolbar and the grid**, never in `.grid-toolbar`
     (the ledger bulk-edit rule's reasoning). **Not sticky**, unlike the ledger's bulk bar: a month is
     picked from its column heading, at the top of the grid where the strip already is. The selection is a
@@ -195,6 +196,18 @@ Read this before changing anything it covers.
     **Not gated** on Accounts: it reads only the budget. **Not:** a `TrackingSource` case of its own,
     which nothing would read differently from `Estimate`. A filled month reads as on budget, which is
     the point of the act and why it is an explicit, confirmed one rather than a default.
+  - **Copy a month is the one action that overwrites** (`TrackingController::copyImpact()`/
+    `copyMonth()`, `WorksheetFill::copyCells()` and `partition()`). It is meant for a partly tracked
+    year whose months look alike; an empty year is the backfill wizard's. Every stored entry in the
+    source month, an explicit `0` included, is laid onto each ticked month. A line with nothing in the
+    source month is left alone, so a copy never clears a cell. Because it can replace a figure, its
+    confirm names **filled** and **replaced** apart, and a cell already equal to the source is neither
+    and is left untouched, source and all. Every cell it writes is `Estimate`, as Fill from budget's
+    are, and a replaced cell keeps its note: the copy owns the amount, not the cell. The source month
+    is a `<select>` inside the confirm, defaulting to the latest filled month before the first target,
+    and changing it re-counts, so the confirm never quotes another month's copy. The source is never
+    its own target (the server drops it from the selection and refuses a selection of only it). The
+    button appears once any month holds a figure, since before then there is nothing to copy.
   - **Single-month mode's whole difference is one absent attribute**: without `data-month-select` the
     module binds nothing and the CSS draws no pointer, and the strip acts on the one month.
   - **`sticky-head.js` mirrors each source cell's `className` onto its clone**, or a selected column

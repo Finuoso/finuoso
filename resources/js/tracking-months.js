@@ -1,5 +1,6 @@
 // The tracking worksheet's month actions: pick months by their column heading,
-// then fill them from the ledger or the budget, or clear them.
+// then fill them from the ledger or the budget, copy another month onto them,
+// or clear them.
 //
 // A module rather than more of tracking/index.blade.php's inline block, for
 // ledger-bulk.js's reason: an inline `<script type="module">` is a thing Vite
@@ -146,7 +147,25 @@ export function initTrackingMonths(
             describe: describeBudgetFill,
             count: (impact) => impact.cells,
         },
+        // The one action with a choice inside its confirm: which month to copy
+        // from. Its select posts with the form; the count is re-taken whenever
+        // it changes, so the confirm never quotes a different source.
+        '#copyMonthModal': {
+            title: (where) => `Copy a month onto ${where}?`,
+            checking: 'Checking what this would change…',
+            impact: `/tracking/${year}/copy-impact`,
+            describe: describeCopy,
+            count: (impact) => impact.cells + impact.replaced,
+            prepare: (modal, months) => {
+                const from = modal.querySelector('[data-copy-from]');
+                from.value = String(defaultSource([...from.options].map((o) => Number(o.value)), months));
+            },
+            query: (modal) => `&from=${modal.querySelector('[data-copy-from]').value}`,
+        },
     };
+
+    root.querySelector('#copyMonthModal [data-copy-from]')
+        ?.addEventListener('change', () => measure('#copyMonthModal'));
 
     async function open(selector) {
         const modal = root.querySelector(selector);
@@ -154,21 +173,36 @@ export function initTrackingMonths(
         if (!modal || !action) return;
 
         const months = chosen();
+        writeFields(modal, months);
+        action.prepare?.(modal, months);
+        modal.querySelector('.modal-title').textContent = action.title(monthNames(months));
+        window.bootstrap?.Modal.getOrCreateInstance(modal).show();
+
+        await measure(selector);
+    }
+
+    // Counted on demand behind a disabled button, so the confirm can never
+    // quote a guess. A second count started before the first lands wins: the
+    // copy's source can change while one is on the wire.
+    let latest = 0;
+    async function measure(selector) {
+        const modal = root.querySelector(selector);
+        const action = actions[selector];
+        const months = chosen();
         const scope = modal.querySelector('ul');
         const error = modal.querySelector('.alert');
         const confirm = modal.querySelector('[type="submit"]');
+        const ticket = ++latest;
 
-        writeFields(modal, months);
-        modal.querySelector('.modal-title').textContent = action.title(monthNames(months));
         error.classList.add('d-none');
         scope.textContent = action.checking;
         confirm.disabled = true;
-        window.bootstrap?.Modal.getOrCreateInstance(modal).show();
 
-        const query = months.map((m) => `months[]=${m}`).join('&');
+        const query = months.map((m) => `months[]=${m}`).join('&') + (action.query?.(modal) ?? '');
 
         try {
             const impact = await request(`${action.impact}?${query}`);
+            if (ticket !== latest) return;
             scope.replaceChildren(...action.describe(impact).map((text) => {
                 const li = document.createElement('li');
                 li.textContent = text;
@@ -177,6 +211,7 @@ export function initTrackingMonths(
             // Nothing to write is not an error, but it is not a button either.
             confirm.disabled = action.count(impact) === 0;
         } catch (err) {
+            if (ticket !== latest) return;
             scope.textContent = '';
             error.textContent = err?.message || 'Could not check what this would do.';
             error.classList.remove('d-none');
@@ -287,6 +322,51 @@ export function describeBudgetFill(impact) {
             + `${impact.occupied === 1 ? 'holds a figure' : 'hold figures'} and will not be `
             + 'changed — the worksheet stays the source of truth.');
     }
+
+    return lines;
+}
+
+/**
+ * The month a copy starts from: the latest filled month before the first one
+ * being copied onto, since a partly tracked year is usually filled forward;
+ * failing that, the latest filled month not being copied onto.
+ */
+export function defaultSource(filled, targets) {
+    const candidates = filled.filter((m) => !targets.includes(m));
+    const before = candidates.filter((m) => m < Math.min(...targets));
+    const pool = before.length > 0 ? before : candidates;
+
+    return pool.length > 0 ? Math.max(...pool) : filled[filled.length - 1];
+}
+
+/**
+ * What a copy would do, with what it replaces said apart from what it writes:
+ * the one month action that can change a figure already on the worksheet.
+ */
+export function describeCopy(impact) {
+    const from = MONTHS[impact.from - 1];
+    const where = monthNames(impact.months ?? []);
+
+    if (impact.source === 0) {
+        return [`${from} holds no figures — there is nothing to copy.`];
+    }
+
+    if (impact.cells === 0 && impact.replaced === 0) {
+        return [`${where} already ${impact.months.length === 1 ? 'matches' : 'match'} ${from} — there is nothing to change.`];
+    }
+
+    const lines = [];
+
+    if (impact.cells > 0) {
+        lines.push(`${plural(impact.cells, 'empty cell', 'empty cells')} will be filled in from ${from}.`);
+    }
+
+    if (impact.replaced > 0) {
+        lines.push(`${plural(impact.replaced, 'figure', 'figures')} already on the worksheet will be `
+            + `replaced with ${from}'s.`);
+    }
+
+    lines.push(`${plural(impact.categories, 'category', 'categories')} in all, marked as estimates.`);
 
     return lines;
 }

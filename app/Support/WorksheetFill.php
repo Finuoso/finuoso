@@ -11,6 +11,9 @@ use App\Services\BackfillEstimator;
  * keyed "{categoryId}_{month}" is written into **empty cells only**, and the
  * confirm counts what that would do before it does it.
  *
+ * Copy a month (TrackingController::copyMonth()) shares the preview's shape
+ * but not the rule: it may overwrite, so it partitions rather than filters.
+ *
  * Two sources share it. Fill from ledger (BackfillController::adoptLedger(),
  * the backfill hub's adoption, scoped to months by the worksheet) offers the
  * ledger's totals; Fill from budget (TrackingController::fillFromBudget())
@@ -96,5 +99,60 @@ class WorksheetFill
         }
 
         return $cells;
+    }
+
+    /**
+     * One month's figures laid onto other months, as worksheet cells: what
+     * Copy a month offers. Every entry in the source month, an explicit 0
+     * included (it is a stored figure, the tracking rule), becomes a cell in
+     * each target. A line with nothing in the source month offers nothing, so
+     * a copy never clears a cell.
+     *
+     * Unlike the two fills this one may overwrite, which is the point of it on
+     * a partly tracked year: partition() splits its cells into the empty ones
+     * it writes and the figures it would replace, so the confirm can name
+     * the two apart.
+     *
+     * @param  array<int, int>  $targets  never containing $from
+     * @return array<string, string> "{categoryId}_{month}" => plain amount
+     */
+    public static function copyCells(int $year, int $from, array $targets): array
+    {
+        $source = TrackingEntry::forUser()->where('year', $year)->where('month', $from)
+            ->pluck('amount', 'category_id');
+
+        $cells = [];
+
+        foreach ($targets as $month) {
+            foreach ($source as $categoryId => $amount) {
+                $cells[$categoryId.'_'.$month] = Money::plain((float) $amount);
+            }
+        }
+
+        return $cells;
+    }
+
+    /**
+     * A copy's cells split three ways against what the worksheet holds: empty
+     * (written), different (replaced) and already equal (left alone, and
+     * counted nowhere, since nothing happens to them).
+     *
+     * @param  array<string, string>  $cells
+     * @return array{write: array<string, string>, replace: array<string, string>}
+     */
+    public static function partition(array $cells, int $year): array
+    {
+        $held = TrackingEntry::forUser()->where('year', $year)->get(['category_id', 'month', 'amount'])
+            ->mapWithKeys(fn (TrackingEntry $entry) => [$entry->category_id.'_'.$entry->month => Money::plain((float) $entry->amount)])
+            ->all();
+
+        $write = array_diff_key($cells, $held);
+        $replace = array_filter(
+            array_intersect_key($cells, $held),
+            fn (string $amount, string $key) => $held[$key] !== $amount,
+            ARRAY_FILTER_USE_BOTH,
+        );
+
+        return ['write' => $write, 'replace' => $replace];
     }
 }

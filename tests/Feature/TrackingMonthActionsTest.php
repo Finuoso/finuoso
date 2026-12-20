@@ -18,7 +18,8 @@ use Tests\TestCase;
 
 /**
  * Clearing whole months of the worksheet, and the confirm that quotes what it
- * would destroy; and filling them from the budget.
+ * would destroy; filling them from the budget; and copying one month onto
+ * others.
  *
  * Its companion — filling a selection of months from the ledger — is the
  * backfill hub's own adoption scoped to those months, and is pinned in
@@ -319,6 +320,116 @@ class TrackingMonthActionsTest extends TestCase
             ->assertNotFound();
     }
 
+    // --- Copy a month ---
+
+    public function test_copying_a_month_fills_empty_cells_and_replaces_figures_as_estimates(): void
+    {
+        $dining = Category::factory()->for($this->user)->create(['name' => 'Dining']);
+        $this->entry(2, 400);
+        $this->cell($dining, 2, 0);
+        $this->entry(3, 380)->update(['note' => 'Costco run']);
+        $this->entry(4, 400);
+
+        $this->post(route('tracking.months.copy', $this->year), ['from' => 2, 'months' => [3, 4, 5]])
+            ->assertRedirect(route('tracking.index', ['year' => $this->year]))
+            ->assertSessionHas('status', "Copied February onto March, April and May {$this->year}: "
+                .'4 cells filled in, 1 figure replaced, marked as estimates.');
+
+        $groceries = TrackingEntry::forUser()->where('category_id', $this->category->id)->get()->keyBy('month');
+        $this->assertSame('400.00', $groceries[3]->amount);
+        $this->assertSame(TrackingSource::Estimate, $groceries[3]->source);
+        $this->assertSame('Costco run', $groceries[3]->note, 'a replaced cell keeps its note');
+        // Already equal: neither replaced nor re-marked.
+        $this->assertNotSame(TrackingSource::Estimate, $groceries[4]->source);
+        $this->assertSame('400.00', $groceries[5]->amount);
+        // An explicit 0 is a stored figure, so it copies.
+        $this->assertSame(['0.00', '0.00', '0.00'], TrackingEntry::forUser()->where('category_id', $dining->id)
+            ->where('month', '>', 2)->orderBy('month')->pluck('amount')->all());
+    }
+
+    public function test_the_copy_impact_is_the_write_counted_beforehand(): void
+    {
+        $empty = Category::factory()->for($this->user)->create(['name' => 'Gifts']);
+        $this->entry(1, 100);
+        $this->cell($empty, 3, 25);
+        $this->entry(3, 90);
+
+        $this->getJson(route('tracking.copy.impact', $this->year).'?from=1&months[]=2&months[]=3')
+            ->assertOk()
+            ->assertExactJson([
+                'year' => $this->year, 'from' => 1, 'months' => [2, 3],
+                'source' => 1, 'cells' => 1, 'replaced' => 1, 'categories' => 1,
+            ]);
+
+        $this->post(route('tracking.months.copy', $this->year), ['from' => 1, 'months' => [2, 3]]);
+
+        // A line with nothing in the source month is left alone, never cleared.
+        $this->assertSame('25.00', TrackingEntry::forUser()->where('category_id', $empty->id)->sole()->amount);
+    }
+
+    public function test_the_source_month_is_never_its_own_target(): void
+    {
+        $this->entry(2, 400);
+
+        $this->post(route('tracking.months.copy', $this->year), ['from' => 2, 'months' => [2]])
+            ->assertSessionHasErrors('months');
+        $this->getJson(route('tracking.copy.impact', $this->year).'?from=2&months[]=2&months[]=3')
+            ->assertOk()->assertJson(['months' => [3], 'cells' => 1]);
+    }
+
+    public function test_copying_reads_only_this_users_month_in_this_year(): void
+    {
+        $this->entry(2, 400, $this->year - 1);
+        $other = User::factory()->create();
+        TrackingEntry::query()->forceCreate([
+            'user_id' => $other->id, 'year' => $this->year, 'month' => 2, 'amount' => 50,
+            'category_id' => Category::factory()->for($other)->create()->id,
+        ]);
+
+        $this->post(route('tracking.months.copy', $this->year), ['from' => 2, 'months' => [3]])
+            ->assertSessionHas('status', "Nothing to copy — March {$this->year} already matches February.");
+
+        $this->assertSame(0, TrackingEntry::forUser()->where('year', $this->year)->count());
+    }
+
+    /** The same reason as filling from the budget: guidance reads these figures. */
+    public function test_copying_clears_the_cached_guidance(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 13));
+        $this->entry(10, 400, 2026);
+        $tracked = fn (): bool => app(GuidanceEvaluator::class)->for($this->user)
+            ->contains(fn ($nudge) => $nudge->key === 'track-last-month');
+
+        $this->assertTrue($tracked(), 'November is empty, so the nudge is cached');
+
+        $this->app->forgetInstance(GuidanceEvaluator::class);
+        $this->post(route('tracking.months.copy', 2026), ['from' => 10, 'months' => [11]])->assertRedirect();
+
+        $this->app->forgetInstance(GuidanceEvaluator::class);
+        $this->assertFalse($tracked(), 'the cached snapshot went with the copy');
+    }
+
+    public function test_copy_takes_the_month_actions_guards(): void
+    {
+        $this->post(route('tracking.months.copy', $this->year), ['months' => [3]])
+            ->assertSessionHasErrors('from');
+        $this->post(route('tracking.months.copy', $this->year), ['from' => 13, 'months' => [3]])
+            ->assertSessionHasErrors('from');
+        $this->post('/tracking/'.(YearParam::max() + 1).'/months/copy', ['from' => 1, 'months' => [3]])
+            ->assertNotFound();
+    }
+
+    public function test_the_copy_button_waits_for_a_month_with_figures(): void
+    {
+        $this->get(route('tracking.index', $this->year))->assertOk()->assertDontSee('copyMonthModal');
+
+        $this->entry(2, 400);
+
+        $this->get(route('tracking.index', $this->year))->assertOk()
+            ->assertSee('data-months-open="#copyMonthModal"', false)
+            ->assertSee('<option value="2">February '.$this->year.'</option>', false);
+    }
+
     // --- Guards ---
 
     public function test_a_month_outside_the_calendar_is_rejected(): void
@@ -367,6 +478,14 @@ class TrackingMonthActionsTest extends TestCase
             'category_id' => $category->id,
             'year' => $year ?? $this->year,
             'amount' => $amount,
+        ]);
+    }
+
+    private function cell(Category $category, int $month, float $amount): TrackingEntry
+    {
+        return TrackingEntry::query()->forceCreate([
+            'user_id' => $this->user->id, 'category_id' => $category->id,
+            'year' => $this->year, 'month' => $month, 'amount' => $amount,
         ]);
     }
 

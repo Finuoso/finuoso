@@ -147,7 +147,7 @@
     </div>
 @endif
 
-{{-- The three month-action confirms. All are plain forms rather than
+{{-- The month-action confirms. All are plain forms rather than
      data-modal-form: that attribute exists so a rejected POST comes back as
      JSON and the dialog survives it, and these do not reject — they write
      and redirect, and the navigation is wanted. A month action moves ghosts,
@@ -213,6 +213,40 @@
         </form>
     </div>
 </div>
+
+@if ($filledMonths !== [])
+<div class="modal fade" id="copyMonthModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        {{-- Unlike the two fills this one may overwrite, so its confirm names
+             what it replaces apart from what it writes (WorksheetFill::partition).
+             The source is a select inside the form, so it posts with months[]. --}}
+        <form method="POST" class="modal-content" action="{{ route('tracking.months.copy', $year) }}">
+            @csrf
+            <div class="modal-header">
+                <h5 class="modal-title" id="copyMonthTitle">Copy a month onto these months?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label" for="copyMonthFrom">Copy the figures from</label>
+                <select class="form-select mb-3" id="copyMonthFrom" name="from" data-copy-from autocomplete="off">
+                    @foreach ($filledMonths as $filled)
+                        <option value="{{ $filled }}">{{ \App\Support\MonthParam::label($filled) }} {{ $year }}</option>
+                    @endforeach
+                </select>
+                <ul class="mb-3" id="copyMonthScope"></ul>
+                <p class="text-body-secondary mb-0 small">Every copied figure is marked as an estimate until
+                    you type over it. A line with nothing in the month you copy from is left as it is.</p>
+                <div class="alert alert-danger d-none mt-3" id="copyMonthError" role="alert"></div>
+            </div>
+            <div data-months-fields></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary me-auto" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="copyMonthBtn" disabled>Copy</button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
 
 <div class="modal fade" id="clearMonthsModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">

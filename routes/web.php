@@ -447,6 +447,10 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('year')->name('tracking.budget.impact');
     Route::post('/tracking/{year}/months/fill-from-budget', [TrackingController::class, 'fillFromBudget'])
         ->whereNumber('year')->name('tracking.months.fill-budget');
+    Route::get('/tracking/{year}/copy-impact', [TrackingController::class, 'copyImpact'])
+        ->whereNumber('year')->name('tracking.copy.impact');
+    Route::post('/tracking/{year}/months/copy', [TrackingController::class, 'copyMonth'])
+        ->whereNumber('year')->name('tracking.months.copy');
     Route::get('/tracking/{year}/export', [TrackingCsvController::class, 'export'])
         ->whereNumber('year')->name('tracking.export');
     Route::get('/tracking/{year}/import', [TrackingCsvController::class, 'create'])

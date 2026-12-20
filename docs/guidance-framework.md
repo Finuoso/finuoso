@@ -128,7 +128,7 @@ which is the one that matters as the registry grows.
      are four months old.
   4. `App\Guidance\FollowThrough` (the arrival rule), only for a save posted from a modal a nudge opened.
   5. The tracking worksheet's writes: `TrackingController::upsertCell()` (amount saves and clears, not
-     note-only saves), `clearMonths()` and `fillFromBudget()`, `TrackingCsvController::commit()`, and
+     note-only saves), `clearMonths()`, `fillFromBudget()` and `copyMonth()`, `TrackingCsvController::commit()`, and
      `BackfillController`'s `commit()` and `adoptLedger()`. Filling in a month *is* the answer to
      `track-last-month`, and the dashboard went on saying "Nothing is recorded for November 2026 yet" for
      five minutes after November was filled in. This is the money grid the paragraph above names, so it

@@ -1051,6 +1051,15 @@ return [
             // above is per address, which rotating addresses walks around.
             'max_mails_per_hour' => (int) env('AUTH_ALERT_MAX_PER_HOUR', 6),
         ],
+        // Unhandled errors on a page (App\Listeners\AlertOnError). One mail per
+        // spot per cooldown, and a cap across all spots. Counted in the file
+        // cache, never the default store, which is the database on a stock
+        // install and so fails in the one outage this must still report.
+        'errors' => [
+            'cooldown_minutes' => (int) env('ERROR_ALERT_COOLDOWN', 60),
+            'max_mails_per_hour' => (int) env('ERROR_ALERT_MAX_PER_HOUR', 6),
+            'cache_store' => env('ERROR_ALERT_CACHE', 'file'),
+        ],
         'honey_emails' => array_values(array_filter(array_map(
             fn (string $address) => strtolower(trim($address)),
             explode(',', (string) env('ALERT_HONEY_EMAILS', '')),

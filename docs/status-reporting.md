@@ -188,6 +188,27 @@ the queue.** A digest saying "37 failed jobs" that is itself in that backlog is 
 not be queued. A blank `ALERT_EMAIL` sends nothing rather than erroring, the convention every
 operator-shaped feature here follows.
 
+## The error-alert rule
+
+`App\Listeners\AlertOnError` mails `ALERT_EMAIL` when a page breaks for someone, since every 500
+went to `laravel.log` and nothing read it. It is a **report callback** in `bootstrap/app.php`, so it
+sees only what the handler reports: a 404, a validation failure, a 419 or a refused sign-in never
+reaches it. Its method is `report()`, not `handle()`, because listener discovery would register a
+`handle(Throwable)` in `app/Listeners` against its type-hint.
+
+- **One mail per spot per cooldown** (`ERROR_ALERT_COOLDOWN`, 60 minutes), keyed by class and the
+  first frame in the app's own code, plus an hourly cap across spots (`ERROR_ALERT_MAX_PER_HOUR`, 6).
+  The framework's frame is the same for every bug, so keying on it would fold different bugs into one.
+- **Counted in the file cache**, not the default store, which is the database on a stock install and
+  so fails in the one outage this must still report.
+- **It never throws.** Nothing guards a report callback, so a throw would replace the error being
+  reported. A failed send logs and returns. `ErrorAlertMail` is not queued, the digest's reason.
+- **It carries no reader's data**: the route's pattern rather than its path (`/invite/{token}` holds
+  a secret), a user id rather than an address, and a `QueryException` as its SQLSTATE and the
+  statement with placeholders, since its message carries the bindings.
+- **HTTP only.** A queued job's last attempt already mails through `AlertOnFailedJob`, and a console
+  command's error is printed to whoever ran it.
+
 ## Two Blade traps this template hit
 
 Neither raises a compile error at the mistake.

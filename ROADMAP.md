@@ -11,8 +11,6 @@ rather than struck through; its reasoning lives in the `docs/*-rules.md` file fo
 
 See `docs/status-reporting.md` and `docs/backup-rules.md`, in particular the counts-never-rows rule.
 
-- **Error alerts.** An `AlertOnError` listener mailing `ALERT_EMAIL` behind the `Cache::add`
-  cooldown `AlertOnAuthAnomaly` uses. No Sentry-style service; nothing reads `laravel.log` today.
 - **A public status page** (Upptime off `/up`). Revisit with public registration, not before.
 - **Product analytics** only as server-side aggregate route counters in the
   `auth_event_counts` `(date, kind, total)` shape. No cookie-based or third-party analytics.

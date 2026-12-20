@@ -121,8 +121,11 @@ if [ "$APP_ENV_EFFECTIVE" = "production" ]; then
     fi
 else
     # Dev on a bind mount with mismatched host/container UIDs: keep it simple.
+    # Except the OAuth signing keys, which league/oauth2-server refuses if they
+    # are more open than 660: opening them broke MCP and the client API with a
+    # 500 on every restart. Deployed installs sign from PASSPORT_*_KEY instead.
     find storage bootstrap/cache -type d -exec chmod 777 {} +
-    find storage bootstrap/cache -type f -exec chmod 666 {} +
+    find storage bootstrap/cache -type f ! -name 'oauth-*.key' -exec chmod 666 {} +
     chmod 777 database
     [ -f database/database.sqlite ] && chmod 666 database/database.sqlite
 fi

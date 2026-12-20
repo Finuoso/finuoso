@@ -28,6 +28,12 @@ services:
       - ${FINUOSO_WORKTREES:-./.worktrees}:/var/www/worktrees
     environment:
       - DB_CONNECTION=sqlite
+      # compose.yaml's figure. Without it an assistant's parallel tool calls
+      # collided on the rate limiter's cache row with "database is locked".
+      - DB_BUSY_TIMEOUT=5000
+      # bootstrap/app.php reads this before .env loads, so it has to be a real
+      # variable. Only a tunnel or proxy in front of the dev stack needs it.
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
 
   nginx:
     restart: unless-stopped

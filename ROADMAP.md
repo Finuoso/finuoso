@@ -510,23 +510,6 @@ See `docs/frontend-rules.md`.
     or *would file*. Saying *filed* needs a rule id stored on the row by each writer (sync, CSV,
     *file waiting*), which no one has needed yet.
 
-## Developer stack
-
-Found during the claude.ai test on 2026-12-13. None reaches a self-hosted or hosted install.
-
-- **The entrypoint opens the OAuth key files to 666.** Its dev branch runs
-  `find storage … -type f -exec chmod 666` on every start (`docker/php/entrypoint.sh`), and
-  league/oauth2-server refuses a key file more open than 660, so every `app` restart breaks MCP and
-  the client API with a 500 until `chmod 600 storage/oauth-*.key`. Deployed installs sign from the
-  `PASSPORT_*_KEY` variables, never files. Exclude `oauth-*.key` from the chmod.
-- **`TRUSTED_PROXIES` in the dev `.env` is never read.** `bootstrap/app.php` reads it when the
-  kernel is built, before `.env` loads, and `compose.dev.yaml` has no `env_file` to make it a real
-  variable, as `compose.yaml` does. Only a tunnel or proxy in front of the dev stack needs it.
-- **The dev SQLite has no busy timeout.** `compose.yaml` sets `DB_BUSY_TIMEOUT` to 5000, the dev
-  `.env` sets nothing, so an assistant's parallel tool calls collide on the rate limiter's `cache`
-  row and answer 500 ("database is locked"), as plain browsing did once too. Set it in
-  `.env.example`, or in `compose.dev.yaml` beside `DB_CONNECTION`.
-
 ## Declined — do not propose without new evidence
 
 - **A standing outlier rule over stored history**, or any guidance that false-positives whenever

@@ -149,6 +149,43 @@ class BudgetCategoryReportTest extends TestCase
         $this->get($url)->assertOk()->assertDontSee('Top payees')->assertDontSee('Kroger');
     }
 
+    public function test_a_payee_opens_its_ledger_filtered_to_it(): void
+    {
+        $groceries = $this->line('Groceries', 1200, [1 => 100]);
+        $account = Account::factory()->for($this->user)->create();
+        foreach (['KROGER #123', 'KROGER #456'] as $i => $payee) {
+            Transaction::factory()->for($this->user)->for($account)->create([
+                'date' => '2026-01-0'.($i + 5), 'amount' => -40, 'payee' => $payee, 'category_id' => $groceries->id,
+            ]);
+        }
+
+        // Two spellings, one merchant: the search is what both contain.
+        $this->get('/reports/budget/2026/category/'.$groceries->id)
+            ->assertOk()
+            ->assertSee(e(route('ledger.index', [
+                'account' => $account->id, 'search' => 'kroger', 'category' => $groceries->id,
+                'from' => '2026-01-01', 'to' => '2026-12-31',
+            ])), false);
+    }
+
+    public function test_a_payee_across_two_accounts_is_not_linked(): void
+    {
+        // A ledger is one account; a link to one would show part of the total
+        // as if it were all of it.
+        $groceries = $this->line('Groceries', 1200, [1 => 100]);
+        foreach ([1, 2] as $day) {
+            $account = Account::factory()->for($this->user)->create();
+            Transaction::factory()->for($this->user)->for($account)->create([
+                'date' => '2026-01-0'.$day, 'amount' => -40, 'payee' => 'Kroger', 'category_id' => $groceries->id,
+            ]);
+        }
+
+        $this->get('/reports/budget/2026/category/'.$groceries->id)
+            ->assertOk()
+            ->assertSee('Kroger')
+            ->assertDontSee('search=Kroger', false);
+    }
+
     public function test_the_csv_is_the_month_table(): void
     {
         $groceries = $this->line('Groceries', 1200, [1 => 100, 2 => 400]);

@@ -263,7 +263,14 @@
                     @foreach ($detail['payees']['rows'] as $payee)
                         <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
                             <span>
-                                {{ $payee->name }}
+                                {{-- The ledger filtered to this payee, this line and this year, when every
+                                     row sits in one account and one search finds them all
+                                     (CategoryPayeeSummary::ledgerSearch). --}}
+                                @if ($payee->account_id !== null && $payee->ledger_search !== null)
+                                    <a href="{{ route('ledger.index', ['account' => $payee->account_id, 'search' => $payee->ledger_search, 'category' => $category->id, 'from' => $year.'-01-01', 'to' => $year.'-12-31']) }}">{{ $payee->name }}</a>
+                                @else
+                                    {{ $payee->name }}
+                                @endif
                                 <span class="small text-secondary">
                                     {{ $payee->count }} {{ Str::plural('transaction', $payee->count) }}
                                     <span class="text-nowrap">· last {{ \Illuminate\Support\Carbon::parse($payee->last_on)->format('M j') }}</span>

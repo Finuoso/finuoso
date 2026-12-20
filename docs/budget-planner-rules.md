@@ -470,6 +470,7 @@ yardsticks.
   unusual.
 - The month rides in the query string so the route's one parameter stays the year; the year arrows
   drop it and land on that year's latest tracked month.
+- Every line, in both cards and the table, opens its own Category Detail, as Where to Focus's do.
 
 ### The Next-Year Planner rule
 
@@ -539,6 +540,10 @@ Focus links each row here.
   own category, a transfer's outflow leg included, signs flipped by direction so a refund nets against
   its merchant), grouped by `MerchantNormalizer::key()` and named by the bank's most-used spelling.
   **Omitted, not emptied, while Accounts is off** (`Account::visible()`, null rather than `[]`).
+  A payee **opens its ledger** filtered to it, the line and the year, only when every row sits in
+  one account and one search finds them all: its one spelling, or the merchant key when every
+  spelling contains it (`ledgerSearch()`). **Not:** a link to the busiest account, or a search for
+  the most-used spelling, both of which open a ledger showing part of the total as if it were all.
 
 *What it is made of* is `App\Services\CategoryMakeup`, shared with the Next-Year Planner and drawn by
 one partial (`reports/partials/category-makeup`). No display unit. Its CSV is the export route with

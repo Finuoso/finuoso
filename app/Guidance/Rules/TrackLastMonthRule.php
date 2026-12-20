@@ -9,6 +9,7 @@ use App\Guidance\Nudge;
 use App\Models\Category;
 use App\Models\User;
 use App\Support\TrackingProgress;
+use App\Support\TrackingStart;
 
 /**
  * The per-month case, and the one the five-minutes-a-month user is here for:
@@ -81,6 +82,12 @@ class TrackLastMonthRule extends GuidanceRule
         $last = now()->subMonthNoOverflow();
         $year = (int) $last->year;
         $month = (int) $last->month;
+
+        // A month from before the account existed was never this reader's to
+        // track: a December newcomer is not asked for November (TrackingStart).
+        if (! TrackingStart::expects($user, $year, $month)) {
+            return null;
+        }
 
         $progress = TrackingProgress::forMonth($year, $month);
 

@@ -6,6 +6,8 @@ use App\Dashboard\WidgetType;
 use App\Enums\CashFlow;
 use App\Models\DashboardWidget;
 use App\Services\BudgetSummaryService;
+use App\Support\CurrentUser;
+use App\Support\TrackingStart;
 use Illuminate\Support\Collection;
 
 class BudgetTrackingWidget extends WidgetType
@@ -57,7 +59,12 @@ class BudgetTrackingWidget extends WidgetType
 
         // Earlier months only: the month in progress is supposed to be half
         // empty (TrackLastMonthRule's reasoning), so it is never called missing.
-        $untracked = array_values(array_diff(range(1, max(0, $elapsed - 1)), $tracked));
+        // Nor is a month from before the account existed (TrackingStart).
+        $user = CurrentUser::get();
+        $untracked = array_values(array_filter(
+            array_diff(range(1, max(0, $elapsed - 1)), $tracked),
+            fn (int $month) => TrackingStart::expects($user, $year, $month),
+        ));
 
         return [
             'budget' => $this->figures($year, $this->summary->overTrackedMonths($ytd, count($tracked)), count($tracked)) + [

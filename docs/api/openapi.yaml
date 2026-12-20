@@ -593,7 +593,7 @@ components:
                   description: "Tracked months: how many months of the year hold tracking."
                 untracked_months:
                   type: array
-                  description: Months (1–12) before the current one with nothing tracked, left out of the tracked figures.
+                  description: Months (1–12) before the current one with nothing tracked, left out of the tracked figures. A month from before the account was made is never listed.
                   items: { type: integer, minimum: 1, maximum: 12 }
                 expense_expected_tracked:
                   description: "Tracked months: the spending budget for `months_tracked` months."

@@ -277,8 +277,8 @@ figures ("7 earlier months of 2026 are not tracked yet") opens the worksheet at 
 month in progress is never called missing. With nothing tracked the widget is its `_empty` state.
 `/api/v1/glance` and `financial_snapshot` publish both readings: the calendar one under v1's
 original names (the compatibility rule in `docs/api-rules.md`) and this one beside it as
-`months_tracked`, `untracked_months` and the `…_tracked` figures. A per-user tracking start date is
-on the ROADMAP.
+`months_tracked`, `untracked_months` and the `…_tracked` figures. A month from before the account
+was made is never named (the tracking-start rule in `docs/tracking-worksheet-rules.md`).
 
 Both gauge keys are view preferences because they are how the page draws itself, worth following
 between browsers, with enum defaults. The section select and Category by Year cards record *where you

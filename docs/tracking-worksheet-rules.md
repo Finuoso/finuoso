@@ -152,6 +152,18 @@ Read this before changing anything it covers.
 
 ## Modes and month actions
 
+- **Tracking-start rule**: a month from before the account was made is **never called untracked**
+  (`App\Support\TrackingStart`). **Why:** a December newcomer was told to track November, and the
+  dashboard named eleven earlier months as "not tracked yet" for someone who had not been here for any
+  of them. Only the two places that *name* a missing month read it: `TrackLastMonthRule` and the
+  Tracking to Budget widget's gap line, with `untracked_months` in `/api/v1/glance` and
+  `financial_snapshot` following the widget. **Not:** a setting, a column or a reach into the reports.
+  Months tracked from before the start still count everywhere, since the reader chose to fill them in
+  (the first-run setup's "last month" step usually), and the reports' tracked-month counts are
+  untouched. The start is the account's creation month, and a clock reading earlier than the
+  creation sets **no** start, since there it would hide every month asked about. No reader meets
+  that, but a restored backup and a test travelling back to a fixed date do.
+
 - **Month-mode rule**: single-month tracking is a **mode on the worksheet**, not a second page: one route,
   controller, blade and set of variance/ghost/CSV/zoom wiring. Every query already loads the whole year,
   so the mode is a **render-time narrowing**: `$months` is `[$month]` instead of `range(1, 12)`.

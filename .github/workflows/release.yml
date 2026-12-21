@@ -120,6 +120,27 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
 
+      # Known-vulnerability scan of the image just pushed, so a critical OS or
+      # library flaw stops the release before the summary below offers its tag.
+      # Critical findings that have a fix fail the leg; unfixed ones and lower
+      # severities are listed in the log only, since nothing here could act on
+      # them. Run as a pinned container rather than aquasecurity/trivy-action or
+      # setup-trivy: both had their tags replaced with an infostealer in March
+      # 2026 (GHSA-69fq-xp46-6x23). Move the pin deliberately, never to latest.
+      # The image is read back through the runner's Docker, which the GHCR
+      # login above already authorized.
+      - name: Scan the image for known vulnerabilities
+        env:
+          IMAGE: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+        run: |
+          docker pull "$IMAGE"
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.73.0 image \
+            --scanners vuln --no-progress \
+            --severity CRITICAL --ignore-unfixed --exit-code 1 \
+            "$IMAGE"
+
   # Names the tag this run actually published, on the run's own page. Only the
   # HEAD of each master push (and not a docs-only one) gets a sha- image, so
   # "the commit I want" and "a tag that exists" are not the same question —

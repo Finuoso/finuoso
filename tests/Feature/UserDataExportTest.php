@@ -5,48 +5,22 @@ namespace Tests\Feature;
 use App\Enums\TransactionSource;
 use App\Models\Account;
 use App\Models\Budget;
-use App\Models\BudgetItem;
 use App\Models\Category;
-use App\Models\CategoryAlias;
-use App\Models\CategoryRule;
-use App\Models\DashboardWidget;
-use App\Models\DebtAccount;
-use App\Models\DebtPlan;
-use App\Models\DebtPlanAction;
-use App\Models\DismissedSuggestion;
-use App\Models\EnactmentItem;
-use App\Models\HealthCareNeed;
-use App\Models\HealthComparison;
-use App\Models\HealthMember;
-use App\Models\HealthNeedPrice;
-use App\Models\HealthPlan;
-use App\Models\HealthScenario;
-use App\Models\ImportLayout;
-use App\Models\InsuranceLineItem;
-use App\Models\InsurancePolicy;
-use App\Models\InsurancePolicyPlan;
-use App\Models\InsuranceScenario;
-use App\Models\InsuranceYearOverride;
-use App\Models\InsuredPerson;
-use App\Models\RetirementAccount;
-use App\Models\RetirementMilestone;
-use App\Models\RetirementStrategy;
 use App\Models\SavingsGoal;
-use App\Models\TrackingEntry;
 use App\Models\Transaction;
-use App\Models\TransactionSplit;
 use App\Models\User;
-use App\Models\UserNudge;
 use App\Support\RecentAuthentication;
 use App\Support\UserDataManifest;
 use App\Support\UserDataSection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
+use Tests\Support\SeedsUserData;
 use Tests\TestCase;
 
 class UserDataExportTest extends TestCase
 {
     use RefreshDatabase;
+    use SeedsUserData;
 
     private function signedInRecently(): User
     {
@@ -421,92 +395,6 @@ class UserDataExportTest extends TestCase
         $this->signIn();
 
         $this->get('/settings/data')->assertOk()->assertSee('Take a copy');
-    }
-
-    /**
-     * One record of every kind that points at another, each on a distinctive
-     * id, so a test can tell a leaked id from any ordinary number.
-     *
-     * @return list<int> every id handed out
-     */
-    private function seedEveryLink(User $user): array
-    {
-        $n = 70000;
-        $id = function () use (&$n, &$ids) {
-            return $ids[] = ++$n;
-        };
-        $ids = [];
-        $mine = ['user_id' => $user->id];
-
-        $category = Category::factory()->create($mine + ['id' => $id(), 'name' => 'Groceries']);
-        $account = Account::factory()->create($mine + ['id' => $id(), 'name' => 'Everyday']);
-        $savings = Account::factory()->create($mine + ['id' => $id(), 'name' => 'Savings']);
-
-        $parent = Transaction::factory()->create($mine + ['id' => $id(), 'account_id' => $account->id, 'category_id' => $category->id, 'payee' => 'Split parent']);
-        TransactionSplit::factory()->create(['id' => $id(), 'transaction_id' => $parent->id, 'category_id' => $category->id]);
-        $out = Transaction::factory()->create($mine + ['id' => $id(), 'account_id' => $account->id, 'payee' => 'Transfer out', 'amount' => -50]);
-        $in = Transaction::factory()->create($mine + ['id' => $id(), 'account_id' => $savings->id, 'payee' => 'Transfer in', 'amount' => 50, 'transfer_id' => $out->id]);
-        $out->forceFill(['transfer_id' => $in->id])->save();
-
-        $budget = Budget::factory()->create($mine + ['id' => $id(), 'category_id' => $category->id]);
-        BudgetItem::factory()->create(['id' => $id(), 'budget_id' => $budget->id]);
-        TrackingEntry::factory()->create($mine + ['id' => $id(), 'category_id' => $category->id]);
-        (new CategoryAlias)->forceFill($mine + ['id' => $id(), 'category_id' => $category->id, 'alias' => 'Food', 'alias_key' => 'food', 'source' => 'file'])->save();
-        CategoryRule::factory()->create($mine + ['id' => $id(), 'category_id' => $category->id]);
-        (new DismissedSuggestion)->forceFill($mine + ['id' => $id(), 'category_id' => $category->id, 'merchant_key' => 'corner grocer', 'payee' => 'CORNER GROCER #12'])->save();
-        (new ImportLayout)->forceFill($mine + ['id' => $id(), 'account_id' => $account->id, 'signature' => str_repeat('a', 64), 'headers' => ['Date', 'Amount'], 'mapping' => ['date' => 0, 'amount' => 1]])->save();
-
-        DashboardWidget::factory()->create($mine + ['id' => $id(), 'type' => 'account-spotlight', 'settings' => ['account_id' => $account->id]]);
-        DashboardWidget::factory()->create($mine + ['id' => $id(), 'type' => 'category-spotlight', 'settings' => ['category_id' => $category->id]]);
-
-        $debt = DebtAccount::factory()->create($mine + [
-            'id' => $id(), 'name' => 'Visa', 'account_id' => $account->id, 'category_id' => $category->id,
-            'charge_derivation' => ['basis' => 100, 'pct' => 100, 'stat' => 'median', 'observed_on' => '2026-09-01', 'account_id' => $account->id, 'months' => []],
-        ]);
-        SavingsGoal::factory()->create($mine + [
-            'id' => $id(), 'name' => 'Clear the Visa', 'target_source' => 'debt_balances',
-            'target_derivation' => ['source' => 'debt_balances', 'params' => ['debt_ids' => [$debt->id]]],
-        ]);
-
-        $plan = (new DebtPlan)->forceFill($mine + ['id' => $id(), 'name' => 'Plan A', 'strategy' => 'avalanche', 'monthly_pool' => 500, 'extra_payment' => 0, 'rollover' => true]);
-        $plan->save();
-        foreach ([
-            'rate_change' => ['debt_id' => $debt->id, 'apr_pct' => 9.9],
-            'balance_transfer' => ['sources' => [['debt_id' => $debt->id, 'amount' => 100]], 'fee_pct' => 3, 'promo_months' => 12],
-            'lump_sum' => ['targets' => [['debt_id' => $debt->id, 'amount' => 100]]],
-        ] as $type => $params) {
-            (new DebtPlanAction)->forceFill($mine + ['id' => $id(), 'plan_id' => $plan->id, 'type' => $type, 'params' => $params, 'sort_order' => 0])->save();
-        }
-
-        $strategy = RetirementStrategy::factory()->create($mine + ['id' => $id()]);
-        $fromAccount = RetirementAccount::factory()->create($mine + ['id' => $id(), 'name' => '401k', 'category_id' => $category->id]);
-        $toAccount = RetirementAccount::factory()->create($mine + ['id' => $id(), 'name' => 'Bonds']);
-        RetirementMilestone::factory()->create($mine + [
-            'id' => $id(), 'strategy_id' => $strategy->id, 'type' => 'allocation_shift',
-            'params' => ['from_account_id' => $fromAccount->id, 'to_account_id' => $toAccount->id, 'percent' => 20],
-        ]);
-
-        $insured = InsuredPerson::factory()->create($mine + ['id' => $id()]);
-        $policyPlan = InsurancePolicyPlan::factory()->create($mine + ['id' => $id()]);
-        $scenario = InsuranceScenario::factory()->create($mine + ['id' => $id(), 'policy_plan_id' => $policyPlan->id, 'insured_id' => $insured->id]);
-        $item = InsuranceLineItem::factory()->liability()->create($mine + ['id' => $id(), 'scenario_id' => $scenario->id, 'linked_type' => 'debt_account', 'linked_id' => $debt->id]);
-        InsuranceYearOverride::factory()->create($mine + ['id' => $id(), 'line_item_id' => $item->id]);
-        InsurancePolicy::factory()->create($mine + ['id' => $id(), 'plan_id' => $policyPlan->id, 'insured_id' => $insured->id]);
-
-        $comparison = HealthComparison::factory()->create($mine + ['id' => $id()]);
-        $member = HealthMember::factory()->create($mine + ['id' => $id(), 'comparison_id' => $comparison->id]);
-        $healthPlan = HealthPlan::factory()->create($mine + ['id' => $id(), 'comparison_id' => $comparison->id, 'benefits' => ['specialist' => ['rule' => 'copay', 'copay' => 40]]]);
-        $need = HealthCareNeed::factory()->create($mine + ['id' => $id(), 'member_id' => $member->id]);
-        HealthNeedPrice::factory()->create($mine + ['id' => $id(), 'need_id' => $need->id, 'plan_id' => $healthPlan->id]);
-        HealthScenario::factory()->create($mine + ['id' => $id(), 'comparison_id' => $comparison->id, 'member_id' => $member->id, 'chance_pct' => 10]);
-
-        (new EnactmentItem)->forceFill($mine + [
-            'id' => $id(), 'source_type' => EnactmentItem::SOURCE_CLOSEOUT, 'source_id' => $debt->id, 'source_label' => 'Visa',
-            'kind' => 'pay_lump_sum', 'subject' => 'Visa', 'title' => 'Pay it off', 'sort_order' => 0, 'applied_at' => now(),
-        ])->save();
-        UserNudge::factory()->create($mine + ['id' => $id(), 'context' => ['debt_ids' => [$debt->id]]]);
-
-        return $ids;
     }
 
     private function exportJson(): array

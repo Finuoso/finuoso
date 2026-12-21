@@ -181,6 +181,11 @@ final class UserDataManifest
                     'fingerprint' => [
                         'columns' => ['fingerprint'],
                         'using' => fn (Transaction $t) => in_array($t->source, [TransactionSource::Import, TransactionSource::Sync], true) ? $t->fingerprint : null,
+                        // Carried when the file has one; otherwise the saving
+                        // hook works it out, as it does for every manual row.
+                        'restore' => fn (mixed $value) => is_string($value) && preg_match('/^[0-9a-f]{64}$/', $value) === 1
+                            ? ['fingerprint' => $value]
+                            : [],
                     ],
                 ]),
             new UserDataSection('bank-connections', 'bank-connection', $own(BankConnection::class),
@@ -277,6 +282,26 @@ final class UserDataManifest
                                 default => null,
                             },
                         ],
+                        'restore' => function (mixed $value, UserDataRestoreRefs $refs): array {
+                            if ($value === null) {
+                                return ['linked_type' => null, 'linked_id' => null];
+                            }
+
+                            $type = is_array($value) && is_string($value['type'] ?? null)
+                                ? InsuranceLineItemLink::tryFrom($value['type'])
+                                : null;
+
+                            if ($type === null) {
+                                throw new UserDataRestoreRefused('An insurance line item is linked to something this version of Finuoso does not know.');
+                            }
+
+                            return ['linked_type' => $type, 'linked_id' => match ($type) {
+                                InsuranceLineItemLink::DebtAccount => $refs->id('debts', $value['ref'] ?? null),
+                                InsuranceLineItemLink::Account => $refs->id('accounts', $value['ref'] ?? null),
+                                default => null,
+                            }];
+                        },
+                        'points_at' => ['debts', 'accounts'],
                     ],
                 ]),
             new UserDataSection('insurance-year-overrides', 'override', $own(InsuranceYearOverride::class),
@@ -346,6 +371,21 @@ final class UserDataManifest
                                 default => null,
                             },
                         ],
+                        'restore' => function (mixed $value, UserDataRestoreRefs $refs): array {
+                            $kind = is_array($value) ? ($value['kind'] ?? null) : null;
+
+                            if (! is_string($kind) || $kind === '') {
+                                throw new UserDataRestoreRefused('A follow-up does not say where it came from.');
+                            }
+
+                            return ['source_type' => $kind, 'source_id' => match ($kind) {
+                                EnactmentItem::SOURCE_DEBT_PLAN => $refs->id('debt-plans', $value['ref'] ?? null),
+                                EnactmentItem::SOURCE_RETIREMENT_STRATEGY => $refs->id('retirement-strategies', $value['ref'] ?? null),
+                                EnactmentItem::SOURCE_CLOSEOUT => $refs->id('debts', $value['ref'] ?? null),
+                                default => null,
+                            }];
+                        },
+                        'points_at' => ['debt-plans', 'retirement-strategies', 'debts'],
                     ],
                 ]),
             new UserDataSection('suggestion-history', 'suggestion', $own(UserNudge::class),

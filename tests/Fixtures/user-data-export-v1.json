@@ -1,0 +1,709 @@
+{
+    "format": "finuoso-export",
+    "format_version": 1,
+    "exported_at": "2026-12-08T12:00:00+00:00",
+    "application": "Finuoso",
+    "version": "0.3.3",
+    "data": {
+        "profile": [
+            {
+                "ref": "profile-1",
+                "name": "Sample Person",
+                "email": "sample@example.com"
+            }
+        ],
+        "settings": [
+            {
+                "ref": "settings-1",
+                "landing_page": "dashboard",
+                "accounts_enabled": true,
+                "theme": "dark",
+                "density": "comfortable",
+                "cash_flow_terms": "cash_in_out",
+                "view_preferences": {
+                    "planner.show_groups": true
+                },
+                "release_emails": false,
+                "dashboard_seeded_at": null,
+                "dashboard_hint_dismissed_at": null,
+                "bank_emails": true,
+                "category_sort": "grouped"
+            }
+        ],
+        "linked-sign-in-methods": [
+            {
+                "ref": "sign-in-1",
+                "provider": "google",
+                "email": "sample@example.com",
+                "name": "Someone"
+            }
+        ],
+        "dashboard-widgets": [
+            {
+                "ref": "widget-1",
+                "type": "account-spotlight",
+                "settings": {
+                    "account": "account-1"
+                },
+                "sort_order": 0
+            },
+            {
+                "ref": "widget-2",
+                "type": "category-spotlight",
+                "settings": {
+                    "category": "category-1"
+                },
+                "sort_order": 0
+            }
+        ],
+        "categories": [
+            {
+                "ref": "category-1",
+                "name": "Groceries",
+                "group_name": "Food",
+                "cash_flow": 1,
+                "show_as": 2,
+                "sort_order": 0
+            }
+        ],
+        "category-import-aliases": [
+            {
+                "ref": "alias-1",
+                "category": "category-1",
+                "alias": "Food",
+                "source": "file"
+            }
+        ],
+        "category-rules": [
+            {
+                "ref": "rule-1",
+                "category": "category-1",
+                "pattern": "esse",
+                "match_field": "either",
+                "sort_order": 0
+            }
+        ],
+        "dismissed-suggestions": [
+            {
+                "ref": "dismissed-suggestion-1",
+                "category": "category-1",
+                "merchant_key": "corner grocer",
+                "payee": "CORNER GROCER #12",
+                "kind": "suggestion"
+            }
+        ],
+        "import-layouts": [
+            {
+                "ref": "layout-1",
+                "account": "account-1",
+                "headers": [
+                    "Date",
+                    "Amount"
+                ],
+                "mapping": {
+                    "date": 0,
+                    "amount": 1
+                }
+            }
+        ],
+        "budgets": [
+            {
+                "ref": "budget-1",
+                "category": "category-1",
+                "year": 2022,
+                "amount": "1171.33",
+                "note": null
+            }
+        ],
+        "tracking-entries": [
+            {
+                "ref": "tracking-1",
+                "category": "category-1",
+                "year": 2025,
+                "month": 6,
+                "amount": "206.87",
+                "note": null,
+                "source": 0
+            }
+        ],
+        "accounts": [
+            {
+                "ref": "account-1",
+                "name": "Everyday",
+                "type": 0,
+                "institution": null,
+                "starting_balance": "1184.84",
+                "started_on": "2025-12-21T00:00:00.000000Z",
+                "active": true,
+                "show_in_menu": true,
+                "categories_reviewed_at": null
+            },
+            {
+                "ref": "account-2",
+                "name": "Savings",
+                "type": 0,
+                "institution": null,
+                "starting_balance": "2917.20",
+                "started_on": "2025-12-21T00:00:00.000000Z",
+                "active": true,
+                "show_in_menu": true,
+                "categories_reviewed_at": null
+            }
+        ],
+        "transactions": [
+            {
+                "ref": "transaction-1",
+                "account": "account-1",
+                "category": "category-1",
+                "transfer": null,
+                "date": "2026-11-06T00:00:00.000000Z",
+                "payee": "Split parent",
+                "memo": null,
+                "amount": "-389.33",
+                "status": 1,
+                "source": 0,
+                "external_id": null,
+                "fingerprint": null,
+                "imported_at": null
+            },
+            {
+                "ref": "transaction-2",
+                "account": "account-1",
+                "category": null,
+                "transfer": "transaction-3",
+                "date": "2026-11-06T00:00:00.000000Z",
+                "payee": "Transfer out",
+                "memo": null,
+                "amount": "-50.00",
+                "status": 1,
+                "source": 0,
+                "external_id": null,
+                "fingerprint": null,
+                "imported_at": null
+            },
+            {
+                "ref": "transaction-3",
+                "account": "account-2",
+                "category": null,
+                "transfer": "transaction-2",
+                "date": "2026-11-24T00:00:00.000000Z",
+                "payee": "Transfer in",
+                "memo": null,
+                "amount": "50.00",
+                "status": 1,
+                "source": 0,
+                "external_id": null,
+                "fingerprint": null,
+                "imported_at": null
+            },
+            {
+                "ref": "transaction-4",
+                "account": "account-1",
+                "category": null,
+                "transfer": null,
+                "date": "2026-12-12T00:00:00.000000Z",
+                "payee": "Renamed after import",
+                "memo": null,
+                "amount": "-239.45",
+                "status": 1,
+                "source": 1,
+                "external_id": "EXT-9",
+                "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "imported_at": "2026-11-03T08:00:00.000000Z"
+            }
+        ],
+        "bank-connections": [
+            {
+                "ref": "bank-connection-1",
+                "provider": "fake",
+                "label": null,
+                "status": "active",
+                "last_synced_at": null,
+                "last_error": null,
+                "last_error_at": null,
+                "fetched_from": null,
+                "failing_since": null,
+                "attention_mailed_at": null
+            }
+        ],
+        "bank-accounts": [
+            {
+                "ref": "bank-account-1",
+                "bank_connection": "bank-connection-1",
+                "external_id": "ACT-1",
+                "name": "Checking",
+                "institution": null,
+                "currency": "USD",
+                "balance": null,
+                "available_balance": null,
+                "balance_as_of": null,
+                "account": "account-1",
+                "sync_from": null,
+                "last_warning": null
+            }
+        ],
+        "bank-transactions": [
+            {
+                "ref": "bank-transaction-1",
+                "remote_account": "bank-account-1",
+                "external_id": "T-1",
+                "posted_on": "2026-11-04T00:00:00.000000Z",
+                "transacted_on": null,
+                "amount": "-9.99",
+                "payee": "Streaming Co",
+                "memo": null,
+                "category_hint": null,
+                "suggested_category": null,
+                "state": "held",
+                "transaction": null,
+                "last_seen_at": null,
+                "matched_transaction": null,
+                "suggested_via": null,
+                "resolved_via": null
+            }
+        ],
+        "savings-goals": [
+            {
+                "ref": "goal-1",
+                "name": "Clear the Visa",
+                "target_amount": "31076.09",
+                "target_date": "2031-09-27T00:00:00.000000Z",
+                "current_amount": "15936.04",
+                "started_on": "2026-11-18T00:00:00.000000Z",
+                "target_source": "debt_balances",
+                "target_derivation": {
+                    "source": "debt_balances",
+                    "params": {
+                        "debts": [
+                            "debt-1"
+                        ]
+                    }
+                },
+                "closed_at": null,
+                "closed_spent": null,
+                "closed_note": null
+            }
+        ],
+        "debts": [
+            {
+                "ref": "debt-1",
+                "name": "Visa",
+                "balance": "3126.29",
+                "apr_pct": "21.4700",
+                "minimum_payment": "184.57",
+                "promo_apr_pct": null,
+                "promo_ends_on": null,
+                "balance_target": null,
+                "pay_by_date": null,
+                "deferred_interest": false,
+                "category": "category-1",
+                "account": "account-1",
+                "monthly_charge": null,
+                "charge_derivation": {
+                    "basis": 100,
+                    "pct": 100,
+                    "stat": "median",
+                    "observed_on": "2026-09-01",
+                    "account": "account-1",
+                    "months": []
+                },
+                "closed_at": null,
+                "closed_balance": null
+            }
+        ],
+        "debt-balance-readings": [
+            {
+                "ref": "debt-reading-1",
+                "debt_account": "debt-1",
+                "balance": "1200.00",
+                "read_on": "2026-10-01T00:00:00.000000Z",
+                "kind": "reported"
+            }
+        ],
+        "debt-plans": [
+            {
+                "ref": "debt-plan-1",
+                "name": "Plan A",
+                "strategy": "avalanche",
+                "monthly_pool": "500.00",
+                "extra_payment": "0.00",
+                "rollover": true,
+                "min_cascade_apr": "0.0000",
+                "note": null,
+                "applied_at": null
+            }
+        ],
+        "debt-plan-actions": [
+            {
+                "ref": "debt-plan-action-1",
+                "plan": "debt-plan-1",
+                "type": "rate_change",
+                "sort_order": 0,
+                "params": {
+                    "debt": "debt-1",
+                    "apr_pct": 9.9
+                },
+                "note": null
+            },
+            {
+                "ref": "debt-plan-action-2",
+                "plan": "debt-plan-1",
+                "type": "balance_transfer",
+                "sort_order": 0,
+                "params": {
+                    "sources": [
+                        {
+                            "debt": "debt-1",
+                            "amount": 100
+                        }
+                    ],
+                    "fee_pct": 3,
+                    "promo_months": 12
+                },
+                "note": null
+            },
+            {
+                "ref": "debt-plan-action-3",
+                "plan": "debt-plan-1",
+                "type": "lump_sum",
+                "sort_order": 0,
+                "params": {
+                    "targets": [
+                        {
+                            "debt": "debt-1",
+                            "amount": 100
+                        }
+                    ]
+                },
+                "note": null
+            }
+        ],
+        "debt-settings": [
+            {
+                "ref": "debt-settings-1",
+                "extra_payment": "50.00",
+                "rollover": true,
+                "min_cascade_apr": "0.0000",
+                "strategy": "snowball",
+                "monthly_pool": "600.00"
+            }
+        ],
+        "retirement-plan": [
+            {
+                "ref": "retirement-plan-1",
+                "birth_date": "1972-05-13T00:00:00.000000Z",
+                "target_retirement_age": 65,
+                "target_amount": null,
+                "life_expectancy": 90,
+                "retirement_spend_monthly": null,
+                "spend_growth_pct": "2.5000",
+                "spend_derivation": null,
+                "post_retirement_allocation": null
+            }
+        ],
+        "retirement-accounts": [
+            {
+                "ref": "retirement-account-1",
+                "name": "401k",
+                "balance": "16395.51",
+                "monthly_contribution": "780.43",
+                "employer_match_monthly": "394.01",
+                "expected_return_pct": "5.9500",
+                "category": "category-1",
+                "allocation": null
+            },
+            {
+                "ref": "retirement-account-2",
+                "name": "Bonds",
+                "balance": "88213.91",
+                "monthly_contribution": "399.09",
+                "employer_match_monthly": "246.42",
+                "expected_return_pct": "6.1000",
+                "category": null,
+                "allocation": null
+            }
+        ],
+        "retirement-strategies": [
+            {
+                "ref": "retirement-strategy-1",
+                "name": "qui eum",
+                "risk_profile": "moderate",
+                "expected_return_pct": null,
+                "post_retirement_return_pct": null,
+                "retirement_age": null,
+                "monthly_contribution": null,
+                "note": null,
+                "applied_at": null,
+                "allocation": null,
+                "post_retirement_allocation": null,
+                "applied_snapshot": null
+            }
+        ],
+        "retirement-milestones": [
+            {
+                "ref": "milestone-1",
+                "strategy": "retirement-strategy-1",
+                "type": "allocation_shift",
+                "anchor": "age",
+                "anchor_offset": 75,
+                "sort_order": 0,
+                "params": {
+                    "from_account": "retirement-account-1",
+                    "to_account": "retirement-account-2",
+                    "percent": 20
+                },
+                "note": null
+            }
+        ],
+        "insurance-scenarios": [
+            {
+                "ref": "scenario-1",
+                "name": "If Isai dies",
+                "start_year": 2026,
+                "end_year": 2051,
+                "note": null,
+                "policy_plan": "policy-plan-1",
+                "insured": "insured-1"
+            }
+        ],
+        "insurance-line-items": [
+            {
+                "ref": "line-item-1",
+                "scenario": "scenario-1",
+                "name": "temporibus dolor",
+                "kind": "liability",
+                "base_amount": "26881.43",
+                "growth_pct": "1.3100",
+                "linked": {
+                    "type": "debt_account",
+                    "ref": "debt-1"
+                },
+                "sort_order": 3,
+                "note": null,
+                "apr_pct": null,
+                "monthly_payment": null,
+                "withdrawal_pct": null,
+                "start_year": null,
+                "end_year": null
+            }
+        ],
+        "insurance-year-overrides": [
+            {
+                "ref": "override-1",
+                "line_item": "line-item-1",
+                "year": 2032,
+                "amount": "81001.40",
+                "note": null
+            }
+        ],
+        "insurance-policy-plans": [
+            {
+                "ref": "policy-plan-1",
+                "name": "unde esse voluptatem",
+                "note": null
+            }
+        ],
+        "insurance-policies": [
+            {
+                "ref": "policy-1",
+                "name": "Term 20",
+                "coverage_amount": "100000.00",
+                "start_year": 2026,
+                "end_year": 2038,
+                "annual_premium": "643.48",
+                "note": null,
+                "plan": "policy-plan-1",
+                "type": "term",
+                "annual_increase_pct": null,
+                "coverage_as_of_year": null,
+                "insured": "insured-1"
+            }
+        ],
+        "insured-people": [
+            {
+                "ref": "insured-1",
+                "name": "Merritt"
+            }
+        ],
+        "health-comparisons": [
+            {
+                "ref": "health-comparison-1",
+                "name": "2027 Open Enrollment 73822",
+                "plan_year": 2027,
+                "federal_rate_pct": "22.00",
+                "state_rate_pct": "0.00",
+                "fica_applies": true,
+                "pay_periods": 24,
+                "hsa_catch_up": false,
+                "note": null,
+                "hsa_allocation": null
+            }
+        ],
+        "health-members": [
+            {
+                "ref": "health-member-1",
+                "comparison": "health-comparison-1",
+                "name": "Candelario",
+                "sort_order": 0,
+                "role": "adult"
+            }
+        ],
+        "health-plans": [
+            {
+                "ref": "health-plan-1",
+                "comparison": "health-comparison-1",
+                "name": "Plan 22421",
+                "plan_type": "ppo",
+                "premium_per_period": "200.00",
+                "premium_pre_tax": true,
+                "hsa_eligible": false,
+                "deductible_individual": "500.00",
+                "deductible_family": "1000.00",
+                "deductible_embedded": true,
+                "oop_max_individual": "3500.00",
+                "oop_max_family": "7000.00",
+                "coinsurance_pct": "20.00",
+                "oon_deductible_individual": null,
+                "oon_deductible_family": null,
+                "oon_oop_max_individual": null,
+                "oon_oop_max_family": null,
+                "oon_coinsurance_pct": null,
+                "hsa_employee": "0.00",
+                "hsa_employer": "0.00",
+                "hsa_via_payroll": true,
+                "fsa_kind": "none",
+                "fsa_election": "0.00",
+                "fsa_employer": "0.00",
+                "fsa_carryover": "0.00",
+                "hra_amount": "0.00",
+                "benefits": {
+                    "specialist": {
+                        "rule": "copay",
+                        "copay": 40
+                    }
+                },
+                "sort_order": 0,
+                "note": null,
+                "sponsor_member": null,
+                "premium_employee_spouse": null,
+                "premium_employee_children": null,
+                "premium_family": null,
+                "spousal_surcharge_per_period": "0.00",
+                "premium_period": "paycheck",
+                "deductible_embedded_individual": null
+            }
+        ],
+        "health-care-needs": [
+            {
+                "ref": "health-need-1",
+                "member": "health-member-1",
+                "name": "Office visit",
+                "service": "primary_care",
+                "unit_cost": "150.00",
+                "low_count": 1,
+                "medium_count": 2,
+                "high_count": 4,
+                "sort_order": 0,
+                "note": null
+            }
+        ],
+        "health-need-prices": [
+            {
+                "ref": "health-price-1",
+                "need": "health-need-1",
+                "plan": "health-plan-1",
+                "unit_cost": "120.00"
+            }
+        ],
+        "health-scenarios": [
+            {
+                "ref": "health-what-if-1",
+                "comparison": "health-comparison-1",
+                "member": "health-member-1",
+                "name": "A broken arm",
+                "items": [
+                    {
+                        "name": "Emergency room",
+                        "service": "emergency_room",
+                        "unit_cost": 2000,
+                        "count": 1
+                    },
+                    {
+                        "name": "Physical therapy",
+                        "service": "rehab_therapy",
+                        "unit_cost": 150,
+                        "count": 6
+                    }
+                ],
+                "chance_pct": "10.00",
+                "sort_order": 0,
+                "note": null
+            }
+        ],
+        "health-coverage-options": [
+            {
+                "ref": "health-option-1",
+                "comparison": "health-comparison-1",
+                "name": "Option 79078",
+                "sort_order": 0,
+                "note": null
+            }
+        ],
+        "health-coverage-assignments": [
+            {
+                "ref": "health-assignment-1",
+                "option": "health-option-1",
+                "member": "health-member-1",
+                "plan": "health-plan-1"
+            }
+        ],
+        "follow-ups": [
+            {
+                "ref": "follow-up-1",
+                "source": {
+                    "kind": "closeout",
+                    "ref": "debt-1"
+                },
+                "source_label": "Visa",
+                "kind": "pay_lump_sum",
+                "subject": "Visa",
+                "title": "Pay it off",
+                "detail": null,
+                "due_on": null,
+                "sort_order": 0,
+                "applied_at": "2026-12-21T20:08:26.000000Z",
+                "completed_at": null
+            }
+        ],
+        "suggestion-history": [
+            {
+                "ref": "suggestion-1",
+                "key": "set-up-categories",
+                "state": "open",
+                "snoozed_until": null,
+                "last_shown_at": "2026-12-21T20:08:26.000000Z",
+                "shown_count": 1
+            }
+        ],
+        "budget-items": [
+            {
+                "ref": "budget-item-1",
+                "budget": "budget-1",
+                "name": "blanditiis ducimus",
+                "amount": "483.94",
+                "note": null,
+                "sort_order": 0
+            }
+        ],
+        "transaction-splits": [
+            {
+                "ref": "split-1",
+                "transaction": "transaction-1",
+                "category": "category-1",
+                "amount": "19.76",
+                "memo": null,
+                "sort_order": 0
+            }
+        ]
+    }
+}

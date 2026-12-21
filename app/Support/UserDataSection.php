@@ -35,7 +35,7 @@ final class UserDataSection
      * @param  list<string>  $keep  exported under their own names
      * @param  array<string, string>  $refs  foreign key column => the section it points into
      * @param  array<string, array<string, string>>  $json  JSON column => [embedded id key => section]
-     * @param  array<string, array{columns: list<string>, using: Closure(Model, UserDataRefs): mixed}>  $derived  output field => the columns it replaces and how it is built
+     * @param  array<string, array{columns: list<string>, using: Closure(Model, UserDataRefs): mixed, restore?: Closure(mixed, UserDataRestoreRefs): array<string, mixed>, points_at?: list<string>}>  $derived  output field => the columns it replaces, how it is built, and how a restore turns it back into those columns (and which sections it names)
      * @param  array<string, string>  $omit  column => why it is not exported
      */
     public function __construct(
@@ -140,6 +140,90 @@ final class UserDataSection
     }
 
     /**
+     * One export row back as the columns to write: the inverse of `row()`, so
+     * the declaration that wrote a section is the one that reads it back.
+     *
+     * Only the fields the row carries are returned. A field missing from the
+     * file (one an older export did not have yet) is left to the column's
+     * default, which is what the migration that added the column gave every
+     * row that existed then, so an older file restores as the account was.
+     * A self-reference (a transfer's other leg) is left out here, since the row
+     * it names may not exist yet: see `selfRefs()`.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    public function attributes(array $row, UserDataRestoreRefs $refs): array
+    {
+        $attributes = [];
+
+        foreach ($this->keep as $column) {
+            if (array_key_exists($column, $row)) {
+                $attributes[$column] = $row[$column];
+            }
+        }
+
+        foreach ($this->refs as $column => $section) {
+            $field = self::refName($column);
+
+            if ($section !== $this->name && array_key_exists($field, $row)) {
+                $attributes[$column] = $refs->id($section, $row[$field]);
+            }
+        }
+
+        foreach ($this->json as $column => $keys) {
+            if (array_key_exists($column, $row)) {
+                $attributes[$column] = self::unmap($row[$column], $keys, $refs);
+            }
+        }
+
+        foreach ($this->derived as $field => $spec) {
+            if (isset($spec['restore']) && array_key_exists($field, $row)) {
+                $attributes = array_merge($attributes, ($spec['restore'])($row[$field], $refs));
+            }
+        }
+
+        return $attributes;
+    }
+
+    /**
+     * Foreign keys into this same section (a transfer's two legs), as column =>
+     * row field. A restore writes them in a second pass, once every row of the
+     * section exists, because each leg names the other.
+     *
+     * @return array<string, string>
+     */
+    public function selfRefs(): array
+    {
+        $self = [];
+
+        foreach ($this->refs as $column => $section) {
+            if ($section === $this->name) {
+                $self[$column] = self::refName($column);
+            }
+        }
+
+        return $self;
+    }
+
+    /**
+     * Every other section a row of this one can name, through a foreign key,
+     * an id inside JSON or a derived field. A restore writes those first.
+     *
+     * @return list<string>
+     */
+    public function pointsAt(): array
+    {
+        $sections = [
+            ...array_values($this->refs),
+            ...array_merge([], ...array_map('array_values', array_values($this->json))),
+            ...array_merge([], ...array_map(fn (array $spec) => $spec['points_at'] ?? [], array_values($this->derived))),
+        ];
+
+        return array_values(array_diff(array_unique($sections), [$this->name]));
+    }
+
+    /**
      * `category_id` → `category`, `debt_ids` → `debts`.
      */
     public static function refName(string $key): string
@@ -169,6 +253,40 @@ final class UserDataSection
                     : $refs->for($keys[$key], $item);
             } else {
                 $out[$key] = self::remap($item, $keys, $refs);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The inverse of `remap()`: every key `remap()` renamed is renamed back and
+     * its ref swapped for the new record's id, at any depth. Only the keys the
+     * section declares are touched, so a file cannot turn some other value in
+     * the JSON into an id.
+     */
+    private static function unmap(mixed $value, array $keys, UserDataRestoreRefs $refs): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        $renamed = [];
+
+        foreach ($keys as $key => $section) {
+            $renamed[self::refName($key)] = [$key, $section];
+        }
+
+        $out = [];
+
+        foreach ($value as $key => $item) {
+            if (is_string($key) && isset($renamed[$key])) {
+                [$original, $section] = $renamed[$key];
+                $out[$original] = is_array($item)
+                    ? array_values(array_map(fn ($ref) => $refs->id($section, $ref), $item))
+                    : $refs->id($section, $item);
+            } else {
+                $out[$key] = self::unmap($item, $keys, $refs);
             }
         }
 

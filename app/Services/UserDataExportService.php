@@ -36,6 +36,10 @@ class UserDataExportService
     /**
      * Bumped when the shape changes in a way a reader of an older file would
      * misread — what an importer checks before it trusts anything else here.
+     * Adding a section or a field does not bump it. A rename, a removal, a
+     * changed enum value or a migration that rewrites existing rows does, with
+     * a shim in `UserDataRestorer::upgrade()` (the restore rule in
+     * docs/user-accounts.md).
      */
     public const FORMAT_VERSION = 1;
 

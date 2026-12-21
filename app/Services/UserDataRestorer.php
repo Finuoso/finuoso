@@ -349,12 +349,54 @@ class UserDataRestorer
     }
 
     /**
-     * Shims from each older format to the next, applied in turn. Version 1 is
-     * the only format so far: every change since v0.3.3 added a section or a
-     * field, which the missing-means-default rule already reads.
+     * What an older file needs to restore as its account would stand today.
+     *
+     * Version 1 is the only format so far, and most change since v0.3.3 only
+     * added a section or a field, which the missing-means-default rule reads.
+     * Two changes did more: a migration rewrote existing rows rather than
+     * taking a column default, so a file from before it must be rewritten the
+     * same way. Each is keyed on what marks a file as older: a section it
+     * lacks, or failing that the app version it records. A later change of
+     * this kind bumps FORMAT_VERSION instead, and keys its shim on that.
      */
     private function upgrade(array $file): array
     {
+        if (! is_array($file['data'] ?? null)) {
+            return $file;
+        }
+
+        $data = &$file['data'];
+        $made = is_string($file['version'] ?? null) ? $file['version'] : null;
+
+        // Before 0.4.0 there were no optional tools, and
+        // 2026_11_28_000002_create_user_modules_table gave every account that
+        // existed both insurance tools. Every later export has the section,
+        // even empty, so its absence is exact.
+        if (! array_key_exists('tools', $data)) {
+            $since = is_string($file['exported_at'] ?? null) ? $file['exported_at'] : now()->toIso8601String();
+            $data['tools'] = [
+                ['ref' => 'tool-1', 'module' => 'life-insurance', 'enabled_at' => $since],
+                ['ref' => 'tool-2', 'module' => 'health-insurance', 'enabled_at' => $since],
+            ];
+        }
+
+        // Before 0.4.2 a comparison's tax rates defaulted to 0, and
+        // 2026_12_15_000004_make_health_tax_rates_nullable read both at 0 as
+        // never answered, so they become null as that migration made them.
+        if ($made !== null && version_compare($made, '0.4.2', '<') && is_array($data['health-comparisons'] ?? null)) {
+            foreach ($data['health-comparisons'] as &$comparison) {
+                if (is_array($comparison)
+                    && (float) ($comparison['federal_rate_pct'] ?? 1) === 0.0
+                    && (float) ($comparison['state_rate_pct'] ?? 1) === 0.0) {
+                    $comparison['federal_rate_pct'] = null;
+                    $comparison['state_rate_pct'] = null;
+                }
+            }
+            unset($comparison);
+        }
+
+        unset($data);
+
         return $file;
     }
 

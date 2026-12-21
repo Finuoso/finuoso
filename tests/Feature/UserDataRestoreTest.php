@@ -18,6 +18,7 @@ use App\Support\UserDataManifest;
 use App\Support\UserDataRestoreRefused;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\SeedsUserData;
@@ -283,10 +284,48 @@ class UserDataRestoreTest extends TestCase
         $this->assertSame(1, $counts['categories']);
         $this->assertSame(3, $counts['debt-plan-actions']);
         $this->assertArrayNotHasKey('giving-causes', $counts);
+        $this->assertSame(2, $counts['tools'], 'Both insurance tools, as every account had then.');
         $this->assertEquals(15, RetirementPlan::query()->where('user_id', $to->id)->sole()->retirement_tax_rate_pct);
 
         $transfer = Transaction::query()->where('user_id', $to->id)->where('payee', 'Transfer out')->sole();
         $this->assertSame('Transfer in', Transaction::query()->findOrFail($transfer->transfer_id)->payee);
+    }
+
+    public function test_a_file_from_before_tools_restores_with_the_two_every_account_then_was_given(): void
+    {
+        // 2026_11_28_000002 gave every existing account both insurance tools;
+        // a file from then gets the same, not the nothing a new account has.
+        $file = $this->minimalFile();
+        unset($file['data']['tools']);
+        $to = User::factory()->coreOnly()->create();
+
+        $this->restorer()->restore($to, $this->read($file));
+
+        $this->assertEqualsCanonicalizing(
+            ['life-insurance', 'health-insurance'],
+            UserModule::query()->where('user_id', $to->id)->pluck('module')->all(),
+        );
+    }
+
+    public function test_a_file_from_before_0_4_2_reads_zero_tax_rates_as_never_answered(): void
+    {
+        // As 2026_12_15_000004 did to the comparisons that existed then. A
+        // later file's 0 and 0 is an answer, and is kept.
+        foreach (['0.4.1' => null, '0.4.2' => '0.00'] as $version => $expected) {
+            $file = $this->minimalFile();
+            $file['version'] = $version;
+            $file['data']['health-comparisons'] = [[
+                'ref' => 'health-comparison-1', 'name' => 'Open enrollment', 'plan_year' => 2026,
+                'federal_rate_pct' => '0.00', 'state_rate_pct' => '0.00', 'fica_applies' => true, 'pay_periods' => 26,
+            ]];
+            $to = User::factory()->create();
+
+            $this->restorer()->restore($to, $this->read($file));
+
+            $raw = DB::table('health_comparisons')->where('user_id', $to->id)->sole();
+            $this->assertEquals($expected, $raw->federal_rate_pct, "a file from {$version}");
+            $this->assertEquals($expected, $raw->state_rate_pct, "a file from {$version}");
+        }
     }
 
     public function test_every_section_is_written_after_the_sections_it_points_at(): void
@@ -442,6 +481,9 @@ class UserDataRestoreTest extends TestCase
             'application' => 'Finuoso',
             'version' => '0.4.3',
             'data' => [
+                // Present, if empty, as in every export since tools shipped:
+                // a file without it reads as one from before 0.4.0.
+                'tools' => [],
                 'categories' => [['ref' => 'category-1', 'name' => 'Groceries', 'group_name' => 'Living', 'cash_flow' => 1, 'show_as' => 1, 'sort_order' => 0]],
             ],
         ]);

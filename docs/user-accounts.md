@@ -311,12 +311,17 @@ The JSON export comes back in through the same page (`UserDataRestoreController`
   the bulk writer reproduces its hooks.
 - **Versions: older files restore into newer apps, never the reverse.** A `format_version` above
   `UserDataExportService::FORMAT_VERSION` is refused, and an older one goes through `upgrade()`'s
-  shims (none yet). Within one version, change only by **adding**. A missing section reads as
-  empty and a missing field as the column's default, which is what the migration that added the
-  column gave every existing row, so an older file restores as the account was. A rename, a
-  removal or a changed enum value bumps `FORMAT_VERSION` and adds a shim.
-  `tests/Fixtures/user-data-export-v1.json`, in v0.3.3's shape, is never regenerated: if it stops
-  restoring, the change that broke it needs the bump.
+  shims. Within one version, change only by **adding**. A missing section reads as empty and a
+  missing field as the column's default, which is what the migration that added the column gave
+  every existing row, so an older file restores as the account was. A rename, a removal, a changed
+  enum value, **or a migration that rewrites existing rows** rather than taking a column default
+  bumps `FORMAT_VERSION` and adds a shim. Two such migrations reached version 1 before this rule
+  existed, and `upgrade()` replays each on a file from before it: a file with no `tools` section
+  (before 0.4.0) gets both insurance tools, as `create_user_modules_table` gave every account
+  then, and a file from before 0.4.2 has a health comparison's 0 and 0 tax rates read as never
+  answered, as `make_health_tax_rates_nullable` did. `tests/Fixtures/user-data-export-v1.json`,
+  in v0.3.3's shape, is never regenerated: if it stops restoring, the change that broke it needs
+  the bump.
 - **Size.** PHP's stock 2M upload limit refused most real exports, so `docker/php/conf.d/uploads.ini`
   sets 10M in both images (about 27,000 transactions, about 45MB decoded, inside 128M). Its
   `post_max_size` sits above nginx's 20m, so a too-large file gets the page's own message. Past

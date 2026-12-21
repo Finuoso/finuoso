@@ -49,6 +49,40 @@ To change a compose setting, put only the change in a file of your own, such as
 the original with `git checkout -- compose.yaml`. `docker compose config` shows the result. To
 deploy a changed host file anyway, add `--allow-local-changes`.
 
+## 0.5.0
+
+**Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile
+changed since 0.4.3, and no new `.env` key is required. The two migrations add a table and a
+column that 0.4.x never reads, so rolling back to 0.4.3 needs no restore.
+
+**If you run bank sync and switch it to another provider**, such as from SimpleFIN to Plaid, do it
+in this order. An install that never switches needs none of this: everyone stays on SimpleFIN.
+
+1. Switch the new provider on with its own keys, and leave `BANK_SYNC_SIMPLEFIN` on. The old
+   provider has to stay on so its connections keep syncing while their owners move.
+2. Keep the old provider's live users on it.
+   `docker compose exec app php artisan finuoso:bank-provider simplefin --keep-live --dry-run`
+   counts them. Run it again without `--dry-run` to write them.
+3. Set `BANK_SYNC_PROVIDER` to the new provider and run `docker compose up -d`.
+
+Done the other way round, every SimpleFIN connection shows as moving away until step 2 runs.
+Users with no live connection, including everyone who never connected a bank, get the new
+provider. A kept user can move to it from their Bank connections card, but not back.
+`finuoso:bank-provider <provider> <email>` puts one user on either, and `default` returns them to
+the instance's. Switching the old provider off (`BANK_SYNC_SIMPLEFIN=false`) moves its last users
+without a command, and their old connections stop syncing.
+
+**Good to know:**
+
+- Connecting or repairing a bank now first asks the user to agree to how their bank data is used.
+  Existing connections keep syncing, and their card shows Review and agree until the owner does.
+  Each agreement is recorded with the wording's version, the time, the address and the browser,
+  and it stays on record after a disconnect or a closed account, as the privacy page now says.
+  `finuoso:bank-connect` asks the same at the console before it takes a token, so it now refuses
+  under `--no-interaction`.
+- A package of your own can make an account read-only through `App\Contracts\AccountAccess`
+  (`docs/access-rules.md`). Without one, nothing changes.
+
 ## 0.4.3
 
 **Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile

@@ -128,7 +128,8 @@ jobs:
       # setup-trivy: both had their tags replaced with an infostealer in March
       # 2026 (GHSA-69fq-xp46-6x23). Move the pin deliberately, never to latest.
       # The image is read back through the runner's Docker, which the GHCR
-      # login above already authorized.
+      # login above already authorized. .trivyignore.yaml lists the findings
+      # accepted on purpose, each with its reason, its file and a date it lapses.
       - name: Scan the image for known vulnerabilities
         env:
           IMAGE: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
@@ -136,7 +137,9 @@ jobs:
           docker pull "$IMAGE"
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD/.trivyignore.yaml:/trivyignore.yaml:ro" \
             aquasec/trivy:0.73.0 image \
+            --ignorefile /trivyignore.yaml \
             --scanners vuln --no-progress \
             --severity CRITICAL --ignore-unfixed --exit-code 1 \
             "$IMAGE"

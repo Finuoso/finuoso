@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 # Privacy policy
 
@@ -31,7 +31,8 @@ form.
 you choose it. When you do, Finuoso keeps:
 
 - the **access credential** the bank connection service issues — a SimpleFIN Bridge
-  access link — encrypted (see "Who can read a bank credential" below);
+  access link or a Plaid access token, depending on which service this server uses —
+  encrypted (see "Who can read a bank credential" below);
 - the **accounts** the service reports, under the names your bank gives them, with
   their balances;
 - the **transactions** the service sends, including ones you chose not to write
@@ -73,8 +74,8 @@ the other side of a payment. The same holds for anything in a file you import.
 
 **Your bank password.** Finuoso never asks for it and has no way to use it. A bank
 connection is brokered by a third-party service: you sign in to your bank on that
-service's own site or window, and Finuoso receives only the access credential
-described above.
+service's own site, or in its own window inside this page, which Finuoso cannot
+read. Finuoso receives only the access credential described above.
 
 ## Cookies and browser storage
 
@@ -109,9 +110,16 @@ to do its job:
   has no access to the data within.
 
 If you connect a bank, a fourth is involved: **the bank connection service** this
-server uses — SimpleFIN Bridge. It already holds your bank data, since it
-is what fetches it from your bank, and it is how Finuoso receives that data. It
-learns that this site is reading it, and nothing you have entered into Finuoso.
+server uses — SimpleFIN Bridge or Plaid. It is what fetches your data from your bank,
+and it is how Finuoso receives that data. It learns that this site is reading it, and
+nothing you have entered into Finuoso.
+
+If this server uses Plaid, you choose your bank and accounts in Plaid's own window,
+and Plaid collects your data from your bank under its End User Privacy Policy
+(at plaid.com/legal), which says what Plaid keeps and how it uses it. Finuoso asks
+Plaid for your accounts' names, balances and transactions, and nothing else. Before
+you connect, Finuoso shows you what it will receive and asks you to agree, and it
+keeps a record of that agreement.
 
 If you connect an AI assistant, the company that runs it receives whatever it reads
 from your account. See "AI assistants, if you connect one" below.
@@ -136,11 +144,13 @@ a copied database, but the application has to decrypt it to sync, so whoever hol
 that key — the operator of this instance — can decrypt it too. Decrypted, a
 credential is read access to the accounts behind it: their balances and
 transactions, as the service reports them. With SimpleFIN Bridge that is every bank
-connected to your Bridge account, not only the ones you link to a ledger. It does
+connected to your Bridge account, not only the ones you link to a ledger. With
+Plaid it is the accounts you chose in Plaid's window, and nothing else. It does
 not let anyone move money or sign in to your bank. To end it at any time,
 **Disconnect** the connection on the Accounts page — Finuoso deletes the
-credential — and also revoke Finuoso's access on the Bridge's site, which cannot be
-done from here.
+credential. With SimpleFIN Bridge, also revoke Finuoso's access on the Bridge's site,
+which cannot be done from here. With Plaid, Disconnect also asks Plaid to end the
+connection, so nothing more is needed there.
 
 ## AI assistants, if you connect one
 

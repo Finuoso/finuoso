@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Dashboard\WidgetRegistry;
 use App\Enums\RemoteTransactionState;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Modules\ModuleRegistry;
 use App\Support\CategoryMatcher;
@@ -56,6 +57,15 @@ class UserDataRestorer
         'bank-transactions' => 'Your bank sends them again when you reconnect. The transactions they became are restored with your ledger.',
         'bank-consents' => 'You agree to the bank sync terms again when you reconnect.',
     ];
+
+    /**
+     * Sections written a chunk at a time (see `writeInBulk()`). Only models
+     * whose hooks the bulk writer reproduces may be listed here.
+     */
+    private const IN_BULK = ['transactions', 'tracking-entries'];
+
+    /** Rows per insert: well inside SQLite's and MySQL's placeholder limits. */
+    private const CHUNK = 200;
 
     /** @var array<string, bool> section => whether its table carries user_id (budget items and splits are scoped through their parent) */
     private array $owned = [];
@@ -215,9 +225,12 @@ class UserDataRestorer
             throw new UserDataRestoreRefused($why);
         }
 
+        // No separate check() pass here, unlike the preview: the transaction
+        // already makes a failure all or nothing, and each row reports its own
+        // ref as it is written. Walking a large ledger twice cost a third of
+        // the restore's time.
         $sections = UserDataManifest::sections($user);
         $data = $file['data'];
-        $this->check($sections, $data);
         $counts = [];
 
         try {
@@ -233,29 +246,28 @@ class UserDataRestorer
 
                 foreach ($this->order($sections) as $name) {
                     $section = $sections[$name];
-                    $model = $section->query->getModel();
+                    $rows = $data[$name] ?? [];
 
-                    foreach ($data[$name] ?? [] as $row) {
-                        $attributes = $this->attributesFor($name, $section, $row, $refs);
+                    if ($rows === []) {
+                        continue;
+                    }
 
-                        if ($attributes === null) {
-                            continue;
-                        }
+                    $written = in_array($name, self::IN_BULK, true)
+                        ? $this->writeInBulk($user, $name, $section, $rows, $refs)
+                        : $this->writeOneByOne($user, $name, $section, $rows, $refs);
 
-                        if ($this->owned($section)) {
-                            $attributes['user_id'] = $user->id;
-                        }
-
-                        $record = $model->newInstance();
-                        $record->forceFill($attributes)->save();
-                        $refs->register($name, $row['ref'], $record->getKey());
-                        $counts[$name] = ($counts[$name] ?? 0) + 1;
+                    foreach ($written as [$row, $id]) {
+                        $refs->register($name, $row['ref'], $id);
 
                         foreach ($section->selfRefs() as $column => $field) {
                             if (($row[$field] ?? null) !== null) {
-                                $pending[] = [$section, $record->getKey(), $column, $row[$field]];
+                                $pending[] = [$section, $id, $column, $row[$field]];
                             }
                         }
+                    }
+
+                    if ($written !== []) {
+                        $counts[$name] = count($written);
                     }
                 }
 
@@ -361,22 +373,148 @@ class UserDataRestorer
             $model = $sections[$name]->query->getModel();
 
             foreach ($rows as $row) {
-                try {
+                $this->guard($name, $row, function () use ($name, $sections, $row, $refs, $model) {
                     $attributes = $this->attributesFor($name, $sections[$name], $row, $refs);
 
                     if ($attributes !== null) {
                         $model->newInstance()->forceFill($attributes);
                     }
-                } catch (UserDataRestoreRefused $e) {
-                    throw $e;
-                } catch (Throwable $e) {
-                    throw new UserDataRestoreRefused(sprintf(
-                        'The record %s in this file\'s %s holds a value this version of Finuoso cannot read, so nothing was restored.',
-                        $row['ref'],
-                        self::label($name),
-                    ), previous: $e);
-                }
+                });
             }
+        }
+    }
+
+    /**
+     * One record at a time through Eloquent, so every hook a model has runs.
+     *
+     * @return list<array{0: array<string, mixed>, 1: int}> each row written, with its new id
+     */
+    private function writeOneByOne(User $user, string $name, UserDataSection $section, array $rows, UserDataRestoreRefs $refs): array
+    {
+        $model = $section->query->getModel();
+        $written = [];
+
+        foreach ($rows as $row) {
+            $id = $this->guard($name, $row, function () use ($user, $name, $section, $row, $refs, $model) {
+                $attributes = $this->attributesFor($name, $section, $row, $refs);
+
+                if ($attributes === null) {
+                    return null;
+                }
+
+                if ($this->owned($section)) {
+                    $attributes['user_id'] = $user->id;
+                }
+
+                $record = $model->newInstance()->forceFill($attributes);
+                $record->save();
+
+                return $record->getKey();
+            }, report: true);
+
+            if ($id !== null) {
+                $written[] = [$row, $id];
+            }
+        }
+
+        return $written;
+    }
+
+    /**
+     * The two tables a long-kept account holds thousands of rows in, written a
+     * chunk per statement: one at a time, twenty thousand transactions took
+     * longer than PHP's execution limit allows a request.
+     *
+     * Each row is still built through the model, so the casts turn every value
+     * into what Eloquent would store, and the two things a hook does for these
+     * models are done here instead: the fingerprint, through the same method
+     * the saving hook calls, and the row-quota count. New ids are read back in
+     * insertion order, which is safe because the restore refused unless these
+     * sections were empty, and it is checked: a count that does not match
+     * refuses the restore rather than joining a row to the wrong record.
+     *
+     * @return list<array{0: array<string, mixed>, 1: int}> each row written, with its new id
+     */
+    private function writeInBulk(User $user, string $name, UserDataSection $section, array $rows, UserDataRestoreRefs $refs): array
+    {
+        $model = $section->query->getModel();
+        $chunk = [];
+
+        // Flushed as it fills, so a large ledger is never held twice over.
+        // A multi-row insert needs every row to name the same columns; an
+        // export's always do, and a row that differs (a hand-edited file)
+        // just starts the next statement. Rows still go in in file order.
+        $flush = function () use (&$chunk, $model) {
+            if ($chunk !== []) {
+                $model->newQueryWithoutScopes()->insert($chunk);
+                $chunk = [];
+            }
+        };
+
+        foreach ($rows as $row) {
+            $record = $this->guard($name, $row, function () use ($user, $name, $section, $row, $refs, $model) {
+                $record = $model->newInstance()->forceFill([
+                    ...$this->attributesFor($name, $section, $row, $refs),
+                    'user_id' => $user->id,
+                ]);
+
+                if ($record instanceof Transaction) {
+                    $record->settleFingerprint();
+                }
+
+                $record->updateTimestamps();
+
+                return $record->getAttributes();
+            }, report: true);
+
+            if ($chunk !== [] && array_keys($chunk[0]) !== array_keys($record)) {
+                $flush();
+            }
+
+            $chunk[] = $record;
+
+            if (count($chunk) === self::CHUNK) {
+                $flush();
+            }
+        }
+
+        $flush();
+        app(RowQuota::class)->record($model::class, $user->id, count($rows));
+
+        $ids = $model->newQueryWithoutScopes()->where('user_id', $user->id)->orderBy('id')->pluck('id')->all();
+
+        if (count($ids) !== count($rows)) {
+            throw new LogicException("Restored {$name} came back as ".count($ids).' rows, not '.count($rows).'.');
+        }
+
+        return array_map(null, $rows, $ids);
+    }
+
+    /**
+     * Runs one row's work, turning whatever it throws into a refusal that names
+     * the row. The quota's own refusal passes through, already worded.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    private function guard(string $name, array $row, callable $work, bool $report = false): mixed
+    {
+        try {
+            return $work();
+        } catch (UserDataRestoreRefused|ValidationException $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            if ($report) {
+                report($e);
+            }
+
+            throw new UserDataRestoreRefused(sprintf(
+                'The record %s in this file\'s %s holds something this version of Finuoso cannot restore, so nothing was restored.',
+                $row['ref'],
+                self::label($name),
+            ), previous: $e);
         }
     }
 

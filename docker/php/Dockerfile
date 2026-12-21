@@ -22,6 +22,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+# Room for a data restore's JSON export, as in production (see the file).
+COPY docker/php/conf.d/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
 
 # Dev-only: run as a non-root user matching the host UID/GID, so anything the
 # container creates on the bind mount (composer/artisan/test output, ad hoc

@@ -34,22 +34,30 @@ class Transaction extends Model
 
     protected static function booted(): void
     {
-        static::saving(function (Transaction $transaction) {
-            // An imported or synced row's fingerprint is frozen at insert: it
-            // names the record the bank sent, and the bank keeps sending that
-            // record however the row is renamed or corrected here. See the
-            // dedupe rule in docs/csv-import-rules.md.
-            $tracksEdits = ! in_array($transaction->source, [TransactionSource::Import, TransactionSource::Sync], true);
+        static::saving(fn (Transaction $transaction) => $transaction->settleFingerprint());
+    }
 
-            if ($transaction->fingerprint === null
-                || ($tracksEdits && $transaction->isDirty(['date', 'amount', 'payee']))) {
-                $transaction->fingerprint = static::fingerprintFor(
-                    $transaction->date->toDateString(),
-                    (float) $transaction->amount,
-                    $transaction->payee,
-                );
-            }
-        });
+    /**
+     * What the saving hook does, public so a writer that inserts in bulk (the
+     * data restore) applies the same rule rather than a copy of it.
+     *
+     * An imported or synced row's fingerprint is frozen at insert: it names the
+     * record the bank sent, and the bank keeps sending that record however the
+     * row is renamed or corrected here. See the dedupe rule in
+     * docs/csv-import-rules.md.
+     */
+    public function settleFingerprint(): void
+    {
+        $tracksEdits = ! in_array($this->source, [TransactionSource::Import, TransactionSource::Sync], true);
+
+        if ($this->fingerprint === null
+            || ($tracksEdits && $this->isDirty(['date', 'amount', 'payee']))) {
+            $this->fingerprint = static::fingerprintFor(
+                $this->date->toDateString(),
+                (float) $this->amount,
+                $this->payee,
+            );
+        }
     }
 
     /**

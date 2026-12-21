@@ -41,6 +41,7 @@ php artisan finuoso:send-digest           # the weekly email digest to users who
 php artisan finuoso:status                # how the platform is doing (--snapshot records the day, --email mails the digest)
 php artisan finuoso:rotate-key            # re-encrypt stored secrets under the current APP_KEY so an old one can retire (--dry-run)
 php artisan finuoso:honey-account        # create the decoy user whose sign-in means the users table leaked (prompts for the address)
+php artisan finuoso:restore-user <email> <file>  # restore an empty account from its JSON export, past the page's 10 MB (--dry-run)
 # Backups are a sidecar, not an artisan command — docker/backup/{backup,restore}.sh, baked into
 # the finuoso-backup image. `backup.sh --self-test` runs its pure helpers; see docs/backup-rules.md
 # Sign-in + invitation walkthrough: docs/user-accounts.md
@@ -142,7 +143,7 @@ undo.
 | `docs/backup-rules.md` | the nightly dump: SQLite mode, asymmetric encryption, the offsite copy and what its key cannot stop, the restore drill, the empty-dump check, the heartbeat file, blank as the off switch, the two thresholds, rollback |
 | **`docs/frontend-rules.md`** | page width, page header and footer, category pickers and category search, narrow-width wrapping (button labels, `.section-head`), chart marker labels, modal forms, scroll lock, note popovers, money cells, frozen columns, sticky headers, grid zoom, ledger columns, stacked tables, dashboard widget fit |
 | `docs/access-rules.md` | the account-access seam for an operator's package: full or read-only and nothing else, where it is enforced, the exit rule (`finuoso.access.always_open`), `AccountClosing`, the two view slots, why it is not the module contract |
-| `docs/user-accounts.md` | sign-in, first-run setup, invitations, the email-change rule, admin 2FA, suspension (by hand and automatic) and the People page, export and delete, sign-in limits |
+| `docs/user-accounts.md` | sign-in, first-run setup, invitations, the email-change rule, admin 2FA, suspension (by hand and automatic) and the People page, export, restore (the restore rule) and delete, sign-in limits |
 | `docs/google-sign-in.md` | Google sign-in: what it needs first, the Cloud console setup, checking it works, and every failure mode |
 | `docs/routes.md` | every page and endpoint, with its controller |
 | `docs/testing.md` | why the tests need the dev stack, running the PHP and JavaScript suites, MySQL in CI and locally, the Blade lint |
@@ -194,7 +195,7 @@ Everything below this line is cross-cutting: it applies wherever you are working
   the trait's creating hook, or by an explicit `forceFill` in a writer that knows the owner is not
   whoever is signed in (the invite-time `CategorySetInstaller`, `SocialAuthController`,
   `EmailUnsubscribeController`, `TransferService`, `CsvImportService`, `DebtPlanApplier`,
-  `ImportLayout::remember`, `CategoryAlias::remember`). `MassAssignmentTest` pins it over every model. A null owner needs no
+  `ImportLayout::remember`, `CategoryAlias::remember`, `UserDataRestorer`). `MassAssignmentTest` pins it over every model. A null owner needs no
   guard, because `CurrentUser::id()` throws rather than answering null.
 - **Suspension rule**: `users.suspended_at` is the operator's lever over an account
   (`/settings/users`, `App\Services\UserSuspender`). `App\Http\Middleware\EnsureNotSuspended` is

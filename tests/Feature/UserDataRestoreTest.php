@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\UserDataRestoreController;
 use App\Models\Category;
 use App\Models\DashboardWidget;
 use App\Models\RetirementPlan;
@@ -12,10 +13,13 @@ use App\Models\UserModule;
 use App\Models\UserSetting;
 use App\Services\UserDataExportService;
 use App\Services\UserDataRestorer;
+use App\Support\RecentAuthentication;
 use App\Support\UserDataManifest;
 use App\Support\UserDataRestoreRefused;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\SeedsUserData;
 use Tests\TestCase;
 
@@ -293,6 +297,123 @@ class UserDataRestoreTest extends TestCase
         $this->assertLessThan(array_search('insurance-scenarios', $order), array_search('insurance-policy-plans', $order));
         $this->assertLessThan(array_search('follow-ups', $order), array_search('debt-plans', $order));
         $this->assertNotContains('bank-connections', $order);
+    }
+
+    public function test_the_page_offers_a_restore_only_to_an_empty_account(): void
+    {
+        $user = $this->signIn();
+        $this->get('/settings/data')->assertOk()->assertSee('Upload and review');
+
+        Category::factory()->create(['user_id' => $user->id]);
+        $this->get('/settings/data')->assertOk()
+            ->assertDontSee('Upload and review')
+            ->assertSee('A restore only goes into an empty account');
+    }
+
+    public function test_upload_review_and_confirm_rebuild_the_account(): void
+    {
+        Storage::fake();
+        $user = $this->signIn();
+        RecentAuthentication::stamp();
+
+        $file = $this->minimalFile();
+        $file['data']['settings'] = [['ref' => 'settings-1', 'landing_page' => 'budget']];
+
+        $this->post('/settings/data/restore', ['file' => $this->upload($file)])
+            ->assertRedirect(route('settings.data.restore'));
+        Storage::assertExists(UserDataRestoreController::parked($user));
+        $this->assertSame(0, Category::query()->count(), 'An upload writes nothing.');
+
+        $this->get('/settings/data/restore')->assertOk()
+            ->assertSee('Restore 2 records')
+            ->assertSee('Categories')
+            ->assertSee('exported on December 1, 2026', false);
+
+        // Straight to the landing page the file chose: through `/`, a second
+        // redirect, the toast's flash would be spent before anything showed it.
+        $this->post('/settings/data/restore/confirm')
+            ->assertRedirect(route('budget.index'))
+            ->assertSessionHas('status', 'Restored 2 records from your export.');
+        $this->assertSame('Groceries', Category::query()->where('user_id', $user->id)->sole()->name);
+        Storage::assertMissing(UserDataRestoreController::parked($user));
+    }
+
+    public function test_a_file_that_is_not_an_export_is_turned_away_at_the_upload(): void
+    {
+        Storage::fake();
+        $user = $this->signIn();
+        RecentAuthentication::stamp();
+
+        $this->from('/settings/data')
+            ->post('/settings/data/restore', ['file' => UploadedFile::fake()->createWithContent('budget.csv', "Date,Amount\n")])
+            ->assertRedirect('/settings/data')
+            ->assertSessionHasErrors(['restore' => 'That file is not a Finuoso export. Choose the JSON file from Settings → Your data, not the spreadsheets.']);
+        Storage::assertMissing(UserDataRestoreController::parked($user));
+    }
+
+    public function test_cancelling_the_review_forgets_the_upload(): void
+    {
+        Storage::fake();
+        $user = $this->signIn();
+        RecentAuthentication::stamp();
+        $this->post('/settings/data/restore', ['file' => $this->upload($this->minimalFile())]);
+
+        $this->delete('/settings/data/restore')->assertRedirect(route('settings.data'));
+
+        Storage::assertMissing(UserDataRestoreController::parked($user));
+        $this->assertSame(0, Category::query()->count());
+    }
+
+    public function test_a_restore_needs_a_recently_proved_factor(): void
+    {
+        // A restore writes a whole financial history into the account, so a
+        // stolen idle session must not be able to do it, any more than export.
+        Storage::fake();
+        $user = $this->signIn();
+        $user->forceFill(['password' => bcrypt('secret-password')])->save();
+
+        $this->post('/settings/data/restore', ['file' => $this->upload($this->minimalFile())])
+            ->assertRedirect(route('password.confirm'));
+        $this->post('/settings/data/restore/confirm')->assertRedirect(route('password.confirm'));
+        Storage::assertMissing(UserDataRestoreController::parked($user));
+    }
+
+    public function test_the_first_run_setup_mentions_the_restore_quietly(): void
+    {
+        $this->signIn();
+
+        $this->get('/budget/setup')->assertOk()
+            ->assertSee('Moving here from another Finuoso?')
+            ->assertSee(route('settings.data').'#restore', false);
+    }
+
+    public function test_the_command_restores_and_its_dry_run_writes_nothing(): void
+    {
+        $user = User::factory()->create(['email' => 'moving@example.com']);
+        $path = tempnam(sys_get_temp_dir(), 'restore-');
+        file_put_contents($path, json_encode($this->minimalFile()));
+
+        $this->artisan('finuoso:restore-user', ['email' => 'moving@example.com', 'file' => $path, '--dry-run' => true])
+            ->expectsOutputToContain('Dry run: nothing was written.')
+            ->assertSuccessful();
+        $this->assertSame(0, Category::query()->count());
+
+        $this->artisan('finuoso:restore-user', ['email' => 'moving@example.com', 'file' => $path])
+            ->expectsOutputToContain('Restored 1 record into moving@example.com.')
+            ->assertSuccessful();
+        $this->assertSame(1, Category::query()->where('user_id', $user->id)->count());
+
+        // Not empty any more, so a second run is refused.
+        $this->artisan('finuoso:restore-user', ['email' => 'moving@example.com', 'file' => $path])
+            ->expectsOutputToContain('A restore only goes into an empty account')
+            ->assertFailed();
+
+        unlink($path);
+    }
+
+    private function upload(array $file): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent('finuoso-data-2026-12-01.json', json_encode($file));
     }
 
     private function restorer(): UserDataRestorer

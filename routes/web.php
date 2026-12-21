@@ -84,6 +84,7 @@ use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\TransferAnalyzerController;
 use App\Http\Controllers\UserAdminController;
 use App\Http\Controllers\UserDataController;
+use App\Http\Controllers\UserDataRestoreController;
 use App\Http\Middleware\RequiresRecentAuthentication;
 use App\Http\Middleware\RequiresTwoFactorForAdmins;
 use Illuminate\Support\Facades\Route;
@@ -181,6 +182,18 @@ Route::middleware('auth')->group(function () {
             ->name('settings.data.export.json');
         Route::delete('/settings/data', [UserDataController::class, 'destroy'])
             ->name('settings.data.destroy');
+
+        // Restore from an export: upload, review, confirm. Behind the same
+        // fresh factor, since a restore writes an entire financial history,
+        // and throttled because reading a large file costs seconds of work.
+        Route::post('/settings/data/restore', [UserDataRestoreController::class, 'upload'])
+            ->middleware('throttle:10,1')->name('settings.data.restore.upload');
+        Route::get('/settings/data/restore', [UserDataRestoreController::class, 'show'])
+            ->name('settings.data.restore');
+        Route::post('/settings/data/restore/confirm', [UserDataRestoreController::class, 'store'])
+            ->middleware('throttle:10,1')->name('settings.data.restore.store');
+        Route::delete('/settings/data/restore', [UserDataRestoreController::class, 'destroy'])
+            ->name('settings.data.restore.destroy');
     });
 
     Route::get('/settings/about', [SettingsController::class, 'about'])->name('settings.about');

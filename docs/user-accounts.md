@@ -253,10 +253,10 @@ for them, though the alert goes out: an automatic lever that could close the
 operator's own door turns one noisy tab into a lockout.
 `FINUOSO_ABUSE_SUSPEND=false` turns the rule off.
 
-## Your data: export and delete
+## Your data: export, restore and delete
 
-`/settings/data` (`UserDataController`) takes a copy of everything or closes the account. They are
-on one screen because they are one decision in two steps.
+`/settings/data` (`UserDataController`) takes a copy of everything, restores one, or closes the
+account. Copy and close are on one screen because they are one decision in two steps.
 
 - `App\Support\UserDataManifest` is the single statement of what a user's data *is*, read by
   **both** formats (`/export.zip`, `/export.json`) so they cannot drift.
@@ -268,8 +268,62 @@ on one screen because they are one decision in two steps.
 - `App\Services\UserAccountDeleter` handles only what a cascade cannot reach: `sessions` (no
   foreign key), `password_reset_tokens` (keyed by email) and the parked uploads under
   `imports/{id}`. It refuses for the **last administrator**.
-- The three actions sit behind `RequiresRecentAuthentication:data`. The page itself deliberately
-  does not, or the guard's fallback would redirect to the page that redirected it.
+- The actions (export, restore, delete) sit behind `RequiresRecentAuthentication:data`. The page
+  itself deliberately does not, or the guard's fallback would redirect to the page that
+  redirected it.
+
+### The restore rule
+
+The JSON export comes back in through the same page (`UserDataRestoreController` over
+`App\Services\UserDataRestorer`), or `finuoso:restore-user <email> <file>` for an operator.
+
+- **Into an empty account only.** Empty means no rows in any data section. What a new account
+  gains before anyone enters anything (`REPLACED`: settings, tools, dashboard widgets, suggestion
+  and prompt history) never blocks a restore and is replaced by the file's. **Not merge:** each
+  section would need its own conflict rule (budgets unique per category and year, the one-row
+  plans, debts with no natural key), and every real case, a new instance or starting again after
+  closing an account, lands in an empty account anyway.
+- **The manifest reads the file back.** `UserDataSection::attributes()` is the inverse of `row()`,
+  with a `restore` closure beside `using` for each derived field. So a column cannot be exported
+  one way and restored another. `UserDataRestoreTest`'s round trip holds it: the restored account
+  exports the same file, ref for ref, across every section.
+- **Never written** (`SKIPPED`): the profile (the account keeps its own email, name, password, 2FA
+  and `is_admin`), linked sign-in methods (made only by signing in), and the four bank sync
+  sections. The credentials are not in the file, a consent records an agreement with another
+  operator, and `BankConnection`'s saved hook would send the attention mail. Synced transactions
+  come back in the ledger with their `external_id` and frozen fingerprint, so dedupe holds once
+  the user reconnects. A tool or dashboard widget this version does not have is left out, since
+  `WidgetRegistry::get()` is an unguarded lookup.
+- **Order.** Sections are written after the sections they point at (`order()`, from each
+  section's `pointsAt()`). The one cycle, a transfer's two legs, is joined in a second pass. A
+  ref the file does not hold refuses the restore, never becomes null.
+- **All or nothing.** One transaction. The preview first walks every row through the restore's
+  own code with stand-in ids onto unsaved models (`check()`), so a bad value or a broken join is
+  refused before the confirm. Every refusal is a `UserDataRestoreRefused` worded for the reader.
+- **Ownership and quota.** `UserDataRestorer` is one of `user_id`'s sanctioned writers
+  (`forceFill`), and asks the row quota for the whole file up front.
+- **Bulk for the two big tables.** Transactions and tracking entries go in 200 rows a statement
+  (`writeInBulk()`): one at a time, 20,000 transactions took 26s, past a request's execution
+  limit. Each row is still built through the model's casts. The hooks' work is done explicitly,
+  the fingerprint through `Transaction::settleFingerprint()` (the saving hook's own method) and the
+  quota by `record()`. New ids are read back in insertion order, which is safe only because those
+  sections were empty, and a count that does not match refuses. A model may join `IN_BULK` only if
+  the bulk writer reproduces its hooks.
+- **Versions: older files restore into newer apps, never the reverse.** A `format_version` above
+  `UserDataExportService::FORMAT_VERSION` is refused, and an older one goes through `upgrade()`'s
+  shims (none yet). Within one version, change only by **adding**. A missing section reads as
+  empty and a missing field as the column's default, which is what the migration that added the
+  column gave every existing row, so an older file restores as the account was. A rename, a
+  removal or a changed enum value bumps `FORMAT_VERSION` and adds a shim.
+  `tests/Fixtures/user-data-export-v1.json`, in v0.3.3's shape, is never regenerated: if it stops
+  restoring, the change that broke it needs the bump.
+- **Size.** PHP's stock 2M upload limit refused most real exports, so `docker/php/conf.d/uploads.ini`
+  sets 10M in both images (about 27,000 transactions, about 45MB decoded, inside 128M). Its
+  `post_max_size` sits above nginx's 20m, so a too-large file gets the page's own message. Past
+  that, the command, which raises its own memory limit.
+- **The parked file** is one per user, `imports/{id}/restore.json`, read and checked again on
+  every step. A restore or Cancel deletes it, `finuoso:prune-uploads` clears it after a day, and
+  `UserAccountDeleter` clears `imports/{id}` with the account.
 
 ## Sign-in limits
 

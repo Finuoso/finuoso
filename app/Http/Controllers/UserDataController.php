@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\UserAccountDeleter;
 use App\Services\UserDataExportService;
+use App\Services\UserDataRestorer;
 use App\Support\UserDataManifest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,15 +16,17 @@ use Illuminate\View\View;
  *
  * The two live on one screen because they are one decision made in two steps —
  * somebody closing an account almost always wants the data first, and putting
- * the export anywhere else makes leaving feel like a trap.
+ * the export anywhere else makes leaving feel like a trap. Bringing a copy back
+ * is the same screen's third card, served by UserDataRestoreController.
  */
 class UserDataController extends Controller
 {
-    public function index(Request $request, UserAccountDeleter $deleter): View
+    public function index(Request $request, UserAccountDeleter $deleter, UserDataRestorer $restorer): View
     {
         return view('settings.data', [
             'sections' => array_keys(UserDataManifest::queries($request->user())),
             'blockedBecause' => $deleter->blockedBecause($request->user()),
+            'restoreBlockedBecause' => $restorer->blockedBecause($request->user()),
         ]);
     }
 

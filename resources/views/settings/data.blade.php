@@ -56,6 +56,44 @@
             </div>
         </div>
 
+        {{-- The restore rule in docs/user-accounts.md. The first-run setup links
+             here by this card's id. --}}
+        <div class="card mb-4" id="restore">
+            <div class="card-header">Restore from an export</div>
+            <div class="card-body">
+                <p class="text-body-secondary">
+                    Moving here from another Finuoso, or starting again after closing an account?
+                    Upload the JSON file from Your data there. You will see everything it holds before
+                    anything is written.
+                </p>
+
+                @error('restore')
+                    <div class="alert alert-warning">{{ $message }}</div>
+                @enderror
+
+                @if ($restoreBlockedBecause)
+                    <div class="alert alert-secondary mb-0">{{ $restoreBlockedBecause }}</div>
+                @else
+                    <form method="post" action="{{ route('settings.data.restore.upload') }}" enctype="multipart/form-data">
+                        @csrf
+                        <label for="restoreFile" class="form-label">Your exported JSON file</label>
+                        <div class="d-flex flex-wrap gap-2">
+                            <input type="file" class="form-control w-auto @error('file') is-invalid @enderror"
+                                   id="restoreFile" name="file" accept=".json,application/json" required>
+                            <button type="submit" class="btn btn-outline-primary">Upload and review</button>
+                        </div>
+                        @error('file')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @enderror
+                    </form>
+                    <p class="small text-body-secondary mt-3 mb-0">
+                        Bank connections and a linked Google sign-in are not restored: the file holds no
+                        credentials, so you reconnect them afterwards.
+                    </p>
+                @endif
+            </div>
+        </div>
+
         <div class="card border-danger">
             <div class="card-header text-danger">Close this account</div>
             <div class="card-body">

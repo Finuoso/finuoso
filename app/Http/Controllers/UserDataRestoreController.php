@@ -1,0 +1,119 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use App\Services\UserDataRestorer;
+use App\Support\UserDataRestoreRefused;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+
+/**
+ * Settings → Your data → Restore from an export: upload, review, confirm.
+ *
+ * The file is parked between the upload and the confirm, one per user, under
+ * `imports/{id}`, where `UserAccountDeleter` already clears parked uploads. It
+ * is read and checked again on every step rather than trusted from the last,
+ * so the confirm restores exactly what the review showed or refuses. See the
+ * restore rule in docs/user-accounts.md.
+ */
+class UserDataRestoreController extends Controller
+{
+    /** Kilobytes. Below uploads.ini's upload_max_filesize, which it explains. */
+    public const MAX_KB = 10240;
+
+    public function upload(Request $request, UserDataRestorer $restorer): RedirectResponse
+    {
+        $tooBig = 'That file is larger than 10 MB, more than this page takes. Whoever runs this server can restore it with php artisan finuoso:restore-user.';
+
+        $request->validate([
+            'file' => ['required', 'file', 'max:'.self::MAX_KB],
+        ], [
+            'file.required' => 'Choose the JSON file you exported.',
+            'file.max' => $tooBig,
+            'file.uploaded' => $tooBig,
+        ]);
+
+        $user = $request->user();
+
+        if ($why = $restorer->blockedBecause($user)) {
+            return back()->withErrors(['restore' => $why]);
+        }
+
+        $contents = $request->file('file')->get();
+
+        try {
+            $restorer->read($contents);
+        } catch (UserDataRestoreRefused $e) {
+            return back()->withErrors(['restore' => $e->getMessage()]);
+        }
+
+        Storage::put(self::parked($user), $contents);
+
+        return redirect()->route('settings.data.restore');
+    }
+
+    public function show(Request $request, UserDataRestorer $restorer): View|RedirectResponse
+    {
+        $user = $request->user();
+
+        if (! Storage::exists(self::parked($user))) {
+            return redirect()->route('settings.data');
+        }
+
+        try {
+            $preview = $restorer->preview($user, $restorer->read(Storage::get(self::parked($user))));
+        } catch (UserDataRestoreRefused $e) {
+            Storage::delete(self::parked($user));
+
+            return redirect()->route('settings.data')->withErrors(['restore' => $e->getMessage()]);
+        }
+
+        return view('settings.data-restore', [
+            'preview' => $preview,
+            'exportedOn' => $preview['exported_at'] ? Carbon::parse($preview['exported_at'])->format('F j, Y') : null,
+            'total' => array_sum($preview['restoring']),
+        ]);
+    }
+
+    public function store(Request $request, UserDataRestorer $restorer): RedirectResponse
+    {
+        $user = $request->user();
+
+        if (! Storage::exists(self::parked($user))) {
+            return redirect()->route('settings.data')
+                ->withErrors(['restore' => 'That upload is no longer here. Choose the file again.']);
+        }
+
+        try {
+            $counts = $restorer->restore($user, $restorer->read(Storage::get(self::parked($user))));
+        } catch (UserDataRestoreRefused $e) {
+            return redirect()->route('settings.data.restore')->withErrors(['restore' => $e->getMessage()]);
+        }
+
+        Storage::delete(self::parked($user));
+
+        // The landing page the file chose, named directly rather than through
+        // `/`: that is a redirect of its own, and the flash would be spent on
+        // it. Fresh, because the restore replaced the settings row.
+        return redirect()->route($user->fresh()->settings->landingRoute())->with('status', trans_choice(
+            '{1} Restored one record from your export.|[2,*] Restored :count records from your export.',
+            array_sum($counts),
+        ));
+    }
+
+    public function destroy(Request $request): RedirectResponse
+    {
+        Storage::delete(self::parked($request->user()));
+
+        return redirect()->route('settings.data')->with('status', 'Restore cancelled. Nothing was changed.');
+    }
+
+    public static function parked(User $user): string
+    {
+        return 'imports/'.$user->id.'/restore.json';
+    }
+}

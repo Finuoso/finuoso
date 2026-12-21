@@ -82,6 +82,12 @@ without a command, and their old connections stop syncing.
   under `--no-interaction`.
 - A package of your own can make an account read-only through `App\Contracts\AccountAccess`
   (`docs/access-rules.md`). Without one, nothing changes.
+- Settings → Your data can now restore an empty account from its JSON export, and the image takes
+  uploads up to 10 MB for it (PHP's own default was 2 MB). The bundled nginx already allows 20 MB.
+  If you put a proxy of your own in front with a smaller request body limit, raise it to at least
+  10 MB, or restores of a long-kept ledger are turned away before they reach the app. A larger file
+  restores from the console: `docker compose exec app php artisan finuoso:restore-user <email>
+  <file>`, with the file somewhere the container can read.
 
 ## 0.4.3
 

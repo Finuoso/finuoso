@@ -31,6 +31,12 @@
             or changed afterwards on the planner.</p>
         <p class="small text-body-secondary mb-0">Would rather build categories from scratch?
             <a href="{{ route('budget.index') }}#edit-categories">Open the planner in Edit Categories mode</a>.</p>
+        {{-- Deliberately a quiet line, never a choice beside the setup: most
+             people never need it, and those who do arrive looking for it. --}}
+        @unless (config('finuoso.demo.snapshot'))
+            <p class="small text-body-secondary mb-0">Moving here from another Finuoso?
+                <a href="{{ route('settings.data') }}#restore">Restore from an export</a>.</p>
+        @endunless
     </div>
     <div class="card-footer d-flex justify-content-end">
         <form method="POST" action="{{ route('budget.setup.step') }}">

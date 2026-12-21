@@ -68,6 +68,7 @@ One row per page or endpoint group: where it is, what serves it, and the doc tha
 | Suggestions (guidance page) | `/guidance`, `POST /guidance/refresh` | `GuidancePageController`. The guidance page rule in `docs/guidance-framework.md` |
 | Help | `/help`, `/help/chapter/{chapter}`, `/help/{key}`, `/help/for/{page}` | `HelpController`; a topic answers as a page or as JSON for the modal. `docs/help-rules.md` |
 | Your data (export + delete) | `/settings/data` (+ `/export.zip`, `/export.json`, `DELETE`) | `UserDataController`. See "Your data" in `docs/user-accounts.md` |
+| Restore from an export | `POST /settings/data/restore` (upload), `GET /settings/data/restore` (review), `POST …/restore/confirm`, `DELETE …/restore` (cancel) | `UserDataRestoreController` over `App\Services\UserDataRestorer`, behind `RequiresRecentAuthentication:data`. The restore rule in `docs/user-accounts.md` |
 | Settings | `/settings/{general,appearance,about}` | `SettingsController`; `/settings` redirects to General. The settings rule in `docs/architecture.md` |
 | Tools settings | `/settings/tools`, `PUT /settings/tools/{module}` | `ModuleController` over `App\Modules\ModuleRegistry`, outside every `module:` group. `docs/module-rules.md` |
 | Import Memory settings | `/settings/import-mappings` (+ `DELETE /dismissed-suggestions/{dismissal}`) | `CategoryAliasController`, `ImportLayoutController`, `LedgerSuggestionController@destroy`: remembered names, saved file layouts and dismissed suggestions, each with Forget. `docs/csv-import-rules.md` |

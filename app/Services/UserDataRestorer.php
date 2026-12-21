@@ -181,8 +181,10 @@ class UserDataRestorer
         $data = $file['data'];
         $this->check($sections, $data);
 
+        // In the manifest's order, which is how the app presents them, rather
+        // than the order they are written in.
         $restoring = [];
-        foreach ($this->order($sections) as $name) {
+        foreach (array_diff(array_keys($sections), array_keys(self::SKIPPED)) as $name) {
             if (($data[$name] ?? []) !== []) {
                 $restoring[$name] = count($data[$name]);
             }

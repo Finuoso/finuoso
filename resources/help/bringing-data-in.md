@@ -7,7 +7,8 @@ pages: [accounts.index]
 ---
 
 There are four ways into Finuoso. Which one you want depends on the shape of what you have,
-not on where it came from.
+not on where it came from. The one exception is a whole account from another Finuoso, at the
+end.
 
 ## I have a file of individual transactions
 
@@ -41,6 +42,17 @@ An approximation is worth far more than a blank. You can type over it later.
 
 Use **Use my ledger** on the Add Past Years page. It totals a year of transactions per
 category and month and writes them into the worksheet in one step.
+
+## I have an export from another Finuoso
+
+Use **Restore from an export**, under Settings → Your data. It takes the JSON file that page
+hands out and rebuilds everything in it: budgets, tracked months, accounts and transactions,
+goals, debts, retirement, insurance, giving and your settings. You see what the file holds
+before anything is written.
+
+It only goes into an empty account, so nothing already here is overwritten or mixed in. Use
+it on a new account, before you set anything up. Bank connections and a linked Google
+sign-in are not in the file, since it holds no credentials, so you reconnect those afterwards.
 
 ## A note on keeping your other app
 

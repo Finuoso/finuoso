@@ -598,7 +598,7 @@ return [
     ],
 
     'about' => [
-        'version' => env('APP_VERSION', '0.4.3'),
+        'version' => env('APP_VERSION', '0.5.0-dev'),
         // The Beta badge on About and the invitation's "in beta" paragraph.
         // On through every 0.x release, released or not; 1.0.0 turns it off.
         'beta' => true,

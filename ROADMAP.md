@@ -27,12 +27,54 @@ See `docs/user-accounts.md` and `docs/google-sign-in.md`.
 - **mkcert LAN HTTPS.** Google sign-in and passkeys only work from the Docker host today
   (`localhost` is a secure context; a LAN IP over http is not). mkcert CA, nginx TLS, a LAN hostname
   and an https redirect URI unblock other machines.
-- **Import from a Finuoso export.** The JSON export (`format: finuoso-export`, version 1) is shaped
-  to rebuild an account but nothing reads it. The importer checks the format and version, creates
-  rows section by section and then resolves refs in a second pass, recomputes what the export omits
-  as derived (but keeps an imported row's fingerprint), goes through the row-quota rule and
-  `user_id`'s sanctioned writers, and **never** sets `is_admin`, 2FA or a social identity from the
-  file. Open question: restore into an empty account only, or merge.
+- **Restore from a Finuoso export (0.5).** The JSON export (`format: finuoso-export`, version 1,
+  since v0.3.3) is shaped to rebuild an account but nothing reads it. Decided 2026-12-21:
+  - **Into an empty account only.** Empty means no rows in any data section. Settings, tools,
+    dashboard widgets and suggestion and prompt history are overwritten, since a new account
+    gains those without anyone entering anything. **Not merge:** each section would need its own
+    conflict rule (budgets unique per category and year, the one-row plans and settings, debts with
+    no natural key), and every real case (changing instance, rebuilding after a deletion) lands in
+    an empty account anyway. "Replace" would be a separate, explicit "empty this account" step.
+  - **One declaration both ways.** `UserDataSection` gains the inverse of `row()`, so the manifest
+    that writes a section also reads it back. The test is a round trip: seed a full account,
+    export, restore into a fresh user, export again, and the two files match but for
+    `exported_at`.
+  - **Left out of a restore,** beyond what the export already omits: the profile (the signed-in
+    account keeps its own email and name), linked sign-in methods (re-linked by signing in, the
+    only way a link is made), and every bank sync section: connections, bank accounts, bank
+    transactions and consents. The credentials are not in the file, a consent records an agreement
+    with another operator, and `BankConnection`'s `saved` hook would send the attention mail. Synced
+    rows survive in `transactions` with their `external_id` and frozen fingerprint, so dedupe holds
+    once the user reconnects. What is lost is anything still in held review, and the preview says so.
+  - **Refs.** Insertion order is derived from the `refs` declarations. A second pass runs only for
+    the cyclic and nullable back-edges (`transfer_id`, debts → assets, ids inside JSON). A plain
+    two-pass cannot write `NOT NULL` foreign keys such as `budgets.category_id`. A ref the file
+    does not resolve refuses the restore, never becomes null.
+  - **Writes** happen in one transaction, through `user_id`'s sanctioned writers (a
+    `UserDataRestorer`, added to that list and `MassAssignmentTest`), with the row quota asked up
+    front per model (`ensureRoom(adding: n)`). The `Transaction` saving hook already keeps a
+    carried fingerprint and recomputes a missing one. Recompute what the export marks as derived.
+    **Never** set `is_admin`, 2FA or a social identity from the file.
+  - **Versions: older files restore into newer apps, never the reverse.** A `format_version` above
+    the app's own is refused. An older one is read through upgrade shims keyed by version. Within
+    one version, change only by adding: a missing section reads as empty and a missing field as
+    the column's default. That default is what the migration adding the column gave every existing
+    row, so an older file restores as the account was. Every change from v0.3.3 to 0.5.0 was
+    additive (new sections, kept columns and refs), so version 1 still covers every export
+    downloaded so far. A rename, a removal or a changed enum value bumps `FORMAT_VERSION` and adds
+    a shim. A frozen version-1 fixture taken from v0.3.3's shape, committed under `tests/`, keeps
+    old files restorable (the compatibility rule's idea, `docs/api-rules.md`). A section the app
+    does not know is ignored and named in the preview, and so is a file from a newer app version
+    on the same format.
+  - **Untrusted input:** enums through `tryFrom`, and JSON remapped only at the keys the manifest
+    declares. The file's ids are never trusted, since it has none.
+  - **Where:** a card in Settings → Your data behind `RequiresRecentAuthentication:data`, like the
+    export: upload, then a preview (rows per section, what is skipped, tools this instance does not
+    offer), then confirm. Also a **subtle** link on the first-run setup, never a choice beside the
+    starter setup: most people never need it, and the few who do arrive looking for it.
+    `finuoso:restore-user <email> <file>` for an operator moving an account.
+  - **Synchronous to start,** like the export. Measure on a DemoSeeder-sized ledger, and if a large
+    one passes about 30s, bulk-insert transactions and tracking entries or queue the restore.
 - **Categories from an imported file.** The Set up categories modal used to carry a Planned
   placeholder for it, hidden for 0.4 as no option at all. The ledger CSV preview can already create names it finds, but needs an `Account` and
   `accounts-enabled`, which a category-less user lacks. Either a category-only upload or a guided

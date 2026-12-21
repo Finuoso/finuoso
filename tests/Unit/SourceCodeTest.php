@@ -25,6 +25,17 @@ class SourceCodeTest extends TestCase
         $this->assertSame('v0.4.0', SourceCode::ref());
     }
 
+    public function test_unreleased_code_without_a_ref_links_the_repository(): void
+    {
+        config()->set('finuoso.about.source_url', '');
+        config()->set('finuoso.about.source_ref', '');
+        config()->set('finuoso.about.version', '0.5.0-dev');
+
+        // No v0.5.0-dev tag exists, so naming one would be a 404.
+        $this->assertNull(SourceCode::ref());
+        $this->assertSame('https://github.com/Finuoso/finuoso', SourceCode::url());
+    }
+
     public function test_an_image_links_the_tag_or_commit_it_was_built_from(): void
     {
         config()->set('finuoso.about.source_url', '');

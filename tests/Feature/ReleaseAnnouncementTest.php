@@ -155,7 +155,7 @@ class ReleaseAnnouncementTest extends TestCase
         Mail::fake();
         $this->announcing();
         // What a sha-<short> build deployed between releases looks like.
-        config(['finuoso.about.version' => '9.9.7']);
+        config(['finuoso.about.version' => '9.9.7-dev']);
         User::factory()->create();
 
         $this->artisan('finuoso:announce-release')
@@ -163,7 +163,7 @@ class ReleaseAnnouncementTest extends TestCase
             ->assertSuccessful();
 
         Mail::assertNothingOutgoing();
-        $this->assertFalse(ReleaseAnnouncement::query()->where('version', '9.9.7')->exists());
+        $this->assertFalse(ReleaseAnnouncement::query()->where('version', '9.9.7-dev')->exists());
     }
 
     public function test_the_backfill_marks_every_shipped_version_but_not_the_current_one(): void
@@ -173,7 +173,13 @@ class ReleaseAnnouncementTest extends TestCase
         $current = config('finuoso.about.version');
         $shipped = collect(config('finuoso.about.changelog'))->pluck('version');
 
-        $this->assertTrue($shipped->contains($current), 'the shipped changelog should describe the shipped version');
+        // A release commit's version has its entry; between releases the version is
+        // the next one with -dev on it (config/finuoso.php's version rule) and has none.
+        if (str_contains($current, '-')) {
+            $this->assertFalse($shipped->contains($current), 'an unreleased -dev version has no changelog entry');
+        } else {
+            $this->assertTrue($shipped->contains($current), 'the shipped changelog should describe the shipped version');
+        }
         $this->assertFalse(ReleaseAnnouncement::query()->where('version', $current)->exists());
 
         foreach ($shipped->reject(fn ($version) => $version === $current) as $version) {

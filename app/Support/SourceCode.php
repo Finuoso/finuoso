@@ -17,6 +17,11 @@ namespace App\Support;
  *    own commit rather than the last release;
  *  - otherwise the `v<version>` tag, for a build that carries no ref (the dev
  *    stack, the demo snapshot, an image built by hand).
+ *
+ * Between releases the version is the next one with `-dev` on it (the version
+ * rule in config/finuoso.php's About block), and no `v0.5.0-dev` tag exists, so
+ * a refless build of unreleased code links the repository itself rather than a
+ * 404. An image of that code always carries its commit as the ref.
  */
 final class SourceCode
 {
@@ -28,13 +33,26 @@ final class SourceCode
     {
         $own = trim((string) config('finuoso.about.source_url'));
 
-        return $own !== '' ? $own : self::REPOSITORY.'/tree/'.rawurlencode(self::ref());
+        if ($own !== '') {
+            return $own;
+        }
+
+        $ref = self::ref();
+
+        return $ref !== null ? self::REPOSITORY.'/tree/'.rawurlencode($ref) : self::REPOSITORY;
     }
 
-    public static function ref(): string
+    /** The tag or commit to link, or null for unreleased code built without one. */
+    public static function ref(): ?string
     {
         $ref = trim((string) config('finuoso.about.source_ref'));
 
-        return $ref !== '' ? $ref : 'v'.ltrim((string) config('finuoso.about.version'), 'v');
+        if ($ref !== '') {
+            return $ref;
+        }
+
+        $version = ltrim((string) config('finuoso.about.version'), 'v');
+
+        return str_contains($version, '-') ? null : 'v'.$version;
     }
 }

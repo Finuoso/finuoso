@@ -35,8 +35,8 @@ class AnnounceRelease extends Command
         $release = collect(config('finuoso.about.changelog', []))
             ->firstWhere('version', $version);
 
-        // A sha-<short> build deployed between releases carries the previous
-        // version string and no entry of its own. That is normal, not an error.
+        // A sha-<short> build deployed between releases carries the next
+        // version with -dev on it, which has no entry. That is normal, not an error.
         if ($release === null) {
             $this->line("  No changelog entry for {$version} — nothing to announce.");
 

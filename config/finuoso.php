@@ -514,6 +514,16 @@ return [
     | so the policy entries can sit here as placeholders without becoming dead
     | links before the documents exist.
     |
+    | `version` is the version this code is on its way to, never the last one
+    | that shipped. A release commit sets it to X.Y.Z and is tagged vX.Y.Z; the
+    | next commit on that branch sets the release after it with `-dev` on it:
+    | master to the next minor (0.5.0-dev), a patch line to its next patch
+    | (0.4.4-dev). So a build between releases says which release it is heading
+    | for rather than passing as the last one, and semver sorts it before that
+    | release, which is what ReleaseObligationsTest's version_compare relies on.
+    | Not `-beta`: `beta` below is the 0.x badge, a different fact. A `-dev`
+    | version has no changelog entry, so it announces nothing.
+    |
     | `changelog` is a list of ['version', 'notes' => [...]] entries, newest
     | first. Empty until the first release, which the page states outright
     | rather than showing a bare heading.

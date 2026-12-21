@@ -10,7 +10,12 @@ RUN npm ci && npm run build
 # 8.4.27 is the PHP2Shell fix (CVE-2026-109618/109619). Dependabot proposes bumps.
 FROM php:8.4.27-fpm AS app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# upgrade before install: the base image is pinned to a PHP patch release, not to
+# a Debian date, so it can carry Debian packages that already have security fixes.
+# The release scan (release.yml) fails on a critical one that has a fix, which is
+# how linux-libc-dev, pulled in by the -dev packages below, was found.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends \
         git \
         unzip \
         libsqlite3-dev \

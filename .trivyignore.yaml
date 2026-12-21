@@ -1,0 +1,21 @@
+# Findings the release scan (.github/workflows/release.yml) accepts on purpose.
+# Each entry names the one file it covers, says why it is not reachable here, and
+# lapses on its date, so the scan fails again unless someone looks. Remove an
+# entry once a base image update clears it; renew it only with a fresh reason.
+vulnerabilities:
+  # Backup image. MySQL Shell's bundled certifi, inside the official mysql:8.4
+  # image. backup.sh never runs mysqlsh, so this CA bundle is never read. Only
+  # an updated mysql:8.4 image can replace it.
+  - id: CVE-2026-144304
+    paths:
+      - "usr/lib/mysqlsh/lib/python3.13/site-packages/certifi-2026.2.25.dist-info/METADATA"
+    statement: Bundled with mysqlsh in mysql:8.4; mysqlsh is never run by the backup image.
+    expired_at: 2027-03-21
+  # Backup image. gosu from the official mysql:8.4 image, built with an older Go.
+  # The flaw is in crypto/tls session resumption; gosu only drops privileges and
+  # makes no TLS connection. Only an updated mysql:8.4 image can replace it.
+  - id: CVE-2025-68121
+    paths:
+      - "usr/local/bin/gosu"
+    statement: gosu makes no TLS connections; fix must come from the mysql:8.4 image.
+    expired_at: 2027-03-21

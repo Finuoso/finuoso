@@ -120,6 +120,59 @@ class AuthThrottleTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_a_sign_in_ignores_the_case_of_the_address(): void
+    {
+        $user = User::factory()->create(['email' => 'person@example.test', 'password' => Hash::make('correct-horse')]);
+
+        $this->post('/login', ['email' => 'Person@Example.test', 'password' => 'correct-horse'])->assertRedirect();
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_an_address_only_the_database_reads_as_the_same_never_signs_in(): void
+    {
+        // MySQL's collation ignores a zero-width space and folds an accent, so
+        // each of these finds the account while the limiter counts it as a
+        // fresh address: unlimited guesses at one password. SQLite compares
+        // bytes and never finds it, so the MySQL leg is what gives this teeth.
+        User::factory()->create(['email' => 'person@example.test', 'password' => Hash::make('correct-horse')]);
+
+        foreach (["per\u{200B}son@example.test", "pers\u{00F6}n@example.test"] as $variant) {
+            $this->post('/login', ['email' => $variant, 'password' => 'correct-horse'])
+                ->assertSessionHasErrors('email');
+
+            $this->assertGuest();
+        }
+    }
+
+    public function test_every_failed_sign_in_costs_exactly_one_hash(): void
+    {
+        // Hashing is nearly all of a sign-in's time, so an address that skipped
+        // it answered sooner, and said that no password account is behind it.
+        User::factory()->create(['email' => 'person@example.test', 'password' => Hash::make('correct-horse')]);
+        User::factory()->create(['email' => 'google-only@example.test'])->forceFill(['password' => null])->save();
+
+        $hashes = 0;
+        $mock = Hash::partialMock();
+        $mock->shouldReceive('check')->andReturnUsing(function () use (&$hashes): bool {
+            $hashes++;
+
+            return false;
+        });
+        $mock->shouldReceive('make')->andReturnUsing(function () use (&$hashes): string {
+            $hashes++;
+
+            return 'unused';
+        });
+
+        foreach (['person@example.test', 'google-only@example.test', 'nobody@example.test'] as $email) {
+            $hashes = 0;
+            $this->post('/login', ['email' => $email, 'password' => 'a-wrong-guess'])->assertSessionHasErrors('email');
+
+            $this->assertSame(1, $hashes, $email);
+        }
+    }
+
     public function test_forgot_password_is_rate_limited(): void
     {
         // Unthrottled before this change — its only middleware was `guest`. Each

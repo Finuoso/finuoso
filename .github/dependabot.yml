@@ -81,6 +81,12 @@ updates:
     schedule:
       interval: monthly
     open-pull-requests-limit: 2
+    # A PHP minor (8.4 -> 8.6) is moved by hand, once CI has a leg for it. The
+    # group takes the highest version, so offering 8.6.0 hid 8.4.29's security
+    # fixes. Patches still arrive, and so do majors.
+    ignore:
+      - dependency-name: php
+        update-types: ["version-update:semver-minor"]
     groups:
       docker-images:
         patterns: ["*"]
@@ -94,6 +100,10 @@ updates:
     schedule:
       interval: monthly
     open-pull-requests-limit: 2
+    # As above: patches only.
+    ignore:
+      - dependency-name: php
+        update-types: ["version-update:semver-minor"]
     groups:
       docker-php-image:
         patterns: ["*"]

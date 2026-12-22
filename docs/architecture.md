@@ -166,7 +166,7 @@ Everything below this line is cross-cutting: it applies wherever you are working
     `App\Http\Middleware\RequiresRecentAuthentication`, because a null-password account can never
     confirm a password. `App\Actions\DeletePasskeyWithLockoutGuard` is bound over the package's
     delete action, so the one DELETE endpoint cannot strip an account's last way in. Pinned to
-    `^0.2`: the package is pre-1.0, so treat a minor bump as breaking.
+    `^0.3`: the package is pre-1.0, so treat a minor bump as breaking.
   - **Null passwords** (Google- or passkey-only accounts) are guarded at
     `Fortify::authenticateUsing`, at the unlink and remove lockout guards, and in
     `UpdateUserPassword`, which skips the current password when none is set. `bootstrap/app.php`

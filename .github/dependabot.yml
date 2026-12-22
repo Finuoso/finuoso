@@ -32,7 +32,7 @@ updates:
     groups:
       php-dependencies:
         patterns: ["*"]
-        # laravel/passkeys is pinned ^0.2 on purpose: it is pre-1.0, where a
+        # laravel/passkeys is pinned ^0.3 on purpose: it is pre-1.0, where a
         # minor is breaking by convention, and it owns the passkey schema and
         # the ceremony routes. Kept out of the group so it arrives as its own
         # PR and the changelog actually gets read. See the hosting operator's hardening checklist.
@@ -49,7 +49,7 @@ updates:
         patterns: ["*"]
         # The browser half of laravel/passkeys, held back with the PHP half
         # above: the two are one package split across ecosystems, and a group
-        # bump here alone put the JS at 0.4 against a PHP side pinned ^0.2.
+        # bump here alone put the JS at 0.4 against a PHP side then pinned ^0.2.
         exclude-patterns: ["@laravel/passkeys"]
         update-types: [minor, patch]
 

@@ -58,25 +58,16 @@ class SettingsTest extends TestCase
     }
 
     /**
-     * About announces whatever releases `config('finuoso.about')` carries, so this
-     * reads the config rather than naming a version — a new release needs no edit
-     * here. It replaced the "no releases yet" empty state at 0.1.0.
-     *
-     * An entry is version + notes and carries no date: the list says what changed
-     * in a version, deliberately not when.
+     * About names the version and links the release notes. It printed every
+     * release's notes until 0.5, which was too much to read there.
      */
-    public function test_about_lists_the_configured_changelog(): void
+    public function test_about_links_the_release_notes_without_printing_them(): void
     {
-        $release = config('finuoso.about.changelog')[0];
-
-        $this->assertArrayNotHasKey('date', $release);
-
         $this->get('/settings/about')
             ->assertOk()
             ->assertSee(config('finuoso.about.version'))
-            ->assertSee($release['version'])
-            ->assertSee($release['notes'][0])
-            ->assertDontSee('No releases yet', false);
+            ->assertSee('href="https://github.com/Finuoso/finuoso/blob/master/CHANGELOG.md"', false)
+            ->assertDontSee(config('finuoso.about.changelog')[0]['notes'][0]);
     }
 
     /**

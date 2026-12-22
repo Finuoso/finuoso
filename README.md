@@ -150,7 +150,7 @@ docker/deploy.sh v1.2.0
 
 Take a backup first, and read `docs/upgrade-notes.md` before every upgrade: it covers what the
 script checks, rolling back, keeping your own compose changes, and what each release needs from
-you.
+you. [CHANGELOG.md](CHANGELOG.md) lists what changed for the people using the app.
 
 ## Developing
 

@@ -398,6 +398,8 @@ Everything below this line is cross-cutting: it applies wherever you are working
   attention-mail rule in `docs/bank-sync-rules.md`) and the weekly digest (`docs/prompt-rules.md`).
   **Release notes** are the one broadcast: `docker/deploy.sh` runs `finuoso:announce-release` after
   the health gate, mailing `App\Mail\ReleaseNotesMail` with this version's `about.changelog` notes.
+  That config entry holds the latest release only. The history is `CHANGELOG.md`, which About links
+  and does not print, and `ChangelogTest` keeps the two in step.
   `release_announcements.version` is unique, which makes a redeploy or a rollback inert.
   `ANNOUNCE_RELEASES` gates it, and the gate being off must never write that row, or turning it on
   later would send nothing. The opt-out is `user_settings.release_emails`, a column rather than a

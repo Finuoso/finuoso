@@ -27,6 +27,14 @@ final class SourceCode
 {
     public const REPOSITORY = 'https://github.com/Finuoso/finuoso';
 
+    /**
+     * The release notes About links. On master rather than the running tag, so it
+     * resolves for every build, and safe there because CHANGELOG.md gains a
+     * version only when that version is released. Not the GitHub Releases page,
+     * whose notes carry an operator's upgrade commands.
+     */
+    public const CHANGELOG_URL = self::REPOSITORY.'/blob/master/CHANGELOG.md';
+
     public const LICENSE_URL = 'https://www.gnu.org/licenses/agpl-3.0.html';
 
     public static function url(): string

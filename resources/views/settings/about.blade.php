@@ -19,7 +19,10 @@
                 </p>
                 <dl class="row mb-0 small">
                     <dt class="col-sm-3 text-body-secondary">Version</dt>
-                    <dd class="col-sm-9">{{ $about['version'] }}</dd>
+                    <dd class="col-sm-9">
+                        {{ $about['version'] }}
+                        <a class="ms-2" href="{{ App\Support\SourceCode::CHANGELOG_URL }}" target="_blank" rel="noopener noreferrer">Release notes</a>
+                    </dd>
                 </dl>
             </div>
         </div>
@@ -64,26 +67,5 @@
                 </ul>
             </div>
         @endif
-
-        <div class="card mb-4">
-            <div class="card-header">What's new</div>
-            <div class="card-body">
-                @forelse ($about['changelog'] as $release)
-                    <div class="@if (! $loop->last) mb-4 @endif">
-                        <h6 class="mb-2">{{ $release['version'] }}</h6>
-                        <ul class="mb-0">
-                            @foreach ($release['notes'] as $note)
-                                <li>{{ $note }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @empty
-                    <p class="text-body-secondary mb-0">
-                        No releases yet. Once there is a first
-                        version to announce, what changed in each one will be listed here.
-                    </p>
-                @endforelse
-            </div>
-        </div>
     </x-settings-layout>
 @endsection

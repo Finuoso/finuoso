@@ -2,7 +2,7 @@
 
 How to upgrade a self-hosted install, and what each release needs from you beyond that. Most
 releases need nothing more. A version with no section below needed nothing. The notes your users
-see are in the app, under Settings → About.
+see are in [CHANGELOG.md](../CHANGELOG.md), which Settings → About links.
 
 ## How to upgrade
 
@@ -74,6 +74,8 @@ without a command, and their old connections stop syncing.
 
 **Good to know:**
 
+- Settings → About no longer lists every release's notes. It links `CHANGELOG.md` on GitHub, which
+  has them all. The release email is unchanged.
 - Connecting or repairing a bank now first asks the user to agree to how their bank data is used.
   Existing connections keep syncing, and their card shows Review and agree until the owner does.
   Each agreement is recorded with the wording's version, the time, the address and the browser,

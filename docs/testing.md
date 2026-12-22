@@ -31,7 +31,7 @@ against that stack.
   within one process the second part can load a compile left by the template's older source
   without checking it. CI starts empty, and production clears compiled views on every start
   (`view:cache`), so neither meets it. Found 2026-12-12; a framework bug, not reported upstream.
-- **CI is the authoritative run:** every push to master, across PHP 8.4 and 8.5 on SQLite and
+- **CI is the authoritative run:** every push to master, across PHP 8.4, 8.5 and 8.6 on SQLite and
   8.4 on MySQL, plus a weekly scheduled run.
 - `tests/Unit` holds anything decidable without a request: service math, CSV parsing, category
   matching, guidance evaluation, enum and copy agreement.

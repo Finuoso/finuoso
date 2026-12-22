@@ -38,8 +38,12 @@ jobs:
       matrix:
         # 8.3 is gone because composer.lock cannot install on it — the locked
         # Symfony 8.1 packages require PHP >= 8.4.1. composer.json now says ^8.4
-        # to match. 8.4 is what docker/Dockerfile.prod ships; 8.5 is forward cover.
-        php: [8.4, 8.5]
+        # to match. 8.4 is what docker/Dockerfile.prod ships; 8.5 and
+        # 8.6 are forward cover. Moving the images to 8.6 takes two changes this
+        # leg cannot see, because setup-php is not the official image: opcache
+        # is built in, so installing it fails, and mbstring is not, so it must
+        # be installed. Without it the app still runs, on a slower polyfill.
+        php: [8.4, 8.5, 8.6]
 
     name: PHP ${{ matrix.php }} / SQLite
 
@@ -60,7 +64,7 @@ jobs:
       # Every job previously did a from-scratch `composer install`, downloading
       # the same packages over the network on every run. The cache holds
       # composer's downloaded package files, not the extracted vendor/ tree, so
-      # it's safe to share across the 8.4/8.5 matrix; keyed by PHP version
+      # it's safe to share across the matrix; keyed by PHP version
       # anyway since that's the axis that could plausibly want different builds.
       - name: Get Composer cache directory
         id: composer-cache

@@ -52,8 +52,8 @@ deploy a changed host file anyway, add `--allow-local-changes`.
 ## 0.5.0
 
 **Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile
-changed since 0.4.3, and no new `.env` key is required. The two migrations add a table and a
-column that 0.4.x never reads, so rolling back to 0.4.3 needs no restore.
+changed since 0.4.4, and no new `.env` key is required. The two migrations add a table and a
+column that 0.4.x never reads, so rolling back to 0.4.4 needs no restore.
 
 **If you run bank sync and switch it to another provider**, such as from SimpleFIN to Plaid, do it
 in this order. An install that never switches needs none of this: everyone stays on SimpleFIN.

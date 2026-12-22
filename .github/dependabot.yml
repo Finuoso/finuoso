@@ -62,7 +62,7 @@ updates:
       actions:
         patterns: ["*"]
 
-  # Base images are pinned (php:8.4.29-fpm, mysql:8.4, nginx:alpine, node:24-alpine,
+  # Base images are pinned (php:8.4.29-fpm, mysql:8.4, nginx:alpine, node:26-alpine,
   # caddy:2-alpine) and otherwise go stale silently — nothing else in this repo
   # notices when a base image stops receiving patches.
   #

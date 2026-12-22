@@ -8,8 +8,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Guards passkey registration and removal (config/passkeys.php
- * `management_middleware`) and the social-account link/unlink endpoints in
+ * Guards passkey registration and removal (through the `password.confirm`
+ * alias, bootstrap/app.php) and the social-account link/unlink endpoints in
  * place of Laravel's `password.confirm`, which a passwordless account can
  * never satisfy — see App\Support\RecentAuthentication.
  *
@@ -35,6 +35,13 @@ class RequiresRecentAuthentication
     {
         if (RecentAuthentication::isRecent()) {
             return $next($request);
+        }
+
+        // Fortify guards its passkey and its two-factor routes with the one
+        // `password.confirm` alias, which bootstrap/app.php binds to the
+        // 'two-factor' context, so the route says which of the two this is.
+        if ($context === 'two-factor' && $request->routeIs('passkey.*')) {
+            $context = 'passkey';
         }
 
         [$message, $back] = match ($context) {

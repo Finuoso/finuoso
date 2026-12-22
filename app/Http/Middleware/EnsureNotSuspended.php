@@ -17,8 +17,8 @@ use Symfony\Component\HttpFoundation\Response;
  * are load-bearing.
  *
  * Not the `auth` route group, which is not the whole authenticated surface:
- * config/passkeys.php puts the ceremony routes on `['web']` with no `auth` at
- * all, Fortify's own routes (/user/two-factor-*, /user/confirm-password) are
+ * Fortify puts the passkey sign-in routes on the web group with no `auth` at
+ * all, its other routes (/user/two-factor-*, /user/confirm-password) are
  * not in it either, and /auth/{provider}/callback writes a social identity for
  * a signed-in user from outside every group. One append to `web` covers all of
  * them, and covers whatever group is added next year.

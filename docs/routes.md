@@ -60,7 +60,7 @@ One row per page or endpoint group: where it is, what serves it, and the doc tha
 | Invite accept | `/invite/{token}` (+ `/invite/{token}/google`) | `Auth\InviteAcceptController` (guest, throttled) |
 | First-run admin setup | `/setup` | `Auth\FirstRunSetupController` (guest, throttled); 404 once an administrator exists. `docs/user-accounts.md` |
 | Social login | `/auth/{provider}/redirect`, `/auth/{provider}/callback` | `Auth\SocialAuthController`; providers whitelisted in `services.socialite_providers` |
-| Passkey ceremonies | `/user/passkeys[/options]` (auth), `/passkeys/login[/options]` (guest) | Registered by laravel/passkeys itself, configured in `config/passkeys.php`; the browser half is `resources/js/passkeys.js` |
+| Passkey ceremonies | `/user/passkeys[/options]` (auth), `/passkeys/login[/options]` (guest) | Registered by Fortify over laravel/passkeys, configured in `config/fortify.php`; the browser half is `resources/js/passkeys.js` |
 | View preferences | `PUT /settings/view-preference` | `SettingsController@updateViewPreference`, JSON only. The view-preference rule in `docs/architecture.md` |
 | Show my math | `GET /explain/{key}` | `ExplainController` + `app/Explain/`; `{key}` is an `ExplainRegistry` key. `docs/explain-rules.md` |
 | Guidance answers | `PUT /guidance/{key}` | `GuidanceController`, JSON only: `dismiss`, `snooze`, `done`, `restore`. `docs/guidance-framework.md` |

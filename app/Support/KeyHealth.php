@@ -31,7 +31,7 @@ final readonly class KeyHealth
         /**
          * PASSKEYS_USER_HANDLE_SECRET unset, so it falls back to APP_KEY: rotating
          * the key would then change every user handle and break every passkey,
-         * which no re-encryption can repair (config/passkeys.php).
+         * which no re-encryption can repair (config/fortify.php).
          */
         public bool $passkeyHandleFollowsAppKey,
         /**

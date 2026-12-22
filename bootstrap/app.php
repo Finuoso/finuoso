@@ -149,9 +149,9 @@ return Application::configure(basePath: dirname(__DIR__))
             // would lock such an account out of the admin surface permanently:
             // sent to enroll, at a card whose buttons it cannot use.
             //
-            // Rebinding the alias is the same override config/passkeys.php
-            // already makes on `management_middleware`, for the same reason and
-            // with the same class. It is safe to rebind globally: nothing else
+            // Fortify guards adding and removing a passkey with the same alias,
+            // and the same account would be locked out there too. The class tells
+            // the two apart by route. It is safe to rebind globally: nothing else
             // in this app uses `password.confirm`, and Fortify's own
             // /user/confirm-password route carries `auth` only.
             'password.confirm' => RequiresRecentAuthentication::class.':two-factor',

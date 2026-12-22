@@ -99,8 +99,8 @@ Route::middleware(['guest', 'throttle:10,1'])->group(function () {
     Route::post('/setup', [FirstRunSetupController::class, 'store'])->name('setup.store');
 });
 
-// Passkey ceremonies are registered by laravel/passkeys itself — /passkeys/login
-// for guests and /user/passkeys for management. config/passkeys.php carries the
+// Passkey ceremonies are registered by Fortify — /passkeys/login
+// for guests and /user/passkeys for management. config/fortify.php carries the
 // middleware, throttle and relying-party pinning; there is nothing to declare here.
 
 // Deliberately outside the guest/auth groups: guests use these to sign in,

@@ -343,9 +343,10 @@ typed, but MySQL's collation ignores a zero-width space and folds an accent, so 
 find the account while being counted in a bucket of its own. `authenticateUsing` therefore compares
 the two in PHP and treats a mismatch as no account. An address with no password behind it still
 costs one hash, so the time `/login` takes does not say which addresses have one. Both are the
-app's own answers to advisories in Fortify (GHSA-j2hx-42rj-gx4f, GHSA-72pr-vgpx-x986): its fixes
-arrive with 1.45.0, which needs `laravel/passkeys` 0.3 and takes over `config/passkeys.php`.
-`AuthThrottleTest` pins both, and the first only bites on MySQL.
+app's own answers to advisories in Fortify (GHSA-j2hx-42rj-gx4f, GHSA-72pr-vgpx-x986), and stay
+beside the ones 1.45 ships: its limiter fix does not reach a limiter the app defines, and its
+fixed 200 ms wait hides nothing where one hash takes longer. `AuthThrottleTest` pins both, and the
+first only bites on MySQL.
 
 Its `->response()` callback defers `AlertOnAuthAnomaly::accountCapReached()` and then throws the
 same `ThrottleRequestsException`, with the same headers, that `ThrottleRequests` builds when a limit

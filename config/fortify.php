@@ -128,6 +128,48 @@ return [
     'limiters' => [
         'login' => 'login',
         'two-factor' => 'two-factor',
+        'passkeys' => '6,1',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Passkeys
+    |--------------------------------------------------------------------------
+    |
+    | Since 1.37 Fortify owns the ceremony routes and writes every `passkeys.*`
+    | value itself while it registers, from this block, so a config/passkeys.php
+    | would be overwritten without a word. There is none. Leaving a key out here
+    | is no safer: Fortify's own defaults derive the first two from APP_URL.
+    |
+    */
+
+    'passkeys' => [
+        // The domain every passkey is bound to. Set EXPLICITLY, never derived
+        // from APP_URL: moving it makes every registered passkey unusable and
+        // forces every user to re-enroll. Pin it to the apex of your domain
+        // (example.com) on purpose — an origin may claim any registrable parent,
+        // so a future instance at app2.example.com inherits working passkeys. A
+        // test environment should use a different registrable domain entirely, so
+        // the two can never overlap.
+        'relying_party_id' => env('WEBAUTHN_ID') ?: parse_url(config('app.url'), PHP_URL_HOST),
+
+        // The origins a ceremony may come from, comma-separated in
+        // WEBAUTHN_ORIGINS for when the domain above differs from APP_URL.
+        'allowed_origins' => array_filter(
+            explode(',', (string) env('WEBAUTHN_ORIGINS')) ?: []
+        ) ?: [config('app.url')],
+
+        // ALWAYS SET THIS EXPLICITLY in a deployed environment. The user handle
+        // is an HMAC over the user's table and key with this secret, so left at
+        // the APP_KEY fallback, rotating APP_KEY silently changes every handle
+        // and breaks every registered passkey. Keeping them independent means an
+        // APP_KEY rotation costs sessions and 2FA secrets, not credentials.
+        //
+        // It is a second unrecoverable secret: escrow it beside APP_KEY (see the
+        // hosting operator's runbook), and never share one between environments.
+        'user_handle_secret' => env('PASSKEYS_USER_HANDLE_SECRET', config('app.key')),
+
+        'timeout' => 60000,
     ],
 
     /*
@@ -162,6 +204,13 @@ return [
         Features::updatePasswords(),
         Features::twoFactorAuthentication([
             'confirm' => true,
+            'confirmPassword' => true,
+        ]),
+        // confirmPassword is what guards adding and removing a passkey. It puts
+        // `password.confirm` on those routes, which bootstrap/app.php rebinds to
+        // RequiresRecentAuthentication: a Google- or passkey-only account has no
+        // password to confirm, and would otherwise never add one.
+        Features::passkeys([
             'confirmPassword' => true,
         ]),
     ],

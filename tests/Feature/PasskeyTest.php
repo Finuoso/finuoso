@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Passkeys\Events\PasskeyVerified;
 use Tests\TestCase;
@@ -150,6 +151,38 @@ class PasskeyTest extends TestCase
         $this->withSession($stale)->delete("/user/passkeys/{$id}")->assertRedirect('/settings/security');
 
         $this->assertDatabaseHas('passkeys', ['id' => $id]);
+    }
+
+    public function test_a_stale_session_is_told_about_passkeys_not_two_factor(): void
+    {
+        // Fortify guards both surfaces with `password.confirm`, one alias for
+        // two messages, so the middleware tells them apart by route.
+        $this->signIn();
+        $stale = ['auth.password_confirmed_at' => time() - config('auth.password_timeout') - 1];
+
+        $this->withSession($stale)->getJson('/user/passkeys/options')
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Please sign in again before changing your passkeys.');
+        $this->withSession($stale)->postJson('/user/two-factor-authentication')
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Please sign in again before changing two-factor authentication.');
+    }
+
+    public function test_fortify_runs_the_ceremonies_on_this_apps_settings(): void
+    {
+        // Fortify writes passkeys.* itself, from its own block or, for a key
+        // that block lacks, from APP_URL, which would unbind every passkey.
+        foreach (['relying_party_id', 'allowed_origins', 'user_handle_secret', 'timeout'] as $key) {
+            $this->assertArrayHasKey($key, config('fortify.passkeys'));
+            $this->assertSame(config("fortify.passkeys.{$key}"), config("passkeys.{$key}"), $key);
+        }
+
+        foreach (['passkey.registration-options', 'passkey.store', 'passkey.destroy'] as $route) {
+            $this->assertContains('password.confirm', Route::getRoutes()->getByName($route)->gatherMiddleware(), $route);
+        }
+        foreach (['passkey.login-options', 'passkey.login', 'passkey.store'] as $route) {
+            $this->assertContains('throttle:6,1', Route::getRoutes()->getByName($route)->gatherMiddleware(), $route);
+        }
     }
 
     public function test_a_passkey_sign_in_counts_as_a_fresh_factor(): void

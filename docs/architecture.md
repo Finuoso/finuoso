@@ -161,11 +161,12 @@ Everything below this line is cross-cutting: it applies wherever you are working
   `App\Http\Controllers\Auth\SocialAuthController`) and passkeys (laravel/passkeys, discoverable
   credentials). `docs/user-accounts.md` and `docs/google-sign-in.md` cover setup and every failure
   mode.
-  - **Passkeys**: the package registers its own ceremony routes (`/passkeys/login`,
-    `/user/passkeys`); there are no app-side ceremony controllers, and `config/passkeys.php` is the
-    wiring. Three of its defaults are overridden there and must stay that way: `relying_party_id`
-    from `WEBAUTHN_ID` (never derived from `APP_URL`; see the domain rule above), `allowed_origins`
-    from `WEBAUTHN_ORIGINS`, and `management_middleware` set to
+  - **Passkeys**: Fortify registers the ceremony routes (`/passkeys/login`, `/user/passkeys`) over
+    laravel/passkeys' controllers; there are no app-side ones, and `config/fortify.php` is the
+    wiring. **Not:** a `config/passkeys.php`, which Fortify overwrites as it registers. Three
+    choices must stay as they are: `relying_party_id` from `WEBAUTHN_ID` (never derived from
+    `APP_URL`; see the domain rule above), `allowed_origins` from `WEBAUTHN_ORIGINS`, and the
+    feature's `confirmPassword`, whose `password.confirm` is rebound to
     `App\Http\Middleware\RequiresRecentAuthentication`, because a null-password account can never
     confirm a password. `App\Actions\DeletePasskeyWithLockoutGuard` is bound over the package's
     delete action, so the one DELETE endpoint cannot strip an account's last way in. Pinned to

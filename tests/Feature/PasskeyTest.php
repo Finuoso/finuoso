@@ -50,6 +50,17 @@ class PasskeyTest extends TestCase
             ->assertJsonStructure(['options' => ['challenge', 'user' => ['id']]]);
     }
 
+    public function test_the_user_handle_survives_being_read_as_text(): void
+    {
+        // iOS Safari reads the handle as UTF-8 and mangles raw bytes, so a
+        // passkey registered with a binary one could never sign in again.
+        $this->signIn();
+
+        $id = $this->withFreshFactor()->getJson('/user/passkeys/options')->json('options.user.id');
+
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', base64_decode(strtr($id, '-_', '+/')));
+    }
+
     public function test_login_options_are_available_to_guests(): void
     {
         // Discoverable credentials: no email-first step, so the challenge carries

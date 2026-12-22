@@ -680,6 +680,13 @@ return [
 
         'changelog' => [
             [
+                'version' => '0.4.4',
+                'notes' => [
+                    'A passkey added in Safari on an iPhone or iPad can now sign you in.',
+                    'Security updates, including a stricter limit on password guesses.',
+                ],
+            ],
+            [
                 'version' => '0.4.3',
                 'notes' => [
                     'On the tracking worksheet, Copy a month copies one month\'s figures onto the months you choose, marked as estimates. Before it does, it tells you which figures it will replace.',

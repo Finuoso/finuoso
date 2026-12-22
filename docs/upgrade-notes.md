@@ -89,6 +89,22 @@ without a command, and their old connections stop syncing.
   restores from the console: `docker compose exec app php artisan finuoso:restore-user <email>
   <file>`, with the file somewhere the container can read.
 
+## 0.4.4
+
+**Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile
+changed since 0.4.3, there are no migrations, and no new `.env` key is required. Rolling back to
+0.4.3 needs no restore.
+
+**Good to know:**
+
+- A passkey added in Safari on an iPhone or iPad before 0.4.4 may never have been able to sign in,
+  and still cannot. Its owner removes it under Settings → Security and adds it again. Every other
+  passkey keeps working.
+- On MySQL, a look-alike spelling of an address no longer gets its own allowance of password
+  guesses. `/login` also takes as long for an address with no account as for one that has one.
+- The image moves to PHP 8.4.29 and takes Debian's current security fixes, and the locked
+  dependencies take phpseclib 3.0.60's and league/commonmark 2.11.1's.
+
 ## 0.4.3
 
 **Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile

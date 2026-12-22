@@ -338,6 +338,15 @@ minute, both already visible as 429s at any edge, and `finuoso.limits.login_per_
 is also the only one that **tells anyone**, since `AlertOnAuthAnomaly` counts per address and
 cannot see that attack.
 
+**The typed address must be the account's own, in any case.** The limits key on the address as
+typed, but MySQL's collation ignores a zero-width space and folds an accent, so a variant would
+find the account while being counted in a bucket of its own. `authenticateUsing` therefore compares
+the two in PHP and treats a mismatch as no account. An address with no password behind it still
+costs one hash, so the time `/login` takes does not say which addresses have one. Both are the
+app's own answers to advisories in Fortify (GHSA-j2hx-42rj-gx4f, GHSA-72pr-vgpx-x986): its fixes
+arrive with 1.45.0, which needs `laravel/passkeys` 0.3 and takes over `config/passkeys.php`.
+`AuthThrottleTest` pins both, and the first only bites on MySQL.
+
 Its `->response()` callback defers `AlertOnAuthAnomaly::accountCapReached()` and then throws the
 same `ThrottleRequestsException`, with the same headers, that `ThrottleRequests` builds when a limit
 has no callback. So the reader, the 429 page's *Try again in*, `RecordThrottleStrikes` and the JSON

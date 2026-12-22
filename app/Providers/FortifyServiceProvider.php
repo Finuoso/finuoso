@@ -63,7 +63,28 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::authenticateUsing(function (Request $request) {
             $user = User::query()->where('email', $request->email)->first();
 
-            if ($user && $user->password !== null && Hash::check($request->password, $user->password)) {
+            // The database's idea of the same address is wider than the login
+            // limiter's. MySQL's collation ignores a zero-width space and folds
+            // an accent, so a variant found this account while being counted in
+            // a bucket of its own: unlimited guesses at one password. Only the
+            // address itself, in any case, may test it. Fortify's own fix
+            // (GHSA-j2hx-42rj-gx4f) keys the limiter on the account instead,
+            // which would let a shared bucket say that an address has one.
+            if ($user && Str::lower($user->email) !== Str::lower($request->email)) {
+                $user = null;
+            }
+
+            // Nothing to check still costs one hash, as a wrong password does.
+            // Skipping it answered in a fraction of the time, and so said which
+            // addresses have a password here. Not a fixed minimum wait, which
+            // hides nothing on a host where a hash takes longer than the wait.
+            if ($user?->password === null) {
+                Hash::make('nothing to check');
+
+                return null;
+            }
+
+            if (Hash::check($request->password, $user->password)) {
                 // A honey account never signs in, even with the right password.
                 // It is a real row, so whoever controls its mailbox (a lapsed
                 // domain, a lost forward) could reset the password and hold a

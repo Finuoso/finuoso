@@ -285,7 +285,8 @@ find the account while being counted in a bucket of its own. `authenticateUsing`
 the two in PHP and treats a mismatch as no account. An address with no password behind it still
 costs one hash, so the time `/login` takes does not say which addresses have one. Both are the
 app's own answers to advisories in Fortify (GHSA-j2hx-42rj-gx4f, GHSA-72pr-vgpx-x986): its fixes
-arrive with 1.45.0, which needs `laravel/passkeys` 0.3 and takes over `config/passkeys.php`.
+arrive with 1.45.0, which takes over `config/passkeys.php` and the ceremony routes. Until then
+`composer.json` tells `composer audit` to ignore those two advisories and no others.
 `AuthThrottleTest` pins both, and the first only bites on MySQL.
 
 Its `->response()` callback defers `AlertOnAuthAnomaly::accountCapReached()` and then throws the

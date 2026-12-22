@@ -91,6 +91,14 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "GHSA-j2hx-42rj-gx4f": "Login throttle bypass. Fixed in FortifyServiceProvider's authenticateUsing, pinned by AuthThrottleTest. Remove with laravel/fortify 1.45.",
+                    "GHSA-72pr-vgpx-x986": "Login timing. Fixed in FortifyServiceProvider's authenticateUsing, pinned by AuthThrottleTest. Remove with laravel/fortify 1.45."
+                }
+            }
         }
     },
     "minimum-stability": "stable",

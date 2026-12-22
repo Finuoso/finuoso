@@ -9,7 +9,7 @@ RUN npm ci && npm run build
 # the GHA layer cache, and a floating tag gives no proof the base was re-resolved —
 # 8.4.29 carries the PHP-FPM and MySQL driver security fixes of 8.4.28 and 8.4.29.
 # Dependabot proposes bumps.
-FROM php:8.4.29-fpm AS app
+FROM php:8.6.0-fpm AS app
 
 # upgrade before install: the base image is pinned to a PHP patch release, not to
 # a Debian date, so it can carry Debian packages that already have security fixes.

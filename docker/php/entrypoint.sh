@@ -111,6 +111,12 @@ if [ "$APP_ENV_EFFECTIVE" = "production" ]; then
     chown -R www-data:www-data storage bootstrap/cache database
     find storage bootstrap/cache -type d -exec chmod 775 {} +
     find storage bootstrap/cache -type f -exec chmod 664 {} +
+    # setgid: a log file anyone creates here takes the directory's group,
+    # www-data, rather than its creator's. The CLI containers run as root, and a
+    # day's log file that root made first was one php-fpm could not append to
+    # (see the `permission` note in config/logging.php, which is the other half).
+    # Set after the chmod 775 above on purpose, so nothing between clears it.
+    chmod g+s storage/logs
     chmod 775 database
     [ -f database/database.sqlite ] && chmod 664 database/database.sqlite
     if [ -n "$SQLITE_FILE" ]; then

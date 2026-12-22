@@ -55,11 +55,23 @@ return [
         // Authentication audit trail (logins, failures, resets, lockouts);
         // written by App\Listeners\LogAuthEvent. Tests null this driver so
         // suite runs (root, in Docker) never create files php-fpm can't append.
+        //
+        // `permission` on every file channel: the CLI containers (queue,
+        // scheduler, release) and `docker compose exec` run as root, php-fpm's
+        // workers as www-data, and whichever writes first on a new day creates
+        // that day's file. Created by root at the default 0644, the next request
+        // that logs gets "could not be opened in append mode: Permission denied"
+        // and an error page (finuoso.app, 2026-12-22, 00:36 UTC). 0664 makes the
+        // file group-writable, and docker/php/entrypoint.sh's setgid bit on
+        // storage/logs makes that group www-data whoever creates it. Neither
+        // works alone. Not 0666: a log anyone on the host can rewrite is not an
+        // audit trail.
         'auth' => [
             'driver' => env('LOG_AUTH_DRIVER', 'daily'),
             'path' => storage_path('logs/auth.log'),
             'level' => 'info',
             'days' => 90,
+            'permission' => 0664,
             'replace_placeholders' => true,
         ],
 
@@ -73,6 +85,7 @@ return [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
+            'permission' => 0664, // see 'auth' above
             'replace_placeholders' => true,
         ],
 
@@ -81,6 +94,7 @@ return [
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'days' => env('LOG_DAILY_DAYS', 14),
+            'permission' => 0664, // see 'auth' above
             'replace_placeholders' => true,
         ],
 

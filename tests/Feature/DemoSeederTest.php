@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\Budget;
 use App\Models\Category;
+use App\Models\DebtAccount;
 use App\Models\HealthComparison;
 use App\Models\TrackingEntry;
 use App\Models\User;
+use App\Services\GuidanceEvaluator;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -81,6 +84,49 @@ class DemoSeederTest extends TestCase
         $notes = TrackingEntry::query()->where('year', $year)->whereNotNull('note')->count();
         $this->assertGreaterThanOrEqual(3, $notes);
         $this->assertLessThanOrEqual(4, $notes);
+    }
+
+    /**
+     * The demo's Suggestions page is a showcase, not a backlog: five at most,
+     * whichever month it is built in, and the first one offers its own action.
+     */
+    #[DataProvider('buildMonths')]
+    public function test_the_demo_offers_five_suggestions_at_most_and_leads_with_an_action(int $month): void
+    {
+        config(['finuoso.demo.snapshot' => true]);
+        $this->travelTo(now()->setDate(now()->year, $month, 1)->setTime(6, 0));
+        $this->seed(DemoSeeder::class);
+        $this->signIn(User::query()->where('email', 'owner@finuoso.local')->sole());
+
+        $showing = app(GuidanceEvaluator::class)->snapshot(auth()->user())->showing();
+        $keys = $showing->map(fn ($nudge) => $nudge->key)->values()->all();
+
+        $this->assertLessThanOrEqual(5, count($keys), implode(', ', $keys));
+        $this->assertSame('debt-charges-unmodelled', $keys[0]);
+        $this->assertNotNull($showing->first()->action);
+        foreach (['insurance-coverage-runs-out', 'high-apr-vs-savings', 'retirement-strategy-unapplied'] as $key) {
+            $this->assertContains($key, $keys);
+        }
+    }
+
+    /** @return array<string, array{int}> */
+    public static function buildMonths(): array
+    {
+        return ['January, the thin month' => [1], 'July' => [7], 'December' => [12]];
+    }
+
+    /** The card is a debt and an account, and the two must not disagree. */
+    public function test_the_visa_owes_the_same_as_a_debt_and_as_a_card(): void
+    {
+        $this->travelTo(now()->setDate(now()->year, 9, 1));
+        $this->seed(DemoSeeder::class);
+        $this->seed(DemoSeeder::class);
+
+        $visa = DebtAccount::query()->where('name', 'Visa')->sole();
+        $this->assertSame((float) $visa->balance, $visa->account->owedBalance());
+
+        // Six payments, each half of a pair that fills the budget line.
+        $this->assertSame(6, $visa->account->transactions()->whereNotNull('transfer_id')->count());
     }
 
     public function test_it_refuses_to_run_in_production(): void

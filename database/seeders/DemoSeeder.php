@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\AccountType;
+use App\Enums\AssetKind;
 use App\Enums\BalanceReadingKind;
 use App\Enums\CashFlow;
 use App\Enums\CostShareRule;
@@ -11,6 +12,7 @@ use App\Enums\GivingAllocationMode;
 use App\Enums\GivingCadence;
 use App\Enums\GivingCauseKind;
 use App\Enums\GivingPoolSource;
+use App\Enums\GoalTargetSource;
 use App\Enums\HealthPlanType;
 use App\Enums\HealthService;
 use App\Enums\InsuranceLineItemKind;
@@ -24,6 +26,7 @@ use App\Enums\RuleMatchField;
 use App\Enums\SpendingStyle;
 use App\Enums\TransactionStatus;
 use App\Models\Account;
+use App\Models\Asset;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\CategoryAlias;
@@ -62,14 +65,19 @@ use App\Models\User;
 use App\Models\UserSetting;
 use App\Modules\ModuleRegistry;
 use App\Services\TransferService;
+use App\Support\GoalTargetDerivation;
 use App\Support\HealthBenefits;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 
 /**
  * Realistic sample data for manual QA: php artisan db:seed --class=DemoSeeder
  */
 class DemoSeeder extends Seeder
 {
+    /** What the Visa owes, as a debt and as the card behind it. */
+    private const VISA_OWED = 4200;
+
     public function run(): void
     {
         // Sample data never belongs in a real install: it would mint an
@@ -296,10 +304,21 @@ class DemoSeeder extends Seeder
             return $category;
         });
 
+        // What /guidance lists is chosen, not left over: at most five suggestions,
+        // one from each part of the app, led by one that carries its own action
+        // button (DemoSeederTest). So the figures below also keep every other
+        // rule quiet, and a change that wakes one is a sixth on that page.
+        //
+        // Three months of expenses, with the starter cushion chosen, so the
+        // savings suggestion can say what is past it.
         SavingsGoal::query()->firstOrCreate(
             ['user_id' => $user->id, 'name' => 'Emergency Fund'],
             [
                 'target_amount' => 15000, 'current_amount' => 9800,
+                'target_source' => GoalTargetSource::MonthsOfExpenses,
+                'target_derivation' => GoalTargetDerivation::make(
+                    GoalTargetSource::MonthsOfExpenses, ['months' => 3, 'cushion' => 2500], 5000, now()->toDateString(),
+                )->toArray(),
                 'started_on' => now()->subMonths(14)->toDateString(),
                 'target_date' => now()->addMonths(10)->toDateString(),
             ],
@@ -307,7 +326,7 @@ class DemoSeeder extends Seeder
         SavingsGoal::query()->firstOrCreate(
             ['user_id' => $user->id, 'name' => 'Vacation'],
             [
-                'target_amount' => 4000, 'current_amount' => 600,
+                'target_amount' => 4000, 'current_amount' => 1900,
                 'started_on' => now()->subMonths(4)->toDateString(),
                 'target_date' => now()->addMonths(5)->toDateString(),
             ],
@@ -315,10 +334,8 @@ class DemoSeeder extends Seeder
 
         // Ongoing and past its target, so manual QA meets both new states without
         // hand-editing rows: the split bar (6350/5000 = 127%, drawn 78.7% green
-        // and 21.3% teal) and the Fully funded badge. Back-dated so
-        // RevisitSavingsGoalRule has something to fire on — forceFill is what
-        // stops Eloquent stamping updated_at back to now.
-        $maintenance = SavingsGoal::query()->firstOrCreate(
+        // and 21.3% teal) and the Fully funded badge.
+        SavingsGoal::query()->firstOrCreate(
             ['user_id' => $user->id, 'name' => 'Home Maintenance Fund'],
             [
                 'target_amount' => 5000, 'current_amount' => 6350,
@@ -326,7 +343,6 @@ class DemoSeeder extends Seeder
                 'target_date' => null,
             ],
         );
-        $maintenance->forceFill(['updated_at' => now()->subMonths(14)])->save();
 
         // Well past its target, so the money beyond it is a real pool: the
         // payment axes on the debt advisor and the retirement Overview each
@@ -402,13 +418,25 @@ class DemoSeeder extends Seeder
         // reads a debt budget rather than counting the same minimums twice
         // (once as a budget line, once as a minimum nothing claims).
         $byName = $categories->keyBy('name');
+        //
+        // The Visa is also a card in the ledger, still being charged, with no
+        // charges entered on the debt: the suggestion that leads the demo.
         $visa = DebtAccount::query()->updateOrCreate(
             ['user_id' => $user->id, 'name' => 'Visa'],
-            ['balance' => 4200, 'apr_pct' => 21.99, 'minimum_payment' => 120, 'category_id' => $byName['Credit Card Payments']->id],
+            [
+                'balance' => self::VISA_OWED, 'apr_pct' => 21.99, 'minimum_payment' => 120,
+                'category_id' => $byName['Credit Card Payments']->id,
+                'account_id' => Account::query()->where('user_id', $user->id)->where('name', 'Visa')->value('id'),
+            ],
+        );
+        // The car itself, so net worth counts what the loan bought.
+        $car = Asset::query()->firstOrCreate(
+            ['user_id' => $user->id, 'name' => 'Family Car'],
+            ['kind' => AssetKind::Vehicle, 'value' => 19500],
         );
         DebtAccount::query()->updateOrCreate(
             ['user_id' => $user->id, 'name' => 'Car Loan'],
-            ['balance' => 13500, 'apr_pct' => 5.9, 'minimum_payment' => 425, 'category_id' => $byName['Car Payment']->id],
+            ['balance' => 13500, 'apr_pct' => 5.9, 'minimum_payment' => 425, 'category_id' => $byName['Car Payment']->id, 'asset_id' => $car->id],
         );
         DebtAccount::query()->updateOrCreate(
             ['user_id' => $user->id, 'name' => 'Balance Transfer Card'],
@@ -512,44 +540,51 @@ class DemoSeeder extends Seeder
     }
 
     /**
-     * The current course set inside the debt budget, two plans to compare it
-     * with (shown on the payment axis too), and two balance readings per debt
-     * so the Debts tab can say how far each has come.
+     * The current course spending the whole debt budget, two plans to compare
+     * it with (shown on the payment axis too), and two balance readings per debt
+     * so the Debts tab can say how far each has come. Both plans are trade-offs
+     * rather than wins: one that beat the course by a tenth would be suggested.
      */
     private function seedDebtPlans(User $user, DebtAccount $visa): void
     {
         DebtPlanSetting::query()->updateOrCreate(
             ['user_id' => $user->id],
-            ['strategy' => PayoffStrategy::Avalanche, 'monthly_pool' => 1350],
+            ['strategy' => PayoffStrategy::Avalanche, 'monthly_pool' => 1425],
         );
 
         DebtPlan::query()->updateOrCreate(
-            ['user_id' => $user->id, 'name' => 'Avalanche, another $400 a month'],
-            ['strategy' => PayoffStrategy::Avalanche, 'monthly_pool' => 1750, 'note' => 'What the unallocated budget could add.'],
+            ['user_id' => $user->id, 'name' => 'Snowball, and $200 a month back'],
+            ['strategy' => PayoffStrategy::Snowball, 'monthly_pool' => 1225, 'note' => 'What easing off would cost.'],
         );
         $transfer = DebtPlan::query()->updateOrCreate(
-            ['user_id' => $user->id, 'name' => 'Move the Visa to a 0% card'],
-            ['strategy' => PayoffStrategy::Avalanche, 'monthly_pool' => 1400],
+            ['user_id' => $user->id, 'name' => 'Move the Visa to a 9.99% card'],
+            ['strategy' => PayoffStrategy::Avalanche, 'monthly_pool' => 1425, 'note' => 'The fee eats most of what the lower rate saves.'],
         );
         DebtPlanAction::query()->firstOrCreate(
             ['plan_id' => $transfer->id, 'type' => 'balance_transfer'],
             [
                 'user_id' => $user->id, 'sort_order' => 0,
                 'params' => [
-                    'from_debt_id' => $visa->id, 'name' => 'New 0% card', 'fee_pct' => 3,
-                    'promo_months' => 15, 'promo_apr_pct' => 0, 'goto_apr_pct' => 24.99,
+                    'from_debt_id' => $visa->id, 'name' => 'New 9.99% card', 'fee_pct' => 5,
+                    'promo_months' => 12, 'promo_apr_pct' => 9.99, 'goto_apr_pct' => 24.99,
                 ],
             ],
         );
 
-        // What a debt owed six months ago, read back from its payment.
+        // What each debt owed six months ago: from the card's own ledger where
+        // it has one, and otherwise today's balance with the payments since put
+        // back, less the car loan's interest.
+        $before = ['Balance Transfer Card' => 10080, 'Car Loan' => 15630];
         foreach (DebtAccount::query()->where('user_id', $user->id)->get() as $debt) {
             if ($debt->balanceReadings()->exists()) {
                 continue;
             }
+            $readOn = self::ledgerStart();
             (new DebtBalanceReading(['debt_account_id' => $debt->id]))->forceFill([
-                'user_id' => $user->id, 'read_on' => now()->subMonths(6)->toDateString(),
-                'balance' => round((float) $debt->balance + 6 * (float) $debt->minimum_payment * 0.6, 2),
+                'user_id' => $user->id, 'read_on' => $readOn->toDateString(),
+                'balance' => $debt->account
+                    ? round(-(float) $debt->account->starting_balance, 2)
+                    : $before[$debt->name] ?? $debt->balance,
                 'kind' => BalanceReadingKind::Baseline,
             ])->save();
             DebtBalanceReading::record($debt, BalanceReadingKind::Reported);
@@ -897,10 +932,11 @@ class DemoSeeder extends Seeder
     }
 
     /**
-     * Two ledger accounts with transactions over the last two months. Last
-     * month also has tracking entries (seeded above with wobble), so its
-     * cells demo the variance hint; the current month has none, so its cells
-     * demo ghost drafts. Idempotent via the dedupe fingerprint.
+     * Checking and savings with transactions over the last two months, and the
+     * Visa with six months of them (seedCards). Last month also has tracking
+     * entries (seeded above with wobble), so its cells demo the variance hint;
+     * the current month has none, so its cells demo ghost drafts. Idempotent
+     * via the dedupe fingerprint.
      */
     private function seedLedger(User $user, $categoriesByName): void
     {
@@ -908,14 +944,14 @@ class DemoSeeder extends Seeder
             ['user_id' => $user->id, 'name' => 'Everyday Checking'],
             [
                 'type' => AccountType::Checking, 'institution' => 'First National',
-                'starting_balance' => 3200, 'started_on' => now()->startOfYear()->toDateString(),
+                'starting_balance' => 7200, 'started_on' => self::ledgerStart()->toDateString(),
             ],
         );
         $savings = Account::query()->firstOrCreate(
             ['user_id' => $user->id, 'name' => 'Emergency Savings'],
             [
                 'type' => AccountType::Savings, 'institution' => 'First National',
-                'starting_balance' => 9000, 'started_on' => now()->startOfYear()->toDateString(),
+                'starting_balance' => 9000, 'started_on' => self::ledgerStart()->toDateString(),
             ],
         );
 
@@ -973,5 +1009,73 @@ class DemoSeeder extends Seeder
                 ]);
             }
         }
+
+        $this->seedCards($user, $checking, $categoriesByName);
+    }
+
+    /**
+     * Six months of both cards. The Visa carries the household's Pharmacy and
+     * Medical & Dental at exactly what the worksheet tracks for them, and the
+     * two payments add up to the Credit Card Payments line, so nothing here
+     * disagrees with a tracked month. The other card is only a debt, so its
+     * payment is an ordinary withdrawal.
+     */
+    private function seedCards(User $user, Account $checking, $categoriesByName): void
+    {
+        $card = Account::query()->firstOrCreate(
+            ['user_id' => $user->id, 'name' => 'Visa'],
+            [
+                'type' => AccountType::CreditCard, 'institution' => 'First National',
+                'starting_balance' => 0, 'started_on' => self::ledgerStart()->toDateString(),
+            ],
+        );
+        $post = function (Account $account, Carbon $date, string $payee, float $amount, Category $category) use ($user) {
+            Transaction::query()->firstOrCreate(
+                ['account_id' => $account->id, 'fingerprint' => Transaction::fingerprintFor($date->toDateString(), $amount, $payee)],
+                [
+                    'user_id' => $user->id, 'date' => $date->toDateString(), 'payee' => $payee, 'amount' => $amount,
+                    'category_id' => $category->id, 'status' => TransactionStatus::Cleared,
+                ],
+            );
+        };
+
+        foreach (range(6, 0) as $back) {
+            $month = now()->startOfMonth()->subMonths($back);
+
+            foreach ([['Pharmacy', 'Corner Pharmacy', 9], ['Medical & Dental', 'Family Health Clinic', 18]] as [$line, $payee, $day]) {
+                $tracked = (float) TrackingEntry::query()->where('category_id', $categoriesByName[$line]->id)
+                    ->where('year', $month->year)->where('month', $month->month)->value('amount');
+                if ($tracked > 0) {
+                    $post($card, $month->copy()->day($day), $payee, -$tracked, $categoriesByName[$line]);
+                }
+            }
+
+            $payments = $categoriesByName['Credit Card Payments'];
+            if (! $month->copy()->day(20)->isFuture()) {
+                $post($checking, $month->copy()->day(20), 'Balance Transfer Card', -680.00, $payments);
+            }
+            $paidOn = $month->copy()->day(22);
+            $paid = Transaction::query()->where('account_id', $checking->id)
+                ->where('fingerprint', Transaction::fingerprintFor($paidOn->toDateString(), -320.00, 'Transfer to '.$card->name))
+                ->exists();
+            if (! $paidOn->isFuture() && ! $paid) {
+                $leg = app(TransferService::class)->create($checking, $card, [
+                    'date' => $paidOn->toDateString(), 'amount' => 320, 'category_id' => $payments->id,
+                ]);
+                // This month's is still on its way; the rest cleared long ago.
+                if ($back > 0) {
+                    Transaction::query()->whereKey([$leg->id, $leg->transfer_id])->update(['status' => TransactionStatus::Cleared]);
+                }
+            }
+        }
+
+        // Opened at whatever leaves it owing today what the debt says.
+        $card->update(['starting_balance' => round(-self::VISA_OWED - (float) $card->transactions()->sum('amount'), 2)]);
+    }
+
+    /** The first day the ledger covers: six complete months, which is what the charge forecast reads. */
+    private static function ledgerStart(): Carbon
+    {
+        return now()->startOfMonth()->subMonths(6);
     }
 }

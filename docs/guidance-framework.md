@@ -127,7 +127,9 @@ which is the one that matters as the registry grows.
      is to answer a nudge, and without it the reader is told for five more minutes that their balances
      are four months old.
   4. `App\Guidance\FollowThrough` (the arrival rule), only for a save posted from a modal a nudge opened.
-  5. The tracking worksheet's writes: `TrackingController::upsertCell()` (amount saves and clears, not
+  5. `GuidanceActionController` and `DashboardWidgetController::store()`: the first *is* the nudge's own
+     answer, and the second is a reader adding by hand the widget a suggestion offers.
+  6. The tracking worksheet's writes: `TrackingController::upsertCell()` (amount saves and clears, not
      note-only saves), `clearMonths()`, `fillFromBudget()` and `copyMonth()`, `TrackingCsvController::commit()`, and
      `BackfillController`'s `commit()` and `adoptLedger()`. Filling in a month *is* the answer to
      `track-last-month`, and the dashboard went on saying "Nothing is recorded for November 2026 yet" for
@@ -137,7 +139,7 @@ which is the one that matters as the registry grows.
      (`TrackingTest::test_saving_a_cell_clears_the_cached_guidance`,
      `TrackingMonthActionsTest::test_filling_from_the_budget_clears_the_cached_guidance`.)
 
-  View a sixth with suspicion. The test is not "does this write change a rule's answer" (most do) but "is
+  View a seventh with suspicion. The test is not "does this write change a rule's answer" (most do) but "is
   this write *for* the rule".
 - **`recordShown()` runs on a cold compute only**, so `shown_count`/`last_shown_at` count evaluation
   windows rather than views. Nothing reads either, and the cadence rollover is unaffected because the TTL
@@ -268,6 +270,50 @@ off the address so a reload does not reopen.
   `insurance-no-insured`, `emergency-cushion` (savings: `cushion`), `debt-goal-deadline` (savings:
   `finish`) and `debt-without-asset` (debts: `asset`, which presses *Pays for a home or car?*). A rule whose next step is a *page* rather than a modal (most retirement ones) stays a plain
   `route()`.
+
+## The act-in-place rule
+
+A rule that has already worked out its answer may offer to carry it out: "Use $189.50/mo", "Close it out",
+"Add it". The nudge carries an `App\Guidance\NudgeAction` beside its link, and the rule's `act()` does the
+write. It is guidance's only write to the reader's own records.
+
+- **The button is a promise about one record and one figure**, and `NudgeAction::$token` names both
+  (`debt:12:189.50`). `POST /guidance/{key}/act` (`GuidanceActionController`) evaluates the rule **afresh**,
+  never from the snapshot, and answers 409 unless the token still matches. **Not:** trusting the id and
+  amount in the request, or acting on whatever the rule says now: a page left open over a bank sync would
+  write a figure nobody was shown.
+- **Anything a projection reads confirms first.** `confirmText` opens `<x-guidance-act-modal>` (one per
+  page, filled from the button by `guidance.js`, like the dismiss chooser) and says what will change and
+  where to change it back. Null acts on the press, which is only for something undone on the next screen.
+  Today that is adding a widget.
+- **Offer it only where the full dialog would have nothing to ask.** `debt-paid-off` withholds its action
+  while a balance is still owed or an open goal holds money, since the close-out dialog asks about both;
+  the charge rules withhold theirs where the modal would offer no figure.
+- **Write what the page would have written**, through the page's own service (`CloseoutService`,
+  `DashboardWidget::place()`) or one shared by both rules (`ChargeForecastRebaser`).
+- **The link stays**, as plain text beside the button, unless `replacesCta`. The digest and the client API
+  carry the link alone: neither can confirm anything, and MCP stays read-only.
+- **It is not an answer.** Nothing is stored on `user_nudges`; the write makes the rule go quiet by itself.
+  So it is a separate controller from the answers, absent from `finuoso.access.always_open` (a read-only
+  account may dismiss a nudge but not act on one) and from `/api/v1`.
+- **All four surfaces draw `<x-guidance-cta>`**, so none can offer an action the others miss. The page
+  reloads on success and never removes the nudge optimistically.
+- `GuidanceActionTest` and `guidance.test.js` pin it.
+
+## The widget-suggestion rule
+
+`WidgetSuggestionRule` suggests a dashboard widget to a reader who has what it would show and not the
+widget (class E, `Cadence::Once`, behind every rule about money).
+
+- **One rule per widget type.** `user_nudges` holds one answer per rule key, and "Not now" to Debt Payoff
+  must not silence Net Worth. Adding one is a subclass, a registry line and a place in `ORDER`.
+- **Never one the reader removed.** `DashboardWidgetController::destroy()` records the type in
+  `user_settings.removed_widgets`; adding the widget again and Restore defaults both leave the record.
+  Restore defaults records nothing itself, since asking for the standard layout refuses no widget.
+- **A type in `WidgetRegistry::DEFAULTS` gets no rule.** Everyone was given those, so a missing one was
+  removed, perhaps before there was a record to say so.
+- **One at a time**: each stands aside for a sibling ahead of it in `ORDER` that is still unanswered.
+- **The condition is on the suggestion, never the layout.** The dashboard draws exactly the saved rows.
 
 ## The Next Steps widget carousel
 

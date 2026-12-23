@@ -39,6 +39,7 @@ use App\Http\Controllers\GivingBudgetController;
 use App\Http\Controllers\GivingCauseController;
 use App\Http\Controllers\GivingController;
 use App\Http\Controllers\GivingPlanController;
+use App\Http\Controllers\GuidanceActionController;
 use App\Http\Controllers\GuidanceController;
 use App\Http\Controllers\GuidancePageController;
 use App\Http\Controllers\HealthCareNeedController;
@@ -218,6 +219,10 @@ Route::middleware('auth')->group(function () {
     // path before a wildcard is one less thing to reason about if a verb moves.
     Route::put('/guidance/{key}', [GuidanceController::class, 'update'])
         ->where('key', '[a-z0-9-]+')->name('guidance.update');
+    // Carrying out what a nudge offers, apart from answering it: this one writes to
+    // the reader's own records (the act-in-place rule in docs/guidance-framework.md).
+    Route::post('/guidance/{key}/act', [GuidanceActionController::class, 'store'])
+        ->where('key', '[a-z0-9-]+')->name('guidance.act');
 
     // What the user says back to a sign-in prompt — acted / dismiss / later. A
     // PromptRegistry key, not a model; 404s while FINUOSO_PROMPTS_ENABLED is off.

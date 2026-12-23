@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Dashboard\WidgetRegistry;
 use App\Models\Category;
 use App\Models\DashboardWidget;
+use App\Services\GuidanceEvaluator;
 use App\Support\CurrentUser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -15,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 class DashboardWidgetController extends Controller
 {
-    public function store(Request $request, WidgetRegistry $registry): JsonResponse
+    public function store(Request $request, WidgetRegistry $registry, GuidanceEvaluator $guidance): JsonResponse
     {
         $validated = $request->validate([
             'type' => ['required', 'string', Rule::in(array_keys($registry->available()))],
@@ -26,12 +27,10 @@ class DashboardWidgetController extends Controller
             ? $request->validate($type->settingsRules())['settings']
             : null;
 
-        $widget = DB::transaction(fn () => DashboardWidget::create([
-            'type' => $validated['type'],
-            'settings' => $settings,
-            'sort_order' => (int) (DashboardWidget::forUser()->max('sort_order') ?? -1) + 1,
-        ]));
+        $widget = DB::transaction(fn () => DashboardWidget::place($validated['type'], $settings));
         $this->dismissTip($request);
+        // Adding one by hand is the answer to a suggestion to add it.
+        $guidance->forget($request->user());
 
         return response()->json([
             'id' => $widget->id,
@@ -128,6 +127,9 @@ class DashboardWidgetController extends Controller
         abort_unless($widget->user_id === CurrentUser::id(), 404);
 
         $widget->delete();
+        // Remembered by type, so guidance never suggests it back. Restore defaults
+        // does not come here: asking for the standard layout refuses no widget.
+        $request->user()->settings->recordRemovedWidget($widget->type);
         $this->dismissTip($request);
 
         return response()->json(['deleted' => true]);

@@ -25,8 +25,7 @@
             <p class="mb-0 small">{{ $nudge->body }}</p>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
-            <a class="btn btn-sm btn-{{ $nudge->severity->buttonVariant() }}"
-               href="{{ $nudge->ctaUrl }}">{{ $nudge->ctaLabel }}</a>
+            <x-guidance-cta :nudge="$nudge" :variant="$nudge->severity->buttonVariant()" />
             @if ($dismissible)
                 <x-guidance-dismiss :nudge="$nudge" />
             @endif

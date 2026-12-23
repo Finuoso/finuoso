@@ -25,8 +25,7 @@
                              drop beneath the button rather than the button's own
                              label breaking across two lines. --}}
                         <div class="d-flex flex-wrap align-items-center gap-2">
-                            <a class="btn btn-sm text-nowrap btn-outline-{{ $nudge->severity->buttonVariant() }}"
-                               href="{{ $nudge->ctaUrl }}">{{ $nudge->ctaLabel }}</a>
+                            <x-guidance-cta :nudge="$nudge" :variant="'outline-'.$nudge->severity->buttonVariant()" />
                             {{-- No "What is this?" link here, unlike the banner and
                                  the /guidance rows: a dashboard tile is a summary, and
                                  the help belongs to the page its button leads to.

@@ -20,8 +20,7 @@
         </div>
 
         <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
-            <a class="btn btn-sm btn-{{ $nudge->severity->buttonVariant() }}"
-               href="{{ $nudge->ctaUrl }}">{{ $nudge->ctaLabel }}</a>
+            <x-guidance-cta :nudge="$nudge" :variant="$nudge->severity->buttonVariant()" />
 
             {{-- Before the two suppression controls, because "what is this?" is
                  a question about the suggestion and the other two are answers to

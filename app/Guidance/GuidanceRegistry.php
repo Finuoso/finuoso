@@ -124,6 +124,11 @@ class GuidanceRegistry
         'bank-held-review' => Rules\BankHeldReviewRule::class,
         // …and synced rows that have waited over a month uncategorized or unseen.
         'ledger-review-overdue' => Rules\LedgerReviewOverdueRule::class,
+        // A widget for data the reader has, one rule per type so each keeps its
+        // own answer. They take turns; see WidgetSuggestionRule.
+        'widget-debt-payoff' => Rules\SuggestDebtPayoffWidgetRule::class,
+        'widget-net-worth' => Rules\SuggestNetWorthWidgetRule::class,
+        'widget-monthly-cash-flow' => Rules\SuggestCashFlowWidgetRule::class,
     ];
 
     /** @var array<string, GuidanceRule> */

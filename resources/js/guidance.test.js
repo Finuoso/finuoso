@@ -157,3 +157,77 @@ describe('dismiss chooser', () => {
         expect(text(modal, '[data-guidance-dismiss-subject]')).toBe('');
     });
 });
+
+describe('act in place', () => {
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+    let reload;
+
+    function page(confirmAttributes = '') {
+        document.body.innerHTML = `
+            <div data-guidance-nudge="debt-charges-unmodelled">
+                <button id="act" data-guidance-act="debt:4:189.50" ${confirmAttributes}>Use $189.50/mo</button>
+            </div>
+            <div id="guidanceActModal" class="modal">
+                <h5 class="modal-title"></h5>
+                <p data-guidance-act-text></p>
+                <div class="alert d-none" data-guidance-act-error></div>
+                <button data-guidance-act-confirm></button>
+            </div>`;
+        reload = vi.fn();
+        vi.stubGlobal('location', { reload });
+        apiFetch.mockReset().mockResolvedValue({});
+    }
+
+    const confirming = 'data-confirm-title="Expect it?" data-confirm-text="Dates move later."';
+
+    /** What Bootstrap raises when a data-bs-toggle button opens the dialog. */
+    function open() {
+        const shown = new Event('show.bs.modal', { bubbles: true });
+        shown.relatedTarget = document.getElementById('act');
+        document.getElementById('guidanceActModal').dispatchEvent(shown);
+    }
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    test('a button with nothing to say first acts on the press, then reloads', async () => {
+        page();
+        document.getElementById('act').click();
+        await settle();
+
+        expect(apiFetch).toHaveBeenCalledWith('/guidance/debt-charges-unmodelled/act', { method: 'POST', body: { token: 'debt:4:189.50' } });
+        expect(reload).toHaveBeenCalledOnce();
+    });
+
+    test('a button that changes a figure only opens the dialog, which acts', async () => {
+        page(confirming);
+        document.getElementById('act').click();
+        await settle();
+        expect(apiFetch).not.toHaveBeenCalled();
+
+        open();
+        const confirm = document.querySelector('[data-guidance-act-confirm]');
+        expect(confirm.textContent).toBe('Use $189.50/mo');
+        expect(document.querySelector('[data-guidance-act-text]').textContent).toBe('Dates move later.');
+
+        confirm.click();
+        await settle();
+        expect(apiFetch).toHaveBeenCalledOnce();
+        expect(reload).toHaveBeenCalledOnce();
+    });
+
+    test('a refusal stays in the dialog, and the nudge stays on the page', async () => {
+        page(confirming);
+        apiFetch.mockRejectedValue(new Error('This suggestion has changed.'));
+        open();
+        const confirm = document.querySelector('[data-guidance-act-confirm]');
+        confirm.click();
+        await settle();
+
+        const error = document.querySelector('[data-guidance-act-error]');
+        expect(error.classList.contains('d-none')).toBe(false);
+        expect(error.textContent).toBe('This suggestion has changed.');
+        expect(confirm.disabled).toBe(false);
+        expect(reload).not.toHaveBeenCalled();
+        expect(document.querySelector('[data-guidance-nudge]')).not.toBeNull();
+    });
+});

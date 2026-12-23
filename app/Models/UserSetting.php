@@ -84,7 +84,23 @@ class UserSetting extends Model
             'view_preferences' => 'array',
             'dashboard_seeded_at' => 'datetime',
             'dashboard_hint_dismissed_at' => 'datetime',
+            'removed_widgets' => 'array',
         ];
+    }
+
+    /** Whether this reader has ever taken a widget of this type off their dashboard. */
+    public function hasRemovedWidget(string $type): bool
+    {
+        return in_array($type, $this->removed_widgets ?? [], true);
+    }
+
+    /** Never undone, by adding the widget again or by Restore defaults (the widget-suggestion rule). */
+    public function recordRemovedWidget(string $type): void
+    {
+        if (! $this->hasRemovedWidget($type)) {
+            $this->removed_widgets = [...$this->removed_widgets ?? [], $type];
+            $this->save();
+        }
     }
 
     /**

@@ -21,12 +21,24 @@ savings goal nobody has touched in months.
 **The Suggestions page**, in the menu under your name, showing everything — including the ones
 that are not currently firing, so you can see what is being watched.
 
+## Suggestions that do it for you
+
+Where Finuoso has already worked out the answer, a suggestion can carry it out from where you are:
+use a monthly figure it measured on a card, close out a debt that has reached zero, or add a widget
+to your dashboard. The button names what it will do. If it changes a figure your plans read, it
+first says what will change and where to change it back, and nothing happens until you confirm.
+
+If your numbers have moved since the page was drawn, the button does nothing and says so. Reload the
+page to see where the suggestion stands now.
+
+A widget you have removed from your dashboard is never suggested again.
+
 ## Later, Dismiss, and Show again
 
 **Later** snoozes a suggestion for a while and it comes back. **Dismiss** puts it away and it
 does not come back on its own.
 
-Neither changes your data, and nothing is ever hidden from you: a dismissed suggestion still
+Neither of these changes your data, and nothing is ever hidden from you: a dismissed suggestion still
 appears on the Suggestions page, marked as dismissed, with **Show this again** beside it.
 
 A handful cannot be dismissed — the one asking you to set up categories, for instance, because

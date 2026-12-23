@@ -65,6 +65,7 @@ One row per page or endpoint group: where it is, what serves it, and the doc tha
 | Show my math | `GET /explain/{key}` | `ExplainController` + `app/Explain/`; `{key}` is an `ExplainRegistry` key. `docs/explain-rules.md` |
 | Guidance answers | `PUT /guidance/{key}` | `GuidanceController`, JSON only: `dismiss`, `snooze`, `done`, `restore`. `docs/guidance-framework.md` |
 | Sign-in prompt answers | `PUT /prompts/{key}` | `PromptController` over `App\Services\PromptInbox`, JSON only; 404 while prompts are off. `docs/prompt-rules.md` |
+| Act on a suggestion | `POST /guidance/{key}/act` | `GuidanceActionController`, JSON only: carries out the action a nudge offered, 409 if it has changed since. The act-in-place rule in `docs/guidance-framework.md` |
 | Suggestions (guidance page) | `/guidance`, `POST /guidance/refresh` | `GuidancePageController`. The guidance page rule in `docs/guidance-framework.md` |
 | Help | `/help`, `/help/chapter/{chapter}`, `/help/{key}`, `/help/for/{page}` | `HelpController`; a topic answers as a page or as JSON for the modal. `docs/help-rules.md` |
 | Your data (export + delete) | `/settings/data` (+ `/export.zip`, `/export.json`, `DELETE`) | `UserDataController`. See "Your data" in `docs/user-accounts.md` |

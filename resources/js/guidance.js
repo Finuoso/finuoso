@@ -10,6 +10,9 @@
 //   data-guidance-dismiss on the one Dismiss button inside it, which opens the
 //                         chooser whose rows (data-guidance-choice) answer
 //                         snooze | dismiss for it
+//   data-guidance-act     on a button that carries out the nudge's own answer,
+//                         valued with its token; with data-confirm-text it
+//                         opens #guidanceActModal first
 //   data-guidance-reload  on the wrapper, opting out of the optimistic removal
 //
 // The element is removed optimistically. This is guidance, not data: the worst
@@ -30,6 +33,8 @@ export function initGuidance() {
     document.addEventListener('click', handleClick);
     document.addEventListener('click', handleChoice);
     document.addEventListener('show.bs.modal', fillChooser);
+    document.addEventListener('show.bs.modal', fillConfirm);
+    document.addEventListener('click', handleAct);
     document.addEventListener('keydown', handleCarouselKeydown);
 }
 
@@ -66,6 +71,59 @@ function handleChoice(e) {
     window.bootstrap?.Modal.getInstance(modal)?.hide();
 
     if (wrapper) answer(wrapper, row.dataset.guidanceChoice);
+}
+
+// Act in place: a button that does what the nudge asks for. One with something to
+// say first is a Bootstrap modal trigger, so the press only opens the dialog and
+// the dialog's own button acts; one without acts on the press. Never removed
+// optimistically, unlike an answer: this writes the reader's own figures, so the
+// page waits for the server and then reloads to show them.
+let actOpener = null;
+
+function fillConfirm(e) {
+    if (e.target.id !== 'guidanceActModal' || !e.relatedTarget) return;
+
+    actOpener = e.relatedTarget;
+
+    const modal = e.target;
+    modal.querySelector('.modal-title').textContent = actOpener.dataset.confirmTitle || '';
+    modal.querySelector('[data-guidance-act-text]').textContent = actOpener.dataset.confirmText || '';
+    modal.querySelector('[data-guidance-act-confirm]').textContent = actOpener.textContent.trim();
+    modal.querySelector('[data-guidance-act-error]').classList.add('d-none');
+}
+
+async function handleAct(e) {
+    const confirm = e.target.closest('#guidanceActModal [data-guidance-act-confirm]');
+    const direct = e.target.closest('[data-guidance-act]:not([data-confirm-text])');
+    const pressed = confirm ?? direct;
+    const opener = confirm ? actOpener : direct;
+    const wrapper = opener?.closest('[data-guidance-nudge]');
+    if (!wrapper) return;
+
+    pressed.disabled = true;
+
+    try {
+        await apiFetch(`/guidance/${encodeURIComponent(wrapper.dataset.guidanceNudge)}/act`, {
+            method: 'POST',
+            body: { token: opener.dataset.guidanceAct },
+        });
+
+        // The modal scroll-lock rule: a reload under an open modal comes back at
+        // the top of the page.
+        window.releaseModalScrollLock?.();
+        window.location.reload();
+    } catch (err) {
+        pressed.disabled = false;
+        const message = err.message || 'Could not do that.';
+
+        if (confirm) {
+            const error = confirm.closest('.modal').querySelector('[data-guidance-act-error]');
+            error.textContent = message;
+            error.classList.remove('d-none');
+        } else {
+            window.showToast?.(message, { variant: 'danger' });
+        }
+    }
 }
 
 // ArrowLeft/ArrowRight paging for the Next Steps carousel, handled explicitly

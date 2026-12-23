@@ -833,6 +833,8 @@ is a class, a partial and a `WidgetRegistry` line (`docs/routes.md`).
   outside edit mode only, where the header already carries both. **Not:** reseeding on the next
   visit, which undid a deliberate act. Edit mode enables add (a modal with a per-type picker), remove,
   SortableJS drag-reorder and Restore defaults behind a `data-confirm`.
+- **Removing a widget is remembered** (`user_settings.removed_widgets`), so guidance never suggests one
+  the reader took off: the widget-suggestion rule in `docs/guidance-framework.md`.
 - **`#dashboardHint` is a tip tile, not a widget type** — a `WidgetRegistry::TYPES` key can never be
   removed, and a tip should be able to go — and not `.dashboard-widget` either, so it is neither
   draggable nor in the order payload. Its × shows only in edit mode, and any add, remove, reorder or

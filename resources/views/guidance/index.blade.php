@@ -100,8 +100,7 @@
 
                         @if ($outcome->nudge)
                             <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-                                <a class="btn btn-sm btn-outline-{{ $outcome->nudge->severity->buttonVariant() }}"
-                                   href="{{ $outcome->nudge->ctaUrl }}">{{ $outcome->nudge->ctaLabel }}</a>
+                                <x-guidance-cta :nudge="$outcome->nudge" :variant="'outline-'.$outcome->nudge->severity->buttonVariant()" />
 
                                 {{-- The same affordance the banner and the widget
                                      carry. It sits on this page too rather than

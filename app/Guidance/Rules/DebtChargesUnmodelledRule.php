@@ -6,10 +6,13 @@ use App\Guidance\Arrival;
 use App\Guidance\Cadence;
 use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
+use App\Guidance\NudgeAction;
 use App\Guidance\Severity;
 use App\Models\DebtAccount;
 use App\Models\User;
 use App\Services\CardChargeObserver;
+use App\Services\ChargeForecastRebaser;
+use App\Support\Money;
 use Illuminate\Support\Number;
 
 /**
@@ -40,7 +43,7 @@ use Illuminate\Support\Number;
  */
 class DebtChargesUnmodelledRule extends GuidanceRule
 {
-    public function __construct(private CardChargeObserver $observer) {}
+    public function __construct(private CardChargeObserver $observer, private ChargeForecastRebaser $forecast) {}
 
     public function key(): string
     {
@@ -120,7 +123,9 @@ class DebtChargesUnmodelledRule extends GuidanceRule
                 ctaLabel: 'Account for it',
                 ctaUrl: Arrival::url(route('debt-advisor.debts'), $this->key(), $debt->id, 'charges'),
                 severity: Severity::Warning,
+                action: $this->action($debt, $this->forecast->figure($observation)),
                 context: [
+                    'debt_id' => $debt->id,
                     'debt' => $debt->name,
                     'charged' => $charged,
                     'reduction' => $observation->reduction(),
@@ -129,6 +134,31 @@ class DebtChargesUnmodelledRule extends GuidanceRule
         }
 
         return null;
+    }
+
+    /** The figure the title quotes, saved as the modal would save it. */
+    private function action(DebtAccount $debt, ?float $charged): ?NudgeAction
+    {
+        if ($charged === null) {
+            return null;
+        }
+
+        $figure = Number::currency($charged);
+
+        return new NudgeAction(
+            token: 'debt:'.$debt->id.':'.Money::plain($charged),
+            label: "Use {$figure}/mo",
+            confirmTitle: "Expect {$figure} a month on {$debt->name}?",
+            confirmText: "Every payoff date will count {$figure} of new charges a month on {$debt->name}, so its date will move later. You can change the figure on the Debts tab.",
+        );
+    }
+
+    public function act(User $user, Nudge $nudge): string
+    {
+        $debt = $this->candidates()->with('account')->findOrFail($nudge->context['debt_id']);
+        $this->forecast->apply($debt, $this->observer->observe($debt->account));
+
+        return 'Your plan now expects '.Number::currency($debt->monthlyCharge())." a month of new charges on {$debt->name}.";
     }
 
     /** Linked debts that model no charges yet. */

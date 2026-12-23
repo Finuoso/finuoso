@@ -6,11 +6,15 @@ use App\Guidance\Arrival;
 use App\Guidance\Cadence;
 use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
+use App\Guidance\NudgeAction;
 use App\Guidance\Severity;
 use App\Models\DebtAccount;
 use App\Models\User;
 use App\Services\CardChargeObserver;
+use App\Services\ChargeForecastRebaser;
 use App\Support\ChargeNotice;
+use App\Support\Money;
+use Illuminate\Support\Number;
 
 /**
  * A stored charge figure no longer describes the card it came from.
@@ -35,7 +39,7 @@ use App\Support\ChargeNotice;
  */
 class DebtChargesDriftedRule extends GuidanceRule
 {
-    public function __construct(private CardChargeObserver $observer) {}
+    public function __construct(private CardChargeObserver $observer, private ChargeForecastRebaser $forecast) {}
 
     public function key(): string
     {
@@ -96,7 +100,9 @@ class DebtChargesDriftedRule extends GuidanceRule
                 ctaLabel: 'Update the forecast',
                 ctaUrl: Arrival::url(route('debt-advisor.debts'), $this->key(), $debt->id, 'charges'),
                 severity: $observed > $stored ? Severity::Warning : Severity::Info,
+                action: $this->action($debt, $stored, $this->forecast->figure($observation)),
                 context: [
+                    'debt_id' => $debt->id,
                     'debt' => $debt->name,
                     'stored' => $stored,
                     'observed' => $observed,
@@ -105,6 +111,36 @@ class DebtChargesDriftedRule extends GuidanceRule
         }
 
         return null;
+    }
+
+    /**
+     * Take what the card is seeing now, at 100% of it: a share is the reader's own
+     * intention, and somebody who planned to halve their charges and did not is the
+     * one this most often speaks to. Null where the ledger supports no figure (the
+     * card is cleared monthly, or barely used), and the link stays the way in.
+     */
+    private function action(DebtAccount $debt, float $stored, ?float $figure): ?NudgeAction
+    {
+        if ($figure === null) {
+            return null;
+        }
+
+        [$from, $to] = [Number::currency($stored), Number::currency($figure)];
+
+        return new NudgeAction(
+            token: 'debt:'.$debt->id.':'.Money::plain($figure),
+            label: "Use {$to}/mo",
+            confirmTitle: "Expect {$to} a month on {$debt->name}?",
+            confirmText: "This replaces the {$from} a month your payoff dates count now, so the date for {$debt->name} will move ".($figure > $stored ? 'later' : 'earlier').'. You can change the figure on the Debts tab.',
+        );
+    }
+
+    public function act(User $user, Nudge $nudge): string
+    {
+        $debt = $this->candidates()->with('account')->findOrFail($nudge->context['debt_id']);
+        $this->forecast->apply($debt, $this->observer->observe($debt->account));
+
+        return 'Your plan now expects '.Number::currency($debt->monthlyCharge())." a month of new charges on {$debt->name}.";
     }
 
     /** Linked debts that already carry a forecast. */

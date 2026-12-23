@@ -32,6 +32,21 @@ class DashboardWidget extends Model
         }
     }
 
+    /**
+     * Put a widget after everything already on the signed-in user's dashboard. The
+     * one way a widget is added, by the picker or by a suggestion.
+     *
+     * @param  array<string, mixed>|null  $settings
+     */
+    public static function place(string $type, ?array $settings = null): self
+    {
+        return self::create([
+            'type' => $type,
+            'settings' => $settings,
+            'sort_order' => (int) (self::forUser()->max('sort_order') ?? -1) + 1,
+        ]);
+    }
+
     public function setting(string $key): mixed
     {
         return $this->settings[$key] ?? null;

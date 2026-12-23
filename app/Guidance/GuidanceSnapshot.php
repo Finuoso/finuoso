@@ -90,6 +90,7 @@ final readonly class GuidanceSnapshot
                     'cta_url' => $outcome->nudge->ctaUrl,
                     'severity' => $outcome->nudge->severity->value,
                     'context' => $outcome->nudge->context,
+                    'action' => $outcome->nudge->action?->toArray(),
                 ],
             ], $this->outcomes)),
         ];
@@ -162,6 +163,7 @@ final readonly class GuidanceSnapshot
             // than throwing; drawing a warning as info is the safe direction.
             severity: Severity::tryFrom((string) ($data['severity'] ?? '')) ?? Severity::Info,
             context: is_array($data['context'] ?? null) ? $data['context'] : [],
+            action: NudgeAction::fromArray($data['action'] ?? null),
         );
     }
 }

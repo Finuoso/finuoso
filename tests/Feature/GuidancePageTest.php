@@ -264,7 +264,7 @@ class GuidancePageTest extends TestCase
         // Written out rather than read off the constant on purpose: bumping
         // CACHE_VERSION is an obligation with a silent failure mode, and having
         // to change it here too is one more place the bump gets noticed.
-        return 'guidance:v18:'.$this->user->id;
+        return 'guidance:v19:'.$this->user->id;
     }
 
     /**

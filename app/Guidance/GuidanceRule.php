@@ -205,6 +205,20 @@ abstract class GuidanceRule
         return null;
     }
 
+    /**
+     * Carry out the action this rule's nudge offered, and say what was done in one
+     * sentence for the page that reloads (the act-in-place rule).
+     *
+     * Called only by GuidanceActionController, inside its transaction, with a nudge
+     * evaluated a moment ago whose token matched the button that was pressed. So a
+     * rule writes what `$nudge` describes and re-checks nothing. A rule that never
+     * attaches a NudgeAction never gets here.
+     */
+    public function act(User $user, Nudge $nudge): string
+    {
+        throw new \LogicException(static::class.' offered no action to carry out.');
+    }
+
     /** How long "not now" lasts, in days from today. See Cadence::defaultSnoozeDays(). */
     public function snoozeDays(): int
     {

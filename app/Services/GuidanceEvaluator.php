@@ -138,8 +138,11 @@ class GuidanceEvaluator
      * short, the v6 case: no key moved, but a warm v17 entry goes on counting a
      * short paycheck as a category "running over budget" and sending the
      * reader to a Where to Focus that says nothing is.
+     *
+     * v19 added a nudge's action, and the widget suggestions (the v7 case): a warm
+     * v18 entry would draw the charge rules without their button.
      */
-    private const CACHE_VERSION = 'v18';
+    private const CACHE_VERSION = 'v19';
 
     /** @var array<int, GuidanceSnapshot> */
     private array $memo = [];

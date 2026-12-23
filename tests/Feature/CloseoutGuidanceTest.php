@@ -126,7 +126,7 @@ class CloseoutGuidanceTest extends TestCase
             'name' => 'Store Card', 'balance' => 0, 'minimum_payment' => 340,
         ]);
 
-        $nudge = (new DebtPaidOffRule)->evaluate($this->user);
+        $nudge = (app(DebtPaidOffRule::class))->evaluate($this->user);
 
         $this->assertNotNull($nudge);
         $this->assertSame('Store Card is paid off', $nudge->title);
@@ -143,25 +143,25 @@ class CloseoutGuidanceTest extends TestCase
             'balance' => 500, 'balance_target' => 500, 'minimum_payment' => 50,
         ]);
 
-        $this->assertNotNull((new DebtPaidOffRule)->evaluate($this->user));
+        $this->assertNotNull((app(DebtPaidOffRule::class))->evaluate($this->user));
     }
 
     public function test_debt_paid_off_says_nothing_about_a_debt_still_owed(): void
     {
         DebtAccount::factory()->for($this->user)->create(['balance' => 5000, 'minimum_payment' => 50]);
 
-        $this->assertNull((new DebtPaidOffRule)->evaluate($this->user));
+        $this->assertNull((app(DebtPaidOffRule::class))->evaluate($this->user));
     }
 
     public function test_closing_the_debt_out_is_what_retires_debt_paid_off(): void
     {
         $debt = DebtAccount::factory()->for($this->user)->create(['balance' => 0, 'minimum_payment' => 50]);
 
-        $this->assertNotNull((new DebtPaidOffRule)->evaluate($this->user));
+        $this->assertNotNull((app(DebtPaidOffRule::class))->evaluate($this->user));
 
         $debt->forceFill(['closed_at' => now(), 'closed_balance' => 0])->save();
 
-        $this->assertNull((new DebtPaidOffRule)->evaluate($this->user));
+        $this->assertNull((app(DebtPaidOffRule::class))->evaluate($this->user));
     }
 
     /**

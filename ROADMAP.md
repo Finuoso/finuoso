@@ -60,9 +60,6 @@ See `docs/guidance-framework.md`, in particular the deficit classes and the volu
   calls and two insurance projections over every scenario. Needs a per-snapshot store rules ask for
   a projection from. Trap: a container-scoped memo outlives the user in tests, where
   `RefreshDatabase` reuses ids (the guidance cache rule).
-- **Act in place.** A rule that has already computed its answer offers it on the nudge ("Use
-  $189.50/mo") behind a confirm modal. Needs a per-rule action contract and would be guidance's first
-  domain write. Candidates: the two charge rules, `debt-paid-off` with no goal involved.
 - **Help topics for the remaining rules** (`GuidanceRule::helpKey()`). A rule about a feature the
   reader may meet first in the nudge earns one; a rule about something they built does not.
 - **Email for `backfill-history`.** One `channels()` line; held back until the digest has earned
@@ -413,22 +410,6 @@ See `docs/explain-rules.md`. Explainers worth building next:
 
 ## Dashboard
 
-- **Widget suggestions, as a guidance rule (0.5.0).** Suggest a widget when the reader has the data
-  it would show and does not have it on the dashboard, e.g. open debts and no Debt Payoff widget,
-  with **Add** and **Not now**. Debt Payoff stays out of `WidgetRegistry::DEFAULTS` meanwhile, since
-  not every user has debts. Constraints from what exists:
-  - **Never re-suggest a widget the user removed.** Today removal deletes the row
-    (`DashboardWidgetController::destroy()`), so nothing remembers it; the rule needs a per-type
-    record of removal, and Restore defaults must not clear it. The same lesson as the Next Steps
-    backfill migration: a widget that comes back after it was removed is the one behavior a
-    dashboard widget must not have.
-  - **Not now is remembered per widget.** `user_nudges` holds one answer per (user, rule key), so
-    either one rule per suggestible widget type or a subject on the answer row; "Not now" for Debt
-    Payoff must not silence a later suggestion for another widget.
-  - **Add places the widget**, not just links to the add modal. That makes it guidance's first
-    domain write, so it shares the per-rule action contract with *Act in place* above.
-  - The suggestion is a data condition on the *suggestion*, never on the layout: the dashboard
-    still renders exactly the saved rows (seeded once, `docs/frontend-rules.md`).
 - **Widget sizing** (normal/wide, a `settings.size` key).
 - **Per-widget display options** (how many rows, which year).
 - **An insurance scenario spotlight.**

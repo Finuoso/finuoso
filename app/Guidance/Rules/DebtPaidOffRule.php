@@ -6,8 +6,12 @@ use App\Guidance\Arrival;
 use App\Guidance\Cadence;
 use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
+use App\Guidance\NudgeAction;
 use App\Models\DebtAccount;
 use App\Models\User;
+use App\Services\CloseoutService;
+use App\Support\CloseoutPartners;
+use App\Support\CloseoutRequest;
 use Illuminate\Support\Number;
 
 /**
@@ -42,6 +46,8 @@ use Illuminate\Support\Number;
  */
 class DebtPaidOffRule extends GuidanceRule
 {
+    public function __construct(private CloseoutService $closeout) {}
+
     public function key(): string
     {
         return 'debt-paid-off';
@@ -111,7 +117,40 @@ class DebtPaidOffRule extends GuidanceRule
             ctaLabel: "Close out {$debt->name}",
             ctaUrl: Arrival::url(route('debt-advisor.debts'), $this->key(), $debt->id, 'closeout'),
             context: $this->context([$debt->id]),
+            action: $this->action($debt),
         );
+    }
+
+    /**
+     * Close it out here, where closing it asks nothing.
+     *
+     * The close-out dialog has two questions, and this is only offered when
+     * neither has anything to ask: a balance still owed (a debt being kept at a
+     * target) has a payment whose timing only the reader knows, and an open goal
+     * holding money may be where the payoff came from.
+     */
+    private function action(DebtAccount $debt): ?NudgeAction
+    {
+        if (round((float) $debt->balance, 2) > 0 || CloseoutPartners::openGoals() !== []) {
+            return null;
+        }
+
+        return new NudgeAction(
+            token: 'debt:'.$debt->id,
+            label: 'Close it out',
+            confirmTitle: "Close out {$debt->name}?",
+            confirmText: "It leaves your payoff projections and stops claiming budget. The record and today's date are kept on the Debts tab, where you can reopen it.",
+            // Offered only when the dialog behind the link has nothing left to ask.
+            replacesCta: true,
+        );
+    }
+
+    public function act(User $user, Nudge $nudge): string
+    {
+        $debt = $this->candidates()->findOrFail($nudge->context['debt_ids'][0]);
+        $this->closeout->apply(new CloseoutRequest(goal: null, debt: $debt, amount: 0.0, alreadyPaid: true));
+
+        return "{$debt->name} is paid off.";
     }
 
     /**

@@ -31,22 +31,38 @@ afterEach(() => {
 });
 
 describe('a suggestion on a demo page', () => {
-    const buttons = [
-        ['data-guidance-act', 'resources/views/components/guidance-cta.blade.php'],
+    const nudge = (attribute) =>
+        `<div data-guidance-nudge="x"><button ${attribute}="y">Do it</button><a href="/debts">See it</a></div>`;
+    const drawnBy = (view, attribute) =>
+        expect(read(view)).toMatch(new RegExp(`^\\s*${attribute}(=|\\s|$)`, 'm'));
+
+    const hidden = [
         ['data-guidance-dismiss', 'resources/views/components/guidance-dismiss.blade.php'],
         ['data-guidance-action', 'resources/views/guidance/index.blade.php'],
     ];
 
-    test.each(buttons)('hides the %s button and keeps the link', (attribute, view) => {
-        expect(read(view)).toMatch(new RegExp(`^\\s*${attribute}(=|\\s|$)`, 'm'));
+    test.each(hidden)('hides the %s button and keeps the link', (attribute, view) => {
+        drawnBy(view, attribute);
 
-        const html = `<div data-guidance-nudge="x"><button ${attribute}="y">Do it</button><a href="/debts">See it</a></div>`;
-        page(html);
+        page(nudge(attribute));
         expect(shown('button')).toBe(false);
         expect(shown('a')).toBe(true);
 
-        page(html, { demo: false });
+        page(nudge(attribute), { demo: false });
         expect(shown('button')).toBe(true);
+    });
+
+    // Shown here, disabled by the lock in demo.js (demo.test.js).
+    test('shows the action, and makes the link beside it the step to take', () => {
+        drawnBy('resources/views/components/guidance-cta.blade.php', 'data-guidance-act');
+
+        page(nudge('data-guidance-act'));
+        expect(shown('button')).toBe(true);
+        expect(shown('a')).toBe(true);
+        expect(getComputedStyle(document.querySelector('a')).fontWeight).toBe('600');
+
+        page(nudge('data-guidance-act'), { demo: false });
+        expect(getComputedStyle(document.querySelector('a')).fontWeight).not.toBe('600');
     });
 });
 

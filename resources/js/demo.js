@@ -26,6 +26,13 @@
 // the opposite of a showcase. Everything readonly cannot express — a select, a
 // checkbox, a submit button — is disabled.
 //
+// A suggestion's action button ("Add it", "Close it out") is disabled rather
+// than hidden: the next step Finuoso offers is part of what the demo shows. It
+// writes from a click instead of a submit, so it is named in lockKind(), and
+// locking it is what keeps its confirm dialog shut. A line under it says why,
+// in the page rather than in a tooltip, which a disabled button may never show
+// and a phone cannot.
+//
 // It is **enforced, not applied once**: pages fill their modals as they open,
 // build rows in script (split rows, the Next Steps widget) and toggle `disabled`
 // on their own buttons (the retirement model's Save follows its pending state).
@@ -51,6 +58,8 @@ const LIVE = [
     '[data-tier-picker] select',
     '[data-demo-live]',
 ].join(', ');
+// The one type="button" that writes: see guidance-cta.blade.php.
+const ACTION = '[data-guidance-act]';
 const TEXT_TYPES = new Set(['text', 'search', 'email', 'number', 'tel', 'url', 'password', 'date', 'month', 'week', 'time', 'datetime-local']);
 
 function isGetForm(form) {
@@ -62,13 +71,14 @@ function isGetForm(form) {
  */
 export function lockKind(el) {
     if (el.matches(LIVE) || el.closest('[data-demo-live]')) return null;
+    if (el.matches(ACTION)) return 'disabled';
 
     const form = el.form ?? el.closest('form');
     if (isGetForm(form)) return null;
 
     if (el instanceof HTMLButtonElement) {
-        // A button only writes by submitting; one that opens a modal or moves
-        // a carousel is left alone.
+        // Any other button only writes by submitting; one that opens a modal or
+        // moves a carousel is left alone.
         return el.type === 'submit' && form ? 'disabled' : null;
     }
     if (el instanceof HTMLInputElement) {
@@ -85,7 +95,17 @@ function lockOne(el) {
     const kind = lockKind(el);
     if (kind === 'readonly' && !el.readOnly) el.readOnly = true;
     if (kind === 'disabled' && !el.disabled) el.disabled = true;
-    if (kind !== null) noteModal(el);
+    if (kind === null) return;
+    if (el.matches(ACTION)) noteAction(el);
+    else noteModal(el);
+}
+
+function lockNote(className) {
+    const note = document.createElement('span');
+    note.className = `demo-lock-note small ${className}`;
+    note.textContent = DEMO_LOCK_NOTE;
+
+    return note;
 }
 
 /** One line in the footer of any dialog whose form was locked. */
@@ -93,10 +113,27 @@ function noteModal(el) {
     const footer = el.closest('.modal')?.querySelector('.modal-footer');
     if (!footer || footer.querySelector('.demo-lock-note')) return;
 
-    const note = document.createElement('span');
-    note.className = 'demo-lock-note small text-body-secondary me-auto';
-    note.textContent = DEMO_LOCK_NOTE;
-    footer.prepend(note);
+    footer.prepend(lockNote('text-body-secondary me-auto'));
+}
+
+let actionNotes = 0;
+
+/**
+ * The same line under a suggestion's action, last in its row so the button and
+ * the link stay side by side, and named as the button's description so a screen
+ * reader gives the reason with it.
+ */
+function noteAction(el) {
+    const row = el.parentElement;
+    if (!row) return;
+
+    let note = row.querySelector(':scope > .demo-lock-note');
+    if (!note) {
+        note = lockNote('demo-action-note');
+        note.id = `demo-action-note-${++actionNotes}`;
+        row.append(note);
+    }
+    if (el.getAttribute('aria-describedby') !== note.id) el.setAttribute('aria-describedby', note.id);
 }
 
 export function lockFields(root = document) {

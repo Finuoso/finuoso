@@ -26,6 +26,11 @@ const page = `
     <div class="modal-body"><input id="modalField" type="text"></div>
     <div class="modal-footer"><button type="submit">Save</button></div>
   </form></div>
+  <div data-guidance-nudge="debt-paid-off"><div id="actRow">
+    <button type="button" id="act" data-guidance-act="debt:4" data-bs-toggle="modal"
+            data-bs-target="#guidanceActModal" data-confirm-text="It leaves the plan.">Close it out</button>
+    <a id="actLink" href="/debts">See it</a></div></div>
+  <div class="modal" id="guidanceActModal"><div class="modal-footer"></div></div>
   <div class="modal" id="explain"><div class="modal-content"><div class="modal-footer"></div></div></div>`;
 
 describe('the lock', () => {
@@ -62,7 +67,7 @@ describe('the lock', () => {
     });
 
     test('notes a locked dialog once, and only a locked one', () => {
-        const notes = document.querySelectorAll('.demo-lock-note');
+        const notes = document.querySelectorAll('.modal .demo-lock-note');
         expect(notes).toHaveLength(1);
         expect(notes[0].textContent).toBe(DEMO_LOCK_NOTE);
         expect($('explain').querySelector('.demo-lock-note')).toBeNull();
@@ -75,6 +80,47 @@ describe('the lock', () => {
 
         expect($('save').disabled).toBe(true);
         expect($('name').readOnly).toBe(true);
+    });
+
+    test('disables a suggestion\'s action, so its confirm dialog cannot open', async () => {
+        // Bootstrap opens a dialog from a click delegated to the document.
+        const clicked = vi.fn();
+        document.addEventListener('click', clicked);
+        expect($('act').disabled).toBe(true);
+        $('act').click();
+        expect(clicked).not.toHaveBeenCalled();
+
+        $('act').disabled = false;
+        await flush();
+        expect($('act').disabled).toBe(true);
+
+        $('actLink').addEventListener('click', (event) => event.preventDefault());
+        $('actLink').click();
+        expect(clicked).toHaveBeenCalledTimes(1);
+        document.removeEventListener('click', clicked);
+    });
+
+    test('says why under the action, once, and to a screen reader', async () => {
+        $('act').disabled = false; // relocked, which must not repeat the note
+        await flush();
+
+        const notes = $('actRow').querySelectorAll('.demo-lock-note');
+        expect(notes).toHaveLength(1);
+        expect(notes[0].textContent).toBe(DEMO_LOCK_NOTE);
+        expect($('actRow').lastElementChild).toBe(notes[0]);
+        expect($('act').getAttribute('aria-describedby')).toBe(notes[0].id);
+    });
+
+    test('covers a suggestion added by script, with a note of its own', async () => {
+        const nudge = document.createElement('div');
+        nudge.innerHTML = '<div><button type="button" id="lateAct" data-guidance-act="widget:net-worth">Add it</button></div>';
+        document.body.append(nudge);
+        await flush();
+
+        expect($('lateAct').disabled).toBe(true);
+        const id = $('lateAct').getAttribute('aria-describedby');
+        expect(id).not.toBe($('act').getAttribute('aria-describedby'));
+        expect(nudge.querySelector(`#${id}`).textContent).toBe(DEMO_LOCK_NOTE);
     });
 
     test('locks rows built after load', async () => {
@@ -91,6 +137,8 @@ test('a real page is never locked', () => {
     document.body.innerHTML = page;
     expect(initDemoLock()).toBeNull();
     expect(document.getElementById('name').readOnly).toBe(false);
+    expect(document.getElementById('act').disabled).toBe(false);
+    expect(document.querySelector('.demo-lock-note')).toBeNull();
     expect(lockKind(document.getElementById('name'))).toBe('readonly'); // the rule, unapplied
     document.body.innerHTML = '';
 });

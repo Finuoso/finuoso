@@ -5082,13 +5082,37 @@ th[aria-sort='descending'] .sort-btn::after {
 // of month actions — so a locked field inside it would arrive too late. In CSS,
 // with !important, because the pages toggle these themselves.
 body[data-demo] {
-    // A nudge's own buttons go too, leaving its link if it has one. Dismiss
-    // removes the nudge before its save is answered, so a refusal would arrive
-    // after the change; an act button ("Add it", "Close it out") offers a
-    // write, and may ask the reader to confirm it, only to refuse.
+    // A nudge's Dismiss and "Show this again" go too: they tidy the list rather
+    // than show a next step, and Dismiss removes the nudge before its save is
+    // answered, so a refusal would arrive after the change. Its action ("Add
+    // it", "Close it out") stays in view, disabled by demo.js.
     :is(#dashboardHint, #editCategoriesBtn, [data-toolbar-action="Select"], [data-tracking-months],
-        [data-guidance-action], [data-guidance-dismiss], [data-guidance-act]) {
+        [data-guidance-action], [data-guidance-dismiss]) {
         display: none !important;
+    }
+
+    // A muted fill rather than Bootstrap's fade, since its label is there to be
+    // read and a warning's yellow, faded, all but vanishes on white. The fill and
+    // the faint border are what set it apart from a live outline button.
+    [data-guidance-act] {
+        --bs-btn-disabled-color: var(--bs-secondary-color);
+        --bs-btn-disabled-bg: var(--bs-tertiary-bg);
+        --bs-btn-disabled-border-color: var(--bs-border-color);
+        --bs-btn-disabled-opacity: 1;
+    }
+
+    // Why that action is disabled, on a line of its own under the row. No width
+    // of its own, or a banner's button column would widen to fit the sentence.
+    .demo-action-note {
+        width: 0;
+        min-width: 100%;
+    }
+
+    // With the action disabled, the link beside it is the step a reader can
+    // take, so it is drawn as one rather than as the quieter of two.
+    [data-guidance-act] + a {
+        font-weight: 600;
+        text-decoration: underline !important;
     }
 
     // The dashboard's edit mode is the one left open: moving and removing a

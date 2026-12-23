@@ -103,10 +103,14 @@
                 </p>
 
                 <p class="small text-body-secondary">
-                    Two things outlive the account, and neither identifies what you were doing with
-                    it: entries in the sign-in security log, which exists to notice attacks and is
+                    {{ config('finuoso.bank_sync.enabled') ? 'Three things outlive the account, and none identifies' : 'Two things outlive the account, and neither identifies' }}
+                    what you were doing with it: entries in the sign-in security log, which exists to notice attacks and is
                     not something a request can rewrite, and any invitation you sent to someone who
                     accepted it — that record belongs to them now, and your name comes off it.
+                    @if (config('finuoso.bank_sync.enabled'))
+                        If you connected a bank, the record of which wording you agreed to and when
+                        stays too, with your name, address and browser taken off it.
+                    @endif
                 </p>
 
                 @if ($blockedBecause)

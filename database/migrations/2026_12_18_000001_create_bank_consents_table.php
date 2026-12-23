@@ -13,9 +13,9 @@ use Illuminate\Support\Facades\Schema;
  *
  * Both keys null on delete rather than cascade: a disconnected or purged
  * connection, and a closed account, leave the record of what was agreed with
- * no link back to the person. Whether it should outlive the account at all is
- * an open legal question; this keeps the least that still answers "what did
- * the user of this connection agree to".
+ * no link back to the person. Closing the account also erases the address and
+ * browser (BankConsent::anonymizeFor()), which leaves the least that still
+ * answers "what did the user of this connection agree to".
  */
 return new class extends Migration
 {

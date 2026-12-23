@@ -42,8 +42,8 @@ A connection made before Finuoso asked, or one whose wording has changed since y
 agreed, the card shows the date.
 
 To stop, **Disconnect** (below). That also marks your agreement as withdrawn. The record stays,
-so it can still be shown which wording you agreed to and when you stopped, and it stays with your
-name taken off it if you close your account. The privacy policy says more.
+so it can still be shown which wording you agreed to and when you stopped. If you close your account,
+your name, address and browser are taken off it. The privacy policy says more.
 
 ## Choosing a ledger for each account
 

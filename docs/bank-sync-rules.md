@@ -172,8 +172,16 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     (`BankConnector::disconnect()`), the ledger purge and closing the account. The agreement says
     Disconnect is how to stop, so the record shows when that happened. Written before the provider is asked, so it stays even when the
     claim then fails (its connection id stays null). Both keys null on delete: it outlives a
-    disconnect, a purge and a closed account with no link back to the person. Whether it should
-    outlive the account at all is open (ROADMAP.md, under bank sync). It is in the user's data export.
+    disconnect, a purge and a closed account with no link back to the person. It is in the user's
+    data export.
+  - **Closing the account erases the address and browser** (`BankConsent::anonymizeFor()`), and what is
+    left, the provider, the wording's version and hash, `source` and the two dates, is kept for good.
+    Plaid's addendum (Schedule 1 §1(a), read in the November 2023 text) asks for records of the consent,
+    naming its versions, and for them on request; it sets no period and does not ask who held the device.
+    **Not:** aging the rows out, which would need a period nobody has stated and could throw away the one
+    thing a provider may ask for; nor keeping the address, which identifies a person who asked to be
+    forgotten. A disconnect or a ledger purge erases nothing, since the account is still there. Read the
+    addendum in force before Plaid is switched on, in case its terms have moved.
   - **The console asks too** (`finuoso:bank-connect`). Before a connect, and before a repair the card
     would ask about (`neededFor()`), it prints the card's wording (`text()`) and asks whether the
     owner has read it and agreed. No is the default, so `--no-interaction` refuses, and a refusal

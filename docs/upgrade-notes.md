@@ -74,12 +74,16 @@ without a command, and their old connections stop syncing.
 
 **Good to know:**
 
+- Each user's day, month and year now turn over on their own clock. The browser reports the timezone
+  the first time they open a page, and Settings → General changes it. There is
+  nothing to configure: the server stays on UTC.
 - Settings → About no longer lists every release's notes. It links `CHANGELOG.md` on GitHub, which
   has them all. The release email is unchanged.
 - Connecting or repairing a bank now first asks the user to agree to how their bank data is used.
   Existing connections keep syncing, and their card shows Review and agree until the owner does.
   Each agreement is recorded with the wording's version, the time, the address and the browser,
-  and it stays on record after a disconnect or a closed account, as the privacy page now says.
+  and it stays on record after a disconnect. Closing the account erases the address and browser
+  and keeps the rest, as the privacy page now says.
   `finuoso:bank-connect` asks the same at the console before it takes a token, so it now refuses
   under `--no-interaction`.
 - A package of your own can make an account read-only through `App\Contracts\AccountAccess`

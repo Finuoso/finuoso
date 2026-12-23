@@ -159,12 +159,6 @@ a reason not to try the planning half. Export (ledger CSV and QIF) and remembere
       update mode for Reconnect, the OAuth redirect URI, and the popup under
       `Cross-Origin-Opener-Policy`. Each connected item is billed monthly, so revoke on disconnect
       (`/item/remove`) is a cost control. A bank Plaid cannot reach points to CSV import.
-  - **How long a consent record outlives a closed account.** Open, to investigate. `bank_consents`
-    rows null their `user_id` on account deletion and are otherwise kept forever, with the IP and
-    browser they were given from, so a provider can still be shown the agreement (the consent rule).
-    Settle what Plaid's addendum actually requires a record to be kept for, then either age the rows
-    out or drop their IP and browser once the account is gone. The privacy page's "Three things
-    outlive a deleted account" changes with it.
   - **Reconciliation.** Does not exist; the provider's reported balance is stored on
     `remote_accounts` as the figure to compare against. Also what gates inline ledger edits.
   - **MCC as a category hint** beside `category_hint` in `ImportCategoryResolver`.

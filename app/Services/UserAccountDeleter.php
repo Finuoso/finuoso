@@ -101,8 +101,10 @@ class UserAccountDeleter
             DB::table('password_reset_tokens')->where('email', $email)->delete();
             app(ConnectedApps::class)->purge($user);
             // Closing the account withdraws every agreement, which outlives it
-            // with its owner nulled (the consent rule in docs/bank-sync-rules.md).
-            BankConsent::withdraw(BankConsent::query()->where('user_id', $id));
+            // with its owner nulled and its address and browser erased (the
+            // consent rule in docs/bank-sync-rules.md). Before the delete, which
+            // is what nulls the owner and with it the way to find the rows.
+            BankConsent::anonymizeFor($id);
 
             $user->delete();
         });

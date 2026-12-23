@@ -209,13 +209,27 @@ class BankConsentTest extends TestCase
         $this->assertSame($connection->id, $consent->bank_connection_id);
         // Disconnect is how a person stops, so the record says when.
         $this->assertSame('2026-03-21 12:00:00', $consent->withdrawn_at->toDateTimeString());
+        // The account is still there, so what it agreed from still means something.
+        $this->assertSame('127.0.0.1', $consent->ip_address);
+        $hash = $consent->text_hash;
+
+        // Somebody else's record, which this account's closing must not touch.
+        $other = BankConsent::query()->forceCreate(['user_id' => User::factory()->create()->id, 'provider' => 'simplefin',
+            'version' => 1, 'text_hash' => str_repeat('a', 64), 'ip_address' => '203.0.113.9', 'user_agent' => 'Other', 'accepted_at' => now()]);
 
         $this->travel(1)->days();
         app(UserAccountDeleter::class)->delete($this->user);
 
-        $consent = BankConsent::query()->sole();
+        $this->assertSame('203.0.113.9', $other->fresh()->ip_address);
+        $this->assertNull($other->fresh()->withdrawn_at);
+
+        $consent->refresh();
         $this->assertNull($consent->user_id);
         $this->assertNull($consent->bank_connection_id);
+        // Which wording, when and for whom to ask: kept. Who and from where: gone.
+        $this->assertNull($consent->ip_address);
+        $this->assertNull($consent->user_agent);
+        $this->assertSame($hash, $consent->text_hash);
         $this->assertSame(BankConsentTerms::VERSION, $consent->version);
         // Withdrawn once: closing the account keeps the first date.
         $this->assertSame('2026-03-21 12:00:00', $consent->withdrawn_at->toDateTimeString());
@@ -227,7 +241,8 @@ class BankConsentTest extends TestCase
 
         app(UserAccountDeleter::class)->delete($this->user);
 
-        $this->assertSame(now()->toDateTimeString(), BankConsent::query()->sole()->withdrawn_at->toDateTimeString());
+        $consent = BankConsent::query()->sole();
+        $this->assertSame(now()->toDateTimeString(), $consent->withdrawn_at->toDateTimeString());
     }
 
     public function test_purging_ledger_data_withdraws_every_agreement(): void

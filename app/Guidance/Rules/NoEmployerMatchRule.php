@@ -20,6 +20,11 @@ use App\Models\User;
  * inventing the user's benefits package. Once they are recorded the match
  * rule shows what is unclaimed, from the user's own figures.
  *
+ * **One recorded match answers it for every account.** Somebody who has entered
+ * a match knows where theirs is, and the account beside a matched 401(k) is
+ * usually an IRA, which no employer matches. Only an account still being paid
+ * into counts: an old employer's match says nothing about this one's.
+ *
  * So it asks whether the figure is right, which is a thing the user can answer
  * in one look, and says nothing about what the answer implies. Annually, since
  * a match changes about that often, and low priority because a genuine "no,
@@ -71,17 +76,18 @@ class NoEmployerMatchRule extends GuidanceRule
 
     public function evaluate(User $user): ?Nudge
     {
-        $accounts = RetirementAccount::forUser()
+        // No match is a zero limit or a zero rate: either way nothing is paid.
+        [$unmatched, $matched] = RetirementAccount::forUser()
             ->where('monthly_contribution', '>', 0)
-            // No match is a zero limit or a zero rate: either way nothing is paid.
-            ->where(fn ($q) => $q->whereNull('employer_match_monthly')->orWhere('employer_match_monthly', '<=', 0)
-                ->orWhere('employer_match_rate_pct', '<=', 0))
-            ->pluck('name')
-            ->all();
+            ->get()
+            ->partition(fn (RetirementAccount $account) => (float) $account->employer_match_monthly <= 0
+                || ($account->employer_match_rate_pct !== null && (float) $account->employer_match_rate_pct <= 0));
 
-        if ($accounts === []) {
+        if ($unmatched->isEmpty() || $matched->isNotEmpty()) {
             return null;
         }
+
+        $accounts = $unmatched->pluck('name')->all();
 
         return new Nudge(
             key: $this->key(),

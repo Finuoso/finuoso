@@ -1074,6 +1074,9 @@ the app cannot claim money is being left on the table for an account whose match
 told without inventing the user's benefits package. Where a match is recorded, the match rule
 shows what a lower contribution leaves unclaimed; that is a statement about the user's own figures,
 not a guess about their job.
+**One recorded match answers it for every account**, as long as that account is still being paid
+into: whoever entered a match knows where theirs is, and the account beside a matched 401(k) is
+usually an IRA, which no employer matches.
 
 **`RetirementReturnOptimisticRule` is a ceiling argument, made twice.** It mirrors
 `retirement-return-unset`: a zero makes every figure too low, an unreachable rate makes every figure

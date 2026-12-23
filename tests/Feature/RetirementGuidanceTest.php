@@ -359,6 +359,22 @@ class RetirementGuidanceTest extends TestCase
         $this->assertNull($this->rule(NoEmployerMatchRule::class)->evaluate($this->user));
     }
 
+    /** An IRA beside a matched 401(k) is not asked about; an old employer's match answers nothing. */
+    public function test_one_recorded_match_answers_for_every_account(): void
+    {
+        RetirementAccount::factory()->for($this->user)->create([
+            'name' => 'Roth IRA', 'monthly_contribution' => 300, 'employer_match_monthly' => 0,
+        ]);
+        $work = RetirementAccount::factory()->for($this->user)->create([
+            'name' => 'Work 401k', 'monthly_contribution' => 500, 'employer_match_monthly' => 250,
+        ]);
+
+        $this->assertNull($this->rule(NoEmployerMatchRule::class)->evaluate($this->user));
+
+        $work->update(['monthly_contribution' => 0]);
+        $this->assertSame(['Roth IRA'], $this->rule(NoEmployerMatchRule::class)->evaluate($this->user)->context['accounts']);
+    }
+
     /** A limit with a 0% rate pays nothing, so it is no match recorded either. */
     public function test_the_employer_match_rule_counts_a_zero_rate_as_no_match(): void
     {

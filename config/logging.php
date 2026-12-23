@@ -61,7 +61,7 @@ return [
         // workers as www-data, and whichever writes first on a new day creates
         // that day's file. Created by root at the default 0644, the next request
         // that logs gets "could not be opened in append mode: Permission denied"
-        // and an error page (finuoso.app, 2026-12-22, 00:36 UTC). 0664 makes the
+        // and an error page (seen in production). 0664 makes the
         // file group-writable, and docker/php/entrypoint.sh's setgid bit on
         // storage/logs makes that group www-data whoever creates it. Neither
         // works alone. Not 0666: a log anyone on the host can rewrite is not an

@@ -89,6 +89,9 @@ without a command, and their old connections stop syncing.
   and keeps the rest, as the privacy page now says.
   `finuoso:bank-connect` asks the same at the console before it takes a token, so it now refuses
   under `--no-interaction`.
+- The queue and scheduler now run as `www-data` instead of root. There is nothing to do: each start
+  hands the files on their volumes to `www-data` first. If you replaced either service's `command:`
+  with one that does not run `artisan queue:` or `artisan schedule:` directly, it still runs as root.
 - A package of your own can make an account read-only through `App\Contracts\AccountAccess`
   (`docs/access-rules.md`). Without one, nothing changes.
 - Settings → Your data can now restore an empty account from its JSON export, and the image takes

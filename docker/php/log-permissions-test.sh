@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
-# Checks, in a built app image, that php-fpm can append to a log file root made.
+# Checks, in a built app image, that php-fpm can append to a log file root made,
+# and that the queue and scheduler do not run as root.
 #
-# The CLI containers log as root and php-fpm's workers as www-data, into the same
+# `release` and `docker compose exec` log as root and the rest as www-data, into the same
 # files, and whichever writes first on a new day creates them. The fix has two
 # halves, `permission` in config/logging.php and the setgid bit on storage/logs in
 # entrypoint.sh, and neither works alone, so this runs both the way a deployed
@@ -71,3 +72,14 @@ if ! setpriv --reuid=www-data --regid=www-data --init-groups php /tmp/log-to-eve
          "and the setgid bit in docker/php/entrypoint.sh." >&2
     exit 1
 fi
+
+echo "the queue and scheduler, through the entrypoint, are not root:"
+for worker in "artisan queue:work" "artisan schedule:work"; do
+    # sh stands in for the worker: $0 carries the words the entrypoint looks for.
+    who=$(entrypoint.sh sh -c 'id -un' "php $worker" | tail -1)
+    if [ "$who" != www-data ]; then
+        echo "FAIL: $worker would run as $who. See the end of docker/php/entrypoint.sh." >&2
+        exit 1
+    fi
+    echo "  ok    $worker"
+done

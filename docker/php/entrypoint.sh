@@ -112,8 +112,9 @@ if [ "$APP_ENV_EFFECTIVE" = "production" ]; then
     find storage bootstrap/cache -type d -exec chmod 775 {} +
     find storage bootstrap/cache -type f -exec chmod 664 {} +
     # setgid: a log file anyone creates here takes the directory's group,
-    # www-data, rather than its creator's. The CLI containers run as root, and a
-    # day's log file that root made first was one php-fpm could not append to
+    # www-data, rather than its creator's. `release` and `docker compose exec`
+    # run as root, and a day's log file root made first was one php-fpm could
+    # not append to
     # (see the `permission` note in config/logging.php, which is the other half).
     # Set after the chmod 775 above on purpose, so nothing between clears it.
     chmod g+s storage/logs
@@ -134,6 +135,22 @@ else
     find storage bootstrap/cache -type f ! -name 'oauth-*.key' -exec chmod 666 {} +
     chmod 777 database
     [ -f database/database.sqlite ] && chmod 666 database/database.sqlite
+fi
+
+# The queue and the scheduler run as www-data, like php-fpm's workers: neither
+# needs root, and a job that turned hostile should not have it. Dropped here
+# rather than with `user:` in the compose files, since everything above needs
+# root (the chown is what lets these two write at all, on volumes an older
+# release filled as root). `release` stays root, and so does anything started
+# with `docker compose exec`, which never runs this script. setpriv execs, so
+# the worker is still the process Docker signals to stop.
+if [ "$APP_ENV_EFFECTIVE" = "production" ]; then
+    case "$*" in
+        *"artisan queue:"*|*"artisan schedule:"*)
+            export HOME=/var/www
+            exec setpriv --reuid=www-data --regid=www-data --init-groups "$@"
+            ;;
+    esac
 fi
 
 exec "$@"

@@ -13,7 +13,7 @@ against that stack.
 | The JavaScript suite | `docker compose exec -T node npm test` (or `npx vitest run`) |
 | The Blade lint | the recipe under "Blade" below |
 | The PHP suite on MySQL | the recipe under "MySQL" below |
-| The log file permissions, in a built app image | `docker/php/log-permissions-test.sh <image>` |
+| The log file permissions and the workers' user, in a built app image | `docker/php/log-permissions-test.sh <image>` |
 
 ## The PHP suite
 

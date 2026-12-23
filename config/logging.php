@@ -56,10 +56,10 @@ return [
         // written by App\Listeners\LogAuthEvent. Tests null this driver so
         // suite runs (root, in Docker) never create files php-fpm can't append.
         //
-        // `permission` on every file channel: the CLI containers (queue,
-        // scheduler, release) and `docker compose exec` run as root, php-fpm's
-        // workers as www-data, and whichever writes first on a new day creates
-        // that day's file. Created by root at the default 0644, the next request
+        // `permission` on every file channel: `release` and `docker compose
+        // exec` run as root, everything else (php-fpm's workers, the queue, the
+        // scheduler) as www-data, and whichever writes first on a new day
+        // creates that day's file. Created by root at the default 0644, the next request
         // that logs gets "could not be opened in append mode: Permission denied"
         // and an error page (seen in production). 0664 makes the
         // file group-writable, and docker/php/entrypoint.sh's setgid bit on

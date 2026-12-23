@@ -149,15 +149,16 @@ jobs:
       - name: Execute deploy.sh self-test
         run: bash docker/deploy.sh --self-test
 
-  # What only the built image can show. The CLI containers log as root and
-  # php-fpm as www-data, into the same files, and a day's file root made first
-  # once left php-fpm unable to log, which gave readers an error page. Every
+  # What only the built image can show. `release` logs as root and the rest as
+  # www-data, into the same files, and a day's file root made first once left
+  # php-fpm unable to log, which gave readers an error page. The queue and
+  # scheduler must also have dropped root by the time they start. Every
   # other job runs as one user and never runs the entrypoint. The layer cache is
   # release.yml's, read and never written, so this cannot evict it.
   image:
     runs-on: ubuntu-latest
 
-    name: Image / log permissions
+    name: Image / users and log permissions
 
     steps:
       - name: Checkout code
@@ -176,7 +177,7 @@ jobs:
           tags: finuoso-app:test
           cache-from: type=gha,scope=app
 
-      - name: Check that php-fpm can append to a log root created
+      - name: Check the workers' user, and that php-fpm can append to a log root created
         run: docker/php/log-permissions-test.sh finuoso-app:test
 
   # Production and both deployed environments run MySQL 8.4, and the suite had

@@ -5082,10 +5082,12 @@ th[aria-sort='descending'] .sort-btn::after {
 // of month actions — so a locked field inside it would arrive too late. In CSS,
 // with !important, because the pages toggle these themselves.
 body[data-demo] {
-    // A nudge's Later / Dismiss / Done goes too: it removes the nudge before
-    // its save is answered, so a refusal would arrive after the change.
-    :is(#dashboardHint, #editCategoriesBtn,
-        [data-toolbar-action="Select"], [data-tracking-months], [data-guidance-action]) {
+    // A nudge's own buttons go too, leaving its link if it has one. Dismiss
+    // removes the nudge before its save is answered, so a refusal would arrive
+    // after the change; an act button ("Add it", "Close it out") offers a
+    // write, and may ask the reader to confirm it, only to refuse.
+    :is(#dashboardHint, #editCategoriesBtn, [data-toolbar-action="Select"], [data-tracking-months],
+        [data-guidance-action], [data-guidance-dismiss], [data-guidance-act]) {
         display: none !important;
     }
 
@@ -5103,6 +5105,13 @@ body[data-demo] {
         content: 'Reload the page to bring the widgets back.';
         display: block;
         color: var(--bs-secondary-color);
+    }
+
+    // Shown as soon as the last widget goes. A real page waits for Done, since
+    // its header still offers Add widget and Restore defaults; here both are
+    // hidden, and the page would be blank until then.
+    #dashboardGrid.editing:not(:has(.dashboard-widget)) + #dashboardEmpty {
+        display: flex !important;
     }
 
     // A locked cell still takes focus (readonly, not disabled — see demo.js);

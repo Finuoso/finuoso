@@ -135,13 +135,43 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Lint
-        run: shellcheck -s bash docker/backup/backup.sh docker/backup/restore.sh docker/deploy.sh
+        run: shellcheck -s bash docker/backup/backup.sh docker/backup/restore.sh docker/deploy.sh docker/php/log-permissions-test.sh
 
       - name: Execute self-test
         run: bash docker/backup/backup.sh --self-test
 
       - name: Execute deploy.sh self-test
         run: bash docker/deploy.sh --self-test
+
+  # What only the built image can show. The CLI containers log as root and
+  # php-fpm as www-data, into the same files, and a day's file root made first
+  # once left php-fpm unable to log, which gave readers an error page. Every
+  # other job runs as one user and never runs the entrypoint. The layer cache is
+  # release.yml's, read and never written, so this cannot evict it.
+  image:
+    runs-on: ubuntu-latest
+
+    name: Image / log permissions
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the app image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/Dockerfile.prod
+          target: app
+          load: true
+          tags: finuoso-app:test
+          cache-from: type=gha,scope=app
+
+      - name: Check that php-fpm can append to a log root created
+        run: docker/php/log-permissions-test.sh finuoso-app:test
 
   # Production and both deployed environments run MySQL 8.4, and the suite had
   # never been run against it — decimal casts come back as strings and strict

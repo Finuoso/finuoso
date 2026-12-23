@@ -13,6 +13,10 @@ different, in everyday words. Headline changes only, with the small fixes in one
 No dates.
 -->
 
+## 0.4.5
+
+- Fixed an error page that could come up now and then for no clear reason.
+
 ## 0.4.4
 
 - A passkey added in Safari on an iPhone or iPad can now sign you in.

@@ -682,10 +682,9 @@ return [
 
         'changelog' => [
             [
-                'version' => '0.4.4',
+                'version' => '0.4.5',
                 'notes' => [
-                    'A passkey added in Safari on an iPhone or iPad can now sign you in.',
-                    'Security updates, including a stricter limit on password guesses.',
+                    'Fixed an error page that could come up now and then for no clear reason.',
                 ],
             ],
         ],

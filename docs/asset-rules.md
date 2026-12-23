@@ -40,7 +40,8 @@ service answers identically with and without a $900k asset.
 
 Readers today are the net worth widget (`NetWorthWidget::data()`, which `GlanceSnapshot` and the
 MCP `FinancialSnapshot` reuse, so the phone and an assistant see the same total), the assets page,
-the debt modal and Debts tab, the balance review, and the data export.
+the debt modal and Debts tab, the balance review, and the data export. The suggestion to add the net
+worth widget (`SuggestNetWorthWidgetRule`) asks only whether an asset exists, never what it is worth.
 
 Life insurance's `Asset` line-item kind is deliberately **not** linked to it. Survivors usually go
 on living in the house, so a home should not offset the need by default. A reader who wants that

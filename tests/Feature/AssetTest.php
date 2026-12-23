@@ -279,6 +279,8 @@ class AssetTest extends TestCase
 
         $this->assertSame([
             'Dashboard/Widgets/NetWorthWidget.php',
+            // Whether one exists, to offer the net worth widget. Never what it is worth.
+            'Guidance/Rules/SuggestNetWorthWidgetRule.php',
             'Http/Controllers/AssetController.php',
             'Http/Controllers/DebtAccountController.php',
             'Http/Controllers/DebtAdvisorController.php',

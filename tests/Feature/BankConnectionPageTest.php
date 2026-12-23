@@ -225,7 +225,8 @@ class BankConnectionPageTest extends TestCase
 
         $html = $this->followingRedirects()->post("/bank-connections/{$connection->id}/sync")->assertOk()->getContent();
 
-        $this->assertSame(1, substr_count($html, 'alert alert-danger'));
+        // Shown, that is: a layout dialog may carry an empty one of its own, hidden.
+        $this->assertSame(1, preg_match_all('/class="alert alert-danger(?![^"]*\bd-none\b)/', $html));
         $this->assertSame(2, substr_count($html, 'The Bridge subscription needs payment.'));
     }
 

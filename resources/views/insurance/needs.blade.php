@@ -11,6 +11,15 @@
 
 <x-flash-errors />
 
+{{-- Before the guided setup, which reads the answers: it leaves out rows about
+     people the reader does not have. --}}
+@if ($lineItems->isEmpty())
+    <x-situation-ask id="askHousehold" title="Your household"
+        :facts="[\App\Situation\SituationFact::Partner, \App\Situation\SituationFact::Children]">
+        Who would need looking after? Say whether you have a partner or children, and the guided setup asks only about them.
+    </x-situation-ask>
+@endif
+
 @php($itemsById = $lineItems->keyBy('id'))
 {{-- No back-link and no "Results ↓": this is a tab, so the strip above carries
      both trips. The header is now just a title and the page's own action, which

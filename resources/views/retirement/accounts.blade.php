@@ -8,6 +8,13 @@
 @section('content')
 @include('retirement.partials._header')
 
+@if ($accounts->contains(fn ($account) => (float) $account->monthly_contribution > 0 && $account->matchThreshold() === null))
+    <x-situation-ask id="askEmployment" title="Your work"
+        :facts="[\App\Situation\SituationFact::Employment]">
+        Do you work for an employer? If you don’t, we’ll stop asking about an employer match.
+    </x-situation-ask>
+@endif
+
 <div class="card mb-4">
     <div class="card-header section-head">
         Accounts

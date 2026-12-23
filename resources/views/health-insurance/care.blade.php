@@ -34,7 +34,21 @@
     </div>
     <div class="card-body">
         @if ($comparison->members->isEmpty())
-            <p class="text-muted mb-0">Add each person the plan would cover. Two or more on one plan puts it on its family figures.</p>
+            <p class="text-muted">Add each person the plan would cover. Two or more on one plan puts it on its family figures.</p>
+            {{-- Either the household is known and one press lists it, or it is asked for here. --}}
+            @php($situation = \App\Models\Situation::current())
+            @if ($situation->hasPartner() !== null && $situation->child_birth_years !== null)
+                @php($household = \App\Http\Controllers\HealthMemberController::householdOf($situation, $comparison->plan_year))
+                <form method="post" action="{{ route('health-insurance.members.household', $comparison) }}">
+                    @csrf
+                    <button type="submit" class="btn btn-sm btn-outline-primary">{{ count($household) === 1 ? 'Add yourself' : 'Add your household of '.count($household) }}</button>
+                </form>
+            @else
+                <x-situation-ask id="askHousehold" class="mb-0" title="Your household"
+                    :facts="[\App\Situation\SituationFact::Partner, \App\Situation\SituationFact::Children]">
+                    Say who is in your household and they can all be added at once.
+                </x-situation-ask>
+            @endif
         @else
             <ul class="list-unstyled mb-0 d-flex flex-wrap gap-2">
                 @foreach ($comparison->members as $member)

@@ -76,6 +76,7 @@ use App\Http\Controllers\SavingsGoalController;
 use App\Http\Controllers\SecuritySettingsController;
 use App\Http\Controllers\SessionKeepAliveController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SituationController;
 use App\Http\Controllers\StarterSetupController;
 use App\Http\Controllers\SystemStatusController;
 use App\Http\Controllers\TrackingController;
@@ -529,10 +530,14 @@ Route::middleware('auth')->group(function () {
     // composes a real projection per request rather than reading one. See the
     // limiter's own note in AppServiceProvider for why these get a per-minute
     // ceiling and the simulation below gets a tighter budget.
+    // Your situation: the facts about the person, and the one endpoint every
+    // page that asks for some of them posts to (docs/situation-rules.md).
+    Route::get('/situation', [SituationController::class, 'index'])->name('situation.index');
+    Route::put('/situation', [SituationController::class, 'update'])->name('situation.update');
+    Route::post('/situation/decline', [SituationController::class, 'decline'])->name('situation.decline');
     Route::get('/retirement', [RetirementController::class, 'index'])
         ->middleware('throttle:expensive-page')->name('retirement.index');
     Route::get('/retirement/accounts', [RetirementController::class, 'accounts'])->name('retirement.accounts');
-    Route::put('/retirement/plan', [RetirementController::class, 'updatePlan'])->name('retirement.plan.update');
     // One write for both sliders. They compose one curve, so committing half of
     // it and reloading discarded the other half — see the model-commit rule.
     Route::put('/retirement/model', [RetirementController::class, 'updateModel'])->name('retirement.model.update');
@@ -770,6 +775,8 @@ Route::middleware('auth')->group(function () {
         Route::put('/health-coverage-options/{option}', [HealthCoverageOptionController::class, 'update'])->name('health-insurance.options.update');
         Route::delete('/health-coverage-options/{option}', [HealthCoverageOptionController::class, 'destroy'])->name('health-insurance.options.destroy');
         Route::post('/health-comparisons/{comparison}/members', [HealthMemberController::class, 'store'])->name('health-insurance.members.store');
+        // Everyone the situation profile already names, in one press.
+        Route::post('/health-comparisons/{comparison}/household', [HealthMemberController::class, 'household'])->name('health-insurance.members.household');
         Route::put('/health-members/{member}', [HealthMemberController::class, 'update'])->name('health-insurance.members.update');
         Route::delete('/health-members/{member}', [HealthMemberController::class, 'destroy'])->name('health-insurance.members.destroy');
         Route::post('/health-comparisons/{comparison}/needs', [HealthCareNeedController::class, 'store'])->name('health-insurance.needs.store');

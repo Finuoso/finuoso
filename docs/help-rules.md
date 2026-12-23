@@ -99,6 +99,10 @@ invariant.
   twice; left only in living expenses it would run to the end of the scenario. The living-expenses
   prompt says so, and to add it back if the Childcare row is unticked. **Not:** reading the wizard's
   tick live — the steps are server-rendered, and the prompt carries the one dependency.
+- **People the reader has said they do not have are left out** (`docs/situation-rules.md`): no partner, no
+  surviving partner's income; no child under 18 and no childcare spending, no Childcare row. Never said
+  keeps every row. With a child, the prompt gives the years the youngest turns 13 and 18 and leaves the
+  last year to the reader.
 
 ## The needs-analysis wizard
 

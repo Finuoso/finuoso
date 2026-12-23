@@ -139,7 +139,10 @@ which is the one that matters as the registry grows.
      (`TrackingTest::test_saving_a_cell_clears_the_cached_guidance`,
      `TrackingMonthActionsTest::test_filling_from_the_budget_clears_the_cached_guidance`.)
 
-  View a seventh with suspicion. The test is not "does this write change a rule's answer" (most do) but "is
+  7. `SituationController::update()`: saying you are self-employed is the answer to the employer-match
+     question (`docs/situation-rules.md`).
+
+  View an eighth with suspicion. The test is not "does this write change a rule's answer" (most do) but "is
   this write *for* the rule".
 - **`recordShown()` runs on a cold compute only**, so `shown_count`/`last_shown_at` count evaluation
   windows rather than views. Nothing reads either, and the cadence rollover is unaffected because the TTL
@@ -164,9 +167,10 @@ $300 of surplus dismissed in February silenced $4,000 that appeared in June unti
   Equality would undo a dismissal whenever a balance moved by a cent.
 - **A context written before a rule kept the field it compares reads as "no reason"** (the `isset` guard
   each implementation opens with), or every row on file re-arms the day the rule ships.
-- Four rules use it: `high-apr-vs-savings`, `emergency-cushion` and `debt-goal-deadline` (the
-  emergency-fund ladder rule in `docs/savings-goal-rules.md`), and `debt-unplanned` (a record the
-  dismissed nudge did not name).
+- Who uses it: `high-apr-vs-savings`, `emergency-cushion` and `debt-goal-deadline` (the
+  emergency-fund ladder rule in `docs/savings-goal-rules.md`), the adoption rules such as
+  `debt-unplanned` (a record the dismissed nudge did not name), and `life-insurance-dependents`
+  (a younger child).
 
 ## The adoption rule
 
@@ -191,12 +195,14 @@ car loan by its own name or its line's, with no `asset_id`) followed.
 - **Class A, `Severity::Info`, `Cadence::Annually`**, re-armed by a *new* record only.
 - **Ledger tiers read through `Account::visible()`**, so Accounts off drops a tier rather than the
   rule, and a worksheet-only reader keeps the rest.
+- **What the reader has said is evidence too.** `life-insurance-dependents` reads children under 18 from
+  their situation, not a partner alone, which does not prove that anyone depends on this income.
 - **Name lists stay in the rule.** `CategorySynonyms` drives import matching, so an adoption rule's
   vocabulary (loan names, interest category names) is its own constant, not a new concept.
 - **An optional tool may be suggested.** A rule pointing at a module that is offered but off for this
   reader is allowed, once and on evidence only: it must **not** declare `module()` (the registry
-  would hide it exactly while it matters), is unavailable when the operator does not offer the
-  module, goes quiet once it is on, takes `Cadence::Once` so a "no" at the first-run setup stays
+  would hide it exactly while it matters), declares `suggestsModule()` so it is unavailable when the
+  operator does not offer the module, goes quiet once it is on, takes `Cadence::Once` so a "no" at the first-run setup stays
   answered, and links to Settings → Tools.
 
 ## The guidance page rule
@@ -243,7 +249,7 @@ off the address so a reload does not reopen.
   never a 404. No text travels in the URL: the note's sentence is the nudge's title, read from the
   snapshot.
 - **The page owns its focus whitelist**, passed to `fromRequest()` (debts: `charges`, `closeout`, `asset`; savings:
-  `finish`, `cushion`; scenarios: `insured`), and the JS looks each section up *inside the opened modal*.
+  `finish`, `cushion`, `months`; scenarios: `insured`), and the JS looks each section up *inside the opened modal*.
 - **It goes through the real trigger, never around it.** Each modal's `show.bs.modal` handler fills the
   form from `relatedTarget`'s `data-*`, so clicking the button is the only way to get it filled exactly as
   by hand. **Not:** opening the modal programmatically, a second way in for every page to learn.
@@ -267,8 +273,8 @@ off the address so a reload does not reopen.
 - **Adopting it** is one `Arrival::url()` in the rule, the focus in the page's whitelist, an `@if` on that
   row's trigger (on its own lines, never mid-line) and, for a new section, a `FOCUSES` entry. Users:
   `debt-charges-unmodelled`, `debt-charges-drifted`, `debt-paid-off`, `goal-reached`,
-  `insurance-no-insured`, `emergency-cushion` (savings: `cushion`), `debt-goal-deadline` (savings:
-  `finish`) and `debt-without-asset` (debts: `asset`, which presses *Pays for a home or car?*). A rule whose next step is a *page* rather than a modal (most retirement ones) stays a plain
+  `insurance-no-insured`, `emergency-cushion` (savings: `cushion`), `emergency-fund-variable-income` (savings:
+  `months`), `debt-goal-deadline` (savings: `finish`) and `debt-without-asset` (debts: `asset`, which presses *Pays for a home or car?*). A rule whose next step is a *page* rather than a modal (most retirement ones) stays a plain
   `route()`.
 
 ## The act-in-place rule

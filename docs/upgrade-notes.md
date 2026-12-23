@@ -52,7 +52,7 @@ deploy a changed host file anyway, add `--allow-local-changes`.
 ## 0.5.0
 
 **Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile
-changed since 0.4.5, and no new `.env` key is required. The migrations add one table
+changed since 0.4.5, and no new `.env` key is required. The migrations add two tables
 and a few columns that 0.4.x never reads, so rolling back to 0.4.5 needs no restore.
 
 **If you run bank sync and switch it to another provider**, such as from SimpleFIN to Plaid, do it
@@ -77,6 +77,9 @@ without a command, and their old connections stop syncing.
 - Each user's day, month and year now turn over on their own clock. The browser reports the timezone
   the first time they open a page, and Settings → General changes it. There is
   nothing to configure: the server stays on UTC.
+- The facts about a person now live on one page, Your Situation, in the menu under each user's name. The
+  retirement planner's own are where they were in the database, and nothing needs entering again. The
+  new questions (household, work, taxes) are optional and appear on the pages that use them.
 - Settings → About no longer lists every release's notes. It links `CHANGELOG.md` on GitHub, which
   has them all. The release email is unchanged.
 - Connecting or repairing a bank now first asks the user to agree to how their bank data is used.

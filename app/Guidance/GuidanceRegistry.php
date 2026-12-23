@@ -2,6 +2,7 @@
 
 namespace App\Guidance;
 
+use App\Modules\ModuleRegistry;
 use App\Support\CurrentUser;
 use Illuminate\Contracts\Container\Container;
 
@@ -81,6 +82,11 @@ class GuidanceRegistry
         'savings-without-goal' => Rules\SavingsWithoutGoalRule::class,
         'retirement-unplanned' => Rules\RetirementUnplannedRule::class,
         'debt-without-asset' => Rules\DebtWithoutAssetRule::class,
+        // Two that read the reader's situation (docs/situation-rules.md): the
+        // first points at a tool holding nothing, the second at a goal sized
+        // for somebody else's pay. Each class docblock argues its disjointness.
+        'life-insurance-dependents' => Rules\LifeInsuranceDependentsRule::class,
+        'emergency-fund-variable-income' => Rules\EmergencyFundVariableIncomeRule::class,
         'high-apr-vs-savings' => Rules\HighAprVersusSavingsRule::class,
         // The emergency-fund ladder's other two rungs (docs/savings-goal-rules.md):
         // the cushion before the debt, and a goal racing its own debt's deadline.
@@ -175,10 +181,12 @@ class GuidanceRegistry
     public function available(): array
     {
         $accounts = CurrentUser::accountsEnabled();
+        $modules = app(ModuleRegistry::class);
 
         // A module's surfaces follow that module (docs/module-rules.md), the
         // same filter-never-delete arrangement as the accounts one.
         return array_filter($this->all(), fn (GuidanceRule $rule) => ($accounts || ! $rule->requiresAccounts())
-            && ($rule->module() === null || CurrentUser::moduleEnabled($rule->module())));
+            && ($rule->module() === null || CurrentUser::moduleEnabled($rule->module()))
+            && ($rule->suggestsModule() === null || $modules->isOffered($rule->suggestsModule())));
     }
 }

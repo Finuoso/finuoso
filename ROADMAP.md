@@ -320,6 +320,16 @@ See `docs/debt-rules.md`.
   Lands in `ChargeDerivation`'s JSON with no migration.
 - **Rate surfing**, only ever as a labelled optimistic assumption.
 
+## Your situation
+
+See `docs/situation-rules.md`. A new fact needs a reader first.
+
+- **An assistant's view of it.** No MCP tool reports the profile, so an assistant asks again. Settle
+  which scope covers personal facts before adding one.
+- **Retired and still projecting to a later age.** `employment` retired beside a retirement age still
+  ahead is a contradiction worth a question; keep it apart from `retirement-age-reached`.
+- **A partner's birth date**, once something reads two horizons.
+
 ## Retirement planner
 
 See `docs/retirement-rules.md`.

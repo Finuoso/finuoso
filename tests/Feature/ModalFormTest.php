@@ -143,7 +143,7 @@ class ModalFormTest extends TestCase
             // posts nothing at all now — it stages its rows onto the model form
             // and rides that one commit — so it is not a candidate for this
             // contract rather than a form that forgot to opt in.
-            '/retirement' => ['milestoneForm'],
+            '/retirement' => ['milestoneForm', 'retirementSituationModalForm'],
             '/retirement/accounts' => ['accountForm'],
             '/retirement/strategies' => ['strategyForm', 'milestoneForm'],
             // The scenario modal left the three planner tabs for the manage

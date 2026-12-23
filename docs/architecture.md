@@ -133,6 +133,7 @@ undo.
 | `docs/savings-goal-rules.md` | goal status, ongoing vs dated, the progress bar, ordering, the pace rule, the balance review, the past-target line, derived targets, the cross-feature sources, close-out, the emergency-fund ladder |
 | `docs/asset-rules.md` | a home or car beside its loan: the asset rule (its own record the debt points at), the net-worth-only rule, including property as a reader's choice, typed-and-dated values, the close-out sentence |
 | `docs/retirement-rules.md` | the affine basis, strategies, milestones and their timeline, the spend estimate, life stage, the retirement axis, shared capacity |
+| `docs/situation-rules.md` | the facts about the person that several tools share: one place, asking for a fact where it is used, *Don't ask*, never said vs no, the birth-date rule |
 | `docs/guidance-framework.md` | the rule registry, dormancy, the surfaces, deficit classes, the volume rule, the snapshot cache (bump `CACHE_VERSION` when its shape changes), re-arming, `/guidance`, arrivals (a CTA that opens the fix), the Next Steps carousel |
 | `docs/prompt-rules.md` | sign-in prompts (0.4): occasion vs condition, adding one, one per sign-in on the first page, the three answers and why ignoring is not one, the weekly email digest |
 | `docs/enactment-rules.md` | follow-ups: the doctrine and emission test, actions not diff rows, what emits nothing, the voice rules, frozen sentences, `/follow-ups`, why `done` stays unreachable, print and Markdown export |

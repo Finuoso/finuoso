@@ -6,6 +6,7 @@ use App\Guidance\Cadence;
 use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
 use App\Models\RetirementAccount;
+use App\Models\Situation;
 use App\Models\User;
 
 /**
@@ -58,6 +59,11 @@ class NoEmployerMatchRule extends GuidanceRule
 
     public function dormantReason(User $user): ?string
     {
+        // Someone who has said they have no employer has answered this already.
+        if (Situation::current()->employment?->hasEmployer() === false) {
+            return 'once you work for an employer';
+        }
+
         return RetirementAccount::forUser()->where('monthly_contribution', '>', 0)->doesntExist()
             ? 'once you are contributing to a retirement account'
             : null;

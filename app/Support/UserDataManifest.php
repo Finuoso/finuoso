@@ -46,6 +46,7 @@ use App\Models\RetirementMilestone;
 use App\Models\RetirementPlan;
 use App\Models\RetirementStrategy;
 use App\Models\SavingsGoal;
+use App\Models\Situation;
 use App\Models\SocialIdentity;
 use App\Models\TrackingEntry;
 use App\Models\Transaction;
@@ -244,6 +245,8 @@ final class UserDataManifest
             new UserDataSection('debt-settings', 'debt-settings', $own(DebtPlanSetting::class),
                 keep: ['extra_payment', 'rollover', 'min_cascade_apr', 'strategy', 'monthly_pool']),
 
+            new UserDataSection('situation', 'situation', $own(Situation::class),
+                keep: ['birth_date', 'has_partner', 'child_birth_years', 'employment', 'income_pattern', 'filing_status', 'federal_rate_pct', 'state_rate_pct', 'declined']),
             new UserDataSection('retirement-plan', 'retirement-plan', $own(RetirementPlan::class),
                 keep: ['birth_date', 'target_retirement_age', 'target_amount', 'life_expectancy', 'retirement_spend_monthly', 'spend_growth_pct', 'retirement_tax_rate_pct', 'spend_derivation', 'post_retirement_allocation']),
             new UserDataSection('retirement-accounts', 'retirement-account', $own(RetirementAccount::class),

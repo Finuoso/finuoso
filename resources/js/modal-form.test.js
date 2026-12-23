@@ -86,6 +86,20 @@ describe('modal-form submit', () => {
         expect(init.body.get('name')).toBe('Rent');
     });
 
+    it('sends the pressed button when it carries a name, as a native submit does', async () => {
+        fetchMock.mockResolvedValue(json(200, {}));
+        const button = document.createElement('button');
+        button.type = 'submit';
+        button.name = 'target_source';
+        button.value = 'derived';
+        form().append(button);
+
+        form().dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true, submitter: button }));
+        await vi.waitFor(() => expect(form().dataset.modalFormBusy).toBeUndefined());
+
+        expect(fetchMock.mock.calls[0][1].body.get('target_source')).toBe('derived');
+    });
+
     it('leaves a form without data-modal-form to the browser', async () => {
         form().removeAttribute('data-modal-form');
         const event = new Event('submit', { bubbles: true, cancelable: true });

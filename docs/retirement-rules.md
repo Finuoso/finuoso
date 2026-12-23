@@ -492,6 +492,9 @@ The column is `anchor_offset`, not `offset`, because `OFFSET` is reserved in MyS
 
 ## The spend rule
 
+The situation's facts are edited on `/situation` and from this page's *Your situation* line, both through
+`SituationController` (`docs/situation-rules.md`).
+
 What retirement costs is **one figure on the situation, never one per strategy**. It is a fact about
 the person; a per-strategy figure would make two strategies differing only in spend look like a
 comparison of investment approaches — the error the payment-axis rule guards against on the debt

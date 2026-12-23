@@ -12,6 +12,7 @@ use App\Models\RetirementStrategy;
 use App\Models\User;
 use App\Models\UserSetting;
 use App\Services\RetirementProjector;
+use App\Situation\SituationFact;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -27,10 +28,15 @@ class RetirementPageTest extends TestCase
         $this->user = $this->signIn();
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * What the planner's situation modal posts: the values, and the names of the
+     * facts they answer (SituationController).
+     *
+     * @return array<string, mixed>
+     */
     private function situation(array $overrides = []): array
     {
-        return $overrides + [
+        $values = $overrides + [
             'birth_date' => '1986-01-15',
             'target_retirement_age' => 65,
             'life_expectancy' => 90,
@@ -40,6 +46,11 @@ class RetirementPageTest extends TestCase
             'target_amount' => '',
             'spend_growth_pct' => 2.5,
         ];
+
+        return $values + ['facts' => array_values(array_filter(
+            array_keys($values),
+            fn (string $name) => SituationFact::tryFrom($name) !== null,
+        ))];
     }
 
     // ---- The derived target ------------------------------------------------
@@ -55,7 +66,7 @@ class RetirementPageTest extends TestCase
      */
     public function test_a_blank_target_stores_null(): void
     {
-        $this->put('/retirement/plan', $this->situation())->assertRedirect('/retirement');
+        $this->from('/retirement')->put('/situation', $this->situation())->assertRedirect('/retirement');
 
         $plan = RetirementPlan::first();
 
@@ -65,7 +76,7 @@ class RetirementPageTest extends TestCase
 
     public function test_a_typed_target_is_kept_as_an_override(): void
     {
-        $this->put('/retirement/plan', $this->situation(['target_amount' => '$2,400,000']))
+        $this->from('/retirement')->put('/situation', $this->situation(['target_amount' => '$2,400,000']))
             ->assertRedirect('/retirement');
 
         $plan = RetirementPlan::first();
@@ -77,10 +88,10 @@ class RetirementPageTest extends TestCase
     /** The second submit on the same form hands the figure back to the app. */
     public function test_use_recommended_clears_an_override(): void
     {
-        $this->put('/retirement/plan', $this->situation(['target_amount' => 2400000]));
+        $this->from('/retirement')->put('/situation', $this->situation(['target_amount' => 2400000]));
         $this->assertTrue(RetirementPlan::first()->hasTargetOverride());
 
-        $this->put('/retirement/plan', $this->situation([
+        $this->from('/retirement')->put('/situation', $this->situation([
             'target_amount' => 2400000,
             'target_source' => 'derived',
         ]))->assertRedirect('/retirement');
@@ -90,7 +101,7 @@ class RetirementPageTest extends TestCase
 
     public function test_a_zero_target_is_still_refused(): void
     {
-        $this->put('/retirement/plan', $this->situation(['target_amount' => 0]))
+        $this->from('/retirement')->put('/situation', $this->situation(['target_amount' => 0]))
             ->assertSessionHasErrors('target_amount');
     }
 
@@ -152,12 +163,12 @@ class RetirementPageTest extends TestCase
 
     public function test_plan_upserts_and_projection_renders(): void
     {
-        $this->put('/retirement/plan', $this->situation())->assertRedirect('/retirement');
+        $this->from('/retirement')->put('/situation', $this->situation())->assertRedirect('/retirement');
 
         $this->assertSame(1, RetirementPlan::count());
 
         // Updating replaces, not duplicates
-        $this->put('/retirement/plan', $this->situation([
+        $this->from('/retirement')->put('/situation', $this->situation([
             'target_retirement_age' => 62,
         ]))->assertRedirect('/retirement');
         $this->assertSame(1, RetirementPlan::count());
@@ -553,7 +564,7 @@ class RetirementPageTest extends TestCase
     public function test_life_expectancy_must_exceed_the_retirement_age(): void
     {
         $this->from('/retirement')
-            ->put('/retirement/plan', $this->situation([
+            ->put('/situation', $this->situation([
                 'target_retirement_age' => 70, 'life_expectancy' => 65,
             ]))
             ->assertRedirect('/retirement')
@@ -569,7 +580,10 @@ class RetirementPageTest extends TestCase
      */
     public function test_a_rejected_save_with_no_referer_does_not_error(): void
     {
-        $response = $this->put('/retirement/plan', ['birth_date' => '1986-01-15']);
+        $response = $this->put('/situation', [
+            'birth_date' => '1986-01-15',
+            'facts' => ['birth_date', 'target_retirement_age', 'life_expectancy'],
+        ]);
 
         $this->assertTrue($response->isRedirect(), 'expected a redirect, got '.$response->status());
         $response->assertSessionHasErrors(['target_retirement_age', 'life_expectancy']);
@@ -630,13 +644,13 @@ class RetirementPageTest extends TestCase
      */
     public function test_the_retirement_tax_rate_and_an_accounts_treatment_are_stored(): void
     {
-        $this->put('/retirement/plan', $this->situation())->assertRedirect('/retirement');
+        $this->from('/retirement')->put('/situation', $this->situation())->assertRedirect('/retirement');
         $this->assertSame('15.00', RetirementPlan::firstOrFail()->retirement_tax_rate_pct);
 
-        $this->put('/retirement/plan', $this->situation(['retirement_tax_rate_pct' => 22]))->assertRedirect('/retirement');
+        $this->from('/retirement')->put('/situation', $this->situation(['retirement_tax_rate_pct' => 22]))->assertRedirect('/retirement');
         $this->assertSame('22.00', RetirementPlan::firstOrFail()->retirement_tax_rate_pct);
 
-        $this->put('/retirement/plan', $this->situation(['retirement_tax_rate_pct' => 75]))
+        $this->from('/retirement')->put('/situation', $this->situation(['retirement_tax_rate_pct' => 75]))
             ->assertSessionHasErrors('retirement_tax_rate_pct');
 
         $row = [
@@ -658,7 +672,7 @@ class RetirementPageTest extends TestCase
     /** The pot is quoted after tax, and the Overview says so only when a tax applies. */
     public function test_the_overview_says_the_pot_is_after_tax(): void
     {
-        $this->put('/retirement/plan', $this->situation())->assertRedirect('/retirement');
+        $this->from('/retirement')->put('/situation', $this->situation())->assertRedirect('/retirement');
         $account = RetirementAccount::factory()->for($this->user)->create(['name' => 'My 401k']);
 
         $this->get('/retirement')->assertOk()
@@ -697,7 +711,7 @@ class RetirementPageTest extends TestCase
      */
     public function test_the_match_left_unclaimed_is_shown(): void
     {
-        $this->put('/retirement/plan', $this->situation(['retirement_spend_monthly' => 4000]))->assertRedirect('/retirement');
+        $this->from('/retirement')->put('/situation', $this->situation(['retirement_spend_monthly' => 4000]))->assertRedirect('/retirement');
         RetirementAccount::factory()->for($this->user)->create([
             'name' => '401(k)', 'monthly_contribution' => 300,
             'employer_match_monthly' => 200, 'employer_match_rate_pct' => 50,

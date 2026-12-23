@@ -17,6 +17,13 @@
 <x-guidance-nudge :nudge="$staleNudge" />
 <x-guidance-arrival :arrival="$arrival" />
 
+@if ($goals->contains(fn ($goal) => $goal->target_source === \App\Enums\GoalTargetSource::MonthsOfExpenses))
+    <x-situation-ask id="askIncomePattern" title="Your income"
+        :facts="[\App\Situation\SituationFact::IncomePattern]">
+        Is your pay about the same every month? The answer says how many months your emergency fund should cover.
+    </x-situation-ask>
+@endif
+
 <div class="section-head mb-3">
     <span class="text-muted">
         @if ($goals->isNotEmpty())
@@ -181,6 +188,8 @@
                                 @endif
                                 @if ($arrival?->opens($goal->id, 'cushion'))
                                     data-guidance-arrival="cushion"
+                                @elseif ($arrival?->opens($goal->id, 'months'))
+                                    data-guidance-arrival="months"
                                 @endif
                                 >Edit</button>
                         <form method="post" action="{{ route('savings-goals.destroy', $goal) }}"

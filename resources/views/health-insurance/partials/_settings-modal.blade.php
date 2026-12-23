@@ -1,7 +1,13 @@
 {{-- The facts that turn a premium into what it really costs, and how the HSA
      is invested for the multi-year chart. Only the Overview carries it: they
      drive every figure on that tab, and the spreadsheet this replaced kept them
-     inline among its results, where they read as output. --}}
+     inline among its results, where they read as output.
+
+     An unanswered rate opens on the reader's own, from their situation, for them
+     to confirm: a comparison keeps its own copy, since last year's bracket is
+     still last year's after this year's changes. --}}
+@php($settingsSituation = \App\Models\Situation::current())
+@php($settingsRate = fn ($value) => $value === null ? '' : (float) $value)
 <div class="modal fade" id="healthSettingsModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered">
         <form class="modal-content" method="post" data-modal-form id="healthSettingsForm"
@@ -24,7 +30,7 @@
                         <label class="form-label fw-bold" for="healthFederalRate">Federal tax bracket</label>
                         <div class="input-group">
                             <input type="text" inputmode="decimal" class="form-control" id="healthFederalRate"
-                                   name="federal_rate_pct" value="{{ $comparison->federal_rate_pct === null ? '' : (float) $comparison->federal_rate_pct }}"
+                                   name="federal_rate_pct" value="{{ $settingsRate($comparison->federal_rate_pct ?? $settingsSituation->federal_rate_pct) }}"
                                    placeholder="e.g. 22" required>
                             <span class="input-group-text">%</span>
                         </div>
@@ -33,7 +39,7 @@
                         <label class="form-label fw-bold" for="healthStateRate">State income tax</label>
                         <div class="input-group">
                             <input type="text" inputmode="decimal" class="form-control" id="healthStateRate"
-                                   name="state_rate_pct" value="{{ $comparison->state_rate_pct === null ? '' : (float) $comparison->state_rate_pct }}"
+                                   name="state_rate_pct" value="{{ $settingsRate($comparison->state_rate_pct ?? $settingsSituation->state_rate_pct) }}"
                                    placeholder="0 if none" required>
                             <span class="input-group-text">%</span>
                         </div>

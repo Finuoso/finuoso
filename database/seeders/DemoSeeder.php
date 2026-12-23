@@ -55,6 +55,7 @@ use App\Models\RetirementMilestone;
 use App\Models\RetirementPlan;
 use App\Models\RetirementStrategy;
 use App\Models\SavingsGoal;
+use App\Models\Situation;
 use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\User;
@@ -340,6 +341,16 @@ class DemoSeeder extends Seeder
             ],
         );
 
+        // The household the insurance scenarios below are about.
+        Situation::query()->firstOrCreate(
+            ['user_id' => $user->id],
+            [
+                'birth_date' => '1988-03-14', 'has_partner' => true,
+                'child_birth_years' => [now()->year - 13, now()->year - 10],
+                'employment' => 'employed', 'income_pattern' => 'steady',
+                'filing_status' => 'married_joint', 'federal_rate_pct' => 24, 'state_rate_pct' => 4.63,
+            ],
+        );
         RetirementPlan::query()->firstOrCreate(
             ['user_id' => $user->id],
             // No target: the demo user's is worked out from the spend figure

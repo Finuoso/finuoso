@@ -12,6 +12,7 @@ use App\Models\Budget;
 use App\Models\Category;
 use App\Models\GivingAllocation;
 use App\Models\GivingPlan;
+use App\Models\Situation;
 use App\Support\Data\GivingBenchmarks;
 use App\Support\NumericInput;
 use App\Support\YearParam;
@@ -58,6 +59,7 @@ class GivingPlanController extends Controller
                 'tithe' => GivingBenchmarks::TITHE_PCT,
             ],
             'tax' => GivingBenchmarks::taxYear($year),
+            'filing' => Situation::current()->filing_status,
         ]);
     }
 

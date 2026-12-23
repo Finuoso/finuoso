@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Models\DebtAccount;
 use App\Models\RetirementAccount;
 use App\Models\RetirementPlan;
+use App\Models\Situation;
 use App\Support\StarterLineItem;
 use App\Support\UserClock;
 use Illuminate\Support\Carbon;
@@ -162,6 +163,10 @@ class InsuranceNeedsStarter
             ? ' It leaves out your childcare spending, which has its own row below; if you untick that row, add it back here.'
             : '';
 
+        $situation = Situation::current();
+        $youngest = $situation->childrenUnder(18, $today->year);
+        $youngest = $youngest === [] ? null : max($youngest);
+
         $rows = [
             new StarterLineItem(
                 name: 'Household living expenses',
@@ -190,7 +195,11 @@ class InsuranceNeedsStarter
                 // afterwards, in the needs grid's line-item editor.
                 prompt: 'Care the surviving parent would have to pay for. Once it is added, edit the row '
                     .'on the Needs Analysis tab and give it a last year, so it stops when the youngest '
-                    .'no longer needs it.',
+                    .'no longer needs it.'
+                    // The years, not a last year chosen for them: when care stops
+                    // being needed is the household's call.
+                    .($youngest === null ? '' : ' Your youngest, born in '.$youngest.', turns 13 in '
+                        .($youngest + 13).' and 18 in '.($youngest + 18).'.'),
                 checked: $childcare > 0,
             ),
             new StarterLineItem(
@@ -202,6 +211,12 @@ class InsuranceNeedsStarter
                 checked: false,
             ),
         ];
+
+        // Someone who has said they have no child under 18 is not asked about
+        // childcare, unless they are paying for some. Never said keeps the row.
+        if ($situation->child_birth_years !== null && $youngest === null && $childcare <= 0) {
+            $rows = array_values(array_filter($rows, fn (StarterLineItem $row) => $row->name !== 'Childcare'));
+        }
 
         return $rows;
     }
@@ -283,6 +298,11 @@ class InsuranceNeedsStarter
                 checked: false,
             ),
         ];
+
+        // No partner, no partner's income. Survivor benefits stay: children draw them.
+        if (Situation::current()->hasPartner() === false) {
+            array_shift($rows);
+        }
 
         // Needs both a plan and accounts: without the plan there is no retirement
         // year, and the projector reads this as a broken link rather than a zero.

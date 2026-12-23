@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\BuildsRetirementContext;
-use App\Http\Controllers\Concerns\ValidatesAllocations;
 use App\Models\Category;
 use App\Models\RetirementAccount;
 use App\Models\RetirementMilestone;
@@ -14,7 +13,6 @@ use App\Services\RetirementMonteCarlo;
 use App\Services\RetirementProjector;
 use App\Services\RetirementSpendEstimator;
 use App\Services\RetirementStrategyApplier;
-use App\Support\CurrentUser;
 use App\Support\Glidepath;
 use App\Support\MarketAssumptions;
 use App\Support\NumericInput;
@@ -30,7 +28,7 @@ use Illuminate\View\View;
 
 class RetirementController extends Controller
 {
-    use BuildsRetirementContext, ValidatesAllocations;
+    use BuildsRetirementContext;
 
     /**
      * The step both simulation handles are rounded to before the engine runs.
@@ -72,58 +70,6 @@ class RetirementController extends Controller
             // against, so the two cannot disagree about what is on offer.
             'categories' => Category::forUser()->moneyOut()->ordered()->get(),
         ]);
-    }
-
-    public function updatePlan(Request $request): RedirectResponse
-    {
-        $request->merge(NumericInput::sanitizeFields($request->all(), ['target_amount']));
-
-        $validator = Validator::make($request->all(), [
-            'birth_date' => ['required', 'date', 'before:'.UserClock::today()->toDateString()],
-            'target_retirement_age' => ['required', 'integer', 'min:30', 'max:100'],
-            // Above the retirement age, or the horizon ends before the money
-            // starts coming out and the drawdown half has nothing to draw.
-            'life_expectancy' => ['required', 'integer', 'min:40', 'max:120', 'gt:target_retirement_age'],
-            // Nullable, and blank is the *ordinary* answer: left empty, the
-            // target is the pot the drawdown needs, worked out from what the
-            // user plans to spend. A figure here is them overriding that with
-            // one of their own. See the derived-target rule.
-            'target_amount' => ['nullable', 'numeric', 'gt:0', 'max:99999999999'],
-            'spend_growth_pct' => ['required', 'numeric', 'min:0', 'max:20'],
-            // `sometimes`, so a caller posting the older form keeps the rate
-            // the plan has (15% for a new one). See the retirement-tax rule.
-            'retirement_tax_rate_pct' => ['sometimes', 'numeric', 'min:0', 'max:60'],
-            // Blank is the ordinary answer and means "no change at
-            // retirement" — see RetirementPlan::drawdownMix.
-        ] + $this->allocationRules('post_retirement_allocation'), [
-            'birth_date.before' => 'The birth date must be a date before today.',
-            'life_expectancy.gt' => 'Plan for living past the age you retire at.',
-        ]);
-
-        $validator->after(fn ($validator) => $this->checkAllocationSum(
-            $validator,
-            $request->input('post_retirement_allocation'),
-            'post_retirement_allocation',
-            'The after-retirement stocks, bonds and cash shares must add up to 100%.',
-        ));
-
-        $validated = $validator->validate();
-
-        // The "Use recommended" button is a second submit on the same form, so
-        // that clearing an override costs no round trip and cannot be confused
-        // with typing a zero — which validation refuses anyway.
-        $validated['target_amount'] = $request->input('target_source') === 'derived'
-            ? null
-            : ($validated['target_amount'] ?? null);
-
-        $validated = $this->normalizedAllocation($validated, 'post_retirement_allocation');
-
-        RetirementPlan::query()->updateOrCreate(
-            ['user_id' => CurrentUser::id()],
-            $validated,
-        );
-
-        return redirect()->route('retirement.index')->with('status', 'Plan saved.');
     }
 
     /**
@@ -186,7 +132,7 @@ class RetirementController extends Controller
             'rows.*.planned' => ['required', 'numeric', 'min:0', 'max:9999999999'],
             'source' => ['required_with:rows', 'string', 'max:16'],
             'source_year' => ['nullable', 'integer', 'min:1900', 'max:2200'],
-            // Same bounds as updatePlan's own rule: the worksheet's inflation
+            // Same bounds as SituationController's own rule: the worksheet's inflation
             // box is a second door onto that one field, not a second field.
             'spend_growth_pct' => ['required_with:rows', 'numeric', 'min:0', 'max:20'],
         ]);

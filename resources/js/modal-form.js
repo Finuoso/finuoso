@@ -47,6 +47,11 @@ async function handleSubmit(e) {
     if (submitter) submitter.disabled = true;
     clearFormErrors(form);
 
+    // The pressed button's own name and value, which a native submit sends and
+    // FormData leaves out ("Use that instead" beside the retirement target).
+    const body = new URLSearchParams(new FormData(form));
+    if (e.submitter?.name) body.append(e.submitter.name, e.submitter.value);
+
     try {
         const response = await fetch(form.action, {
             method: 'POST', // _method in the body still spoofs PUT/DELETE
@@ -62,7 +67,7 @@ async function handleSubmit(e) {
             // reason this posts the form rather than a hand-built payload.
             // Disabled controls are omitted here exactly as they would be
             // natively (the policy modal disables #policyEnd for whole life).
-            body: new URLSearchParams(new FormData(form)),
+            body,
             // Nothing may redirect: success is converted by RedirectAsJson and
             // failure is JSON by way of shouldRenderJsonWhen. A 3xx arriving
             // here means one of those two halves is missing, and following it

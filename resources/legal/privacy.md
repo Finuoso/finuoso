@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 # Privacy policy
 
@@ -21,6 +21,11 @@ what-if events you describe, such as a pregnancy or a surgery. That is
 health information about your household. It is treated exactly as everything else
 on this page is — who can see it, how long it is kept and how to take it with you or
 have it deleted all apply to it unchanged — and no administrator view reads it.
+
+**Your situation, if you give it.** Your birth date, whether you have a partner, the
+years your children were born, how you work and are paid, and how you file your taxes and
+at what rates. All of it is optional. It is used to fit the tools and suggestions to you,
+and for nothing else.
 
 **Your account.** A name, an email address, and — depending on how you sign in — a
 password hash, a two-factor secret, registered passkeys, and the identifier your

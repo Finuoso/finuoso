@@ -148,7 +148,7 @@ class ReaderTimezoneTest extends TestCase
     {
         $this->readerIn('America/New_York');
 
-        $this->put(route('retirement.plan.update'), ['birth_date' => '2026-12-31'])->assertSessionHasErrors('birth_date');
+        $this->put(route('situation.update'), ['facts' => ['birth_date'], 'birth_date' => '2026-12-31'])->assertSessionHasErrors('birth_date');
     }
 
     public function test_the_browser_fills_a_blank_once_and_never_moves_a_zone_already_kept(): void

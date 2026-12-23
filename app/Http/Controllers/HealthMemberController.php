@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Enums\HealthMemberRole;
 use App\Models\HealthComparison;
 use App\Models\HealthMember;
+use App\Models\Situation;
 use App\Support\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -28,6 +30,52 @@ class HealthMemberController extends Controller
         ]);
 
         return redirect()->back()->with('status', 'Person added.');
+    }
+
+    /**
+     * Fill an empty comparison with the household the reader's situation names:
+     * a start to rename and trim, so it writes only where nobody is listed yet.
+     */
+    public function household(HealthComparison $comparison): RedirectResponse
+    {
+        abort_unless($comparison->user_id === CurrentUser::id(), 404);
+
+        if ($comparison->members()->doesntExist()) {
+            DB::transaction(function () use ($comparison) {
+                foreach (self::householdOf(Situation::current(), $comparison->plan_year) as $i => $person) {
+                    HealthMember::query()->create($person + ['comparison_id' => $comparison->id, 'sort_order' => $i + 1]);
+                }
+            });
+        }
+
+        return redirect()->back()->with('status', 'Household added. Rename or remove anyone the plan would not cover.');
+    }
+
+    /**
+     * Children count until the year they turn 26, when a parent's plan stops
+     * having to cover them.
+     *
+     * @return list<array{name: string, role: HealthMemberRole}>
+     */
+    public static function householdOf(Situation $situation, int $planYear): array
+    {
+        $people = [['name' => 'You', 'role' => HealthMemberRole::Adult]];
+
+        if ($situation->hasPartner()) {
+            $people[] = ['name' => 'Partner', 'role' => HealthMemberRole::Adult];
+        }
+
+        $seen = [];
+
+        foreach ($situation->childrenUnder(27, $planYear) as $born) {
+            $seen[$born] = ($seen[$born] ?? 0) + 1;
+            $people[] = [
+                'name' => 'Child born '.$born.($seen[$born] > 1 ? ' ('.$seen[$born].')' : ''),
+                'role' => HealthMemberRole::Child,
+            ];
+        }
+
+        return $people;
     }
 
     public function update(Request $request, HealthMember $member): RedirectResponse

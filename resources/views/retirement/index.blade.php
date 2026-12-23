@@ -10,8 +10,8 @@
 
 @unless ($plan)
     <div class="alert alert-info">
-        Set your birth date, the age you mean to stop at and how long the money has to last, and
-        this page can start projecting.
+        Set the age you mean to stop at and how long the money has to last, and this page can start
+        projecting.
     </div>
 
     @include('retirement.partials._situation')

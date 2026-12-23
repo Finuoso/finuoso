@@ -112,7 +112,8 @@
                         <label class="form-label fw-bold" for="healthComparisonFederal">Federal tax bracket</label>
                         <div class="input-group">
                             <input type="text" inputmode="decimal" class="form-control" id="healthComparisonFederal"
-                                   name="federal_rate_pct" placeholder="e.g. 22">
+                                   name="federal_rate_pct" placeholder="e.g. 22"
+                                   value="{{ $situation->federal_rate_pct === null ? '' : (float) $situation->federal_rate_pct }}">
                             <span class="input-group-text">%</span>
                         </div>
                     </div>
@@ -120,7 +121,8 @@
                         <label class="form-label fw-bold" for="healthComparisonState">State income tax</label>
                         <div class="input-group">
                             <input type="text" inputmode="decimal" class="form-control" id="healthComparisonState"
-                                   name="state_rate_pct" placeholder="0 if none">
+                                   name="state_rate_pct" placeholder="0 if none"
+                                   value="{{ $situation->state_rate_pct === null ? '' : (float) $situation->state_rate_pct }}">
                             <span class="input-group-text">%</span>
                         </div>
                     </div>
@@ -155,7 +157,8 @@ function showRates(show) {
     rates.classList.toggle('d-none', !show);
     rates.querySelectorAll('input').forEach((input) => {
         input.disabled = !show;
-        if (!show) input.value = '';
+        // Back to what the reader's situation says, not to blank.
+        input.value = show ? input.defaultValue : '';
     });
 }
 

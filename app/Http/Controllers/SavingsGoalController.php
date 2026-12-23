@@ -70,8 +70,9 @@ class SavingsGoalController extends Controller
             'staleNudge' => $evaluator->carried($request->user(), 'goal-balance-stale'),
             // finish: goal-reached and debt-goal-deadline open the close-out;
             // cushion: emergency-cushion opens the fund's edit modal on the
-            // starter-cushion field.
-            'arrival' => Arrival::fromRequest($request, $evaluator, ['finish', 'cushion']),
+            // starter-cushion field; months: emergency-fund-variable-income, on
+            // how many months it covers.
+            'arrival' => Arrival::fromRequest($request, $evaluator, ['finish', 'cushion', 'months']),
             'goals' => $goals,
             // Each linked goal's budget line against what the goals on it need
             // a month, keyed by goal id. Read across every open goal at once, so

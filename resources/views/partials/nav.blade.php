@@ -115,7 +115,7 @@
                     </li>
                 @endif
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle {{ request()->routeIs('settings.*') ? 'active' : '' }}"
+                    <a class="nav-link dropdown-toggle {{ request()->routeIs('settings.*', 'situation.*') ? 'active' : '' }}"
                        href="#" data-bs-toggle="dropdown" aria-expanded="false">{{ auth()->user()->name }}</a>
                     <ul class="dropdown-menu dropdown-menu-end">
                         {{-- Invitations, System status and People are sibling pages rather than
@@ -123,6 +123,8 @@
                              the three exclusions rather than a bare settings.*. --}}
                         <li><a class="dropdown-item {{ request()->routeIs('settings.*') && ! request()->routeIs('settings.invitations') && ! request()->routeIs('settings.status') && ! request()->routeIs('settings.users') ? 'active' : '' }}"
                                href="{{ route('settings.general') }}">Settings</a></li>
+                        <li><a class="dropdown-item {{ request()->routeIs('situation.*') ? 'active' : '' }}"
+                               href="{{ route('situation.index') }}">Your Situation</a></li>
                         {{-- Deliberately in here rather than the main nav: guidance
                              reaches a casual user through the banner and the Next
                              Steps widget, and this page is the deep dive for

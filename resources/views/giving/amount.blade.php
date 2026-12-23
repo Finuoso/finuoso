@@ -125,14 +125,26 @@
         @if ($tax)
             @if (isset($tax['carried_from']))Under the rules in force since {{ $tax['carried_from'] }}, @else For {{ $year }}, @endif
             if you take the standard deduction you can still deduct up to
-            <x-money :amount="$tax['non_itemizer_cash'][0]" :precision="0" /> of cash gifts to qualifying charities
-            (<x-money :amount="$tax['non_itemizer_cash'][1]" :precision="0" /> filing jointly). If you itemize, only giving above
+            <x-money :amount="$tax['non_itemizer_cash'][$filing?->isJoint() ? 1 : 0]" :precision="0" /> of cash gifts to qualifying charities
+            {{-- Both limits until the reader says how they file. --}}
+            @if ($filing === null)
+                (<x-money :amount="$tax['non_itemizer_cash'][1]" :precision="0" /> filing jointly).
+            @else
+                {{ $filing->isJoint() ? 'on your joint return.' : 'on your return.' }}
+            @endif
+            If you itemize, only giving above
             {{ $tax['itemizer_floor_pct'] }}% of your adjusted gross income counts. Gifts to a person are never deductible.
             Finuoso does not work out your own tax; a tax professional can.
         @else
             Finuoso does not carry the charitable deduction rules for {{ $year }}.
         @endif
     </p>
+    @if ($tax)
+        <x-situation-ask id="askFiling" :small="false" class="mb-1" title="How you file"
+            :facts="[\App\Situation\SituationFact::FilingStatus]">
+            Say how you file your taxes to see only the limit that applies to you.
+        </x-situation-ask>
+    @endif
     <p class="mb-0">Sources: {{ $benchmarks['typicalSource'] }}@if ($tax); {{ $tax['source'] }}@endif.</p>
 </div>
 @endsection

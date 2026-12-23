@@ -6,6 +6,7 @@ use App\Enums\PayFrequency;
 use App\Http\Controllers\Concerns\BuildsHealthContext;
 use App\Http\Controllers\Concerns\ValidatesAllocations;
 use App\Models\HealthComparison;
+use App\Models\Situation;
 use App\Services\HealthComparisonCopier;
 use App\Services\HealthPlanCostCalculator;
 use App\Support\CurrentUser;
@@ -46,6 +47,7 @@ class HealthComparisonController extends Controller
                 ];
             }),
             'comparisons' => $comparisons,
+            'situation' => Situation::current(),
         ]);
     }
 
@@ -61,8 +63,17 @@ class HealthComparisonController extends Controller
         // asks about rather than reading as 0%.
         $rates = $copyFrom === null ? $this->validatedRates($request, required: false) : [];
 
+        if ($copyFrom === null) {
+            Situation::rememberIfBlank($rates);
+        }
+
         $comparison = $copyFrom === null
-            ? HealthComparison::query()->create($data + $rates)
+            // The catch-up starts at 55, counted to the end of the plan year. A
+            // starting answer from the reader's own birth date: the Settings
+            // modal still says whose HSA it is.
+            ? HealthComparison::query()->create($data + $rates + [
+                'hsa_catch_up' => Situation::current()->reachesAgeBy(55, (int) $data['plan_year']) ?? false,
+            ])
             : $copier->copy(HealthComparison::forUser()->findOrFail($copyFrom), $data['name'], $data['plan_year'], $data['note'] ?? null);
 
         return redirect()->route('health-insurance.index', $comparison)
@@ -105,6 +116,8 @@ class HealthComparisonController extends Controller
             'fica_applies' => $request->boolean('fica_applies'),
             'hsa_catch_up' => $request->boolean('hsa_catch_up'),
         ]);
+
+        Situation::rememberIfBlank(['federal_rate_pct' => $data['federal_rate_pct'], 'state_rate_pct' => $data['state_rate_pct']]);
 
         return redirect()->back()->with('status', 'Settings saved.');
     }

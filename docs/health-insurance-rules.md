@@ -157,7 +157,9 @@ calculator.
   not set*, and MCP `health_plan_costs` reports `tax_rates_set: false`. Meanwhile the calculator counts
   an unanswered rate as no saving, which the prompt says. Settings requires both, so a 0% state rate
   is an answer. **Not:** the 0% default this replaced, which was indistinguishable from an answer and
-  understated every pre-tax dollar. Comparisons left at 0% and 0% became unanswered.
+  understated every pre-tax dollar. Comparisons left at 0% and 0% became unanswered. The fields open on
+  the rates in the reader's situation, and an answer given here fills a blank there
+  (`docs/situation-rules.md`); the comparison still stores its own, for its own plan year.
 - **Worst-case rule**: the worst case is a **result column, not a fourth level**. It reads no counts
   for covered care: medical cost-sharing is set to the applicable out-of-pocket maximum. Care outside
   the plan has no maximum, so it is read from the **High** column; without it a limited-purpose FSA

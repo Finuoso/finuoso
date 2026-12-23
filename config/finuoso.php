@@ -390,6 +390,10 @@ return [
         // goal's figure feeds its own progress and status, not a compounding
         // payoff date.
         'balance_stale_months' => 6,
+        // How many months of expenses an emergency fund should cover for someone
+        // whose pay varies: the top of the usual three-to-six-month advice.
+        // `emergency-fund-variable-income` speaks below it.
+        'variable_income_months' => 6,
     ],
 
     /*

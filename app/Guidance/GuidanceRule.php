@@ -148,6 +148,18 @@ abstract class GuidanceRule
     }
 
     /**
+     * The optional tool this rule would point a reader at, on or off, or null.
+     * Unlike module(), it keeps speaking while the tool is off for this reader,
+     * since that is when the suggestion matters; it is dropped only where the
+     * operator does not offer the tool. See the adoption rule in
+     * docs/guidance-framework.md.
+     */
+    public function suggestsModule(): ?string
+    {
+        return null;
+    }
+
+    /**
      * Whether the user may make this go away without doing anything about it.
      * False is for guidance there is no way around — SetUpCategoriesRule, since
      * an account with no categories cannot budget or track at all. Enforced on

@@ -45,6 +45,7 @@ use App\Models\RetirementMilestone;
 use App\Models\RetirementPlan;
 use App\Models\RetirementStrategy;
 use App\Models\SavingsGoal;
+use App\Models\Situation;
 use App\Models\SocialIdentity;
 use App\Models\TrackingEntry;
 use App\Models\Transaction;
@@ -170,6 +171,11 @@ trait SeedsUserData
         (new DebtBalanceReading)->forceFill($mine + ['debt_account_id' => $debt->id, 'balance' => 1200, 'read_on' => '2026-10-01', 'kind' => 'reported'])->save();
         (new DebtPlanSetting)->forceFill($mine + ['extra_payment' => 50, 'rollover' => true, 'strategy' => 'snowball', 'monthly_pool' => 600])->save();
         RetirementPlan::factory()->create($mine + ['retirement_tax_rate_pct' => 22]);
+        Situation::factory()->create($mine + [
+            'has_partner' => true, 'child_birth_years' => [2015, 2018], 'employment' => 'employed',
+            'income_pattern' => 'variable', 'filing_status' => 'married_joint',
+            'federal_rate_pct' => 22, 'state_rate_pct' => 5, 'declined' => ['income_pattern'],
+        ]);
 
         $comparison = HealthComparison::query()->where('user_id', $user->id)->firstOrFail();
         $member = HealthMember::query()->where('user_id', $user->id)->firstOrFail();

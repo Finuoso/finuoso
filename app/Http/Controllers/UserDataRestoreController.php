@@ -26,6 +26,13 @@ class UserDataRestoreController extends Controller
     /** Kilobytes. Below uploads.ini's upload_max_filesize, which it explains. */
     public const MAX_KB = 10240;
 
+    /**
+     * How long a review or a restore may run. PHP's own 30 seconds is short for
+     * the largest file this page takes on a slow server, and nginx stops waiting
+     * at 60, so past this the reader would see its error instead of ours.
+     */
+    private const SECONDS = 55;
+
     public function upload(Request $request, UserDataRestorer $restorer): RedirectResponse
     {
         $tooBig = 'That file is larger than 10 MB, more than this page takes. Whoever runs this server can restore it with php artisan finuoso:restore-user.';
@@ -59,6 +66,7 @@ class UserDataRestoreController extends Controller
 
     public function show(Request $request, UserDataRestorer $restorer): View|RedirectResponse
     {
+        self::allowTime();
         $user = $request->user();
 
         if (! Storage::exists(self::parked($user))) {
@@ -82,17 +90,19 @@ class UserDataRestoreController extends Controller
 
     public function store(Request $request, UserDataRestorer $restorer): RedirectResponse
     {
+        self::allowTime();
         $user = $request->user();
 
         if (! Storage::exists(self::parked($user))) {
-            return redirect()->route('settings.data')
+            return $this->alreadyHere($user, $restorer) ?? redirect()->route('settings.data')
                 ->withErrors(['restore' => 'That upload is no longer here. Choose the file again.']);
         }
 
         try {
             $counts = $restorer->restore($user, $restorer->read(Storage::get(self::parked($user))));
         } catch (UserDataRestoreRefused $e) {
-            return redirect()->route('settings.data.restore')->withErrors(['restore' => $e->getMessage()]);
+            return $this->alreadyHere($user, $restorer)
+                ?? redirect()->route('settings.data.restore')->withErrors(['restore' => $e->getMessage()]);
         }
 
         Storage::delete(self::parked($user));
@@ -111,6 +121,31 @@ class UserDataRestoreController extends Controller
         Storage::delete(self::parked($request->user()));
 
         return redirect()->route('settings.data')->with('status', 'Restore cancelled. Nothing was changed.');
+    }
+
+    /**
+     * The answer to a second press of Restore, which arrives once the first has
+     * filled the account. It is not an error: the reader has their records.
+     */
+    private function alreadyHere(User $user, UserDataRestorer $restorer): ?RedirectResponse
+    {
+        if ($restorer->blockedBecause($user) === null) {
+            return null;
+        }
+
+        Storage::delete(self::parked($user));
+
+        return redirect()->route('settings.data')->with('status', 'This account already has records in it, so nothing was restored a second time. If you pressed Restore twice, the first one worked.');
+    }
+
+    /** Only ever longer: no limit at all, as on the console, is left alone. */
+    private static function allowTime(): void
+    {
+        $limit = (int) ini_get('max_execution_time');
+
+        if ($limit > 0 && $limit < self::SECONDS) {
+            set_time_limit(self::SECONDS);
+        }
     }
 
     public static function parked(User $user): string

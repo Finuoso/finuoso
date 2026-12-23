@@ -10,6 +10,7 @@ use App\Modules\ModuleRegistry;
 use App\Support\CategoryMatcher;
 use App\Support\ImportLayoutSignature;
 use App\Support\RowQuota;
+use App\Support\UserDataLimits;
 use App\Support\UserDataManifest;
 use App\Support\UserDataRestoreRefs;
 use App\Support\UserDataRestoreRefused;
@@ -109,7 +110,7 @@ class UserDataRestorer
             ));
         }
 
-        $file = $this->upgrade($file);
+        $file = $this->upgrade($this->envelope($file));
 
         if (! is_array($file['data'] ?? null)) {
             throw new UserDataRestoreRefused('That export holds no records.');
@@ -233,10 +234,32 @@ class UserDataRestorer
         // the restore's time.
         $sections = UserDataManifest::sections($user);
         $data = $file['data'];
+        unset($file); // so a built row's original can be let go as it is built
         $counts = [];
 
         try {
-            DB::transaction(function () use ($user, $sections, $data, &$counts) {
+            // Before the transaction, because this is nearly all of the work:
+            // SQLite has one writer, so every second spent inside it is a second
+            // in which nobody else's page can save its session.
+            $built = [];
+            foreach (self::IN_BULK as $name) {
+                $built[$name] = $this->buildInBulk($user, $name, $sections[$name], $data);
+            }
+            foreach (array_keys($built, [], true) as $name) {
+                unset($built[$name], $data[$name]);
+            }
+
+            DB::transaction(function () use ($user, $sections, $data, $built, &$counts) {
+                // The lock, then the emptiness check again behind it: a second
+                // press of Restore waits here until the first has committed, and
+                // then finds the account full. A write that changes nothing
+                // rather than lockForUpdate(), which SQLite does not have.
+                User::query()->whereKey($user->id)->toBase()->update(['updated_at' => DB::raw('updated_at')]);
+
+                if ($why = $this->blockedBecause($user)) {
+                    throw new UserDataRestoreRefused($why);
+                }
+
                 foreach (self::REPLACED as $name) {
                     (clone $sections[$name]->query)->delete();
                 }
@@ -255,13 +278,15 @@ class UserDataRestorer
                     }
 
                     $written = in_array($name, self::IN_BULK, true)
-                        ? $this->writeInBulk($user, $name, $section, $rows, $refs)
+                        ? $this->writeInBulk($user, $section, $rows, $built[$name], $refs)
                         : $this->writeOneByOne($user, $name, $section, $rows, $refs);
+
+                    $selfRefs = $section->selfRefs();
 
                     foreach ($written as [$row, $id]) {
                         $refs->register($name, $row['ref'], $id);
 
-                        foreach ($section->selfRefs() as $column => $field) {
+                        foreach ($selfRefs as $column => $field) {
                             if (($row[$field] ?? null) !== null) {
                                 $pending[] = [$section, $id, $column, $row[$field]];
                             }
@@ -346,6 +371,26 @@ class UserDataRestorer
     public static function label(string $section): string
     {
         return str_replace('-', ' ', $section);
+    }
+
+    /**
+     * The two facts about the file itself, dropped when they are not what the
+     * app writes. Neither is a record, so a damaged one is no reason to refuse
+     * the rest: the review just does not say when, or from which version.
+     */
+    private function envelope(array $file): array
+    {
+        $exported = $file['exported_at'] ?? null;
+
+        if (! is_string($exported) || date_create($exported) === false) {
+            $file['exported_at'] = null;
+        }
+
+        if (preg_match('/^\d+\.\d+\.\d+/', is_string($file['version'] ?? null) ? $file['version'] : '') !== 1) {
+            $file['version'] = null;
+        }
+
+        return $file;
     }
 
     /**
@@ -465,37 +510,46 @@ class UserDataRestorer
     }
 
     /**
-     * The two tables a long-kept account holds thousands of rows in, written a
-     * chunk per statement: one at a time, twenty thousand transactions took
-     * longer than PHP's execution limit allows a request.
+     * The two tables a long-kept account holds thousands of rows in, built here
+     * and written a chunk per statement by `writeInBulk()`: one at a time,
+     * twenty thousand transactions took longer than PHP's execution limit
+     * allows a request.
      *
      * Each row is still built through the model, so the casts turn every value
-     * into what Eloquent would store, and the two things a hook does for these
-     * models are done here instead: the fingerprint, through the same method
-     * the saving hook calls, and the row-quota count. New ids are read back in
-     * insertion order, which is safe because the restore refused unless these
-     * sections were empty, and it is checked: a count that does not match
-     * refuses the restore rather than joining a row to the wrong record.
+     * into what Eloquent would store, and the fingerprint is settled through
+     * the same method the saving hook calls. The records it points at do not
+     * exist yet, so its foreign keys are stand-ins that `writeInBulk()`
+     * replaces; the fingerprint hashes none of them.
      *
-     * @return list<array{0: array<string, mixed>, 1: int}> each row written, with its new id
+     * A multi-row insert needs every row to name the same columns; an export's
+     * always do, and a row that differs (a hand-edited file) just starts the
+     * next chunk. A long ledger is held once, not twice: the names are kept once
+     * a chunk, and each row in `$data` is cut down to its refs as it is built.
+     *
+     * @return list<array{columns: list<string>, rows: string}> in file order
      */
-    private function writeInBulk(User $user, string $name, UserDataSection $section, array $rows, UserDataRestoreRefs $refs): array
+    private function buildInBulk(User $user, string $name, UserDataSection $section, array &$data): array
     {
         $model = $section->query->getModel();
-        $chunk = [];
+        $pointers = array_flip(['ref', ...array_map(UserDataSection::refName(...), array_keys($section->refs))]);
+        $refs = UserDataRestoreRefs::checking(array_intersect_key($data, array_flip($section->pointsAt())));
+        $chunks = [];
+        $columns = [];
+        $rows = [];
 
-        // Flushed as it fills, so a large ledger is never held twice over.
-        // A multi-row insert needs every row to name the same columns; an
-        // export's always do, and a row that differs (a hand-edited file)
-        // just starts the next statement. Rows still go in in file order.
-        $flush = function () use (&$chunk, $model) {
-            if ($chunk !== []) {
-                $model->newQueryWithoutScopes()->insert($chunk);
-                $chunk = [];
+        // Packed as a string: 200 rows held as arrays take several times what
+        // they do written down, and a long ledger is a hundred such chunks.
+        $close = function () use (&$chunks, &$columns, &$rows) {
+            if ($rows !== []) {
+                $chunks[] = ['columns' => $columns, 'rows' => serialize($rows)];
+                $rows = [];
             }
         };
 
-        foreach ($rows as $row) {
+        foreach (array_keys($data[$name] ?? []) as $n) {
+            $row = $data[$name][$n];
+            $data[$name][$n] = array_intersect_key($row, $pointers);
+
             $record = $this->guard($name, $row, function () use ($user, $name, $section, $row, $refs, $model) {
                 $record = $model->newInstance()->forceFill([
                     ...$this->attributesFor($name, $section, $row, $refs),
@@ -511,24 +565,63 @@ class UserDataRestorer
                 return $record->getAttributes();
             }, report: true);
 
-            if ($chunk !== [] && array_keys($chunk[0]) !== array_keys($record)) {
-                $flush();
+            if (count($rows) === self::CHUNK || $columns !== array_keys($record)) {
+                $close();
+                $columns = array_keys($record);
             }
 
-            $chunk[] = $record;
-
-            if (count($chunk) === self::CHUNK) {
-                $flush();
-            }
+            $rows[] = array_values($record);
         }
 
-        $flush();
+        $close();
+
+        return $chunks;
+    }
+
+    /**
+     * Writes what `buildInBulk()` built, with the real foreign keys, and counts
+     * it against the row quota as each row's creating hook would have.
+     *
+     * New ids are read back in insertion order, which is safe because the
+     * restore refused unless these sections were empty, and it is checked: a
+     * count that does not match refuses the restore rather than joining a row
+     * to the wrong record.
+     *
+     * @param  list<array{columns: list<string>, rows: string}>  $chunks
+     * @return list<array{0: array<string, mixed>, 1: int}> each row written, with its new id
+     */
+    private function writeInBulk(User $user, UserDataSection $section, array $rows, array $chunks, UserDataRestoreRefs $refs): array
+    {
+        $model = $section->query->getModel();
+        $n = 0;
+
+        foreach ($chunks as ['columns' => $columns, 'rows' => $packed]) {
+            $built = unserialize($packed, ['allowed_classes' => false]);
+            $at = array_flip($columns);
+            $bindings = [];
+
+            foreach ($built as $values) {
+                foreach ($section->foreignKeys($rows[$n++], $refs) as $column => $id) {
+                    $values[$at[$column]] = $id;
+                }
+
+                array_push($bindings, ...$values);
+            }
+
+            // The statement the query builder would write, from the first row
+            // alone: it otherwise walks and flattens every row again.
+            $query = $model->newQueryWithoutScopes()->toBase();
+            $sql = $query->getGrammar()->compileInsert($query, array_fill(0, count($built), array_combine($columns, $built[0])));
+            $query->getConnection()->insert($sql, $bindings);
+        }
+
         app(RowQuota::class)->record($model::class, $user->id, count($rows));
 
-        $ids = $model->newQueryWithoutScopes()->where('user_id', $user->id)->orderBy('id')->pluck('id')->all();
+        // toBase(): Eloquent's pluck() builds a model per row to cast the key.
+        $ids = $model->newQueryWithoutScopes()->toBase()->where('user_id', $user->id)->orderBy('id')->pluck('id')->all();
 
         if (count($ids) !== count($rows)) {
-            throw new LogicException("Restored {$name} came back as ".count($ids).' rows, not '.count($rows).'.');
+            throw new LogicException("Restored {$section->name} came back as ".count($ids).' rows, not '.count($rows).'.');
         }
 
         return array_map(null, $rows, $ids);
@@ -573,6 +666,15 @@ class UserDataRestorer
     private function attributesFor(string $name, UserDataSection $section, array $row, UserDataRestoreRefs $refs): ?array
     {
         $attributes = $section->attributes($row, $refs);
+
+        if ($field = UserDataLimits::broken($name, $row)) {
+            throw new UserDataRestoreRefused(sprintf(
+                'The record %s in this file\'s %s has a %s outside what Finuoso allows, so nothing was restored.',
+                $row['ref'],
+                self::label($name),
+                str_replace(['_pct', '_'], ['', ' '], $field),
+            ));
+        }
 
         return match ($name) {
             'tools' => is_string($attributes['module'] ?? null) && $this->modules->has($attributes['module']) ? $attributes : null,

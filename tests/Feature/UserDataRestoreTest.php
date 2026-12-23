@@ -21,6 +21,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\SeedsUserData;
 use Tests\TestCase;
 
@@ -375,6 +376,138 @@ class UserDataRestoreTest extends TestCase
             ->assertSessionHas('status', 'Restored 2 records from your export.');
         $this->assertSame('Groceries', Category::query()->where('user_id', $user->id)->sole()->name);
         Storage::assertMissing(UserDataRestoreController::parked($user));
+    }
+
+    public function test_a_second_press_of_restore_says_the_first_one_worked(): void
+    {
+        Storage::fake();
+        $user = $this->signIn();
+        RecentAuthentication::stamp();
+        $this->post('/settings/data/restore', ['file' => $this->upload($this->minimalFile())]);
+        $this->post('/settings/data/restore/confirm')->assertSessionHasNoErrors();
+
+        // Once the first has tidied its upload away, and again before it has.
+        foreach ([false, true] as $parked) {
+            if ($parked) {
+                Storage::put(UserDataRestoreController::parked($user), json_encode($this->minimalFile()));
+            }
+
+            $this->post('/settings/data/restore/confirm')
+                ->assertRedirect(route('settings.data'))
+                ->assertSessionHasNoErrors()
+                ->assertSessionHas('status', fn (string $status) => str_contains($status, 'the first one worked'));
+            Storage::assertMissing(UserDataRestoreController::parked($user));
+        }
+
+        $this->assertSame(1, Category::query()->where('user_id', $user->id)->count());
+    }
+
+    public function test_an_account_filled_while_the_restore_was_being_built_is_refused(): void
+    {
+        // What two overlapping presses look like from the second one: empty when
+        // it looked, full by the time it holds the lock. Goals have no unique
+        // key, so nothing in the database would refuse the copy.
+        $file = $this->minimalFile();
+        $file['data'] = ['savings-goals' => [['ref' => 'goal-1', 'name' => 'Trip', 'target_amount' => '500.00', 'current_amount' => '0.00', 'started_on' => '2026-01-01']]];
+        $to = User::factory()->create();
+        $raced = false;
+        DB::beforeStartingTransaction(function () use (&$raced, $to, $file) {
+            if (! $raced) {
+                $raced = true;
+                $this->restorer()->restore($to, $file);
+            }
+        });
+
+        try {
+            $this->restorer()->restore($to, $file);
+            $this->fail('Restored twice into one account.');
+        } catch (UserDataRestoreRefused $e) {
+            $this->assertStringContainsString('only goes into an empty account', $e->getMessage());
+        }
+
+        $this->assertSame(1, DB::table('savings_goals')->where('user_id', $to->id)->count());
+    }
+
+    public function test_the_account_is_locked_first_and_built_rows_get_their_real_keys(): void
+    {
+        // The ledger is built before the transaction, with stand-in ids for the
+        // account and category it points at (SQLite has one writer, and building
+        // thousands of rows inside it kept every other page from saving).
+        $file = $this->minimalFile();
+        $file['data']['accounts'] = [['ref' => 'account-1', 'name' => 'Checking', 'type' => 0, 'starting_balance' => '0.00', 'started_on' => '2026-01-01', 'active' => true, 'show_in_menu' => true]];
+        $file['data']['transactions'] = [['ref' => 'transaction-1', 'account' => 'account-1', 'category' => 'category-1', 'date' => '2026-01-02', 'payee' => 'Shop', 'amount' => '-5.00', 'status' => 2, 'source' => 0]];
+        $to = User::factory()->create();
+        Category::factory()->count(3)->create(['user_id' => User::factory()->create()->id]); // so no stand-in is right by luck
+        $outside = DB::transactionLevel();
+        $seen = [];
+        DB::listen(function ($query) use (&$seen) {
+            $seen[] = [DB::transactionLevel(), $query->sql];
+        });
+
+        $this->restorer()->restore($to, $file);
+
+        $first = collect($seen)->first(fn (array $q) => $q[0] > $outside);
+        $this->assertStringContainsString('update "users"', str_replace('`', '"', $first[1]), 'The account is locked before anything else is read or written.');
+        $row = Transaction::query()->where('user_id', $to->id)->sole();
+        $this->assertSame(Category::query()->where('user_id', $to->id)->value('id'), $row->category_id);
+        $this->assertSame(DB::table('accounts')->where('user_id', $to->id)->value('id'), $row->account_id);
+    }
+
+    public function test_a_damaged_date_or_version_does_not_break_the_review(): void
+    {
+        Storage::fake();
+        $this->signIn();
+        RecentAuthentication::stamp();
+
+        foreach ([['not a date', '0.4.0'], [['x'], ['y']], ['2026-13-45T99:00', 'latest']] as [$exported, $version]) {
+            $this->post('/settings/data/restore', ['file' => $this->upload(['exported_at' => $exported, 'version' => $version] + $this->minimalFile())])
+                ->assertRedirect(route('settings.data.restore'));
+
+            $this->get('/settings/data/restore')->assertOk()
+                ->assertSee('This file was exported')
+                ->assertDontSee('exported on');
+        }
+    }
+
+    public function test_a_record_named_by_number_inside_json_is_refused(): void
+    {
+        $file = $this->minimalFile();
+        $file['data']['dashboard-widgets'] = [['ref' => 'widget-1', 'type' => 'account-spotlight', 'sort_order' => 1, 'settings' => ['account_id' => 7]]];
+
+        $this->expectException(UserDataRestoreRefused::class);
+        $this->expectExceptionMessage('named by number');
+        $this->restorer()->preview(User::factory()->create(), $file);
+    }
+
+    #[DataProvider('outOfRange')]
+    public function test_a_figure_no_form_would_take_is_refused(string $section, array $row, string $named): void
+    {
+        $file = $this->minimalFile();
+        $file['data'][$section] = [['ref' => 'edited-1'] + $row];
+        $to = User::factory()->create();
+
+        foreach (['preview', 'restore'] as $step) {
+            try {
+                $this->restorer()->{$step}($to, $file);
+                $this->fail("The {$step} took a {$named} no form would.");
+            } catch (UserDataRestoreRefused $e) {
+                $this->assertStringContainsString("edited-1 in this file's", $e->getMessage());
+                $this->assertStringContainsString($named, $e->getMessage());
+            }
+        }
+    }
+
+    /** @return array<string, array{0: string, 1: array<string, mixed>, 2: string}> */
+    public static function outOfRange(): array
+    {
+        return [
+            'a budget year' => ['budgets', ['category' => 'category-1', 'year' => 20260, 'amount' => '1.00'], 'year'],
+            'a tracked month' => ['tracking-entries', ['category' => 'category-1', 'year' => 2026, 'month' => 13, 'amount' => '1.00'], 'month'],
+            'an age' => ['retirement-plan', ['birth_date' => '1980-01-01', 'target_retirement_age' => 65, 'life_expectancy' => 9000], 'life expectancy'],
+            'a rate' => ['debts', ['name' => 'Card', 'balance' => '1.00', 'apr_pct' => '900', 'minimum_payment' => '1.00'], 'apr'],
+            'a horizon' => ['insurance-scenarios', ['name' => 'Us', 'start_year' => 1900, 'end_year' => 2100], 'end year'],
+            'a child' => ['situation', ['child_birth_years' => [2015, 99999]], 'child birth years'],
+        ];
     }
 
     public function test_a_file_that_is_not_an_export_is_turned_away_at_the_upload(): void

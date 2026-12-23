@@ -163,13 +163,7 @@ final class UserDataSection
             }
         }
 
-        foreach ($this->refs as $column => $section) {
-            $field = self::refName($column);
-
-            if ($section !== $this->name && array_key_exists($field, $row)) {
-                $attributes[$column] = $refs->id($section, $row[$field]);
-            }
-        }
+        $attributes = array_merge($attributes, $this->foreignKeys($row, $refs));
 
         foreach ($this->json as $column => $keys) {
             if (array_key_exists($column, $row)) {
@@ -184,6 +178,29 @@ final class UserDataSection
         }
 
         return $attributes;
+    }
+
+    /**
+     * One row's foreign keys into other sections, as column => id. Apart from
+     * `attributes()` so a restore can build a row before the records it points
+     * at exist, and fill these in once they do.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, int|null>
+     */
+    public function foreignKeys(array $row, UserDataRestoreRefs $refs): array
+    {
+        $ids = [];
+
+        foreach ($this->refs as $column => $section) {
+            $field = self::refName($column);
+
+            if ($section !== $this->name && array_key_exists($field, $row)) {
+                $ids[$column] = $refs->id($section, $row[$field]);
+            }
+        }
+
+        return $ids;
     }
 
     /**
@@ -228,7 +245,10 @@ final class UserDataSection
      */
     public static function refName(string $key): string
     {
-        return preg_replace(['/_id$/', '/_ids$/'], ['', 's'], $key);
+        // Kept, since a restore asks for the same few names once per row.
+        static $names = [];
+
+        return $names[$key] ??= preg_replace(['/_id$/', '/_ids$/'], ['', 's'], $key);
     }
 
     /**
@@ -263,7 +283,9 @@ final class UserDataSection
      * The inverse of `remap()`: every key `remap()` renamed is renamed back and
      * its ref swapped for the new record's id, at any depth. Only the keys the
      * section declares are touched, so a file cannot turn some other value in
-     * the JSON into an id.
+     * the JSON into an id. Nor can it carry one ready made: `remap()` never
+     * leaves a declared key under its own name, so a file that has one was
+     * edited, and the number would name whatever record holds it here.
      */
     private static function unmap(mixed $value, array $keys, UserDataRestoreRefs $refs): mixed
     {
@@ -280,6 +302,10 @@ final class UserDataSection
         $out = [];
 
         foreach ($value as $key => $item) {
+            if (is_string($key) && isset($keys[$key])) {
+                throw new UserDataRestoreRefused("A record in this file's {$keys[$key]} is named by number ({$key}) instead of by its ref, so nothing was restored.");
+            }
+
             if (is_string($key) && isset($renamed[$key])) {
                 [$original, $section] = $renamed[$key];
                 $out[$original] = is_array($item)

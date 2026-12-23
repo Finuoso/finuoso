@@ -77,7 +77,7 @@
                 @if ($preview['blocked'])
                     <div class="alert alert-secondary mb-0 w-100 order-first">{{ $preview['blocked'] }}</div>
                 @else
-                    <form method="post" action="{{ route('settings.data.restore.store') }}">
+                    <form method="post" action="{{ route('settings.data.restore.store') }}" data-submit-once="Restoring…">
                         @csrf
                         <button type="submit" class="btn btn-primary">Restore {{ number_format($total) }} {{ Str::plural('record', $total) }}</button>
                     </form>

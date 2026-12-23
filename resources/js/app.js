@@ -18,6 +18,7 @@ import { createMoneyCells } from './money-cell';
 import { recomputeTrackingTotals } from './tracking-totals';
 import { wireEnactmentList, copyEnactmentList } from './enactment';
 import { initConfirmSubmit } from './confirm-submit';
+import { initSubmitOnce } from './submit-once';
 import { initSortableTables } from './sortable-table';
 import { initModalForms, applyFormErrors, clearFormErrors } from './modal-form';
 import { initModalScrollLock, releaseModalScrollLock } from './modal-scroll-lock';
@@ -79,6 +80,7 @@ initDemoLock();
 // data-confirm form and a data-modal-form from reaching the fetch anyway.
 // Delegated from document, so no DOM-ready wait.
 initConfirmSubmit();
+initSubmitOnce();
 // Delegated from document: click-to-sort headings on short list tables.
 initSortableTables();
 // Both listeners are delegated from document, so this needs no DOM-ready wait

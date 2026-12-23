@@ -300,15 +300,27 @@ The JSON export comes back in through the same page (`UserDataRestoreController`
 - **All or nothing.** One transaction. The preview first walks every row through the restore's
   own code with stand-in ids onto unsaved models (`check()`), so a bad value or a broken join is
   refused before the confirm. Every refusal is a `UserDataRestoreRefused` worded for the reader.
+- **Twice at once is once.** `restore()` writes to the account's own `users` row first and asks
+  whether the account is empty again behind that lock, so a second press waits, then finds it full.
+  The page answers that press as done rather than as an error. The button's `data-submit-once`
+  (`resources/js/submit-once.js`) is a courtesy on top.
+- **A file edited by hand.** `App\Support\UserDataLimits` holds years, ages and rates to the
+  ranges the forms validate, since an insurance horizon of a million years would tie up every page
+  that draws it. Change a form's limit and change it there. An id written into JSON where a ref
+  belongs is refused. A damaged `exported_at` or `version` is dropped, not refused: neither is a
+  record.
 - **Ownership and quota.** `UserDataRestorer` is one of `user_id`'s sanctioned writers
   (`forceFill`), and asks the row quota for the whole file up front.
-- **Bulk for the two big tables.** Transactions and tracking entries go in 200 rows a statement
-  (`writeInBulk()`): one at a time, 20,000 transactions took 26s, past a request's execution
-  limit. Each row is still built through the model's casts. The hooks' work is done explicitly,
-  the fingerprint through `Transaction::settleFingerprint()` (the saving hook's own method) and the
-  quota by `record()`. New ids are read back in insertion order, which is safe only because those
-  sections were empty, and a count that does not match refuses. A model may join `IN_BULK` only if
-  the bulk writer reproduces its hooks.
+- **The two big tables are built before the transaction and written in bulk inside it.** One at a
+  time, 20,000 transactions took 26s, past a request's execution limit. `buildInBulk()` makes each
+  row through the model's casts, with stand-in foreign keys, and `writeInBulk()` puts the real ones
+  in, 200 rows a statement. **Why outside:** SQLite has one writer, and building 26,000 rows inside
+  the transaction held it for 16 seconds, in which every other page failed to save its session. Now
+  it is under 2. **Not:** committing in batches, which would leave half an account behind a failure.
+  The hooks' work is done explicitly, the fingerprint through `Transaction::settleFingerprint()` (the
+  saving hook's own method) and the quota by `record()`. New ids are read back in insertion order,
+  which is safe only because those sections were empty, and a count that does not match refuses. A
+  model may join `IN_BULK` only if this reproduces its hooks and its fingerprint needs no foreign key.
 - **Versions: older files restore into newer apps, never the reverse.** A `format_version` above
   `UserDataExportService::FORMAT_VERSION` is refused, and an older one goes through `upgrade()`'s
   shims. Within one version, change only by **adding**. A missing section reads as empty and a

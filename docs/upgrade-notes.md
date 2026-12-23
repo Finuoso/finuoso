@@ -49,6 +49,18 @@ To change a compose setting, put only the change in a file of your own, such as
 the original with `git checkout -- compose.yaml`. `docker compose config` shows the result. To
 deploy a changed host file anyway, add `--allow-local-changes`.
 
+## 0.4.5
+
+**Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile
+changed since 0.4.4, there are no migrations, and no new `.env` key is required. Rolling back to
+0.4.4 needs no restore.
+
+**Good to know:**
+
+- If the queue or scheduler was the first to log on a new day (UTC), the app could not write to that
+  day's log file, and a page that tried to log showed an error instead. Log files are now writable by
+  both, and a file already in that state is repaired as the containers start.
+
 ## 0.4.4
 
 **Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile

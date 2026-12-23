@@ -54,6 +54,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      # The runner's PHP reads the system's zones, and Ubuntu keeps the old
+      # spellings (Asia/Calcutta) apart. The images' PHP bundles them, and a
+      # browser may still report one.
+      - name: Install the old time zone names
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tzdata-legacy
+
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -213,6 +219,10 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+
+      # As in the sqlite job.
+      - name: Install the old time zone names
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tzdata-legacy
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2

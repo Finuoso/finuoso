@@ -20,6 +20,17 @@ See `docs/status-reporting.md` and `docs/backup-rules.md`, in particular the cou
 - **Narrow the restore drill's MySQL credentials** to a user scoped to `<db>_drill` instead of
   root. Needs a manual `GRANT` on existing deployments (`docs/backup-rules.md`).
 
+## Deployment
+
+- **Run the queue and scheduler as `www-data`, for 0.5.** Both run as root, like `release`, while
+  php-fpm's workers do not. That is how a log file root made once locked php-fpm out, and it gives a
+  compromised job more reach than it needs. The entrypoint needs root for its `chown`, so drop
+  privileges after it, at its final `exec` (`setpriv` is in the image), not with `user:` in the
+  compose files, which would skip the `chown`. In the image on SQLite, migrating, an idle queue pass
+  and the snapshot and prune commands already run that way. Still to prove: real jobs, a bank sync,
+  mail, MySQL, and an upgrade over volumes holding root's files. Keep the log permission fix
+  (`config/logging.php`) either way: `docker compose exec` still runs as root.
+
 ## Accounts and sign-in
 
 See `docs/user-accounts.md` and `docs/google-sign-in.md`.

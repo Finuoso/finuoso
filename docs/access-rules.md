@@ -44,8 +44,16 @@ A read-only account can always sign out, secure itself, export its data and clos
 routes are in `finuoso.access.always_open` (route names, `routeIs` patterns allowed), which the
 middleware checks only after a read-only answer: signing out, Fortify's password confirmation and
 password change, two-factor and passkeys, everything under Security (other sessions, connected apps,
-the email change, Google), appearance and per-view toggles, answers to nudges and sign-in prompts,
-and deleting the account. The export is a GET and needs no entry.
+the email change, Google), appearance and per-view toggles, answers to nudges (from the app too) and
+sign-in prompts, unsubscribing from an email, disconnecting a bank, and deleting the account. The
+export is a GET and needs no entry.
+
+**A bank can be disconnected but not connected.** Disconnecting withdraws the owner's agreement to
+the use of their bank data, which nothing may make them pay to do.
+
+Two entries are calls a page makes for itself. `session.keep-alive` is *Stay signed in*: refused, it
+read as a dead session and signed the reader out. `settings.timezone.detect` fills in the timezone
+once, and without it a read-only account's days turned over on UTC.
 
 **Why in core:** leaving, and taking your data with you, must never depend on a payment or on a
 package getting its list right. A package **appends** its own routes (its billing pages, say) and

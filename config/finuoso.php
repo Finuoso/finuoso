@@ -520,8 +520,10 @@ return [
     | `access.always_open` names the routes (patterns allowed, as routeIs takes
     | them) that a read-only account may still write to: the exits. Signing out,
     | securing the account and closing it stay in core so that nothing a package
-    | adds can stand between an owner and leaving. The data export is a GET and
-    | needs no entry. A package appends its own routes, such as its billing pages.
+    | adds can stand between an owner and leaving, which includes stopping an
+    | email and withdrawing a bank connection. So do the two calls a page makes
+    | for itself (staying signed in, saying its timezone). The data export is a
+    | GET and needs no entry. A package appends its own routes, such as its billing pages.
     |
     | `extensions.banners` lists views drawn under the demo banner on every
     | signed-in page; `extensions.settings_tabs` lists extra Settings tabs, each
@@ -532,6 +534,7 @@ return [
     'access' => [
         'always_open' => [
             'logout',
+            'session.keep-alive',
             'password.confirm.store',
             'user-password.update',
             'two-factor.*',
@@ -539,9 +542,13 @@ return [
             'settings.security.*',
             'settings.appearance.update',
             'settings.view-preference.update',
+            'settings.timezone.detect',
             'guidance.update',
             'guidance.refresh',
+            'api.guidance.update',
             'prompts.update',
+            'email.unsubscribe.update',
+            'bank-connections.destroy',
             'settings.data.destroy',
         ],
     ],

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Dashboard\WidgetRegistry;
+use App\Enums\AccountType;
 use App\Models\Account;
 use App\Models\Budget;
 use App\Models\Category;
@@ -15,6 +16,7 @@ use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\DebtPayoffCalculator;
+use App\Services\TransferService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -67,6 +69,31 @@ class DashboardWidgetTest extends TestCase
 
         $this->assertSame(['net-worth'], DashboardWidget::pluck('type')->all());
         $this->assertNotNull($this->user->fresh()->settings->dashboard_seeded_at);
+    }
+
+    /** The card is an account and a debt, but it is one thing owed (docs/debt-rules.md). */
+    public function test_net_worth_counts_a_linked_card_once(): void
+    {
+        $checking = Account::factory()->for($this->user)->create(['starting_balance' => 5000]);
+        $card = Account::factory()->for($this->user)->create(['type' => AccountType::CreditCard, 'starting_balance' => -1200]);
+        $debt = DebtAccount::factory()->for($this->user)->create(['account_id' => $card->id, 'balance' => 1200]);
+        DebtAccount::factory()->for($this->user)->create(['balance' => 300]);
+        $worth = fn () => app(WidgetRegistry::class)->get('net-worth')->data(new DashboardWidget);
+
+        $this->assertEquals([5000, 1500, 3500], [$worth()['account_total'], $worth()['debt_total'], $worth()['net_worth']]);
+
+        // Paying the card moves money, not net worth, though the debt still
+        // stores what it owed when it was last saved.
+        app(TransferService::class)->create($checking, $card, ['date' => today()->toDateString(), 'amount' => 200]);
+        $this->assertEquals([4800, 1300, 3500], [$worth()['account_total'], $worth()['debt_total'], $worth()['net_worth']]);
+
+        // Paid past zero, the credit is money in an account.
+        app(TransferService::class)->create($checking, $card, ['date' => today()->toDateString(), 'amount' => 1050]);
+        $this->assertEquals([3800, 300, 3500], [$worth()['account_total'], $worth()['debt_total'], $worth()['net_worth']]);
+
+        // Closed out, the debt counts nothing and the account speaks for itself.
+        $debt->forceFill(['closed_at' => now()])->save();
+        $this->assertEquals(3500, $worth()['net_worth']);
     }
 
     public function test_restoring_defaults_replaces_the_layout(): void

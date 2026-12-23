@@ -35,9 +35,18 @@ class NetWorthWidget extends WidgetType
         $useAccounts = CurrentUser::accountsEnabled();
 
         $accounts = Account::visible()->get();
-        $accountTotal = round($accounts->sum(fn (Account $account) => $account->currentBalance()), 2);
         $retirementTotal = round((float) RetirementAccount::forUser()->sum('balance'), 2);
-        $debtTotal = round((float) DebtAccount::forUser()->open()->sum('balance'), 2);
+
+        // A card tracked in the ledger that is also a debt is one thing owed,
+        // so it counts once, under Debts. Read from the card rather than the
+        // debt's stored balance, which is only as fresh as its last save: a
+        // payment moves money between two accounts and must not move the total.
+        // See the debt account link rule in docs/debt-rules.md.
+        $debts = DebtAccount::forUser()->open()->get(['id', 'account_id', 'balance']);
+        $owed = $accounts->only($debts->pluck('account_id')->filter()->all())
+            ->mapWithKeys(fn (Account $account) => [$account->id => $account->owedBalance()]);
+        $accountTotal = round($accounts->sum(fn (Account $account) => $account->currentBalance()) + $owed->sum(), 2);
+        $debtTotal = round($debts->sum(fn (DebtAccount $debt) => $owed[$debt->account_id ?? 0] ?? (float) $debt->balance), 2);
 
         // A home or a car, counted from its own row rather than from the loan
         // that paid for it, so paying the loan off leaves it here. Null while

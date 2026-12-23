@@ -9,6 +9,7 @@ use App\Models\DebtBalanceReading;
 use App\Models\DebtPlan;
 use App\Models\DebtPlanSetting;
 use App\Models\EnactmentItem;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +67,7 @@ class DebtPlanApplier
      */
     public function preview(DebtPlan $plan, Collection $debts, DebtPlanSetting $settings, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $derived = $this->projector->derivedDebts($plan, $debts, $today, dropPaidOff: false);
 
         $changes = [];
@@ -112,7 +113,11 @@ class DebtPlanApplier
      */
     public function apply(DebtPlan $plan, Collection $debts, DebtPlanSetting $settings, ?Carbon $today = null): void
     {
-        $today ??= Carbon::today();
+        // An instant, so it is taken before the reader's calendar day is: a day
+        // that can differ from the app's, joined to the app's time, is a moment
+        // that never happened.
+        $applied = $today === null ? Carbon::now() : $today->copy()->setTimeFrom(Carbon::now());
+        $today ??= UserClock::today();
         $derived = $this->projector->derivedDebts($plan, $debts, $today, dropPaidOff: false);
 
         // Translated *before* anything is written, and it has to be: write()
@@ -122,7 +127,7 @@ class DebtPlanApplier
         // would compare the new state with itself and read as no change at all.
         $follow = $this->enactment->for($plan, $debts, $settings, $today);
 
-        DB::transaction(function () use ($plan, $debts, $derived, $settings, $today, $follow) {
+        DB::transaction(function () use ($applied, $plan, $debts, $derived, $settings, $follow) {
             foreach ($derived as $after) {
                 if ((int) $after->id <= 0) {
                     $this->create($after, $plan);
@@ -154,8 +159,6 @@ class DebtPlanApplier
             // comparison table. What it buys is the caution the card can now
             // print — its moves are in the debts, so its row projects them a
             // second time until its actions are removed.
-            $applied = $today->copy()->setTimeFrom(Carbon::now());
-
             $plan->forceFill(['applied_at' => $applied])->save();
 
             // Inside the transaction on purpose: the writes above have just

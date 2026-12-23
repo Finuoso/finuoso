@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\UserDataRestorer;
+use App\Support\UserClock;
 use App\Support\UserDataRestoreRefused;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -74,7 +75,7 @@ class UserDataRestoreController extends Controller
 
         return view('settings.data-restore', [
             'preview' => $preview,
-            'exportedOn' => $preview['exported_at'] ? Carbon::parse($preview['exported_at'])->format('F j, Y') : null,
+            'exportedOn' => $preview['exported_at'] ? UserClock::local(Carbon::parse($preview['exported_at']))->format('F j, Y') : null,
             'total' => array_sum($preview['restoring']),
         ]);
     }

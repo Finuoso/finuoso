@@ -20,6 +20,7 @@ use App\Models\Account;
 use App\Models\BankConnection;
 use App\Models\RemoteAccount;
 use App\Support\CurrentUser;
+use App\Support\UserClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -283,8 +284,9 @@ class BankConnectionController extends Controller
             'links' => ['required', 'array', 'max:200'],
             'links.*' => ['nullable', 'regex:/^(new|\d+)$/'],
             'starts' => ['nullable', 'array', 'max:200'],
-            'starts.*' => ['nullable', 'date', 'before_or_equal:today', 'after_or_equal:'.$floor],
+            'starts.*' => ['nullable', 'date', 'before_or_equal:'.UserClock::today()->toDateString(), 'after_or_equal:'.$floor],
         ], [
+            'starts.*.before_or_equal' => 'The start date must be today or earlier.',
             'starts.*.after_or_equal' => 'The bank has sent nothing older than '.CarbonImmutable::parse($floor)->format('M j, Y').'.',
         ]);
         $starts = array_filter($data['starts'] ?? [], fn ($date) => $date !== null && $date !== '');
@@ -398,8 +400,9 @@ class BankConnectionController extends Controller
         $data = $request->validate([
             // A ledger's id, or the word "new" for one made from this bank account.
             'account_id' => ['nullable', 'regex:/^(new|\d+)$/'],
-            'sync_from' => ['nullable', 'date', 'before_or_equal:today', 'after_or_equal:'.$floor],
+            'sync_from' => ['nullable', 'date', 'before_or_equal:'.UserClock::today()->toDateString(), 'after_or_equal:'.$floor],
         ], [
+            'sync_from.before_or_equal' => 'The start date must be today or earlier.',
             'sync_from.after_or_equal' => 'The bank has sent nothing older than '.CarbonImmutable::parse($floor)->format('M j, Y').'.',
         ]);
 

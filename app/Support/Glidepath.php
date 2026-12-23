@@ -134,7 +134,7 @@ final class Glidepath
      */
     public static function yearsToRetirement(RetirementPlan $plan, ?Carbon $today = null): float
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         $ageMonths = (int) $plan->birth_date->diffInMonths($today);
 

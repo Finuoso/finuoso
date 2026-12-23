@@ -15,6 +15,7 @@ use App\Support\PortfolioAllocation;
 use App\Support\RetirementAssumptions;
 use App\Support\RetirementOutlook;
 use App\Support\ReturnSequence;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -39,7 +40,7 @@ class RetirementProjector
         ?Carbon $today = null,
         ?Collection $milestones = null,
     ): array {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         $months = $this->monthsToRetirement($plan, $today);
         $outlook = $this->outlook($plan, $accounts, $milestones, $today);
@@ -102,7 +103,7 @@ class RetirementProjector
         ?Collection $milestones = null,
         ?Carbon $today = null,
     ): RetirementOutlook {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         $assumptions = RetirementAssumptions::forCurrentCourse(
             $plan,
@@ -134,7 +135,7 @@ class RetirementProjector
      */
     public function monthsToRetirement(RetirementPlan $plan, ?Carbon $today = null): int
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $ageMonths = (int) $plan->birth_date->diffInMonths($today);
 
         return max(0, $plan->target_retirement_age * 12 - $ageMonths);
@@ -142,7 +143,7 @@ class RetirementProjector
 
     public function retirementYear(RetirementPlan $plan, ?Carbon $today = null): int
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         return $today->copy()->addMonths($this->monthsToRetirement($plan, $today))->year;
     }
@@ -259,7 +260,7 @@ class RetirementProjector
      */
     public function monthsToDeath(RetirementPlan $plan, ?Carbon $today = null): int
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $ageMonths = (int) $plan->birth_date->diffInMonths($today);
 
         return max(0, (int) $plan->life_expectancy * 12 - $ageMonths);

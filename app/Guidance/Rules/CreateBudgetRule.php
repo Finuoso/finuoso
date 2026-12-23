@@ -8,6 +8,7 @@ use App\Guidance\Nudge;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\User;
+use App\Support\UserClock;
 
 /**
  * Step two of first-run: categories exist but this year has no budget.
@@ -61,7 +62,7 @@ class CreateBudgetRule extends GuidanceRule
 
     public function evaluate(User $user): ?Nudge
     {
-        $year = (int) now()->year;
+        $year = (int) UserClock::today()->year;
 
         if (Budget::forUser()->where('year', $year)->exists()) {
             return null;

@@ -165,7 +165,7 @@ final class ChargeDerivation
             return null;
         }
 
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         return max(0, (int) floor(Carbon::parse($this->observedOn)->startOfDay()->diffInMonths($today->copy()->startOfDay())));
     }

@@ -19,7 +19,7 @@ class UserSetting extends Model
 {
     use BelongsToUser;
 
-    protected $fillable = ['landing_page', 'accounts_enabled', 'release_emails', 'bank_emails', 'digest_emails', 'cash_flow_terms', 'theme', 'density', 'category_sort', 'view_preferences'];
+    protected $fillable = ['landing_page', 'accounts_enabled', 'release_emails', 'bank_emails', 'digest_emails', 'cash_flow_terms', 'timezone', 'theme', 'density', 'category_sort', 'view_preferences'];
 
     protected $attributes = [
         'landing_page' => 'dashboard',
@@ -33,6 +33,9 @@ class UserSetting extends Model
         // And whether the weekly digest may reach someone who has stopped signing in.
         'digest_emails' => true,
         'cash_flow_terms' => 'cash_in_out',
+        // Null until the browser reports one: App\Support\UserClock reads that as
+        // the app's own zone.
+        'timezone' => null,
         'theme' => 'system',
         'density' => 'comfortable',
         'category_sort' => 'grouped',
@@ -53,13 +56,15 @@ class UserSetting extends Model
      * cheap here in a way it would not be on a domain model: this row is written
      * when somebody visits Settings, not once per autosaved grid cell.
      *
+     * A changed timezone does too: it moves the month the rules are asked about.
+     *
      * `wasRecentlyCreated` covers the first save, where wasChanged() is empty
      * because performInsert() never syncs changes.
      */
     protected static function booted(): void
     {
         static::saved(function (UserSetting $settings): void {
-            if ($settings->wasRecentlyCreated || $settings->wasChanged('accounts_enabled')) {
+            if ($settings->wasRecentlyCreated || $settings->wasChanged(['accounts_enabled', 'timezone'])) {
                 app(GuidanceEvaluator::class)->forgetById($settings->user_id);
             }
         });

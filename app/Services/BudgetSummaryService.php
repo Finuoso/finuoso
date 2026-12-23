@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\CashFlow;
 use App\Models\Category;
 use App\Models\TrackingEntry;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -54,7 +55,7 @@ class BudgetSummaryService
      */
     public function ytdComparison(int $year, ?Carbon $today = null): Collection
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $monthsElapsed = $this->monthsElapsed($year, $today);
 
         $actuals = TrackingEntry::forUser()
@@ -123,7 +124,7 @@ class BudgetSummaryService
 
     public function monthsElapsed(int $year, ?Carbon $today = null): int
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         if ($year < $today->year) {
             return 12;

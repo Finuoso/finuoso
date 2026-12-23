@@ -217,7 +217,7 @@
                         <span>
                             <strong>{{ $goal->name }}</strong>
                             <span class="text-body-secondary small">
-                                &mdash; finished {{ $goal->closed_at->format('M j, Y') }}
+                                &mdash; finished {{ App\Support\UserClock::local($goal->closed_at)->format('M j, Y') }}
                                 {{-- Only said where there was one. A goal closed
                                      with nothing spent is a goal the reader simply
                                      stopped keeping, and inventing "$0.00 spent"

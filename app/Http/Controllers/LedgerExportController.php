@@ -9,6 +9,7 @@ use App\Support\Csv\CsvWriter;
 use App\Support\CurrentUser;
 use App\Support\LedgerFilter;
 use App\Support\Qif\QifWriter;
+use App\Support\UserClock;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -36,7 +37,7 @@ class LedgerExportController extends Controller
         $request->validate(['format' => ['nullable', 'in:csv,qif']]);
 
         $filter = LedgerFilter::fromRequest($request);
-        $stamp = now()->format('Y-m-d');
+        $stamp = UserClock::today()->format('Y-m-d');
         $slug = str($account->name)->slug()->value() ?: 'account';
 
         if ($request->input('format') === 'qif') {

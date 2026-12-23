@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Modules\ModuleRegistry;
 use App\Services\CategorySetInstaller;
 use App\Services\GuidanceEvaluator;
+use App\Support\UserClock;
 use App\Wizards\Carry;
 use App\Wizards\WizardStep;
 use Illuminate\Http\RedirectResponse;
@@ -99,7 +100,7 @@ class StarterSetupController extends Controller
 
     private function setup(): StarterSetup
     {
-        return new StarterSetup($this->installer, $this->modules, today());
+        return new StarterSetup($this->installer, $this->modules, UserClock::today());
     }
 
     /**

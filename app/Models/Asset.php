@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\AssetKind;
 use App\Models\Concerns\BelongsToUser;
 use App\Support\CurrentUser;
+use App\Support\UserClock;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -38,9 +39,9 @@ class Asset extends Model
     {
         static::saving(function (Asset $asset) {
             if (! $asset->exists) {
-                $asset->valued_on ??= now()->toDateString();
+                $asset->valued_on ??= UserClock::today()->toDateString();
             } elseif ($asset->isDirty('value') && ! $asset->isDirty('valued_on')) {
-                $asset->valued_on = now()->toDateString();
+                $asset->valued_on = UserClock::today()->toDateString();
             }
         });
     }

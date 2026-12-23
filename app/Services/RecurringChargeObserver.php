@@ -11,6 +11,7 @@ use App\Models\Transaction;
 use App\Models\TransactionSplit;
 use App\Support\MerchantNormalizer;
 use App\Support\RecurringCharge;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -61,7 +62,7 @@ class RecurringChargeObserver
      */
     public function forCategories(array $categoryIds, ?Carbon $asOf = null): array
     {
-        $asOf = ($asOf ?? Carbon::today())->copy()->startOfDay();
+        $asOf = ($asOf ?? UserClock::today())->copy()->startOfDay();
 
         // Spending lines only. Income repeats too, but "your paycheck is a
         // recurring charge" is not something a budget item is for. Scoping
@@ -152,7 +153,7 @@ class RecurringChargeObserver
      */
     public static function asOfFor(int $year, ?Carbon $today = null): Carbon
     {
-        $today = ($today ?? Carbon::today())->copy()->startOfDay();
+        $today = ($today ?? UserClock::today())->copy()->startOfDay();
         $yearEnd = Carbon::create($year, 12, 31)->startOfDay();
 
         return $yearEnd->lessThan($today) ? $yearEnd : $today;

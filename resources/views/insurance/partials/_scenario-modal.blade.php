@@ -26,12 +26,12 @@
                     <div class="col mb-3">
                         <label class="form-label fw-bold" for="scenarioStart">First year</label>
                         <input type="number" class="form-control" id="scenarioStart" name="start_year"
-                               min="1900" max="2100" value="{{ now()->year }}" required>
+                               min="1900" max="2100" value="{{ App\Support\UserClock::today()->year }}" required>
                     </div>
                     <div class="col mb-3">
                         <label class="form-label fw-bold" for="scenarioEnd">Last year</label>
                         <input type="number" class="form-control" id="scenarioEnd" name="end_year"
-                               min="1900" max="2100" value="{{ now()->year + 40 }}" required>
+                               min="1900" max="2100" value="{{ App\Support\UserClock::today()->year + 40 }}" required>
                     </div>
                 </div>
                 <div class="mb-3">

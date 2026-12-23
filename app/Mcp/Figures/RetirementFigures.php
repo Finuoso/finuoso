@@ -8,8 +8,8 @@ use App\Models\RetirementPlan;
 use App\Services\RetirementProjector;
 use App\Services\RetirementStrategyApplier;
 use App\Support\Money;
+use App\Support\UserClock;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -84,7 +84,7 @@ class RetirementFigures
     /** @return array<string, mixed> */
     private function restate(RetirementPlan $plan, Collection $accounts, Collection $milestones): array
     {
-        $today = Carbon::today();
+        $today = UserClock::today();
         $outlook = $this->projector->outlook($plan, $accounts, $milestones, $today);
         $money = fn (?float $value) => $value === null ? null : Money::plain($value);
 

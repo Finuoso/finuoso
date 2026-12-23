@@ -13,7 +13,7 @@
 
 @if (! $comparison)
     <div class="alert alert-info text-center">
-        Start a comparison (e.g. &ldquo;{{ now()->year + 1 }} Open Enrollment&rdquo;) on the
+        Start a comparison (e.g. &ldquo;{{ App\Support\UserClock::today()->year + 1 }} Open Enrollment&rdquo;) on the
         <a href="{{ route('health-insurance.comparisons.index') }}">Manage Comparisons</a> page, then add the plans
         on offer and the care you expect.
     </div>

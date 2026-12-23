@@ -7,6 +7,7 @@ use App\Models\DebtAccount;
 use App\Models\SavingsGoal;
 use App\Models\TrackingEntry;
 use App\Support\BudgetRemaining;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -54,7 +55,7 @@ class BudgetForecastService
 
     public function report(int $year, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $elapsed = $this->summary->monthsElapsed($year, $today);
         $projection = $this->projection->yearEnd($year, $today);
         $tracked = $projection['trackedMonths'];

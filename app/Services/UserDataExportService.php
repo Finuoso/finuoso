@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Support\Csv\CsvWriter;
+use App\Support\UserClock;
 use App\Support\UserDataManifest;
 use App\Support\UserDataRefs;
 use App\Support\UserDataSection;
@@ -202,6 +203,6 @@ class UserDataExportService
 
     private function filename(User $user, string $extension): string
     {
-        return 'finuoso-data-'.now()->format('Y-m-d').'.'.$extension;
+        return 'finuoso-data-'.UserClock::today()->format('Y-m-d').'.'.$extension;
     }
 }

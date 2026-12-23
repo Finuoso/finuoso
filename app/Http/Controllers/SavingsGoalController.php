@@ -20,6 +20,7 @@ use App\Support\EmergencyFundFactors;
 use App\Support\GoalTargetRecommendation;
 use App\Support\NumericInput;
 use App\Support\SavingsVersusDebt;
+use App\Support\UserClock;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -441,7 +442,7 @@ class SavingsGoalController extends Controller
 
         return filled($posted) && is_string($posted)
             ? $posted
-            : ($goal?->started_on?->toDateString() ?? now()->toDateString());
+            : ($goal?->started_on?->toDateString() ?? UserClock::today()->toDateString());
     }
 
     /**

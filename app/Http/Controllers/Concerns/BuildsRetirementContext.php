@@ -14,7 +14,7 @@ use App\Services\RetirementBudgetReconciler;
 use App\Services\RetirementProjector;
 use App\Support\CurrentUser;
 use App\Support\RetirementAssumptions;
-use Illuminate\Support\Carbon;
+use App\Support\UserClock;
 use Illuminate\Support\Collection;
 
 /**
@@ -143,7 +143,7 @@ trait BuildsRetirementContext
             return [];
         }
 
-        $today = Carbon::today();
+        $today = UserClock::today();
         $registry = app(MilestoneRegistry::class);
         $horizon = $projector->monthsToDeath($plan, $today);
         $blended = $projector->blendedReturn($accounts);

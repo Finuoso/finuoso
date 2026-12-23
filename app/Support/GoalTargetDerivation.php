@@ -192,7 +192,7 @@ final class GoalTargetDerivation
             return null;
         }
 
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         return max(0, (int) floor(
             Carbon::parse($this->computedAt)->startOfDay()->diffInDays($today->copy()->startOfDay()),

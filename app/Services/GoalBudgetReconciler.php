@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\SavingsGoal;
 use App\Support\GoalFunding;
 use App\Support\GoalPace;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -37,7 +38,7 @@ class GoalBudgetReconciler
      */
     public function forGoals(Collection $goals, ?Carbon $today = null): Collection
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $linked = $goals->filter(fn (SavingsGoal $g) => $g->category_id !== null && ! $g->isClosed());
 
         if ($linked->isEmpty()) {

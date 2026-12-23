@@ -5,6 +5,7 @@ namespace App\Giving;
 use App\Models\GivingAllocation;
 use App\Models\GivingCause;
 use App\Models\GivingPlan;
+use App\Support\UserClock;
 use Illuminate\Support\Collection;
 
 /**
@@ -53,7 +54,7 @@ final class GivingYear
     public static function years(int $year): array
     {
         return GivingPlan::forUser()->pluck('year')
-            ->push($year, (int) now()->year)
+            ->push($year, (int) UserClock::today()->year)
             ->unique()->sort()->values()->all();
     }
 }

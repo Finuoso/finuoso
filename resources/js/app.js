@@ -36,6 +36,7 @@ import { initHelpPopout } from './help-popout';
 import { initHelpContents } from './help-contents';
 import { initSessionExpiry } from './session-expiry';
 import { initIdleSession } from './idle-session';
+import { initTimezone } from './timezone';
 import { initDebtAdvisor } from './debt-advisor';
 import { initHealthCare } from './health-care';
 import { initHealthOptionModal, initHealthPlanModal } from './health-plans';
@@ -131,6 +132,7 @@ initSessionExpiry();
 // token — so it arms on every authenticated page (guarded on its own config
 // element, absent from the guest layout) and does not consult isSecureContext.
 initIdleSession();
+initTimezone();
 
 window.apiFetch = apiFetch;
 // For the AJAX modals that predate modal-form.js: their success paths patch the

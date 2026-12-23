@@ -6,6 +6,7 @@ use App\Enums\GoalTargetSource;
 use App\Enums\SavingsGoalStatus;
 use App\Models\Concerns\BelongsToUser;
 use App\Support\GoalTargetDerivation;
+use App\Support\UserClock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -195,7 +196,7 @@ class SavingsGoal extends Model
             return null;
         }
 
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $totalDays = $this->started_on->diffInDays($this->target_date, false);
 
         if ($totalDays <= 0) {

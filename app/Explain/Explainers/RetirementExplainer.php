@@ -8,6 +8,7 @@ use App\Models\RetirementMilestone;
 use App\Models\RetirementPlan;
 use App\Services\RetirementProjector;
 use App\Support\RetirementOutlook;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -56,7 +57,7 @@ abstract class RetirementExplainer extends Explainer
             ->orderBy('id')
             ->get();
 
-        $today = Carbon::today();
+        $today = UserClock::today();
 
         return [
             'plan' => $plan,

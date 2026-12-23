@@ -46,7 +46,7 @@ class YearParam
 
     public static function clamp(?int $year): int
     {
-        $current = (int) now()->year;
+        $current = (int) UserClock::today()->year;
 
         if ($year === null || $year < self::MIN || $year > $current + 2) {
             return $current;
@@ -57,6 +57,6 @@ class YearParam
 
     public static function max(): int
     {
-        return (int) now()->year + 2;
+        return (int) UserClock::today()->year + 2;
     }
 }

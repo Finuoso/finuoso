@@ -10,6 +10,7 @@ use App\Services\GuidanceEvaluator;
 use App\Services\StaleFigureReview;
 use App\Support\DebtFigureRules;
 use App\Support\NumericInput;
+use App\Support\UserClock;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -119,7 +120,7 @@ class BalanceReviewController extends Controller
                     // figure moved — the debt's reasoning. Set explicitly, so
                     // Asset's own saving hook leaves it alone.
                     $asset->value = round((float) $row['value'], 2);
-                    $asset->valued_on = now()->toDateString();
+                    $asset->valued_on = UserClock::today()->toDateString();
                     $asset->save();
                     $count++;
                 }

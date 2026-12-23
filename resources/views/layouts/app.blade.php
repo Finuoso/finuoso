@@ -11,7 +11,7 @@
 
     @vite(['resources/css/app.scss', 'resources/js/app.js'])
 </head>
-<body data-density="{{ auth()->user()->settings->density->value }}" @if (config('finuoso.demo.snapshot')) data-demo @endif @if (config('finuoso.category_search')) data-category-search @endif>
+<body data-density="{{ auth()->user()->settings->density->value }}" @if (config('finuoso.demo.snapshot')) data-demo @endif @if (config('finuoso.category_search')) data-category-search @endif @if (auth()->user()->settings->timezone === null && ! config('finuoso.demo.snapshot')) data-timezone-url="{{ route('settings.timezone.detect') }}" @endif>
 
 @include('partials.nav')
 

@@ -8,6 +8,7 @@ use App\Enums\ReportCashGaugeView;
 use App\Enums\ReportGaugeView;
 use App\Models\Budget;
 use App\Models\TrackingEntry;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -45,7 +46,7 @@ class BudgetReportService
      */
     public function multiYear(int $year, BudgetAmountDisplay $display, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $calendarYear = $today->year;
         $calendarMonths = $this->summary->monthsElapsed($calendarYear, $today);
         // 12 for a past year, 0 for a future one — so a past vantage's "YTD"
@@ -128,7 +129,7 @@ class BudgetReportService
      */
     public function summary(int $year, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $monthsElapsed = $this->summary->monthsElapsed($year, $today);
         $rows = $this->summary->ytdComparison($year, $today);
 

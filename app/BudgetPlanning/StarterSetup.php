@@ -16,6 +16,7 @@ use App\Services\CategorySetInstaller;
 use App\Support\BudgetRemaining;
 use App\Support\CurrentUser;
 use App\Support\NumericInput;
+use App\Support\UserClock;
 use App\Support\ViewPreference;
 use App\Wizards\WizardSequence;
 use Carbon\CarbonInterface;
@@ -289,7 +290,7 @@ class StarterSetup
                     'name' => $row['name'],
                     'type' => $row['type'],
                     'starting_balance' => $row['type'] === AccountType::CreditCard ? -$balance : $balance,
-                    'started_on' => today(),
+                    'started_on' => UserClock::today(),
                     'active' => true,
                     'show_in_menu' => true,
                 ]);

@@ -16,7 +16,7 @@
                 <div class="mb-3">
                     <label class="form-label fw-bold" for="healthPlanYear">Plan year</label>
                     <input type="number" class="form-control" id="healthPlanYear" name="plan_year"
-                           min="2000" max="{{ now()->year + 2 }}" value="{{ $comparison->plan_year }}" required>
+                           min="2000" max="{{ App\Support\UserClock::today()->year + 2 }}" value="{{ $comparison->plan_year }}" required>
                     <div class="form-text">Decides which year's IRS limits the HSA and FSA are checked against.</div>
                 </div>
                 <div class="row">

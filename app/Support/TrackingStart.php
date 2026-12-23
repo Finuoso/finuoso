@@ -32,7 +32,7 @@ final class TrackingStart
             return null;
         }
 
-        return CarbonImmutable::parse($created)->startOfMonth();
+        return UserClock::day($created, $user)->toImmutable()->startOfMonth();
     }
 
     /** Whether this month is one the reader could be expected to have tracked. */

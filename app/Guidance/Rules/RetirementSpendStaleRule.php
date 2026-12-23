@@ -7,7 +7,7 @@ use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
 use App\Models\RetirementPlan;
 use App\Models\User;
-use Illuminate\Support\Carbon;
+use App\Support\UserClock;
 use Illuminate\Support\Number;
 
 /**
@@ -78,7 +78,7 @@ class RetirementSpendStaleRule extends GuidanceRule
         }
 
         $derivation = $plan->spendDerivation();
-        $age = $derivation->ageInYears(Carbon::today()->year);
+        $age = $derivation->ageInYears(UserClock::today()->year);
 
         if ($age === null || $age < self::STALE_YEARS) {
             return null;

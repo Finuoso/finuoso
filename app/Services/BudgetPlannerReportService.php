@@ -6,6 +6,7 @@ use App\Enums\CashFlow;
 use App\Enums\TrackingSource;
 use App\Models\TrackingEntry;
 use App\Support\BudgetRemaining;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -70,7 +71,7 @@ class BudgetPlannerReportService
 
     public function report(int $year, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $planYear = $year + 1;
 
         $projection = $this->projection->yearEnd($year, $today);

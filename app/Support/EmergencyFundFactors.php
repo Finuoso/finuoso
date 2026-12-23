@@ -53,7 +53,7 @@ final class EmergencyFundFactors
      */
     public static function for(float $monthly, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         return array_values(array_filter([
             self::incomeDips($today),

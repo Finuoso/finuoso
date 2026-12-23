@@ -162,7 +162,7 @@
                     <div class="d-flex flex-wrap align-items-center gap-2 small mt-2" data-consent-review>
                         <span>
                             @if ($agreedAt)
-                                How Finuoso uses your bank data was reworded since you agreed on {{ $agreedAt->format('M j, Y') }}.
+                                How Finuoso uses your bank data was reworded since you agreed on {{ App\Support\UserClock::local($agreedAt)->format('M j, Y') }}.
                             @else
                                 Finuoso now asks you to agree to how it uses your bank data.
                             @endif
@@ -177,7 +177,7 @@
                                 data-name="{{ $connection->label }}">Review and agree</button>
                     </div>
                 @elseif ($agreedAt && ! ($bankSync['consent']['needed'][$connection->id] ?? false))
-                    <p class="small text-muted mb-0 mt-2" data-consent-agreed>Agreed to how Finuoso uses your bank data on {{ $agreedAt->format('M j, Y') }}.</p>
+                    <p class="small text-muted mb-0 mt-2" data-consent-agreed>Agreed to how Finuoso uses your bank data on {{ App\Support\UserClock::local($agreedAt)->format('M j, Y') }}.</p>
                 @endif
                 @if ($draining)
                     <p class="small mb-0 mt-2">

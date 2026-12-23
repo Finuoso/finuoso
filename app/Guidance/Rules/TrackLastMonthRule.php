@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\User;
 use App\Support\TrackingProgress;
 use App\Support\TrackingStart;
+use App\Support\UserClock;
 
 /**
  * The per-month case, and the one the five-minutes-a-month user is here for:
@@ -79,7 +80,7 @@ class TrackLastMonthRule extends GuidanceRule
         // Last month, not this one: the month you are living in is supposed to be
         // half empty. Carbon carries the year back over a January boundary, which
         // is why both halves travel together from here on.
-        $last = now()->subMonthNoOverflow();
+        $last = UserClock::today()->subMonthNoOverflow();
         $year = (int) $last->year;
         $month = (int) $last->month;
 

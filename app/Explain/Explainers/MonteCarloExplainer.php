@@ -16,7 +16,7 @@ use App\Services\RetirementMonteCarlo;
 use App\Services\RetirementProjector;
 use App\Support\Glidepath;
 use App\Support\MarketAssumptions;
-use Illuminate\Support\Carbon;
+use App\Support\UserClock;
 
 /**
  * What the shaded fan on the retirement chart actually is.
@@ -94,7 +94,7 @@ class MonteCarloExplainer extends Explainer
         $strategies = RetirementStrategy::forUser()->orderBy('name')->get();
         $milestones = RetirementMilestone::forUser()->orderBy('sort_order')->orderBy('id')->get();
 
-        $today = Carbon::today();
+        $today = UserClock::today();
 
         $course = $this->axis->course(
             (string) $context->string('course'),

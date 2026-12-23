@@ -330,6 +330,24 @@ Everything below this line is cross-cutting: it applies wherever you are working
   now only a mirror, for guests and cached pages. The navbar toggle is two-state (it saves via
   `apiFetch` to `settings.appearance.update`); `system` is reachable only from the Appearance tab.
   Density is a plain server-rendered `<body data-density>` with one SCSS block — no JS.
+- **Reader's-day rule**: "today" on any page is the reader's, asked of `App\Support\UserClock`, never of
+  `today()` or `now()->year`. `app.timezone` is UTC and stays UTC, since every stored timestamp is read
+  in it, so the server's day turns over in the late afternoon or evening for a reader in the Americas and
+  took their month and year with it. `user_settings.timezone` holds the zone: the browser reports it once
+  while the column is null (`resources/js/timezone.js`, `PUT /settings/timezone`, which only fills a blank
+  so a trip abroad moves nobody's month end), Settings → General changes it, and null reads as UTC.
+  - **`today()` is the reader's calendar day as an *app-zone* midnight.** `date` columns cast to an
+    app-zone midnight, so it compares with them directly. **Not:** `Carbon::today($zone)`, whose New York
+    midnight is 05:00 UTC, which makes a promo ending today read as already over.
+  - **An instant stays an instant.** Expiries, cool-downs and "untouched for four months" keep `now()`.
+    To print one use `UserClock::local()`; for the day it fell on, `UserClock::day()`. Never either on a
+    `date` column, which has no time to convert and would move back a day.
+  - **Never write a localized Carbon to a column**: Eloquent stores its wall-clock digits as if they
+    were UTC. `GuidanceEvaluator` hands the cadence the reader's clock and its rows the app's for this
+    reason, and `DebtPlanApplier` takes `applied_at` before it takes the reader's day.
+  - **Left on the server's clock on purpose**: the status page, backups, alerts and other operator
+    surfaces (they print "UTC"), and bank sync's windows and posted dates (ROADMAP says why).
+  - `ReaderTimezoneTest` fails on any new server-day read in `app/` or `resources/views/`.
 - **Landing page rule**: `/` (`SettingsController::home`) is the single post-authentication
   destination — `config('fortify.home')`, the Socialite callback, the passkey login script, and
   `RedirectIfAuthenticated::redirectUsing()` in `FortifyServiceProvider` all point at it rather than

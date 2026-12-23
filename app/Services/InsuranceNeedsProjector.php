@@ -12,6 +12,7 @@ use App\Models\InsurancePolicyPlan;
 use App\Models\InsuranceScenario;
 use App\Models\RetirementAccount;
 use App\Models\RetirementPlan;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -79,7 +80,7 @@ class InsuranceNeedsProjector
         ?Carbon $today = null,
         ?RetirementPlan $retirementPlan = null,
     ): array {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $years = $scenario->years();
 
         $kindOrder = array_flip(array_column(InsuranceLineItemKind::cases(), 'value'));

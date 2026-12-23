@@ -8,6 +8,7 @@ use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
 use App\Models\DebtAccount;
 use App\Models\User;
+use App\Support\UserClock;
 use Illuminate\Support\Number;
 
 /**
@@ -74,7 +75,7 @@ class PromoRateEndingRule extends GuidanceRule
         $ending = DebtAccount::forUser()->open()
             ->where('deferred_interest', false)
             ->whereNotNull('promo_ends_on')
-            ->whereBetween('promo_ends_on', [now()->startOfDay(), now()->addMonths(self::MONTHS_AHEAD)])
+            ->whereBetween('promo_ends_on', [UserClock::today(), UserClock::today()->addMonths(self::MONTHS_AHEAD)])
             ->orderBy('promo_ends_on')
             ->get();
 

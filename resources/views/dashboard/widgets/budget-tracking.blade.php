@@ -61,8 +61,8 @@
     </div>
 @else
     @include('dashboard.widgets._empty', [
-        'message' => 'No budget set up for '.now()->year.' yet.',
+        'message' => 'No budget set up for '.App\Support\UserClock::today()->year.' yet.',
         'action' => 'Set up your budget',
-        'href' => route('budget.index', ['year' => now()->year]),
+        'href' => route('budget.index', ['year' => App\Support\UserClock::today()->year]),
     ])
 @endif

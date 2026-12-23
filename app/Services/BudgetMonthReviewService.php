@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\CashFlow;
 use App\Models\TrackingEntry;
 use App\Support\BudgetRemaining;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -47,7 +48,7 @@ class BudgetMonthReviewService
 
     public function report(int $year, ?int $month = null, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $categories = $this->summary->ytdComparison($year, $today);
 
         // year => month => category => amount, for this year and the one before.

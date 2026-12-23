@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\DebtAccount;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -32,7 +33,7 @@ class DebtPayoffCalculator
      */
     public function compare(Collection $debts, float $extra = 0, ?Carbon $today = null, bool $rollover = true, float $minCascadeApr = 0, ?float $pool = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         $avalanche = $this->simulate($debts, 'avalanche', $extra, $today, $rollover, $minCascadeApr, $pool);
         $snowball = $this->simulate($debts, 'snowball', $extra, $today, $rollover, $minCascadeApr, $pool);
@@ -72,7 +73,7 @@ class DebtPayoffCalculator
      */
     public function simulate(Collection $debts, string $strategy, float $extra = 0, ?Carbon $today = null, bool $rollover = true, float $minCascadeApr = 0, ?float $pool = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         $open = $debts
             ->map(function (DebtAccount $d) use ($today) {
@@ -331,7 +332,7 @@ class DebtPayoffCalculator
      */
     public function currentMonthInterest(DebtAccount $debt, ?Carbon $today = null): float
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         $promoMonths = $this->promoMonths($debt, $today);
         $rate = $promoMonths > 0 ? (float) ($debt->promo_apr_pct ?? 0) : (float) $debt->apr_pct;
@@ -353,7 +354,7 @@ class DebtPayoffCalculator
      */
     public function deferredInterestAtRisk(DebtAccount $debt, ?Carbon $today = null): float
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         $promoMonths = $this->promoMonths($debt, $today);
         if (! $debt->deferred_interest || $promoMonths === 0) {
@@ -393,7 +394,7 @@ class DebtPayoffCalculator
      */
     public function promoPayByRelief(Collection $debts, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         return $debts
             ->filter(fn (DebtAccount $d) => $d->pay_by_date !== null
@@ -431,7 +432,7 @@ class DebtPayoffCalculator
      */
     public function yearStartBalances(DebtAccount $debt, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         // The opening entry is the *stored* balance, unclamped, where every
         // later one is floored at the target. That asymmetry is original and
@@ -587,7 +588,7 @@ class DebtPayoffCalculator
      */
     public function payByRequirement(DebtAccount $debt, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         $target = (float) ($debt->balance_target ?? 0);
         $promoMonths = $this->promoMonths($debt, $today);

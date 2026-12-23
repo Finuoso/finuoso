@@ -11,6 +11,7 @@ use App\Services\HealthPlanCostCalculator;
 use App\Support\CurrentUser;
 use App\Support\HealthVerdict;
 use App\Support\NumericInput;
+use App\Support\UserClock;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -142,6 +143,6 @@ class HealthComparisonController extends Controller
 
     private function planYearRule(): array
     {
-        return ['required', 'integer', 'min:2000', 'max:'.(now()->year + 2)];
+        return ['required', 'integer', 'min:2000', 'max:'.(UserClock::today()->year + 2)];
     }
 }

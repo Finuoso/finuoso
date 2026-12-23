@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Models\User;
 use App\Support\TrackingCoverage;
+use App\Support\UserClock;
 
 /**
  * The app compares years, and a new account has none to compare.
@@ -92,7 +93,7 @@ class BackfillHistoryRule extends GuidanceRule
      */
     public function dormantReason(User $user): ?string
     {
-        $current = (int) now()->year;
+        $current = (int) UserClock::today()->year;
 
         if (Category::forUser()->doesntExist()) {
             return 'once you have categories';
@@ -111,7 +112,7 @@ class BackfillHistoryRule extends GuidanceRule
 
     public function evaluate(User $user): ?Nudge
     {
-        $current = (int) now()->year;
+        $current = (int) UserClock::today()->year;
 
         // The three maturity gates are dormantReason()'s now. What is left is the
         // one null that means the user is genuinely done.

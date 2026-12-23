@@ -6,6 +6,7 @@ use App\Enums\BankConnectionStatus;
 use App\Enums\EmailList;
 use App\Mail\BankConnectionAttentionMail;
 use App\Models\BankConnection;
+use App\Support\UserClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
 
@@ -69,7 +70,7 @@ final class AttentionNotifier
         Mail::to($user->email)->queue(new BankConnectionAttentionMail(
             label: $connection->label ?? $connection->provider()->label(),
             reason: (string) $connection->last_error,
-            since: $since->toFormattedDateString(),
+            since: UserClock::local($since, $user)->toFormattedDateString(),
             stopped: $connection->status === BankConnectionStatus::NeedsAttention,
             unsubscribeUrl: EmailList::Bank->unsubscribeUrl($user),
         ));

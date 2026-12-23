@@ -66,7 +66,7 @@
             <span>
                 <strong>{{ $row['name'] }}</strong>
                 @if ($plan->applied_at)
-                    <span class="badge text-bg-secondary ms-1">Applied {{ $plan->applied_at->format('M j, Y') }}</span>
+                    <span class="badge text-bg-secondary ms-1">Applied {{ App\Support\UserClock::local($plan->applied_at)->format('M j, Y') }}</span>
                 @endif
             </span>
             <span class="d-flex gap-1">

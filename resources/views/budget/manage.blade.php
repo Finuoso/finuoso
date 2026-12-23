@@ -98,7 +98,7 @@
                     <label for="newBudgetYear" class="form-label">Year</label>
                     <input type="number" class="form-control" id="newBudgetYear"
                            min="{{ $minYear }}" max="{{ $maxYear }}" required
-                           value="{{ $latestYear ? min($latestYear + 1, $maxYear) : now()->year }}">
+                           value="{{ $latestYear ? min($latestYear + 1, $maxYear) : App\Support\UserClock::today()->year }}">
                     {{-- d-block: the field is not inside an .input-group, but the
                          message is painted rather than triggered by :invalid. --}}
                     <div class="invalid-feedback d-block d-none" id="newBudgetYearError"></div>

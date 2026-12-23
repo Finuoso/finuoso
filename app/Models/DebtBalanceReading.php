@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\BalanceReadingKind;
 use App\Models\Concerns\BelongsToUser;
+use App\Support\UserClock;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -44,7 +45,7 @@ class DebtBalanceReading extends Model
      */
     public static function record(DebtAccount $debt, BalanceReadingKind $kind, ?Carbon $today = null): void
     {
-        $day = ($today ?? Carbon::today())->toDateString();
+        $day = ($today ?? UserClock::today())->toDateString();
 
         // whereDate rather than firstOrNew's equality: the date cast stores a
         // time part on some drivers, so `read_on = '2026-10-19'` misses the row

@@ -10,6 +10,7 @@ use App\Guidance\Nudge;
 use App\Models\Budget;
 use App\Models\User;
 use App\Services\BudgetSummaryService;
+use App\Support\UserClock;
 
 /**
  * This year's budget spends money and expects none to come in. Class A, data
@@ -60,7 +61,7 @@ class IncomeNotBudgetedRule extends GuidanceRule
 
     public function dormantReason(User $user): ?string
     {
-        $year = (int) now()->year;
+        $year = (int) UserClock::today()->year;
 
         return Budget::forUser()->where('year', $year)->doesntExist()
             ? "once {$year} has a budget"
@@ -69,7 +70,7 @@ class IncomeNotBudgetedRule extends GuidanceRule
 
     public function evaluate(User $user): ?Nudge
     {
-        $year = (int) now()->year;
+        $year = (int) UserClock::today()->year;
         $cashFlows = $this->summary->totalsForYear($year)['cashFlows'];
 
         $income = round((float) ($cashFlows[CashFlow::Income->value] ?? 0), 2);

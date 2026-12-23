@@ -14,6 +14,7 @@ use App\Models\RetirementPlan;
 use App\Models\TrackingEntry;
 use App\Models\User;
 use App\Support\CategoryMatcher;
+use App\Support\UserClock;
 use Illuminate\Support\Collection;
 
 /**
@@ -159,7 +160,7 @@ class RetirementUnplannedRule extends GuidanceRule
             return $lines;
         }
 
-        $year = today()->year;
+        $year = UserClock::today()->year;
         $ids = $lines->pluck('id');
         $used = Budget::forUser()->where('year', $year)->whereIn('category_id', $ids)
             ->where('amount', '!=', 0)->pluck('category_id')

@@ -16,6 +16,7 @@ use App\Support\CurrentUser;
 use App\Support\MonthKeys;
 use App\Support\MonthParam;
 use App\Support\TrackingCoverage;
+use App\Support\UserClock;
 use App\Support\WorksheetFill;
 use App\Support\YearParam;
 use Illuminate\Http\JsonResponse;
@@ -51,7 +52,7 @@ class BackfillController extends Controller
     /** The hub: every year in the horizon that isn't already sufficiently tracked. */
     public function index(): View
     {
-        $current = (int) now()->year;
+        $current = (int) UserClock::today()->year;
         $horizon = (int) config('finuoso.backfill.horizon', 5);
         $years = range($current - 1, $current - $horizon);
 
@@ -365,7 +366,7 @@ class BackfillController extends Controller
     /** @return array<int, float> current-year annual budget by category id */
     private function currentBudgets(): array
     {
-        return Budget::forUser()->where('year', now()->year)
+        return Budget::forUser()->where('year', UserClock::today()->year)
             ->pluck('amount', 'category_id')
             ->map(fn ($amount) => (float) $amount)
             ->all();

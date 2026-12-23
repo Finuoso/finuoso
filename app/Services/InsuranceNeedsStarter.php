@@ -9,6 +9,7 @@ use App\Models\DebtAccount;
 use App\Models\RetirementAccount;
 use App\Models\RetirementPlan;
 use App\Support\StarterLineItem;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 
 /**
@@ -46,7 +47,7 @@ class InsuranceNeedsStarter
         return match ($kind) {
             InsuranceLineItemKind::CostAtDeath => $this->costsAtDeath(),
             InsuranceLineItemKind::Liability => $this->liabilities(),
-            InsuranceLineItemKind::OngoingCost => $this->ongoingCosts($today ?? Carbon::today()),
+            InsuranceLineItemKind::OngoingCost => $this->ongoingCosts($today ?? UserClock::today()),
             InsuranceLineItemKind::Asset => $this->assets(),
             InsuranceLineItemKind::AlternateIncome => $this->alternateIncome(),
         };

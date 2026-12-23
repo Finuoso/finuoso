@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\CashFlow;
 use App\Models\Category;
 use App\Models\TrackingEntry;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -72,7 +73,7 @@ class BudgetCategoryReportService
      */
     public function rankedIds(Collection $categories, int $year, ?Carbon $today = null): array
     {
-        $calendarYear = ($today ?? Carbon::today())->year;
+        $calendarYear = ($today ?? UserClock::today())->year;
         $actuals = $this->report->actualsByCategoryYear();
         $current = $this->summary->ytdComparison($year, $today)->keyBy('category_id');
 
@@ -93,7 +94,7 @@ class BudgetCategoryReportService
      */
     public function report(int $year, Category $category, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $elapsed = $this->summary->monthsElapsed($year, $today);
         $flow = $category->cash_flow;
 

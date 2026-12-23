@@ -540,7 +540,7 @@
                         <span>
                             <strong>{{ $debt->name }}</strong>
                             <span class="text-body-secondary small">
-                                &mdash; paid off {{ $debt->closed_at->format('M j, Y') }}
+                                &mdash; paid off {{ App\Support\UserClock::local($debt->closed_at)->format('M j, Y') }}
                                 @if ((float) $debt->closed_balance > 0)
                                     &middot; <x-money :amount="$debt->closed_balance" /> cleared
                                 @endif

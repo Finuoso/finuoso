@@ -49,7 +49,7 @@
      waits while the reader looks over the categories; a flash, so it is gone
      once they leave. Last month's worksheet is single-month mode. --}}
 @if ($arrival !== null)
-    @php($lastMonth = today()->subMonthNoOverflow())
+    @php($lastMonth = App\Support\UserClock::today()->subMonthNoOverflow())
     <div class="alert alert-success alert-dismissible fade show mt-4 mb-0" role="status" id="setupArrival">
         <p class="mb-2">{{ $arrival }}</p>
         <div class="d-flex flex-wrap gap-2">

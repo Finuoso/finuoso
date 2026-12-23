@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 
 /**
@@ -45,7 +46,7 @@ class BudgetProjectionService
      */
     public function yearEnd(int $year, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $elapsed = $this->summary->monthsElapsed($year, $today);
 
         [$current, $months] = $this->byCategoryMonth($year, $elapsed);

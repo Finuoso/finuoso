@@ -13,6 +13,7 @@ use App\Support\GoalTargetRecommendation;
 use App\Support\InsuranceProjectionPools;
 use App\Support\RetirementSpendDerivation;
 use App\Support\SavingsVersusDebt;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 
 /**
@@ -106,7 +107,7 @@ class GoalTargetEstimator
         array $params,
         ?Carbon $today = null,
     ): GoalTargetRecommendation {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         return match ($source) {
             GoalTargetSource::MonthsOfExpenses => $this->monthsOfExpenses($params, $today),

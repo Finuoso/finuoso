@@ -7,6 +7,7 @@ use App\Enums\CashFlow;
 use App\Enums\ReportCashGaugeView;
 use App\Enums\ReportGaugeView;
 use App\Support\Money;
+use App\Support\UserClock;
 use Generator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -506,7 +507,7 @@ class BudgetReportCsvService
      */
     public function export(int $year, BudgetAmountDisplay $display, ?Carbon $today = null): Generator
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $page = $this->report->multiYear($year, $display, $today);
         $summary = $this->report->summary($year, $today);
 

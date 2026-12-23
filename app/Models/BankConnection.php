@@ -8,6 +8,7 @@ use App\BankSync\Contracts\BankDataProvider;
 use App\BankSync\ProviderRegistry;
 use App\Enums\BankConnectionStatus;
 use App\Models\Concerns\BelongsToUser;
+use App\Support\UserClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -69,7 +70,7 @@ class BankConnection extends Model
      */
     public function availableFrom(): CarbonImmutable
     {
-        $today = CarbonImmutable::today();
+        $today = UserClock::today()->toImmutable();
         if ($this->fetched_from !== null) {
             return CarbonImmutable::instance($this->fetched_from)->min($today);
         }

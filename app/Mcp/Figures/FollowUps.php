@@ -3,6 +3,7 @@
 namespace App\Mcp\Figures;
 
 use App\Models\EnactmentItem;
+use App\Support\UserClock;
 
 /**
  * The open follow-ups — what applying a debt plan, a retirement strategy or a
@@ -28,7 +29,7 @@ class FollowUps
                 ->map(fn ($batch) => [
                     'source' => $batch->first()->source_type,
                     'source_name' => $batch->first()->source_label,
-                    'date' => $batch->first()->applied_at->toDateString(),
+                    'date' => UserClock::day($batch->first()->applied_at)->toDateString(),
                     'verb' => $batch->first()->sourceVerb(),
                     'items' => $batch->map(fn (EnactmentItem $i) => [
                         'title' => $i->title,

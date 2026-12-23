@@ -8,6 +8,7 @@ use App\Models\DashboardWidget;
 use App\Services\BudgetSummaryService;
 use App\Support\CurrentUser;
 use App\Support\TrackingStart;
+use App\Support\UserClock;
 use Illuminate\Support\Collection;
 
 class BudgetTrackingWidget extends WidgetType
@@ -47,7 +48,7 @@ class BudgetTrackingWidget extends WidgetType
      */
     public function data(DashboardWidget $widget): array
     {
-        $year = (int) now()->year;
+        $year = (int) UserClock::today()->year;
         $ytd = $this->summary->ytdComparison($year);
 
         if ($ytd->isEmpty()) {

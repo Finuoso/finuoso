@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToUser;
 use App\Support\ChargeDerivation;
+use App\Support\UserClock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -185,6 +186,6 @@ class DebtAccount extends Model
     public function promoExpired(?Carbon $today = null): bool
     {
         return $this->hasPromo()
-            && $this->promo_ends_on->lt(($today ?? Carbon::today())->startOfDay());
+            && $this->promo_ends_on->lt(($today ?? UserClock::today())->startOfDay());
     }
 }

@@ -18,6 +18,7 @@ use App\Support\RetirementAssumptions;
 use App\Support\RetirementBasis;
 use App\Support\RetirementCourse;
 use App\Support\RetirementOutlook;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -86,7 +87,7 @@ class RetirementAxis
         ?Collection $milestones = null,
         ?Carbon $today = null,
     ): array {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $milestones ??= new Collection;
 
         $monthsToRetirement = $this->projector->monthsToRetirement($plan, $today);

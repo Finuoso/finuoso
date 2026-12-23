@@ -12,7 +12,7 @@ use App\Models\RetirementMilestone;
 use App\Models\RetirementPlan;
 use App\Models\User;
 use App\Services\RetirementProjector;
-use Illuminate\Support\Carbon;
+use App\Support\UserClock;
 use Illuminate\Support\Number;
 
 /**
@@ -121,7 +121,7 @@ class RetirementPotDepletesRule extends GuidanceRule
             return null;
         }
 
-        $year = Carbon::today()->year + $outlook->depletedIndex;
+        $year = UserClock::today()->year + $outlook->depletedIndex;
         $stage = $this->projector->lifeStage($plan);
         $age = $year - $plan->birth_date->year;
 

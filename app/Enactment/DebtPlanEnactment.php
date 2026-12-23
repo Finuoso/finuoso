@@ -7,6 +7,7 @@ use App\Models\DebtAccount;
 use App\Models\DebtPlan;
 use App\Models\DebtPlanSetting;
 use App\Services\DebtPlanProjector;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
@@ -45,7 +46,7 @@ class DebtPlanEnactment
     public function for(DebtPlan $plan, Collection $debts, DebtPlanSetting $settings, ?Carbon $today = null): array
     {
         $derived = $debts->map(fn (DebtAccount $d) => clone $d)->values();
-        $context = $this->projector->context($plan, $today ?? Carbon::today());
+        $context = $this->projector->context($plan, $today ?? UserClock::today());
         $items = [];
 
         foreach ($plan->actions ?? [] as $action) {

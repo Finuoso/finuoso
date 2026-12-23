@@ -14,6 +14,7 @@ use App\Http\Controllers\Concerns\BuildsInsuranceContext;
 use App\Models\InsuranceScenario;
 use App\Modules\LifeInsuranceModule;
 use App\Services\InsuranceNeedsProjector;
+use App\Support\UserClock;
 
 /**
  * Why the needs analysis says this much cover is wanted in a given year.
@@ -198,7 +199,7 @@ class InsuranceNeedExplainer extends Explainer
      */
     private function resolveYear(?int $year, array $years): int
     {
-        $year ??= (int) date('Y');
+        $year ??= UserClock::today()->year;
 
         return min(max($year, (int) min($years)), (int) max($years));
     }

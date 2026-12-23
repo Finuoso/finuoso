@@ -68,7 +68,7 @@ final readonly class DebtHistory
         ?CardChargeObserver $observer = null,
         ?Carbon $today = null,
     ): ?self {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         $readings = $readings
             ->sortBy([

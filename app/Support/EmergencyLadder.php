@@ -65,7 +65,7 @@ final readonly class EmergencyLadder
      */
     public static function read(?Collection $goals = null, ?Collection $debts = null, ?Carbon $today = null): self
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $goals ??= SavingsGoal::forUser()->open()->with('accounts')->get();
         $debts ??= DebtAccount::forUser()->open()->get();
 

@@ -8,6 +8,7 @@ use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Support\BudgetRemaining;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -50,7 +51,7 @@ class BudgetAccuracyService
 
     public function report(int $year, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         $categories = Category::forUser()
             ->orderBy('cash_flow')->orderBy('group_name')->orderBy('sort_order')->orderBy('name')

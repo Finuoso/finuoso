@@ -211,6 +211,8 @@ class DebtProgressTest extends TestCase
     {
         $this->linkedVisa();
         $this->user->settings()->updateOrCreate([], ['accounts_enabled' => false]);
+        // Recording a reading asked for the reader's day, which loaded the settings.
+        $this->user->unsetRelation('settings');
 
         $this->get('/debt-advisor')
             ->assertOk()

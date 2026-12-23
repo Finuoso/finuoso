@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Prompts;
 
+use App\Support\UserClock;
 use App\Support\YearParam;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Prompts\Argument;
@@ -41,12 +42,12 @@ class MonthlyReviewPrompt extends GuidedPrompt
             'year' => ['sometimes', 'nullable', 'integer', 'min:1900', 'max:'.YearParam::max()],
             'month' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:12'],
         ]);
-        $year = isset($input['year']) ? (int) $input['year'] : (int) now()->year;
+        $year = isset($input['year']) ? (int) $input['year'] : (int) UserClock::today()->year;
         $month = isset($input['month']) ? (int) $input['month'] : null;
 
         $which = $month === null
             ? "the latest month I have tracked in {$year}"
-            : now()->setDate($year, $month, 1)->format('F Y');
+            : UserClock::today()->setDate($year, $month, 1)->format('F Y');
         $monthArgs = $month === null ? "year {$year}" : "year {$year} and month {$month}";
 
         $steps = [

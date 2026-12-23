@@ -104,7 +104,7 @@ final class GoalTargetRecommendation
             $this->source,
             $this->params,
             $this->basis,
-            ($today ?? Carbon::today())->toDateString(),
+            ($today ?? UserClock::today())->toDateString(),
         );
     }
 }

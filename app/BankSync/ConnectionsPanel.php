@@ -13,7 +13,9 @@ use App\Models\RemoteAccount;
 use App\Models\RemoteTransaction;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Support\UserClock;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
 
@@ -55,7 +57,7 @@ class ConnectionsPanel
      *     repairWidgets: array<int, array<string, mixed>>,
      *     widgetNonce: ?string,
      *     csp: array<string, list<string>>,
-     *     consent: array{version: int, terms: array<string, array<string, mixed>>, needed: array<int, bool>, review: array<int, bool>, agreedAt: array<int, ?\Carbon\CarbonInterface>},
+     *     consent: array{version: int, terms: array<string, array<string, mixed>>, needed: array<int, bool>, review: array<int, bool>, agreedAt: array<int, ?CarbonInterface>},
      * }
      */
     public function for(User $user): array
@@ -183,7 +185,7 @@ class ConnectionsPanel
      *
      * @param  Collection<int, BankConnection>  $connections
      * @param  array<int, bool>  $reconnectable
-     * @return array{version: int, terms: array<string, array<string, mixed>>, needed: array<int, bool>, review: array<int, bool>, agreedAt: array<int, ?\Carbon\CarbonInterface>}
+     * @return array{version: int, terms: array<string, array<string, mixed>>, needed: array<int, bool>, review: array<int, bool>, agreedAt: array<int, ?CarbonInterface>}
      */
     private function consent(?BankDataProvider $offered, Collection $connections, array $reconnectable): array
     {
@@ -276,7 +278,8 @@ class ConnectionsPanel
         return [
             'label' => $label,
             'tone' => $tone,
-            'asOf' => $asOf?->format('M j, Y'),
+            // The provider's own date, never past the reader's day.
+            'asOf' => $asOf === null ? null : $asOf->copy()->startOfDay()->min(UserClock::today())->format('M j, Y'),
             // What the provider said about this one account on its last report.
             'warning' => $remote->last_warning,
             'currency' => self::currencyNote($remote),
@@ -326,7 +329,7 @@ class ConnectionsPanel
      */
     private function starts(Collection $remotes, Collection $ledgers): array
     {
-        $today = CarbonImmutable::today();
+        $today = UserClock::today()->toImmutable();
         $staged = RemoteTransaction::query()
             ->whereIn('remote_account_id', $remotes->pluck('id'))
             ->where('state', RemoteTransactionState::Staged)

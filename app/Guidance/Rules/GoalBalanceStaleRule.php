@@ -8,6 +8,7 @@ use App\Guidance\Nudge;
 use App\Models\SavingsGoal;
 use App\Models\User;
 use App\Services\StaleFigureReview;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 
 /**
@@ -113,7 +114,7 @@ class GoalBalanceStaleRule extends GuidanceRule
         }
 
         $oldest = Carbon::parse($stale->first()->updated_at);
-        $since = $oldest->format('F Y');
+        $since = UserClock::local($oldest)->format('F Y');
         $count = $stale->count();
         $name = $stale->first()->name;
 

@@ -211,7 +211,7 @@
                                 <div>
                                     <div>{{ $passkey->name }}</div>
                                     <div class="small text-body-secondary">
-                                        Added {{ $passkey->created_at->toFormattedDateString() }}
+                                        Added {{ App\Support\UserClock::local($passkey->created_at)->toFormattedDateString() }}
                                     </div>
                                 </div>
                                 <form method="post" data-passkey-remove

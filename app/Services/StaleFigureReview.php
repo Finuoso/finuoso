@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Asset;
 use App\Models\DebtAccount;
 use App\Models\SavingsGoal;
+use App\Support\UserClock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
@@ -97,7 +98,7 @@ class StaleFigureReview
      */
     public function staleDebtCandidates(int $months, ?Carbon $today = null): Builder
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         return $this->debtCandidates()
             ->whereNull('account_id')
@@ -136,7 +137,7 @@ class StaleFigureReview
      */
     public function staleGoalCandidates(int $months, ?Carbon $today = null): Builder
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         return $this->goalCandidates()
             ->whereNotNull('target_date')
@@ -181,7 +182,7 @@ class StaleFigureReview
      */
     public function debtRows(?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         return $this->debtCandidates()->get()
             ->map(fn (DebtAccount $debt) => [
@@ -189,7 +190,7 @@ class StaleFigureReview
                 'name' => (string) $debt->name,
                 'balance' => round((float) $debt->balance, 2),
                 'minimum' => round((float) $debt->minimum_payment, 2),
-                'updatedAt' => $debt->updated_at,
+                'updatedAt' => UserClock::local($debt->updated_at),
                 'linked' => $debt->account?->name,
                 'suggestion' => $this->suggestion($debt, $today),
                 'basis' => $debt->account === null ? 'projected' : 'ledger',
@@ -208,7 +209,7 @@ class StaleFigureReview
                 'id' => (int) $goal->id,
                 'name' => (string) $goal->name,
                 'amount' => round((float) $goal->current_amount, 2),
-                'updatedAt' => $goal->updated_at,
+                'updatedAt' => UserClock::local($goal->updated_at),
             ])
             ->values()
             ->all();
@@ -238,7 +239,7 @@ class StaleFigureReview
             return $debt->account->owedBalance();
         }
 
-        $months = (int) floor($debt->updated_at->copy()->startOfDay()->diffInMonths($today));
+        $months = (int) floor(UserClock::day($debt->updated_at)->diffInMonths($today));
 
         if ($months < 1) {
             return null;

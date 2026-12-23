@@ -151,7 +151,7 @@
                                             @if ($policy->annual_increase_pct !== null && (float) $policy->annual_increase_pct > 0)
                                                 <div><small class="text-muted">+{{ rtrim(rtrim($policy->annual_increase_pct, '0'), '.') }}%/yr</small></div>
                                             @endif
-                                            @if ($policy->coverageIsStale(now()->year))
+                                            @if ($policy->coverageIsStale(App\Support\UserClock::today()->year))
                                                 <div>
                                                     <span class="badge text-bg-warning" title="Whole-life coverage is locked in annually — edit this policy and enter the amount from your latest statement.">
                                                         coverage as of {{ $policy->coverage_as_of_year }}
@@ -386,10 +386,10 @@ document.getElementById('policyModal')?.addEventListener('show.bs.modal', (e) =>
     document.getElementById('policyInsured').value = isEdit ? t.dataset.insured : '';
     document.getElementById('policyType').value = isEdit ? t.dataset.type : 'term';
     document.getElementById('policyCoverage').value = isEdit ? t.dataset.coverage : '';
-    document.getElementById('policyStart').value = isEdit ? t.dataset.start : '{{ now()->year }}';
-    document.getElementById('policyEnd').value = isEdit ? (t.dataset.end || '') : '{{ now()->year + 20 }}';
+    document.getElementById('policyStart').value = isEdit ? t.dataset.start : '{{ App\Support\UserClock::today()->year }}';
+    document.getElementById('policyEnd').value = isEdit ? (t.dataset.end || '') : '{{ App\Support\UserClock::today()->year + 20 }}';
     document.getElementById('policyIncrease').value = isEdit ? t.dataset.increase : '';
-    document.getElementById('policyAsOf').value = isEdit ? (t.dataset.asof || '{{ now()->year }}') : '{{ now()->year }}';
+    document.getElementById('policyAsOf').value = isEdit ? (t.dataset.asof || '{{ App\Support\UserClock::today()->year }}') : '{{ App\Support\UserClock::today()->year }}';
     document.getElementById('policyPremium').value = isEdit ? t.dataset.premium : '';
     document.getElementById('policyNote').value = isEdit ? t.dataset.note : '';
     syncPolicyFields();

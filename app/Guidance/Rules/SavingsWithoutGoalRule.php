@@ -14,6 +14,7 @@ use App\Models\SavingsGoal;
 use App\Models\User;
 use App\Support\CategoryMatcher;
 use App\Support\EmergencyLadder;
+use App\Support\UserClock;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
 
@@ -141,7 +142,7 @@ class SavingsWithoutGoalRule extends GuidanceRule
             return collect();
         }
 
-        $budgeted = Budget::forUser()->where('year', today()->year)
+        $budgeted = Budget::forUser()->where('year', UserClock::today()->year)
             ->whereIn('category_id', $lines->pluck('id'))
             ->where('amount', '>', 0)
             ->pluck('amount', 'category_id');

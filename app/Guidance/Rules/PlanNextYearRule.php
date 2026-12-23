@@ -9,6 +9,7 @@ use App\Guidance\Nudge;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\User;
+use App\Support\UserClock;
 use App\Support\YearParam;
 
 /**
@@ -76,14 +77,14 @@ class PlanNextYearRule extends GuidanceRule
             return 'once you have categories';
         }
 
-        return now()->month < self::FROM_MONTH
+        return UserClock::today()->month < self::FROM_MONTH
             ? 'once November arrives'
             : null;
     }
 
     public function evaluate(User $user): ?Nudge
     {
-        $next = (int) now()->year + 1;
+        $next = (int) UserClock::today()->year + 1;
 
         // YearParam::max() is the current year + 2, so next year is always inside
         // it — checked rather than assumed, since a CTA pointing at a year the

@@ -12,6 +12,7 @@ use App\Guidance\RuleOutcome;
 use App\Guidance\RuleState;
 use App\Models\User;
 use App\Models\UserNudge;
+use App\Support\UserClock;
 use App\Support\ViewPreference;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -285,8 +286,10 @@ class GuidanceEvaluator
             // a rule that turns out not to apply then costs nothing to place, and
             // sortBy keeps the keys, so the snapshot is both a map and a list.
             ->sortBy(fn (GuidanceRule $rule) => $rule->priority())
+            // The cadence asks when *the reader's* month turned over, so it gets
+            // their clock; every column written below keeps the app's.
             ->map(fn (GuidanceRule $rule) => array_key_exists($rule->key(), $available)
-                ? $this->outcomeFor($rule, $user, $rows->get($rule->key()), $now)
+                ? $this->outcomeFor($rule, $user, $rows->get($rule->key()), UserClock::local($now, $user))
                 : new RuleOutcome($rule->key(), RuleState::Unavailable))
             ->all();
 
@@ -435,7 +438,7 @@ class GuidanceEvaluator
      */
     public function snoozeUntil(string $key): CarbonInterface
     {
-        return today()->addDays($this->registry->get($key)->snoozeDays());
+        return UserClock::today()->addDays($this->registry->get($key)->snoozeDays());
     }
 
     /**
@@ -445,7 +448,7 @@ class GuidanceEvaluator
      */
     public function dismissUntil(string $key): ?CarbonInterface
     {
-        return $this->registry->get($key)->cadence()->nextPeriodStart(today());
+        return $this->registry->get($key)->cadence()->nextPeriodStart(UserClock::today());
     }
 
     /**
@@ -505,7 +508,7 @@ class GuidanceEvaluator
     /** "Sep 29", with the year once it is not this one ("Jan 1, 2027"). */
     private function day(CarbonInterface $date): string
     {
-        return $date->isoFormat($date->year === today()->year ? 'MMM D' : 'MMM D, YYYY');
+        return $date->isoFormat($date->year === UserClock::today()->year ? 'MMM D' : 'MMM D, YYYY');
     }
 
     /** Exposed so a surface can explain an empty list rather than just showing one. */

@@ -17,6 +17,7 @@ use App\Support\CurrentUser;
 use App\Support\DebtFigureRules;
 use App\Support\NumericInput;
 use App\Support\PayoffConstraintNotice;
+use App\Support\UserClock;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -229,12 +230,14 @@ class DebtAccountController extends Controller
                 ? ['nullable', Rule::enum(ChargeStat::class)]
                 : ['prohibited'],
             'balance_target' => ['nullable', 'numeric', 'min:0', 'lt:balance'],
-            'pay_by_date' => ['nullable', 'date', 'after:today'],
+            'pay_by_date' => ['nullable', 'date', 'after:'.UserClock::today()->toDateString()],
             // Not unique: a mortgage and a home-equity line share one house.
             'asset_id' => $newAsset
                 ? ['required']
                 : ['nullable', 'integer', Rule::exists('assets', 'id')->where('user_id', CurrentUser::id())],
-        ] + ($newAsset ? Asset::rules(prefix: 'asset_') : [])) + ['deferred_interest' => $request->boolean('deferred_interest')];
+        ] + ($newAsset ? Asset::rules(prefix: 'asset_') : []), [
+            'pay_by_date.after' => 'The pay by date must be a date after today.',
+        ]) + ['deferred_interest' => $request->boolean('deferred_interest')];
 
         // The modal locks the balance field to the linked account's figure, but
         // a locked field is still a client-supplied value — the server is what

@@ -12,6 +12,7 @@ use App\Models\TrackingEntry;
 use App\Support\CategoryMatcher;
 use App\Support\Data\CategorySynonyms;
 use App\Support\RetirementSpendDerivation;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -93,7 +94,7 @@ class RetirementSpendEstimator
      */
     public function seed(?RetirementPlan $plan = null, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         ['source' => $source, 'year' => $year, 'groups' => $groups] = $this->groupSpend($today);
 
@@ -475,7 +476,7 @@ class RetirementSpendEstimator
         float $spendGrowthPct,
         ?Carbon $today = null,
     ): void {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         $normalized = array_map(fn (array $row) => [
             'group' => (string) $row['group'],

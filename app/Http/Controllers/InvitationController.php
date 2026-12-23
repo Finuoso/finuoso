@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Mail\InvitationMail;
 use App\Models\Invitation;
 use App\Models\User;
+use App\Support\UserClock;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,7 +47,7 @@ class InvitationController extends Controller
         // The mail is queued, and in dev it only goes to the log — surface the
         // link so an admin can always hand it over directly.
         return redirect()->route('settings.invitations')
-            ->with('status', "Invitation for {$email} queued for delivery. It expires {$invitation->expires_at->toFormattedDateString()}.")
+            ->with('status', "Invitation for {$email} queued for delivery. It expires ".UserClock::local($invitation->expires_at)->toFormattedDateString().'.')
             ->with('inviteUrl', $acceptUrl);
     }
 

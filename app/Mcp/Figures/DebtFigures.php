@@ -10,8 +10,8 @@ use App\Services\PaymentCapacityService;
 use App\Support\CurrentUser;
 use App\Support\Money;
 use App\Support\PaymentCapacity;
+use App\Support\UserClock;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -47,7 +47,7 @@ class DebtFigures
             return null;
         }
 
-        $today = Carbon::today();
+        $today = UserClock::today();
         $strategies = $this->projector->strategies(null, $debts, $settings, $today);
 
         return [

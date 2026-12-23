@@ -19,10 +19,10 @@ use App\Support\Glidepath;
 use App\Support\MarketAssumptions;
 use App\Support\NumericInput;
 use App\Support\RetirementSpendDerivation;
+use App\Support\UserClock;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -79,7 +79,7 @@ class RetirementController extends Controller
         $request->merge(NumericInput::sanitizeFields($request->all(), ['target_amount']));
 
         $validator = Validator::make($request->all(), [
-            'birth_date' => ['required', 'date', 'before:today'],
+            'birth_date' => ['required', 'date', 'before:'.UserClock::today()->toDateString()],
             'target_retirement_age' => ['required', 'integer', 'min:30', 'max:100'],
             // Above the retirement age, or the horizon ends before the money
             // starts coming out and the drawdown half has nothing to draw.
@@ -96,6 +96,7 @@ class RetirementController extends Controller
             // Blank is the ordinary answer and means "no change at
             // retirement" — see RetirementPlan::drawdownMix.
         ] + $this->allocationRules('post_retirement_allocation'), [
+            'birth_date.before' => 'The birth date must be a date before today.',
             'life_expectancy.gt' => 'Plan for living past the age you retire at.',
         ]);
 
@@ -401,7 +402,7 @@ class RetirementController extends Controller
         $strategies = RetirementStrategy::forUser()->orderBy('name')->get();
         $milestones = RetirementMilestone::forUser()->orderBy('sort_order')->orderBy('id')->get();
 
-        $today = Carbon::today();
+        $today = UserClock::today();
 
         $course = $axis->course(
             $validated['course'],

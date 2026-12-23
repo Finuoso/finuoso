@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\RetirementAccount;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -46,7 +47,7 @@ class RetirementBudgetReconciler
      */
     public function forUser(Collection $accounts, ?int $year = null, ?Carbon $today = null): ?array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $year ??= $today->year;
 
         $linked = $accounts->filter(fn (RetirementAccount $a) => $a->category_id !== null);

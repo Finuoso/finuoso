@@ -8,6 +8,7 @@ use App\Models\RetirementAccount;
 use App\Models\SavingsGoal;
 use App\Support\BudgetRemaining;
 use App\Support\PaymentCapacity;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -80,7 +81,7 @@ class PaymentCapacityService
         ?int $year = null,
         ?Carbon $today = null,
     ): PaymentCapacity {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $year ??= $today->year;
 
         $committed = (float) ($scope ?? $debts)->sum(fn (DebtAccount $d) => (float) $d->minimum_payment);
@@ -251,7 +252,7 @@ class PaymentCapacityService
         ?int $year = null,
         ?Carbon $today = null,
     ): PaymentCapacity {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $year ??= $today->year;
 
         $missing = [];

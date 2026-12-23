@@ -7,6 +7,7 @@ use App\Services\GoalBudgetReconciler;
 use App\Support\GoalFunding;
 use App\Support\GoalPace;
 use App\Support\Money;
+use App\Support\UserClock;
 
 /**
  * The savings goals in full, restated: what `financial_snapshot` carries plus
@@ -32,7 +33,7 @@ class SavingsGoals
                 ? SavingsGoal::forUser()->closed()->orderByDesc('closed_at')->get()->map(fn (SavingsGoal $goal) => [
                     'name' => $goal->name,
                     'target' => Money::plain($goal->target_amount),
-                    'finished_on' => $goal->closed_at->toDateString(),
+                    'finished_on' => UserClock::day($goal->closed_at)->toDateString(),
                     'spent' => $goal->closed_spent === null ? null : Money::plain($goal->closed_spent),
                     'left_over' => Money::plain($goal->closedLeftover()),
                 ])->values()->all()

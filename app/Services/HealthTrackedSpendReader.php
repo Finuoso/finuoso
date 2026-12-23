@@ -7,6 +7,7 @@ use App\Models\HealthComparison;
 use App\Models\TrackingEntry;
 use App\Support\CategoryMatcher;
 use App\Support\Data\CategorySynonyms;
+use App\Support\UserClock;
 
 /**
  * What the household actually spent on health in the years before a
@@ -38,7 +39,7 @@ class HealthTrackedSpendReader
     {
         $years = array_filter(
             [$comparison->plan_year - 1, $comparison->plan_year - 2],
-            fn (int $year) => $year <= now()->year,
+            fn (int $year) => $year <= UserClock::today()->year,
         );
         if ($years === []) {
             return [];

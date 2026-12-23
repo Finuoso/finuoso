@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Prompts;
 
+use App\Support\UserClock;
 use App\Support\YearParam;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Prompts\Argument;
@@ -43,7 +44,7 @@ class PlanNextYearPrompt extends GuidedPrompt
         $input = $request->validate([
             'year' => ['sometimes', 'nullable', 'integer', 'min:1901', 'max:'.YearParam::max()],
         ]);
-        $year = isset($input['year']) ? (int) $input['year'] : (int) now()->year + 1;
+        $year = isset($input['year']) ? (int) $input['year'] : (int) UserClock::today()->year + 1;
         $from = $year - 1;
         $wizard = route('budget.plan.start', ['year' => $year]);
 

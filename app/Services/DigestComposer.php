@@ -10,6 +10,7 @@ use App\Models\UserNudge;
 use App\Models\UserPrompt;
 use App\Prompts\Prompt;
 use App\Prompts\PromptRegistry;
+use App\Support\UserClock;
 use Carbon\CarbonInterface;
 
 /**
@@ -116,12 +117,12 @@ class DigestComposer
         $rows = UserNudge::query()->where('user_id', $user->id)->get()->keyBy('key');
 
         return $this->guidance->snapshot($user)->showing()
-            ->filter(function (Nudge $nudge) use ($rows, $now) {
+            ->filter(function (Nudge $nudge) use ($rows, $now, $user) {
                 $rule = $this->rules->get($nudge->key);
                 $emailed = $rows->get($nudge->key)?->emailed_at;
 
                 return in_array(Channel::Email, $rule->channels(), true)
-                    && ($emailed === null || $rule->cadence()->allowsAgainSince($emailed, $now));
+                    && ($emailed === null || $rule->cadence()->allowsAgainSince($emailed, UserClock::local($now, $user)));
             })
             ->map(fn (Nudge $nudge) => [
                 'source' => 'guidance', 'key' => $nudge->key, 'occurrence' => null,

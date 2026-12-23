@@ -83,7 +83,7 @@ final readonly class SavingsVersusDebt
             return null;
         }
 
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $cash = AssetClass::Cash->expectedReturn();
 
         // Read once: currentApr() consults the promo window, and the whole

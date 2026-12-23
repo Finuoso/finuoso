@@ -7,6 +7,7 @@ use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
 use App\Models\User;
 use App\Services\StaleFigureReview;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 
 /**
@@ -121,7 +122,7 @@ class DebtBalancesStaleRule extends GuidanceRule
         // where three debts are fine and one is two years old reading as mildly
         // out of date.
         $oldest = Carbon::parse($stale->first()->updated_at);
-        $since = $oldest->format('F Y');
+        $since = UserClock::local($oldest)->format('F Y');
         $count = $stale->count();
 
         return new Nudge(

@@ -6,6 +6,7 @@ use App\Models\Budget;
 use App\Models\BudgetItem;
 use App\Models\Category;
 use App\Models\TrackingEntry;
+use App\Support\UserClock;
 use App\Support\YearParam;
 use Illuminate\Support\Facades\DB;
 
@@ -198,7 +199,7 @@ class YearNavigationService
         $years = array_unique([
             ...$this->yearsWithData(),
             $viewing,
-            now()->year,
+            UserClock::today()->year,
         ]);
         $years = array_filter($years, fn (int $year) => $year >= YearParam::MIN && $year <= YearParam::max());
         rsort($years);

@@ -9,6 +9,7 @@ use App\Models\DebtAccount;
 use App\Support\PaymentAffordability;
 use App\Support\PaymentCapacity;
 use App\Support\TransferOfferVerdict;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -75,7 +76,7 @@ class OfferAnalyzer
         ?float $selectedPayment = null,
         ?Carbon $today = null,
     ): array {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $kind = OfferKind::from($input['offer_kind'] ?? OfferKind::BalanceTransfer->value);
 
         $e = $this->evaluate($selected, $input, $kind, $today);
@@ -179,7 +180,7 @@ class OfferAnalyzer
         array $input,
         ?Carbon $today = null,
     ): array {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $kind = OfferKind::from($input['offer_kind'] ?? OfferKind::BalanceTransfer->value);
         $taken = $selected->pluck('id')->all();
 
@@ -625,7 +626,7 @@ class OfferAnalyzer
      */
     public function actionsFor(Collection $selected, array $input, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $kind = OfferKind::from($input['offer_kind'] ?? OfferKind::BalanceTransfer->value);
 
         return $this->evaluate($selected, $input, $kind, $today)['courses'][1]['actions'];

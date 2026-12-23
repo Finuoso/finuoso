@@ -8,6 +8,7 @@ use App\Services\BudgetFocusService;
 use App\Services\BudgetMonthReviewService;
 use App\Services\BudgetPlannerReportService;
 use App\Services\BudgetSummaryService;
+use App\Support\UserClock;
 use App\Wizards\WizardSequence;
 use Illuminate\Support\Carbon;
 
@@ -47,7 +48,7 @@ class BudgetWalkthrough
         ?int $month = null,
         ?Carbon $today = null,
     ) {
-        $this->today = $today ?? Carbon::today();
+        $this->today = $today ?? UserClock::today();
 
         // The month report's own definition of a tracked month: any entry, in
         // a month that has begun.

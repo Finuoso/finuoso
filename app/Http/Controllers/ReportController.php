@@ -16,6 +16,7 @@ use App\Services\BudgetReportService;
 use App\Services\BudgetSeasonalityService;
 use App\Services\YearNavigationService;
 use App\Support\Csv\CsvWriter;
+use App\Support\UserClock;
 use App\Support\ViewPreference;
 use App\Support\YearParam;
 use Illuminate\Http\Request;
@@ -178,7 +179,7 @@ class ReportController extends Controller
 
         return view('reports.focus', [
             'year' => $year,
-            'calendarYear' => (int) now()->year,
+            'calendarYear' => (int) UserClock::today()->year,
             'focus' => $focus->report($year),
             'prevYear' => $years->previousYearWithData($year),
             'nextYear' => $years->nextYearWithData($year),
@@ -197,7 +198,7 @@ class ReportController extends Controller
 
         return view('reports.forecast', [
             'year' => $year,
-            'calendarYear' => (int) now()->year,
+            'calendarYear' => (int) UserClock::today()->year,
             'forecast' => $forecast->report($year),
             'prevYear' => $years->previousYearWithData($year),
             'nextYear' => $years->nextYearWithData($year),
@@ -216,7 +217,7 @@ class ReportController extends Controller
 
         return view('reports.planner', [
             'year' => $year,
-            'calendarYear' => (int) now()->year,
+            'calendarYear' => (int) UserClock::today()->year,
             'plan' => $planner->report($year),
             'prevYear' => $years->previousYearWithData($year),
             'nextYear' => $years->nextYearWithData($year),
@@ -288,7 +289,7 @@ class ReportController extends Controller
     {
         return [
             'year' => $year,
-            'calendarYear' => (int) now()->year,
+            'calendarYear' => (int) UserClock::today()->year,
             'prevYear' => $years->previousYearWithData($year),
             'nextYear' => $years->nextYearWithData($year),
             'maxYear' => YearParam::max(),

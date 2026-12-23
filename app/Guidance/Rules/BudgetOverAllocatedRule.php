@@ -11,6 +11,7 @@ use App\Models\Budget;
 use App\Models\User;
 use App\Services\BudgetSummaryService;
 use App\Support\BudgetRemaining;
+use App\Support\UserClock;
 use Illuminate\Support\Number;
 
 /**
@@ -68,7 +69,7 @@ class BudgetOverAllocatedRule extends GuidanceRule
 
     public function dormantReason(User $user): ?string
     {
-        $year = (int) now()->year;
+        $year = (int) UserClock::today()->year;
 
         return Budget::forUser()->where('year', $year)->doesntExist()
             ? "once {$year} has a budget"
@@ -77,7 +78,7 @@ class BudgetOverAllocatedRule extends GuidanceRule
 
     public function evaluate(User $user): ?Nudge
     {
-        $year = (int) now()->year;
+        $year = (int) UserClock::today()->year;
         $cashFlows = $this->summary->totalsForYear($year)['cashFlows'];
 
         // income-not-budgeted's case; see the class docblock.

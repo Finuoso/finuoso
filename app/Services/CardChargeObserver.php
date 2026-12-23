@@ -8,6 +8,7 @@ use App\Models\Transaction;
 use App\Models\TransactionSplit;
 use App\Support\ChargeObservation;
 use App\Support\InterestCharges;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -68,7 +69,7 @@ class CardChargeObserver
      */
     public function observe(Account $account, ?Carbon $today = null): ?ChargeObservation
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $months = (int) config('finuoso.debt.charge_window_months');
 
         // The window ends at the last day of the *previous* month, so the

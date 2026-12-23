@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Mcp\Figures\GivingFigures;
 use App\Modules\GivingModule;
+use App\Support\UserClock;
 use App\Support\YearParam;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -31,7 +32,7 @@ class GivingPlanTool extends ReadTool
             'year' => ['sometimes', 'nullable', 'integer', 'min:1900', 'max:'.YearParam::max()],
         ]);
 
-        return app(GivingFigures::class)->year((int) ($input['year'] ?? now()->year));
+        return app(GivingFigures::class)->year((int) ($input['year'] ?? UserClock::today()->year));
     }
 
     /** @return array<string, mixed> */

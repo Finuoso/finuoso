@@ -10,7 +10,7 @@ use App\Models\SavingsGoal;
 use App\Models\User;
 use App\Services\StaleFigureReview;
 use App\Support\GoalPace;
-use Illuminate\Support\Carbon;
+use App\Support\UserClock;
 use Illuminate\Support\Number;
 
 /**
@@ -100,7 +100,7 @@ class GoalBehindRule extends GuidanceRule
 
     public function evaluate(User $user): ?Nudge
     {
-        $today = Carbon::today();
+        $today = UserClock::today();
         $stale = $this->review
             ->staleGoalCandidates((int) config('finuoso.savings.balance_stale_months'), $today)
             ->pluck('id')

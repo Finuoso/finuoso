@@ -10,6 +10,7 @@ use App\Models\UserSetting;
 use App\Services\AccountLinkReleaser;
 use App\Services\LedgerDataPurger;
 use App\Support\CurrentUser;
+use App\Support\UserClock;
 use App\Support\ViewPreference;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -39,6 +40,8 @@ class SettingsController extends Controller
             'settings' => $settings,
             'landingPages' => config('finuoso.landing_pages'),
             'cashFlowTerms' => CashFlowTerms::cases(),
+            'timezones' => UserClock::choices($settings->timezone),
+            'timezone' => UserClock::zone(),
             'linkedGoals' => $links->linkedGoals(),
             'linkedLineItems' => $links->linkedLineItems(),
             'linkedDebts' => $links->linkedDebts(),
@@ -90,6 +93,7 @@ class SettingsController extends Controller
             'release_emails' => ['sometimes', 'boolean'],
             'bank_emails' => ['sometimes', 'boolean'],
             'digest_emails' => ['sometimes', 'boolean'],
+            'timezone' => ['sometimes', 'string', 'max:64', 'timezone:all_with_bc'],
         ]);
 
         // Disabling Accounts is blocked while other features still read values out
@@ -113,6 +117,7 @@ class SettingsController extends Controller
         $settings->bank_emails = $validated['bank_emails'] ?? $settings->bank_emails;
         $settings->digest_emails = $validated['digest_emails'] ?? $settings->digest_emails;
         $settings->cash_flow_terms = $validated['cash_flow_terms'];
+        $settings->timezone = $validated['timezone'] ?? $settings->timezone;
         $this->store($request, $settings);
 
         if ($request->expectsJson()) {
@@ -123,10 +128,31 @@ class SettingsController extends Controller
                 'bank_emails' => $settings->bank_emails,
                 'digest_emails' => $settings->digest_emails,
                 'cash_flow_terms' => $settings->cash_flow_terms->value,
+                'timezone' => $settings->timezone,
             ]);
         }
 
         return redirect()->route('settings.general')->with('status', 'General settings saved.');
+    }
+
+    /**
+     * The zone the reader's browser reports, saved once (resources/js/timezone.js).
+     *
+     * Only ever fills a blank: a zone already kept was either picked in Settings
+     * or reported earlier, and a browser on a trip must not move somebody's month
+     * end. Answers with whatever is kept, so a tab that lost the race says so.
+     */
+    public function detectTimezone(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['timezone' => ['required', 'string', 'max:64', 'timezone:all_with_bc']]);
+
+        $settings = UserSetting::query()->firstOrNew(['user_id' => CurrentUser::id()]);
+        if ($settings->timezone === null) {
+            $settings->timezone = $validated['timezone'];
+            $this->store($request, $settings);
+        }
+
+        return response()->json(['timezone' => $settings->timezone]);
     }
 
     public function appearance(Request $request): View

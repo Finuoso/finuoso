@@ -6,6 +6,7 @@ use App\Dashboard\WidgetType;
 use App\Models\Account;
 use App\Models\DashboardWidget;
 use App\Models\Transaction;
+use App\Support\UserClock;
 
 class MonthlyCashFlowWidget extends WidgetType
 {
@@ -42,8 +43,8 @@ class MonthlyCashFlowWidget extends WidgetType
         // like endOfMonth would string-compare *below* a last-day row and drop it.
         $totals = Transaction::forUser()
             ->whereNull('transfer_id')
-            ->where('date', '>=', now()->startOfMonth()->toDateString())
-            ->where('date', '<', now()->startOfMonth()->addMonth()->toDateString())
+            ->where('date', '>=', UserClock::today()->startOfMonth()->toDateString())
+            ->where('date', '<', UserClock::today()->startOfMonth()->addMonth()->toDateString())
             ->selectRaw('COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0) as income')
             ->selectRaw('COALESCE(SUM(CASE WHEN amount < 0 THEN -amount ELSE 0 END), 0) as spending')
             ->selectRaw('COUNT(*) as transaction_count')
@@ -54,7 +55,7 @@ class MonthlyCashFlowWidget extends WidgetType
 
         return [
             'has_accounts' => true,
-            'month_label' => now()->format('F Y'),
+            'month_label' => UserClock::today()->format('F Y'),
             'income' => $income,
             'spending' => $spending,
             'net' => round($income - $spending, 2),

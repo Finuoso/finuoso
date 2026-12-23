@@ -46,7 +46,7 @@ class MonthParam
     public static function clamp(?int $month): int
     {
         if ($month === null || $month < self::MIN || $month > self::MAX) {
-            return (int) now()->month;
+            return (int) UserClock::today()->month;
         }
 
         return $month;

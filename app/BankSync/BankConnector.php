@@ -19,6 +19,7 @@ use App\Models\RemoteTransaction;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\RowQuota;
+use App\Support\UserClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -244,7 +245,7 @@ class BankConnector
      */
     public function createLedgerFor(RemoteAccount $remote, float $carrying = 0.0): Account
     {
-        $today = CarbonImmutable::today();
+        $today = UserClock::today()->toImmutable();
         $readOn = $remote->balance_as_of === null ? $today : CarbonImmutable::parse($remote->balance_as_of->toDateString())->min($today);
 
         $base = mb_substr(trim($remote->name) ?: 'Bank account', 0, 60);
@@ -548,7 +549,7 @@ class BankConnector
      */
     private function pickUpAfter(string $newest): CarbonImmutable
     {
-        return CarbonImmutable::parse($newest)->addDay()->subDays(DuplicateDetector::NEAR_MATCH_DAYS)->startOfDay()->min(CarbonImmutable::today());
+        return CarbonImmutable::parse($newest)->addDay()->subDays(DuplicateDetector::NEAR_MATCH_DAYS)->startOfDay()->min(UserClock::today()->toImmutable());
     }
 
     /**

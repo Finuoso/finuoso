@@ -5,7 +5,7 @@
 @if (config('finuoso.demo.snapshot'))
     <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 mb-0 py-2 demo-banner" role="note">
         <span>
-            <strong>Demo</strong> &middot; sample data for {{ now()->format('F Y') }}.
+            <strong>Demo</strong> &middot; sample data for {{ App\Support\UserClock::today()->format('F Y') }}.
             Look around freely &mdash; nothing you change here is saved.
         </span>
         @if (config('finuoso.demo.home_url'))

@@ -34,7 +34,7 @@
              for filling in a year that has gone by, rather than the planner. --}}
         <div class="alert alert-secondary text-center my-4" role="alert">
             {{ $year }} has no budget yet. You can track figures here anyway;
-            @if ($year < now()->year)
+            @if ($year < App\Support\UserClock::today()->year)
                 add a {{ $year }} budget to compare against it.
                 <a href="{{ route('backfill.index') }}" class="alert-link text-nowrap">Add past years</a>
             @else

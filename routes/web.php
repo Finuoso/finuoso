@@ -153,6 +153,7 @@ Route::middleware('auth')->group(function () {
     Route::redirect('/settings', '/settings/general');
     Route::get('/settings/general', [SettingsController::class, 'general'])->name('settings.general');
     Route::put('/settings/general', [SettingsController::class, 'updateGeneral'])->name('settings.general.update');
+    Route::put('/settings/timezone', [SettingsController::class, 'detectTimezone'])->name('settings.timezone.detect');
     Route::delete('/settings/general/ledger-data', [SettingsController::class, 'destroyLedgerData'])
         ->name('settings.general.ledger-data.destroy');
     // Settings → Tools: the optional planning tools (docs/module-rules.md).

@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\DashboardWidget;
 use App\Services\BudgetSummaryService;
 use App\Support\CurrentUser;
+use App\Support\UserClock;
 use Illuminate\Validation\Rule;
 
 class CategorySpotlightWidget extends WidgetType
@@ -64,7 +65,7 @@ class CategorySpotlightWidget extends WidgetType
             return ['missing' => true];
         }
 
-        $year = (int) now()->year;
+        $year = (int) UserClock::today()->year;
         // The Tracking to Budget widget's measure, so the two agree: over the
         // months that carry tracking (BudgetSummaryService::overTrackedMonths()).
         $months = count($this->summary->trackedMonths($year));

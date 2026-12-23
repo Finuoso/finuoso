@@ -8,6 +8,7 @@ use App\Models\DebtPlan;
 use App\Models\DebtPlanAction;
 use App\Models\DebtPlanSetting;
 use App\Support\PaymentCapacity;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -99,7 +100,7 @@ class PaymentAxis
         array $options = [],
         ?Carbon $today = null,
     ): array {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         // Each course's own entry point, asked of the engine rather than
         // computed here — see the floor note in the class docblock.

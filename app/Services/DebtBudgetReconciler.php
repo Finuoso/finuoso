@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\DebtAccount;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -60,7 +61,7 @@ class DebtBudgetReconciler
      */
     public function forUser(Collection $debts, ?int $year = null, ?Carbon $today = null): ?array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $year ??= $today->year;
 
         $linked = $debts->filter(fn (DebtAccount $d) => $d->category_id !== null);

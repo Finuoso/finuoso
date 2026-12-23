@@ -7,6 +7,7 @@ use App\Models\TrackingEntry;
 use App\Models\User;
 use App\Prompts\Prompt;
 use App\Prompts\PromptMessage;
+use App\Support\UserClock;
 use Carbon\Carbon;
 
 /**
@@ -65,6 +66,6 @@ class MonthReviewPrompt extends Prompt
     /** The month that has most recently closed. */
     private function month(): Carbon
     {
-        return now()->startOfMonth()->subMonth();
+        return UserClock::today()->startOfMonth()->subMonth();
     }
 }

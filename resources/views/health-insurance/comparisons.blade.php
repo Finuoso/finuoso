@@ -67,7 +67,7 @@
     </div>
 @empty
     <p class="text-muted text-center my-3 mb-0">
-        Start a comparison (e.g. &ldquo;{{ now()->year + 1 }} Open Enrollment&rdquo;) to weigh the plans your employer offers.
+        Start a comparison (e.g. &ldquo;{{ App\Support\UserClock::today()->year + 1 }} Open Enrollment&rdquo;) to weigh the plans your employer offers.
     </p>
 @endforelse
 
@@ -85,7 +85,7 @@
                 <div class="mb-3">
                     <label class="form-label fw-bold" for="healthComparisonName">Name</label>
                     <input type="text" class="form-control" id="healthComparisonName" name="name" maxlength="60"
-                           placeholder="e.g. {{ now()->year + 1 }} Open Enrollment" required>
+                           placeholder="e.g. {{ App\Support\UserClock::today()->year + 1 }} Open Enrollment" required>
                 </div>
                 @if ($comparisons->isNotEmpty())
                     <div class="mb-3" id="healthComparisonCopyField">
@@ -102,7 +102,7 @@
                 <div class="mb-3">
                     <label class="form-label fw-bold" for="healthComparisonYear">Plan year</label>
                     <input type="number" class="form-control" id="healthComparisonYear" name="plan_year"
-                           min="2000" max="{{ now()->year + 2 }}" value="{{ now()->year + 1 }}" required>
+                           min="2000" max="{{ App\Support\UserClock::today()->year + 2 }}" value="{{ App\Support\UserClock::today()->year + 1 }}" required>
                 </div>
                 {{-- Asked here rather than defaulted to 0%: a blank comparison
                      needs them before any figure is right. A copy carries its
@@ -143,7 +143,7 @@
 @push('scripts')
 <script type="module" @cspNonce>
 const storeUrl = '{{ route('health-insurance.comparisons.store') }}';
-const defaultYear = '{{ now()->year + 1 }}';
+const defaultYear = '{{ App\Support\UserClock::today()->year + 1 }}';
 const copyField = document.getElementById('healthComparisonCopyField');
 const copyFrom = document.getElementById('healthComparisonCopyFrom');
 const year = document.getElementById('healthComparisonYear');

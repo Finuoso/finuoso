@@ -146,7 +146,7 @@ final class RetirementAssumptions
      */
     public static function monthsToAge(RetirementPlan $plan, int $age, ?Carbon $today = null): int
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $ageMonths = (int) $plan->birth_date->diffInMonths($today);
 
         return max(0, $age * 12 - $ageMonths);

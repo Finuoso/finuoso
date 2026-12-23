@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Mcp\Figures\ReportSections;
 use App\Services\BudgetReportCsvService;
+use App\Support\UserClock;
 use App\Support\YearParam;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -48,7 +49,7 @@ abstract class BudgetReportTool extends ReadTool
             ...$this->rules(),
         ]);
 
-        $year = (int) ($input['year'] ?? now()->year);
+        $year = (int) ($input['year'] ?? UserClock::today()->year);
 
         return ReportSections::from($this->rows(app(BudgetReportCsvService::class), $year, $input), $this->drop());
     }

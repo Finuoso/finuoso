@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToUser;
+use App\Support\UserClock;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -48,7 +49,7 @@ class UserNudge extends Model
      */
     public function isSnoozed(): bool
     {
-        return $this->snoozed_until !== null && $this->snoozed_until->greaterThan(today());
+        return $this->snoozed_until !== null && $this->snoozed_until->greaterThan(UserClock::today());
     }
 
     /**

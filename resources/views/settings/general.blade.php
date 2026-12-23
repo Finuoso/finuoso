@@ -42,6 +42,31 @@
             </div>
 
             <div class="card mb-4">
+                <div class="card-header">Timezone</div>
+                <div class="card-body">
+                    <p class="text-body-secondary">
+                        Decides when your day, month and year turn over, and the day shown beside
+                        anything Finuoso records. Set from your browser the first time you sign in.
+                    </p>
+
+                    <div class="row">
+                        <div class="col-sm-6">
+                            <label for="timezone" class="form-label">Your timezone</label>
+                            <select name="timezone" id="timezone" class="form-select">
+                                @foreach ($timezones as $region => $zones)
+                                    <optgroup label="{{ $region }}">
+                                        @foreach ($zones as $zone => $place)
+                                            <option value="{{ $zone }}" @selected($timezone === $zone)>{{ $place }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
                 <div class="card-header">Wording</div>
                 <div class="card-body">
                     <p class="text-body-secondary">
@@ -336,6 +361,11 @@
     const revertToggle = () => { toggle.checked = ! toggle.checked; };
 
     document.getElementById('landing_page').addEventListener('change', () => save());
+
+    // Sent only by its own change, never in payload(): until a zone is kept the
+    // picker shows the server's, and saving another field must not pin that.
+    const timezone = document.getElementById('timezone');
+    timezone.addEventListener('change', () => save({ timezone: timezone.value }));
 
     // An ordinary autosaving field, unlike accounts_enabled below: nothing
     // server-rendered reads it, so there is nothing to reload. It still reverts on a

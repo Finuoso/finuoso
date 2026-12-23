@@ -10,6 +10,7 @@ use App\Guidance\Severity;
 use App\Models\DebtAccount;
 use App\Models\User;
 use App\Services\DebtPayoffCalculator;
+use App\Support\UserClock;
 use Illuminate\Support\Number;
 
 /**
@@ -88,7 +89,7 @@ class DeferredInterestDeadlineRule extends GuidanceRule
         $exposed = DebtAccount::forUser()->open()
             ->where('deferred_interest', true)
             ->whereNotNull('promo_ends_on')
-            ->whereBetween('promo_ends_on', [now()->startOfDay(), now()->addMonths(self::MONTHS_AHEAD)])
+            ->whereBetween('promo_ends_on', [UserClock::today(), UserClock::today()->addMonths(self::MONTHS_AHEAD)])
             ->get()
             ->map(fn (DebtAccount $debt) => [
                 'debt' => $debt,

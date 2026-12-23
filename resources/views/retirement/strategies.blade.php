@@ -58,9 +58,9 @@
                             {{ $strategy->name }}
                             @if ($strategy->isApplied() && $strategy->driftedSinceApplied())
                                 <span class="badge text-bg-warning ms-1"
-                                      title="Edited since it was applied on {{ $strategy->applied_at->format('M j, Y') }} — the accounts may no longer match.">Applied {{ $strategy->applied_at->format('M j, Y') }} · edited since</span>
+                                      title="Edited since it was applied on {{ App\Support\UserClock::local($strategy->applied_at)->format('M j, Y') }} — the accounts may no longer match.">Applied {{ App\Support\UserClock::local($strategy->applied_at)->format('M j, Y') }} · edited since</span>
                             @elseif ($strategy->isApplied())
-                                <span class="badge text-bg-success ms-1">Applied {{ $strategy->applied_at->format('M j, Y') }}</span>
+                                <span class="badge text-bg-success ms-1">Applied {{ App\Support\UserClock::local($strategy->applied_at)->format('M j, Y') }}</span>
                             @endif
                         </span>
                         <span class="text-nowrap">

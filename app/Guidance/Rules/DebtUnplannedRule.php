@@ -13,6 +13,7 @@ use App\Models\TrackingEntry;
 use App\Models\User;
 use App\Support\CategoryMatcher;
 use App\Support\InterestCharges;
+use App\Support\UserClock;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
 
@@ -141,7 +142,7 @@ class DebtUnplannedRule extends GuidanceRule
 
         $months = (int) config('finuoso.guidance.adoption.interest_months', 3);
         $floor = (float) config('finuoso.guidance.adoption.interest_floor', 5);
-        $totals = $this->interest->byAccount($accounts->keys()->all(), today()->subMonths($months));
+        $totals = $this->interest->byAccount($accounts->keys()->all(), UserClock::today()->subMonths($months));
 
         return collect($totals)
             ->filter(fn (float $total) => $total >= $floor)
@@ -167,7 +168,7 @@ class DebtUnplannedRule extends GuidanceRule
             return $loans;
         }
 
-        $year = today()->year;
+        $year = UserClock::today()->year;
         $ids = $loans->pluck('id');
         $budgeted = Budget::forUser()->where('year', $year)->whereIn('category_id', $ids)
             ->where('amount', '!=', 0)->pluck('category_id');

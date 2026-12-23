@@ -11,6 +11,7 @@ use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Models\User;
 use App\Services\BudgetVarianceService;
+use App\Support\UserClock;
 use Illuminate\Support\Collection;
 
 /**
@@ -83,7 +84,7 @@ class OverBudgetRule extends GuidanceRule
      */
     public function dormantReason(User $user): ?string
     {
-        $year = (int) now()->year;
+        $year = (int) UserClock::today()->year;
 
         return Budget::forUser()->where('year', $year)->doesntExist()
             ? "once {$year} has a budget"
@@ -92,7 +93,7 @@ class OverBudgetRule extends GuidanceRule
 
     public function evaluate(User $user): ?Nudge
     {
-        $year = (int) now()->year;
+        $year = (int) UserClock::today()->year;
 
         $budgets = Budget::forUser()->where('year', $year)->pluck('amount', 'category_id');
         $categories = Category::forUser()->get();

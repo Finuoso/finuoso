@@ -8,6 +8,7 @@ use App\Enums\PayoffStrategy;
 use App\Models\DebtAccount;
 use App\Models\DebtPlan;
 use App\Models\DebtPlanSetting;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -52,7 +53,7 @@ class DebtPlanProjector
         DebtPlanSetting $settings,
         ?Carbon $today = null,
     ): array {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         [$derived, $fees] = $this->applyActions($plan, $debts, $today);
 
@@ -143,7 +144,7 @@ class DebtPlanProjector
         DebtPlanSetting $settings,
         ?Carbon $today = null,
     ): array {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         [$derived] = $this->applyActions($plan, $debts, $today);
 
@@ -174,7 +175,7 @@ class DebtPlanProjector
         ?Carbon $today = null,
         bool $dropPaidOff = true,
     ): Collection {
-        return $this->applyActions($plan, $debts, $today ?? Carbon::today(), $dropPaidOff)[0];
+        return $this->applyActions($plan, $debts, $today ?? UserClock::today(), $dropPaidOff)[0];
     }
 
     /**
@@ -196,7 +197,7 @@ class DebtPlanProjector
      */
     public function narrate(?DebtPlan $plan, Collection $debts, ?Carbon $today = null): array
     {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
         $derived = $debts->map(fn (DebtAccount $d) => clone $d)->values();
         $context = $this->context($plan, $today);
         $told = [];
@@ -243,7 +244,7 @@ class DebtPlanProjector
         DebtPlanSetting $settings,
         ?Carbon $today = null,
     ): array {
-        $today ??= Carbon::today();
+        $today ??= UserClock::today();
 
         $baseline = $this->project(null, $debts, $settings, $today);
         $baseline['slot'] = 1;

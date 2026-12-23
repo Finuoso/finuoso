@@ -202,7 +202,7 @@
                      stacking a second one under it. --}}
                 @if ($autoFiled->isNotEmpty())
                     <h6 @class(['mb-2', 'mt-4' => $suggestionGroups->isNotEmpty() || $reviewRun]) data-filed-heading>
-                        Filed automatically{{ $account->categories_reviewed_at ? ' since you last looked, '.$account->categories_reviewed_at->format('M j') : '' }}
+                        Filed automatically{{ $account->categories_reviewed_at ? ' since you last looked, '.App\Support\UserClock::local($account->categories_reviewed_at)->format('M j') : '' }}
                     </h6>
                     <p class="text-body-secondary small">
                         Your bank sync filed these by itself. Each stays where it is unless you change

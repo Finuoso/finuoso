@@ -37,7 +37,7 @@
     </div>
 @else
     <p class="small text-body-secondary d-none d-print-block">
-        Finuoso &mdash; follow-ups, printed {{ now()->format('M j, Y') }}.
+        Finuoso &mdash; follow-ups, printed {{ App\Support\UserClock::today()->format('M j, Y') }}.
     </p>
 
     @foreach ($batches as $batch)
@@ -49,7 +49,7 @@
                     {{-- The verb comes from the item, not from here: a close-out
                          is "recorded", a plan or strategy "applied". See
                          EnactmentItem::sourceVerb(). --}}
-                    &mdash; {{ $first->sourceVerb() }} {{ $first->applied_at->format('M j, Y') }}
+                    &mdash; {{ $first->sourceVerb() }} {{ App\Support\UserClock::local($first->applied_at)->format('M j, Y') }}
                 </span>
             </div>
             <div class="card-body py-2">

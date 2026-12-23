@@ -54,7 +54,7 @@
                                 <tr>
                                     <td class="text-break">{{ $invitation->email }}</td>
                                     <td class="stack-half" data-label="Invited by">{{ $invitation->inviter?->name ?? '—' }}</td>
-                                    <td class="stack-half" data-label="Expires">{{ $invitation->expires_at->toFormattedDateString() }}</td>
+                                    <td class="stack-half" data-label="Expires">{{ App\Support\UserClock::local($invitation->expires_at)->toFormattedDateString() }}</td>
                                     <td>
                                         @switch($invitation->status())
                                             @case('Accepted')

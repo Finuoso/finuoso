@@ -12,6 +12,7 @@ use App\Guidance\Severity;
 use App\Models\DebtAccount;
 use App\Models\SavingsGoal;
 use App\Models\User;
+use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Number;
@@ -91,7 +92,7 @@ class DebtGoalDeadlineRule extends GuidanceRule
 
     public function evaluate(User $user): ?Nudge
     {
-        $today = Carbon::today();
+        $today = UserClock::today();
         $debts = DebtAccount::forUser()->open()->get();
 
         $race = SavingsGoal::forUser()->open()->with('accounts')

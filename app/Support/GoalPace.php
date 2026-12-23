@@ -33,7 +33,7 @@ final class GoalPace
         }
 
         $remaining = max(0, round((float) $goal->target_amount - $goal->currentAmount(), 2));
-        $months = ($today ?? now())->copy()->startOfDay()->diffInMonths($goal->target_date, false);
+        $months = ($today ?? UserClock::today())->copy()->startOfDay()->diffInMonths($goal->target_date, false);
 
         if ($remaining <= 0 || $months <= 0) {
             return null;

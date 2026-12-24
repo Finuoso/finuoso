@@ -51,11 +51,14 @@ class ModuleTest extends TestCase
         $this->get('/giving')->assertNotFound();
         $this->get('/giving/2026/causes')->assertNotFound();
         $this->post('/giving-causes', ['name' => 'X', 'kind' => 'charity'])->assertNotFound();
+        $this->get('/portfolio')->assertNotFound();
+        $this->post('/portfolio/accounts', ['name' => 'X'])->assertNotFound();
 
         $this->get('/dashboard')->assertOk()
             ->assertDontSee('href="'.route('life-insurance.index').'"', false)
             ->assertDontSee('href="'.route('health-insurance.index').'"', false)
-            ->assertDontSee('href="'.route('giving.index').'"', false);
+            ->assertDontSee('href="'.route('giving.index').'"', false)
+            ->assertDontSee('href="'.route('portfolio.index').'"', false);
     }
 
     public function test_giving_is_built_on_the_contract_and_releases_nothing(): void
@@ -70,6 +73,20 @@ class ModuleTest extends TestCase
         $this->put('/settings/tools/giving', ['enabled' => 1])->assertRedirect('/settings/tools');
         $this->get('/giving')->assertOk();
         $this->get('/dashboard')->assertSee('href="'.route('giving.index').'"', false);
+    }
+
+    public function test_portfolio_is_built_on_the_contract_and_releases_nothing(): void
+    {
+        $user = $this->coreOnlyUser();
+        $module = app(ModuleRegistry::class)->get('portfolio');
+
+        // Nothing in the core reads it, so turning it off has nothing to release.
+        $this->assertSame([], $module->linkedRecords($user));
+        $this->assertTrue(app(HelpRegistry::class)->has($module->helpKey()));
+
+        $this->put('/settings/tools/portfolio', ['enabled' => 1])->assertRedirect('/settings/tools');
+        $this->get('/portfolio')->assertOk();
+        $this->get('/dashboard')->assertSee('href="'.route('portfolio.index').'"', false);
     }
 
     public function test_turning_a_tool_on_opens_its_pages_and_its_nav_entry(): void
@@ -199,7 +216,7 @@ class ModuleTest extends TestCase
         $registry = app(ModuleRegistry::class);
 
         config(['finuoso.modules.offered' => null]);
-        $this->assertSame(['life-insurance', 'health-insurance', 'giving'], array_keys($registry->offered()));
+        $this->assertSame(['life-insurance', 'health-insurance', 'giving', 'portfolio'], array_keys($registry->offered()));
 
         config(['finuoso.modules.offered' => ['health-insurance', 'no-such-tool']]);
         $this->assertSame(['health-insurance'], array_keys($registry->offered()));

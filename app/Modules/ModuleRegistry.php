@@ -24,6 +24,7 @@ class ModuleRegistry
         LifeInsuranceModule::KEY => LifeInsuranceModule::class,
         HealthInsuranceModule::KEY => HealthInsuranceModule::class,
         GivingModule::KEY => GivingModule::class,
+        PortfolioModule::KEY => PortfolioModule::class,
     ];
 
     /** @var array<string, Module> */

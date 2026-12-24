@@ -38,6 +38,9 @@ use App\Models\InsurancePolicyPlan;
 use App\Models\InsuranceScenario;
 use App\Models\InsuranceYearOverride;
 use App\Models\InsuredPerson;
+use App\Models\PortfolioAccount;
+use App\Models\PortfolioHolding;
+use App\Models\PortfolioTarget;
 use App\Models\RemoteAccount;
 use App\Models\RemoteTransaction;
 use App\Models\RetirementAccount;
@@ -186,6 +189,10 @@ trait SeedsUserData
         $cause = GivingCause::factory()->create($mine + ['name' => 'Food bank']);
         GivingPlan::factory()->create($mine + ['year' => 2026, 'category_id' => $category->id]);
         GivingAllocation::factory()->create($mine + ['year' => 2026, 'giving_cause_id' => $cause->id]);
+
+        $portfolio = PortfolioAccount::factory()->create($mine + ['name' => 'Brokerage A', 'group_name' => 'Taxable', 'cash' => 250, 'note' => 'Check monthly.']);
+        PortfolioHolding::factory()->create($mine + ['portfolio_account_id' => $portfolio->id, 'symbol' => 'TSTA', 'cost_per_share' => 80, 'price_on' => '2026-11-05']);
+        PortfolioTarget::factory()->create($mine + ['stocks_pct' => 80]);
 
         (new UserPrompt)->forceFill($mine + ['key' => 'welcome', 'occurrence' => '', 'shown_at' => '2026-11-02 10:00:00', 'shown_count' => 1])->save();
 

@@ -39,6 +39,9 @@ use App\Models\InsurancePolicyPlan;
 use App\Models\InsuranceScenario;
 use App\Models\InsuranceYearOverride;
 use App\Models\InsuredPerson;
+use App\Models\PortfolioAccount;
+use App\Models\PortfolioHolding;
+use App\Models\PortfolioTarget;
 use App\Models\RemoteAccount;
 use App\Models\RemoteTransaction;
 use App\Models\RetirementAccount;
@@ -359,6 +362,14 @@ final class UserDataManifest
             new UserDataSection('giving-allocations', 'giving-allocation', $own(GivingAllocation::class),
                 keep: ['year', 'mode', 'value', 'cadence'],
                 refs: ['giving_cause_id' => 'giving-causes']),
+
+            new UserDataSection('portfolio-accounts', 'portfolio-account', $own(PortfolioAccount::class),
+                keep: ['name', 'group_name', 'trade_threshold_pct', 'cash', 'note', 'sort_order']),
+            new UserDataSection('portfolio-holdings', 'portfolio-holding', $own(PortfolioHolding::class),
+                keep: ['sleeve', 'asset_class', 'symbol', 'name', 'shares', 'price', 'cost_per_share', 'target_pct', 'price_on', 'sort_order'],
+                refs: ['portfolio_account_id' => 'portfolio-accounts']),
+            new UserDataSection('portfolio-target', 'portfolio-target', $own(PortfolioTarget::class),
+                keep: ['stocks_pct']),
 
             new UserDataSection('follow-ups', 'follow-up', $own(EnactmentItem::class),
                 keep: ['source_label', 'kind', 'subject', 'title', 'detail', 'due_on', 'sort_order', 'applied_at', 'completed_at'],

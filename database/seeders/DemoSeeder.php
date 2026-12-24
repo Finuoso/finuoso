@@ -53,6 +53,9 @@ use App\Models\InsurancePolicy;
 use App\Models\InsurancePolicyPlan;
 use App\Models\InsuranceScenario;
 use App\Models\InsuredPerson;
+use App\Models\PortfolioAccount;
+use App\Models\PortfolioHolding;
+use App\Models\PortfolioTarget;
 use App\Models\RetirementAccount;
 use App\Models\RetirementMilestone;
 use App\Models\RetirementPlan;
@@ -454,6 +457,55 @@ class DemoSeeder extends Seeder
         $this->seedDashboard($user, $byName['Groceries']);
         $this->seedHealthInsurance($user, $year);
         $this->seedGiving($user, $year, $byName['Charitable Giving']);
+        $this->seedPortfolio($user);
+    }
+
+    /**
+     * Three invented accounts with invented funds (every symbol starts DEMO-,
+     * so none can be mistaken for a real one) and an 80% stock target
+     * (docs/portfolio-rules.md). One account has drifted past its threshold,
+     * one holds a fund on the sell list, and one fund is held in two accounts,
+     * so the worksheet's trades, the sell list and the repeated-holding list all
+     * have something to show.
+     */
+    private function seedPortfolio(User $user): void
+    {
+        PortfolioTarget::query()->updateOrCreate(['user_id' => $user->id], ['stocks_pct' => 80]);
+
+        $accounts = [
+            // name, group, threshold, cash, holdings: [sleeve, class, symbol, name, shares, price, cost, target]
+            ['Retirement Account 1', 'Retirement', 2, 400.0, [
+                ['Stocks', 'stocks', 'DEMO-TSM', 'Demo Total Stock Market Fund', 520, 98.40, 71.10, 45],
+                ['Stocks', 'stocks', 'DEMO-INTL', 'Demo International Stock Fund', 1650, 14.20, 12.85, 20],
+                ['Stocks', 'stocks', 'DEMO-REIT', 'Demo Real Estate Fund', 410, 21.75, 19.30, 8],
+                ['Bonds', 'bonds', 'DEMO-BND', 'Demo Total Bond Fund', 2300, 9.80, 10.15, 25],
+            ]],
+            ['Brokerage A', 'Taxable', 3, 1250.0, [
+                ['Stocks', 'stocks', 'DEMO-TSM', 'Demo Total Stock Market Fund', 140, 98.40, 80.00, 60],
+                ['Small companies', 'stocks', 'DEMO-SMID', 'Demo Small and Mid Cap Fund', 260, 33.10, 29.60, 25],
+                ['Stocks', 'stocks', 'DEMO-OLD', 'Demo Sector Fund', 45, 52.00, 61.40, 0],
+                ['Cash', 'cash', 'DEMO-MMF', 'Demo Money Market Fund', 900, 1.00, 1.00, 10],
+            ]],
+            ['Health Savings Account 1', 'Retirement', 2, 150.0, [
+                ['Workplace funds', 'stocks', null, 'Demo Target 2050 Fund', 6400, 1.00, null, 80],
+                ['Workplace funds', 'bonds', null, 'Demo Stable Value Fund', 1900, 1.00, null, 18],
+            ]],
+        ];
+
+        foreach ($accounts as $i => [$name, $group, $threshold, $cash, $holdings]) {
+            $account = PortfolioAccount::query()->updateOrCreate(
+                ['user_id' => $user->id, 'name' => $name],
+                ['group_name' => $group, 'trade_threshold_pct' => $threshold, 'cash' => $cash, 'sort_order' => $i],
+            );
+            foreach ($holdings as $j => [$sleeve, $class, $symbol, $fund, $shares, $price, $cost, $target]) {
+                PortfolioHolding::query()->updateOrCreate(
+                    ['portfolio_account_id' => $account->id, 'name' => $fund],
+                    ['user_id' => $user->id, 'sleeve' => $sleeve, 'asset_class' => $class, 'symbol' => $symbol,
+                        'shares' => $shares, 'price' => $price, 'cost_per_share' => $cost, 'target_pct' => $target,
+                        'price_on' => now()->toDateString(), 'sort_order' => $j],
+                );
+            }
+        }
     }
 
     /**

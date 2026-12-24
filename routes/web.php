@@ -65,6 +65,10 @@ use App\Http\Controllers\LedgerSuggestionController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LifeInsuranceController;
 use App\Http\Controllers\ModuleController;
+use App\Http\Controllers\PortfolioAccountController;
+use App\Http\Controllers\PortfolioController;
+use App\Http\Controllers\PortfolioHoldingController;
+use App\Http\Controllers\PortfolioTargetController;
 use App\Http\Controllers\PromptController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RetirementAccountController;
@@ -810,6 +814,20 @@ Route::middleware('auth')->group(function () {
         Route::post('/giving-causes', [GivingCauseController::class, 'store'])->name('giving.causes.store');
         Route::put('/giving-causes/{cause}', [GivingCauseController::class, 'update'])->name('giving.causes.update');
         Route::delete('/giving-causes/{cause}', [GivingCauseController::class, 'destroy'])->name('giving.causes.destroy');
+    });
+
+    // An optional tool — docs/portfolio-rules.md.
+    Route::middleware('module:portfolio')->group(function () {
+        Route::get('/portfolio', [PortfolioController::class, 'index'])->name('portfolio.index');
+        Route::put('/portfolio/target', [PortfolioTargetController::class, 'update'])->name('portfolio.target');
+        Route::get('/portfolio/accounts', [PortfolioController::class, 'accounts'])->name('portfolio.accounts');
+        Route::post('/portfolio/accounts', [PortfolioAccountController::class, 'store'])->name('portfolio.accounts.store');
+        Route::get('/portfolio/accounts/{account}', [PortfolioController::class, 'show'])->name('portfolio.accounts.show');
+        Route::put('/portfolio/accounts/{account}', [PortfolioAccountController::class, 'update'])->name('portfolio.accounts.update');
+        Route::delete('/portfolio/accounts/{account}', [PortfolioAccountController::class, 'destroy'])->name('portfolio.accounts.destroy');
+        Route::post('/portfolio/accounts/{account}/holdings', [PortfolioHoldingController::class, 'store'])->name('portfolio.holdings.store');
+        Route::put('/portfolio-holdings/{holding}', [PortfolioHoldingController::class, 'update'])->name('portfolio.holdings.update');
+        Route::delete('/portfolio-holdings/{holding}', [PortfolioHoldingController::class, 'destroy'])->name('portfolio.holdings.destroy');
     });
     // JSON only, for the edit-debt modal's live constraint sentence. POST rather
     // than GET because it answers about a debt being typed rather than a stored

@@ -39,6 +39,8 @@ use App\Models\InsurancePolicyPlan;
 use App\Models\InsuranceScenario;
 use App\Models\InsuranceYearOverride;
 use App\Models\InsuredPerson;
+use App\Models\PerformanceAccount;
+use App\Models\PerformanceMonth;
 use App\Models\RemoteAccount;
 use App\Models\RemoteTransaction;
 use App\Models\RetirementAccount;
@@ -359,6 +361,12 @@ final class UserDataManifest
             new UserDataSection('giving-allocations', 'giving-allocation', $own(GivingAllocation::class),
                 keep: ['year', 'mode', 'value', 'cadence'],
                 refs: ['giving_cause_id' => 'giving-causes']),
+
+            new UserDataSection('performance-accounts', 'performance-account', $own(PerformanceAccount::class),
+                keep: ['name', 'strategy', 'is_benchmark', 'sort_order', 'archived_at']),
+            new UserDataSection('performance-months', 'performance-month', $own(PerformanceMonth::class),
+                keep: ['year', 'month', 'starting_balance', 'contributions', 'fees', 'withdrawals', 'ending_balance'],
+                refs: ['performance_account_id' => 'performance-accounts']),
 
             new UserDataSection('follow-ups', 'follow-up', $own(EnactmentItem::class),
                 keep: ['source_label', 'kind', 'subject', 'title', 'detail', 'due_on', 'sort_order', 'applied_at', 'completed_at'],

@@ -41,6 +41,9 @@ class EmptyStateTest extends TestCase
             // Empty is this page's *ordinary* state, not its edge case: a user
             // who has never applied a plan has no follow-ups and most never will.
             '/follow-ups',
+            // An optional tool whose ordinary first visit is an account list
+            // with nothing in it.
+            '/investment-performance',
             '/settings/security',
             // The documentation surfaces. Bringing data in is the chapter whose
             // *whole content* is about a user who has nothing yet, so zero data

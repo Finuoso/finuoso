@@ -1,8 +1,8 @@
 # Optional tools (modules)
 
 Since 0.4.0 some planning tools are things an account **turns on**: Settings → Tools,
-`App\Modules`, the `module:<key>` route middleware. The tools are life insurance, health insurance
-and giving (`docs/giving-rules.md`). The budget, tracking worksheet, reports, accounts, savings
+`App\Modules`, the `module:<key>` route middleware. The tools are life insurance, health insurance,
+giving (`docs/giving-rules.md`) and investment performance (`docs/investment-performance-rules.md`). The budget, tracking worksheet, reports, accounts, savings
 goals, debt advisor and retirement planner are the **core** and are always on.
 
 ## The module rule

@@ -53,6 +53,8 @@ use App\Models\InsurancePolicy;
 use App\Models\InsurancePolicyPlan;
 use App\Models\InsuranceScenario;
 use App\Models\InsuredPerson;
+use App\Models\PerformanceAccount;
+use App\Models\PerformanceMonth;
 use App\Models\RetirementAccount;
 use App\Models\RetirementMilestone;
 use App\Models\RetirementPlan;
@@ -454,6 +456,66 @@ class DemoSeeder extends Seeder
         $this->seedDashboard($user, $byName['Groceries']);
         $this->seedHealthInsurance($user, $year);
         $this->seedGiving($user, $year, $byName['Charitable Giving']);
+        $this->seedInvestmentPerformance($user, $year);
+    }
+
+    /**
+     * Three invented accounts and a benchmark over the last two years and this
+     * one so far (docs/investment-performance-rules.md). Every figure is made
+     * up: the returns are a fixed wave, not market history, so two builds differ
+     * only by the date. One account has a withdrawal and one opens mid-way
+     * through, so the Overview shows a carried balance, a typed first month and
+     * a gap between the chained return and the year read from its totals.
+     */
+    private function seedInvestmentPerformance(User $user, int $year): void
+    {
+        $accounts = [
+            // name, strategy, benchmark, opening balance, monthly contribution, opens (months back from now)
+            ['Brokerage A', 'Index funds', false, 40000.0, 500.0, 35],
+            ['Retirement Account 1', 'Target-date fund', false, 85000.0, 1200.0, 35],
+            ['Health Savings Account 1', 'Index funds', false, 0.0, 300.0, 14],
+            ['Model 60/40 Portfolio', null, true, 10000.0, 0.0, 35],
+        ];
+        $today = now()->startOfMonth();
+        $lastFull = $today->copy()->subMonth();
+
+        foreach ($accounts as $i => [$name, $strategy, $benchmark, $opening, $monthly, $opensBack]) {
+            $account = PerformanceAccount::query()->updateOrCreate(
+                ['user_id' => $user->id, 'name' => $name],
+                ['strategy' => $strategy, 'is_benchmark' => $benchmark, 'sort_order' => $i],
+            );
+
+            $balance = $opening;
+            // Never further back than January two years ago.
+            $month = $today->copy()->subMonths($opensBack)->max($today->copy()->setDate($year - 2, 1, 1));
+            $step = 0;
+            while ($month->lessThanOrEqualTo($lastFull)) {
+                // A gentle invented wave, shifted per account so the lines differ.
+                $rate = 0.006 + 0.025 * sin(($step + $i * 2) / 2.3) * ($benchmark ? 0.6 : 1.0);
+                $contribution = $monthly;
+                $withdrawal = ($name === 'Brokerage A' && $step === 20) ? 2500.0 : 0.0;
+                $fees = ($name === 'Brokerage A' && $month->month % 3 === 0) ? 25.0 : 0.0;
+                $start = $balance;
+                $end = round(($start + $contribution) * (1 + $rate) - $withdrawal - $fees, 2);
+
+                PerformanceMonth::query()->updateOrCreate(
+                    ['performance_account_id' => $account->id, 'year' => $month->year, 'month' => $month->month],
+                    [
+                        'user_id' => $user->id,
+                        // Typed only for the opening month: every later one carries.
+                        'starting_balance' => $step === 0 ? round($start, 2) : null,
+                        'contributions' => $contribution,
+                        'fees' => $fees,
+                        'withdrawals' => $withdrawal,
+                        'ending_balance' => $end,
+                    ],
+                );
+
+                $balance = $end;
+                $month->addMonth();
+                $step++;
+            }
+        }
     }
 
     /**

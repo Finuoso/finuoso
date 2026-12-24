@@ -57,6 +57,7 @@ use App\Http\Controllers\InsuranceNeedsWizardController;
 use App\Http\Controllers\InsurancePolicyController;
 use App\Http\Controllers\InsurancePolicyPlanController;
 use App\Http\Controllers\InsuranceScenarioController;
+use App\Http\Controllers\InvestmentPerformanceController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\LedgerExportController;
@@ -65,6 +66,8 @@ use App\Http\Controllers\LedgerSuggestionController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LifeInsuranceController;
 use App\Http\Controllers\ModuleController;
+use App\Http\Controllers\PerformanceAccountController;
+use App\Http\Controllers\PerformanceMonthController;
 use App\Http\Controllers\PromptController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RetirementAccountController;
@@ -810,6 +813,22 @@ Route::middleware('auth')->group(function () {
         Route::post('/giving-causes', [GivingCauseController::class, 'store'])->name('giving.causes.store');
         Route::put('/giving-causes/{cause}', [GivingCauseController::class, 'update'])->name('giving.causes.update');
         Route::delete('/giving-causes/{cause}', [GivingCauseController::class, 'destroy'])->name('giving.causes.destroy');
+    });
+
+    // An optional tool — docs/investment-performance-rules.md.
+    Route::middleware('module:investment-performance')->group(function () {
+        Route::get('/investment-performance/{year?}', [InvestmentPerformanceController::class, 'index'])
+            ->whereNumber('year')->name('investment-performance.index');
+        Route::get('/investment-performance/{year}/months', [InvestmentPerformanceController::class, 'months'])
+            ->whereNumber('year')->name('investment-performance.months');
+        Route::get('/investment-performance/{year}/accounts', [InvestmentPerformanceController::class, 'accounts'])
+            ->whereNumber('year')->name('investment-performance.accounts');
+        // One account's twelve months for a year, saved in one press.
+        Route::put('/investment-performance/{year}/accounts/{account}/months', [PerformanceMonthController::class, 'update'])
+            ->whereNumber('year')->name('investment-performance.months.update');
+        Route::post('/performance-accounts', [PerformanceAccountController::class, 'store'])->name('investment-performance.accounts.store');
+        Route::put('/performance-accounts/{account}', [PerformanceAccountController::class, 'update'])->name('investment-performance.accounts.update');
+        Route::delete('/performance-accounts/{account}', [PerformanceAccountController::class, 'destroy'])->name('investment-performance.accounts.destroy');
     });
     // JSON only, for the edit-debt modal's live constraint sentence. POST rather
     // than GET because it answers about a debt being typed rather than a stored

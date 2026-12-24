@@ -38,6 +38,8 @@ use App\Models\InsurancePolicyPlan;
 use App\Models\InsuranceScenario;
 use App\Models\InsuranceYearOverride;
 use App\Models\InsuredPerson;
+use App\Models\PerformanceAccount;
+use App\Models\PerformanceMonth;
 use App\Models\RemoteAccount;
 use App\Models\RemoteTransaction;
 use App\Models\RetirementAccount;
@@ -186,6 +188,10 @@ trait SeedsUserData
         $cause = GivingCause::factory()->create($mine + ['name' => 'Food bank']);
         GivingPlan::factory()->create($mine + ['year' => 2026, 'category_id' => $category->id]);
         GivingAllocation::factory()->create($mine + ['year' => 2026, 'giving_cause_id' => $cause->id]);
+
+        $performance = PerformanceAccount::factory()->create($mine + ['name' => 'Brokerage A', 'archived_at' => '2026-11-04 08:00:00']);
+        PerformanceMonth::factory()->create($mine + ['performance_account_id' => $performance->id, 'year' => 2026, 'month' => 3,
+            'starting_balance' => 1000, 'contributions' => 100, 'fees' => 2, 'withdrawals' => 50, 'ending_balance' => 1080]);
 
         (new UserPrompt)->forceFill($mine + ['key' => 'welcome', 'occurrence' => '', 'shown_at' => '2026-11-02 10:00:00', 'shown_count' => 1])->save();
 

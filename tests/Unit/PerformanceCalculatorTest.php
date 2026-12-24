@@ -1,0 +1,166 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\InvestmentPerformance\Percent;
+use App\InvestmentPerformance\PerformanceCalculator;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The investment performance arithmetic (docs/investment-performance-rules.md):
+ * the month formula, fees left out of it, the carried balance, the chained year
+ * and the combined total. Every figure here is invented.
+ */
+class PerformanceCalculatorTest extends TestCase
+{
+    private PerformanceCalculator $calc;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->calc = new PerformanceCalculator;
+    }
+
+    private function row(int $year, int $month, ?float $end, ?float $start = null, float $in = 0, float $out = 0, float $fees = 0): array
+    {
+        return ['year' => $year, 'month' => $month, 'start' => $start, 'contributions' => $in, 'fees' => $fees, 'withdrawals' => $out, 'end' => $end];
+    }
+
+    public function test_a_contribution_counts_as_invested_from_the_start_of_the_month(): void
+    {
+        [$m] = $this->calc->resolve([$this->row(2025, 1, 1155, 1000, in: 100)]);
+
+        $this->assertEqualsWithDelta(0.05, $m->return, 1e-12);
+        $this->assertSame(55.0, $m->gain);
+    }
+
+    public function test_a_withdrawal_counts_as_leaving_at_the_end_of_the_month(): void
+    {
+        [$m] = $this->calc->resolve([$this->row(2025, 1, 1900, 2000, out: 200)]);
+
+        $this->assertEqualsWithDelta(0.05, $m->return, 1e-12);
+        $this->assertSame(100.0, $m->gain);
+    }
+
+    public function test_fees_are_recorded_and_never_subtracted_again(): void
+    {
+        [$m] = $this->calc->resolve([$this->row(2025, 1, 1040, 1000, fees: 10)]);
+
+        $this->assertEqualsWithDelta(0.04, $m->return, 1e-12);
+        $this->assertSame(10.0, $m->fees);
+    }
+
+    public function test_a_blank_start_carries_the_last_ending_balance_across_the_year_end(): void
+    {
+        $months = $this->calc->resolve([
+            $this->row(2025, 1, 1000, in: 1000),   // a new account, funded by its contribution
+            $this->row(2025, 12, 1200),
+            $this->row(2026, 1, 1260),
+        ]);
+
+        $this->assertSame(0.0, $months[0]->start);
+        $this->assertFalse($months[0]->startTyped);
+        $this->assertEqualsWithDelta(0.0, $months[0]->return, 1e-12);
+        $this->assertSame(1000.0, $months[1]->start);
+        $this->assertSame(1200.0, $months[2]->start);
+        $this->assertEqualsWithDelta(0.05, $months[2]->return, 1e-12);
+    }
+
+    public function test_a_typed_start_wins_over_the_carried_one(): void
+    {
+        $months = $this->calc->resolve([$this->row(2025, 1, 1000, 900), $this->row(2025, 2, 1100, 1050)]);
+
+        $this->assertTrue($months[1]->startTyped);
+        $this->assertSame(1050.0, $months[1]->start);
+    }
+
+    public function test_a_month_with_no_ending_balance_has_no_return_and_does_not_reset_the_carry(): void
+    {
+        $months = $this->calc->resolve([$this->row(2025, 1, 1000, 1000), $this->row(2025, 2, null, in: 50), $this->row(2025, 3, 1100)]);
+
+        $this->assertNull($months[1]->return);
+        $this->assertNull($months[1]->gain);
+        $this->assertSame(1000.0, $months[2]->start);
+    }
+
+    public function test_the_year_chains_its_months_rather_than_adding_them(): void
+    {
+        $year = $this->calc->year($this->calc->resolve([
+            $this->row(2025, 1, 1100, 1000),
+            $this->row(2025, 2, 990),
+        ]), 2025);
+
+        // +10% then -10% sums to zero and is really -1%.
+        $this->assertEqualsWithDelta(-0.01, $year->timeWeighted, 1e-12);
+        $this->assertEqualsWithDelta(0.10, $year->cumulative[1], 1e-12);
+        $this->assertEqualsWithDelta(-0.01, $year->cumulative[2], 1e-12);
+        $this->assertNull($year->cumulative[3]);
+        $this->assertSame(1000.0, $year->start);
+        $this->assertSame(990.0, $year->end);
+        $this->assertSame(-10.0, $year->gain);
+    }
+
+    public function test_the_year_on_its_totals_is_kept_beside_the_chained_figure(): void
+    {
+        // A large deposit just before a fall: the chained return sees the fall
+        // once, the totals see it weighted by the new money.
+        $year = $this->calc->year($this->calc->resolve([
+            $this->row(2025, 1, 1100, 1000),
+            $this->row(2025, 2, 9900, in: 9900),
+        ]), 2025);
+
+        $this->assertEqualsWithDelta(1.10 * 0.90 - 1, $year->timeWeighted, 1e-12);
+        $this->assertEqualsWithDelta(9900 / 10900 - 1, $year->onTotals, 1e-12);
+        $this->assertSame(9900.0, $year->contributions);
+    }
+
+    public function test_an_empty_year_is_empty_and_has_no_figures(): void
+    {
+        $year = $this->calc->year($this->calc->resolve([$this->row(2024, 6, 1000, 1000)]), 2025);
+
+        $this->assertTrue($year->isEmpty());
+        $this->assertNull($year->timeWeighted);
+        $this->assertNull($year->onTotals);
+        $this->assertNull($year->start);
+    }
+
+    public function test_nothing_invested_means_no_return(): void
+    {
+        $this->assertNull(PerformanceCalculator::periodReturn(0.0, 0.0, 0.0, 0.0));
+        $this->assertNull(PerformanceCalculator::periodReturn(100.0, 0.0, 0.0, null));
+    }
+
+    public function test_history_chains_each_year_and_all_of_them(): void
+    {
+        $history = $this->calc->history($this->calc->resolve([
+            $this->row(2024, 12, 1100, 1000),
+            $this->row(2025, 1, 1210),
+            $this->row(2025, 2, 1331),
+        ]));
+
+        $this->assertEqualsWithDelta(0.10, $history['years'][2024], 1e-12);
+        $this->assertEqualsWithDelta(0.21, $history['years'][2025], 1e-12);
+        $this->assertEqualsWithDelta(0.331, $history['overall'], 1e-12);
+    }
+
+    public function test_combine_sums_accounts_and_skips_a_month_missing_a_balance(): void
+    {
+        $a = $this->calc->resolve([$this->row(2025, 1, 1100, 1000), $this->row(2025, 2, 1210)]);
+        $b = $this->calc->resolve([$this->row(2025, 1, 3000, 3000), $this->row(2025, 2, null)]);
+
+        $combined = $this->calc->combine([$a, $b]);
+
+        $this->assertCount(1, $combined);
+        $this->assertSame(4000.0, $combined[0]->start);
+        $this->assertSame(4100.0, $combined[0]->end);
+        $this->assertEqualsWithDelta(0.025, $combined[0]->return, 1e-12);
+    }
+
+    public function test_percent_writes_a_sign_and_a_dash(): void
+    {
+        $this->assertSame('+5.00%', Percent::format(0.05));
+        $this->assertSame("\u{2212}1.00%", Percent::format(-0.01));
+        $this->assertSame('0.00%', Percent::format(0.0));
+        $this->assertSame("\u{2014}", Percent::format(null));
+    }
+}

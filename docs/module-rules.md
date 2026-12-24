@@ -85,6 +85,7 @@ making one optional would turn every one of those contacts into a release step.
 4. If anything in the core reads from it, `linkedRecords()` and `releaseLinks()`, plus a guard in
    that reader for the not-offered case.
 5. A help topic, named by `helpKey()`, and a row in `ModuleTest`'s coverage.
+6. Its section in `docs/tool-ownership.md`: the files it owns, what it reads and what reads it.
 
 No migration is needed: a module is a row, not a column.
 

@@ -195,9 +195,10 @@ class ReaderTimezoneTest extends TestCase
     {
         // Operators' own clocks: the status page, its counters, the backup
         // checks and the alerts say "UTC" where they print. Bank sync's windows
-        // are asked of a provider, not of a reader.
+        // are asked of a provider, not of a reader, and so are an adapter's own.
         $operators = ['Console/Commands', 'Listeners', 'Services/StatusReporter.php', 'Services/AuthEventCounter.php',
-            'Services/BackupInspector.php', 'Services/ThrottleStrikes.php', 'BankSync/BankSyncer.php', 'Support/UserClock.php'];
+            'Services/BackupInspector.php', 'Services/ThrottleStrikes.php', 'BankSync/BankSyncer.php', 'BankSync/Providers/',
+            'Support/UserClock.php'];
         $serverDay = '/(?<!UserClock::)\btoday\(\)|\bnow\(\)->(year|month|day|format|toDateString|startOf(Day|Month|Year)|subMonthNoOverflow)\b|[^\w>]date\(\'[YmndjFM]/';
 
         $found = [];

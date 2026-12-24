@@ -251,6 +251,7 @@ class ConnectionsPanel
                 'provider' => $provider->key(),
                 'script' => $flow->script,
                 'options' => $flow->nonceOption === null ? $flow->options : [...$flow->options, $flow->nonceOption => $nonce],
+                'session' => $flow->session,
             ];
         }
         $connect = $widgets['new'] ?? null;

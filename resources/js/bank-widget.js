@@ -17,14 +17,41 @@
  */
 
 import { askConsent } from './bank-connect';
+import { apiFetch } from './api';
 
 /**
  * How each provider's widget is opened — the one provider-specific line, since
  * every vendor names its setup call differently. Each takes the server's
- * options and the two callbacks, and opens the widget. Empty today: a widget
- * provider adds its one line here, keyed as its adapter's key().
+ * options and the two callbacks, and opens the widget, keyed as its adapter's
+ * key(). The answer's shape is the adapter's (its claim() reads it).
  */
-export const widgets = {};
+export const widgets = {
+    // Plaid Link: `token` is the link token widgetSession() issued at the click.
+    plaid: (options, { onSuccess, onExit }) => window.Plaid.create({
+        token: options.token,
+        onSuccess: (publicToken, metadata) => onSuccess({
+            public_token: publicToken,
+            institution: metadata?.institution?.name ?? null,
+        }),
+        onExit: () => onExit(),
+    }).open(),
+};
+
+/**
+ * The options a widget can only have as it opens (ConnectFlow::$session),
+ * fetched at the click and merged over the button's own.
+ */
+export async function sessionOptions(button, options, fetcher = apiFetch) {
+    if (!button.dataset.widgetSession) return options;
+    const answer = await fetcher(button.dataset.widgetSession, {
+        method: 'POST',
+        body: {
+            provider: button.dataset.widgetProvider,
+            connection: button.dataset.widgetConnection ? Number(button.dataset.widgetConnection) : null,
+        },
+    });
+    return { ...options, ...(answer.options ?? {}) };
+}
 
 const loading = new Map();
 
@@ -68,19 +95,26 @@ function say(button, message) {
     note.textContent = message;
 }
 
-export async function openWidget(button, form, registry = widgets) {
+export async function openWidget(button, form, registry = widgets, fetcher = apiFetch) {
     const open = registry[button.dataset.widgetProvider];
     if (!open) return;
     button.disabled = true;
     try {
-        await loadScript(button.dataset.widgetScript);
-        open(JSON.parse(button.dataset.widgetOptions || '{}'), {
+        const [options] = await Promise.all([
+            sessionOptions(button, JSON.parse(button.dataset.widgetOptions || '{}'), fetcher),
+            loadScript(button.dataset.widgetScript),
+        ]);
+        open(options, {
             onSuccess: (answer) => fillAnswer(form, button, answer).submit(),
             onExit: () => { button.disabled = false; },
         });
-    } catch {
+    } catch (error) {
         button.disabled = false;
-        say(button, 'The bank connection window could not be opened. Check your connection and try again.');
+        // A refusal the server words (the connection cap, the provider's own
+        // message) is said as it is; anything else is the window not opening.
+        say(button, error?.name === 'ApiError' && error.status < 500
+            ? error.message
+            : 'The bank connection window could not be opened. Check your connection and try again.');
     }
 }
 

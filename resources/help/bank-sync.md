@@ -10,8 +10,9 @@ cta_route: accounts.index
 
 Instead of downloading a file from your bank and importing it, you can connect the bank once
 and let its transactions arrive in your ledgers on their own, a few times a day. Finuoso does
-this through a **bank sync service** that sits between you and your banks. Which service a
-Finuoso server uses is up to whoever runs it, and it offers one at a time.
+this through a **bank sync service** that sits between you and your banks. Which service you
+use is up to whoever runs your Finuoso server: either **SimpleFIN Bridge** or **Plaid**, and you
+see only one.
 
 Connecting is optional, and it lives on the **Accounts** page under **Bank connections**. That
 card only appears when the server has bank sync turned on, and like the rest of the ledger it
@@ -20,7 +21,14 @@ needs Accounts turned on in **Settings → General**.
 ## Connecting
 
 Choose **Connect a bank**. Finuoso first asks you to agree to how it uses your bank data (see
-below), and then shows what to do. You need an account at **SimpleFIN Bridge**, which is a separate
+below), and then shows what to do.
+
+**Through Plaid**, a Plaid window opens over the page. You choose your bank there and sign in to
+it inside Plaid's window, never in Finuoso, and Plaid asks for your own agreement too. When it
+closes, the connection appears. Each bank you connect is its own connection, so repeat this for
+another bank. There is nothing to pay; whoever runs the server pays Plaid.
+
+**Through SimpleFIN Bridge**, you need an account at the Bridge, which is a separate
 service run by SimpleFIN and paid for separately (about $1.50 a month or $15 a year). You
 connect your banks there, signing in to each bank on the Bridge and never in Finuoso, and then
 ask the Bridge for a **setup token** for a new app. Paste that token into Finuoso. It works
@@ -180,9 +188,9 @@ are listed, changed and removed under Settings → Import Memory: see
 ## When a connection needs attention
 
 If the service stops accepting Finuoso's access (a subscription has lapsed, say, or you revoked
-it), the connection stops syncing and is marked **Needs attention**. Choose **Reconnect** and
-paste a new setup token from the Bridge. The connection keeps its ledger links and picks up
-where it stopped.
+it), the connection stops syncing and is marked **Needs attention**. Choose **Reconnect**. Through
+Plaid, its window opens again for you to sign in to the bank; through SimpleFIN Bridge, paste a new
+setup token from the Bridge. The connection keeps its ledger links and picks up where it stopped.
 
 Sometimes one bank inside a SimpleFIN Bridge connection stops while the rest carry on, usually
 because that bank wants you to sign in again. The affected account says so in its **Status**
@@ -203,8 +211,9 @@ a ledger that has gone quiet is easy to miss. You can turn that off under **Sett
 
 **Disconnect** stops the connection for good. Its ledgers are released and its access is
 deleted from Finuoso. Transactions it already wrote stay in your ledgers; everything else it
-received — held, dismissed or never linked — is deleted. SimpleFIN Bridge offers
-no way for Finuoso to revoke access for you, so revoke it on the Bridge's site as well.
+received — held, dismissed or never linked — is deleted. Through Plaid, Finuoso also tells Plaid
+to end its access. SimpleFIN Bridge offers no way for Finuoso to revoke access for you, so revoke
+it on the Bridge's site as well.
 
 ## When the server changes services
 
@@ -213,6 +222,11 @@ for a while, and the card says it is being retired. Connect your bank through th
 then pick each ledger under its new account. The ledger moves across and starts where the old
 connection stopped. Once nothing is linked to the old connection any more, it stops syncing,
 and you can disconnect it.
+
+The server may instead keep you on the service you already use while new accounts get the new one.
+Your connections then carry on as before, and the card offers **Move to** the new service for when
+you are ready. Moving is one way: once you move, new banks connect through the new service, and
+your old connections are retired as above.
 
 ## What Finuoso never stores
 

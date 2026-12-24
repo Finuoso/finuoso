@@ -1,0 +1,83 @@
+{
+  "accounts": [
+    {
+      "account_id": "acc-checking",
+      "balances": {"available": 100, "current": 110, "iso_currency_code": "USD", "limit": null, "unofficial_currency_code": null},
+      "name": "Plaid Checking",
+      "official_name": "Plaid Gold Standard 0% Interest Checking",
+      "subtype": "checking",
+      "type": "depository"
+    },
+    {
+      "account_id": "acc-card",
+      "balances": {"available": null, "current": 410, "iso_currency_code": "USD", "limit": 2000, "unofficial_currency_code": null},
+      "name": "Plaid Credit Card",
+      "official_name": "Plaid Diamond 12.5% APR Interest Credit Card",
+      "subtype": "credit card",
+      "type": "credit"
+    }
+  ],
+  "item": {
+    "available_products": [],
+    "billed_products": ["transactions"],
+    "institution_id": "ins_109508",
+    "institution_name": "First Platypus Bank",
+    "item_id": "item-1",
+    "webhook": ""
+  },
+  "total_transactions": 4,
+  "transactions": [
+    {
+      "account_id": "acc-checking",
+      "amount": 6.33,
+      "authorized_date": "2026-12-22",
+      "date": "2026-12-23",
+      "iso_currency_code": "USD",
+      "merchant_name": "Uber",
+      "name": "Uber 072515 SF**POOL**",
+      "pending": false,
+      "pending_transaction_id": null,
+      "personal_finance_category": {"confidence_level": "LOW", "detailed": "TRANSPORTATION_TAXIS_AND_RIDE_SHARES", "primary": "TRANSPORTATION"},
+      "transaction_id": "txn-uber"
+    },
+    {
+      "account_id": "acc-checking",
+      "amount": -2500,
+      "authorized_date": null,
+      "date": "2026-12-20",
+      "iso_currency_code": "USD",
+      "merchant_name": null,
+      "name": "PAYROLL DEPOSIT",
+      "pending": false,
+      "pending_transaction_id": null,
+      "personal_finance_category": {"confidence_level": "HIGH", "detailed": "INCOME_WAGES", "primary": "INCOME"},
+      "transaction_id": "txn-payroll"
+    },
+    {
+      "account_id": "acc-card",
+      "amount": 42.1,
+      "authorized_date": "2026-12-23",
+      "date": "2026-12-23",
+      "iso_currency_code": "USD",
+      "merchant_name": "Corner Grocer",
+      "name": "CORNER GROCER #12",
+      "pending": true,
+      "pending_transaction_id": null,
+      "personal_finance_category": {"confidence_level": "VERY_HIGH", "detailed": "FOOD_AND_DRINK_GROCERIES", "primary": "FOOD_AND_DRINK"},
+      "transaction_id": "txn-grocer-pending"
+    },
+    {
+      "account_id": "acc-card",
+      "amount": 89.4,
+      "authorized_date": null,
+      "date": "not-a-date",
+      "iso_currency_code": "USD",
+      "merchant_name": null,
+      "name": "UNPARSEABLE DATE CO",
+      "pending": false,
+      "pending_transaction_id": null,
+      "personal_finance_category": null,
+      "transaction_id": "txn-bad-date"
+    }
+  ]
+}

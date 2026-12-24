@@ -32,7 +32,7 @@ one without reading its paragraph first.
   attribute, and there are ~38 of those) and `data:` in **img-src** (Bootstrap draws its own
   select chevron that way). The policy itself is `App\Support\ContentSecurityPolicy`.
   **One page may widen it, and only one way**: a third-party widget the page genuinely hosts
-  (a bank provider's connect widget, on the Accounts page; none today) is admitted by its controller through
+  (a bank provider's connect widget, Plaid Link, on the Accounts page) is admitted by its controller through
   `App\Support\CspAllowances` — https origins on a fixed set of directives, refused if it is a
   keyword, spent by the one response it widens. It is never a reason to add a source to the
   app-wide policy; see the widget rule in `docs/bank-sync-rules.md`.

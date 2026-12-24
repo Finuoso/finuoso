@@ -124,7 +124,14 @@ class SimpleFinProvider implements BankDataProvider
     /** A pasted token comes from the Bridge itself; there is no widget answer to prove. */
     public function verifyConnect(array $input, string $nonce): void {}
 
-    public function claim(array $input): ProviderGrant
+    /** A Paste flow has no widget to open. */
+    public function widgetSession(string $userRef, array $repairing = []): array
+    {
+        return [];
+    }
+
+    /** A new setup token yields a new Access URL, so `$repairing` has nothing to offer. */
+    public function claim(array $input, array $repairing = []): ProviderGrant
     {
         $claimUrl = base64_decode(trim((string) ($input['setup_token'] ?? '')), true);
         if ($claimUrl === false || ! str_starts_with($claimUrl, 'https://')) {

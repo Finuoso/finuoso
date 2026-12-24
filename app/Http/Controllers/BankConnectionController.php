@@ -20,6 +20,7 @@ use App\Models\Account;
 use App\Models\BankConnection;
 use App\Models\RemoteAccount;
 use App\Support\CurrentUser;
+use App\Support\RowQuota;
 use App\Support\UserClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -101,6 +102,44 @@ class BankConnectionController extends Controller
         return redirect()->route('accounts.index')->with('status', $target === null
             ? 'Your bank connections already go through the provider this server offers.'
             : "New bank connections now go through {$target->label()}. Connect your bank through it, then pick each ledger below its new account.");
+    }
+
+    /**
+     * What a widget can only have as it opens (ConnectFlow::$session), asked by
+     * bank-widget.js at the click: for a new connection through the provider
+     * offered to this user, or for the Reconnect of one of theirs the card
+     * offers it on, and nothing else, since each answer is a request this
+     * server makes to the provider. JSON only. A new connection is held to the
+     * cap here as well as in connect(), so nobody signs in at their bank only
+     * to be refused afterwards.
+     */
+    public function widgetSession(Request $request, ConnectionsPanel $panel, ProviderRegistry $registry): JsonResponse
+    {
+        $this->ensureEnabled();
+        $data = $request->validate([
+            'provider' => ['required', 'string', 'max:32'],
+            'connection' => ['nullable', 'integer'],
+        ]);
+        $user = CurrentUser::get();
+
+        if (isset($data['connection'])) {
+            $connection = BankConnection::query()->where('user_id', $user->id)->find($data['connection']);
+            abort_unless($connection !== null && $connection->provider === $data['provider'] && $panel->reconnectable($connection), 404);
+            $provider = $connection->provider();
+            $repairing = $connection->credentials ?? [];
+        } else {
+            $provider = $registry->offered($user);
+            abort_unless($provider !== null && $provider->key() === $data['provider'], 404);
+            $repairing = [];
+            app(RowQuota::class)->ensureRoom(BankConnection::class, $user->id);
+        }
+        abort_unless($provider->connectFlow($repairing)->session, 404);
+
+        try {
+            return response()->json(['options' => $provider->widgetSession((string) $user->id, $repairing)]);
+        } catch (ProviderException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
     }
 
     /** Reconnect: new credentials on the same connection, links intact. */

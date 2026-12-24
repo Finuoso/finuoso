@@ -1079,6 +1079,17 @@ return [
                 'enabled' => (bool) env('BANK_SYNC_SIMPLEFIN', true),
                 'hosts' => explode(',', (string) env('BANK_SYNC_SIMPLEFIN_HOSTS', 'bridge.simplefin.org,beta-bridge.simplefin.org')),
             ],
+            // The operator's own Plaid application: its client id and the
+            // secret for one environment (sandbox or production; each has its
+            // own secret). Off until switched on, and neither offered nor
+            // served without both keys. Plaid bills the operator per connected
+            // bank, which is why a connection's revoke matters.
+            'plaid' => [
+                'enabled' => (bool) env('BANK_SYNC_PLAID', false),
+                'client_id' => (string) env('BANK_SYNC_PLAID_CLIENT_ID', ''),
+                'secret' => (string) env('BANK_SYNC_PLAID_SECRET', ''),
+                'env' => (string) env('BANK_SYNC_PLAID_ENV', 'production'),
+            ],
         ],
     ],
 

@@ -59,7 +59,9 @@ and a few columns that 0.4.x never reads, so rolling back to 0.4.5 needs no rest
 in this order. An install that never switches needs none of this: everyone stays on SimpleFIN.
 
 1. Switch the new provider on with its own keys, and leave `BANK_SYNC_SIMPLEFIN` on. The old
-   provider has to stay on so its connections keep syncing while their owners move.
+   provider has to stay on so its connections keep syncing while their owners move. For Plaid that is
+   `BANK_SYNC_PLAID=true`, `BANK_SYNC_PLAID_CLIENT_ID` and `BANK_SYNC_PLAID_SECRET` (your production
+   secret), as in `.env.selfhost.example`.
 2. Keep the old provider's live users on it.
    `docker compose exec app php artisan finuoso:bank-provider simplefin --keep-live --dry-run`
    counts them. Run it again without `--dry-run` to write them.

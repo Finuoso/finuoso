@@ -40,6 +40,7 @@ class ProviderRegistry
     /** @var array<string, class-string<BankDataProvider>> */
     private const TYPES = [
         'simplefin' => Providers\SimpleFin\SimpleFinProvider::class,
+        'plaid' => Providers\Plaid\PlaidProvider::class,
     ];
 
     /** @var array<string, BankDataProvider> */

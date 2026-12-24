@@ -64,6 +64,14 @@ final readonly class ConnectFlow
          * link; set it only to an address read off the provider's own site.
          */
         public ?string $privacyPolicy = null,
+        /**
+         * A Widget whose options are finished only when it opens: the page
+         * asks BankDataProvider::widgetSession() at the click and merges the
+         * answer over `options`. For a provider whose setup needs a short-lived
+         * per-user token (Plaid's link token), which drawing every page view
+         * would spend for nothing, and which would expire on a page left open.
+         */
+        public bool $session = false,
     ) {}
 
     /**

@@ -149,13 +149,16 @@ a reason not to try the planning half. Export (ledger CSV and QIF) and remembere
 - **Bank sync** (`docs/bank-sync-rules.md`):
   - **Plaid, committed, beside SimpleFIN.** Each user is offered one provider
     (`users.bank_sync_provider`, `finuoso:bank-provider` and the card's one-way Move, built). There is
-    no self-service way back to SimpleFIN, since that would be a provider picker. What remains:
-    - The adapter, on the widget connect seam (`CspAllowances`, `WidgetNonces`, `verifyConnect()`,
-      `bank-widget.js`). Its proof is the server-side token exchange. Settle in the sandbox: date
-      windows (`/transactions/get`) or a cursor (`/transactions/sync`), the sign of money out,
-      update mode for Reconnect, the OAuth redirect URI, and the popup under
-      `Cross-Origin-Opener-Policy`. Each connected item is billed monthly, so revoke on disconnect
-      (`/item/remove`) is a cost control. A bank Plaid cannot reach points to CSV import.
+    no self-service way back to SimpleFIN, since that would be a provider picker. The adapter is
+    built and proven in the sandbox (the Plaid adapter rule). What remains:
+    - **Production access** from Plaid, and a production run on the test environment before the
+      hosted instance offers it.
+    - **The OAuth popup in Safari and on a phone.** Proven only in Chromium on a desktop. If one
+      fails under `Cross-Origin-Opener-Policy: same-origin`, the fix is a redirect URI (an OAuth
+      return page) or a scoped `same-origin-allow-popups` on the Accounts page.
+    - **Webhooks** (`SYNC_UPDATES_AVAILABLE`, `ITEM_LOGIN_REQUIRED`) instead of the six-hourly poll,
+      once volume makes it worth a public endpoint.
+    - A bank Plaid cannot reach points to CSV import.
   - **Reconciliation.** Does not exist; the provider's reported balance is stored on
     `remote_accounts` as the figure to compare against. Also what gates inline ledger edits.
   - **MCC as a category hint** beside `category_hint` in `ImportCategoryResolver`.

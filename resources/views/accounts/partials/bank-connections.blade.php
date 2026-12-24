@@ -30,6 +30,7 @@
                         data-widget-provider="{{ $connectWidget['provider'] }}"
                         data-widget-script="{{ $connectWidget['script'] }}"
                         data-widget-options="{{ json_encode($connectWidget['options']) }}"
+                        @if ($connectWidget['session']) data-widget-session="{{ route('bank-connections.widget-session') }}" @endif
                         data-action="{{ route('bank-connections.store') }}"
                         data-consent="1"
                         data-consent-provider="{{ $connectWidget['provider'] }}"
@@ -120,6 +121,7 @@
                                     data-widget-provider="{{ $repair['provider'] }}"
                                     data-widget-script="{{ $repair['script'] }}"
                                     data-widget-options="{{ json_encode($repair['options']) }}"
+                                    @if ($repair['session']) data-widget-session="{{ route('bank-connections.widget-session') }}" data-widget-connection="{{ $connection->id }}" @endif
                                     data-action="{{ route('bank-connections.update', $connection) }}"
                                     data-consent="{{ $bankSync['consent']['needed'][$connection->id] ? '1' : '' }}"
                                     data-consent-provider="{{ $repair['provider'] }}"

@@ -71,17 +71,40 @@ interface BankDataProvider
     public function verifyConnect(array $input, string $nonce): void;
 
     /**
+     * What a Widget flow whose ConnectFlow::$session is set can only have at
+     * the moment it opens — a per-user token the provider issues and lets
+     * expire, such as a Plaid link token — merged over connectFlow()'s options.
+     * Asked by the page when the widget is clicked, never while drawing it, so
+     * a page view costs the provider nothing. `$userRef` is a stable id for the
+     * user, never personal information. `$repairing` as for connectFlow().
+     * Return [] for a provider with no such step.
+     *
+     * @param  array<string, mixed>  $repairing
+     * @return array<string, mixed>
+     *
+     * @throws ProviderAuthFailed when the repairing credential is refused
+     * @throws ProviderUnavailable
+     */
+    public function widgetSession(string $userRef, array $repairing = []): array;
+
+    /**
      * Exchange what the user brought — a pasted setup token, or whatever a
      * provider widget handed back — for a long-lived credential. An array
      * because a widget's answer is a structure (typically a token, the
      * provider's id for the enrollment and an institution); connectFlow() says which keys.
      *
+     * `$repairing` is the stored secret of a connection being reconnected,
+     * empty for a new one. A widget that repairs in place may answer with it
+     * unchanged, since its enrollment's credential did not change (Plaid's
+     * update mode); a provider that issues a new one ignores it.
+     *
      * @param  array<string, mixed>  $input
+     * @param  array<string, mixed>  $repairing
      *
      * @throws ProviderAuthFailed when the credential is refused or malformed
      * @throws ProviderUnavailable
      */
-    public function claim(array $input): ProviderGrant;
+    public function claim(array $input, array $repairing = []): ProviderGrant;
 
     /**
      * Accounts, their balances and their transactions in [$from, $to]. The

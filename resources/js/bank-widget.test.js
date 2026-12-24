@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { connectWithConsent, fillAnswer, loadScript, openWidget } from './bank-widget.js';
+import { connectWithConsent, fillAnswer, loadScript, openWidget, sessionOptions } from './bank-widget.js';
+import { ApiError } from './api.js';
 
 function page() {
     document.body.innerHTML = `
@@ -86,6 +87,47 @@ describe('bank-widget', () => {
         expect(document.querySelector('[data-bank-widget-note]').textContent).toMatch(/could not be opened/);
         loadScript('https://cdn.example.test/broken.js');
         expect(document.head.querySelectorAll('script[src*="broken.js"]')).toHaveLength(2);
+    });
+
+    describe('a widget whose options finish at the click', () => {
+        it('asks the session endpoint, for a repair naming its connection, and merges the answer', async () => {
+            const [button] = page();
+            button.dataset.widgetSession = '/bank-connections/widget-session';
+            button.dataset.widgetConnection = '7';
+            const fetcher = vi.fn().mockResolvedValue({ options: { token: 'link-sandbox-1' } });
+
+            const options = await sessionOptions(button, { applicationId: 'app_x' }, fetcher);
+
+            expect(fetcher).toHaveBeenCalledWith('/bank-connections/widget-session', {
+                method: 'POST',
+                body: { provider: 'example', connection: 7 },
+            });
+            expect(options).toEqual({ applicationId: 'app_x', token: 'link-sandbox-1' });
+        });
+
+        it('asks nothing for a widget without a session', async () => {
+            const [button] = page();
+            const fetcher = vi.fn();
+
+            expect(await sessionOptions(button, { a: 1 }, fetcher)).toEqual({ a: 1 });
+            expect(fetcher).not.toHaveBeenCalled();
+        });
+
+        it('says the server\'s own refusal and gives the button back', async () => {
+            const [button, form] = page();
+            button.dataset.widgetScript = 'https://cdn.example.test/session.js';
+            button.dataset.widgetSession = '/bank-connections/widget-session';
+            const open = vi.fn();
+            const fetcher = vi.fn().mockRejectedValue(new ApiError(422, 'You have reached the limit of 10 bank connections.'));
+
+            const opening = openWidget(button, form, { example: open }, fetcher);
+            document.head.querySelector('script[src*="session.js"]').dispatchEvent(new Event('load'));
+            await opening;
+
+            expect(open).not.toHaveBeenCalled();
+            expect(button.disabled).toBe(false);
+            expect(document.querySelector('[data-bank-widget-note]').textContent).toBe('You have reached the limit of 10 bank connections.');
+        });
     });
 
     describe('the agreement before the widget opens', () => {

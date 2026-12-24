@@ -1,7 +1,8 @@
 # Bank sync rules
 
-Transactions pulled from an aggregator instead of uploaded as a file. One adapter today, **SimpleFIN
-Bridge**, the one a self-hoster needs nothing to offer. The engine is built for several, **one offered
+Transactions pulled from an aggregator instead of uploaded as a file. Two adapters: **SimpleFIN
+Bridge**, the one a self-hoster needs nothing to offer, and **Plaid** (0.5), which needs the
+operator's own Plaid application and is billed to the operator per connected bank. The engine is built for several, **one offered
 to each user**: an environment offers one by default (`BANK_SYNC_PROVIDER`), the operator may keep a
 user on another, and a connection off its owner's provider is **drained** rather than cut off.
 Everything is off until `BANK_SYNC_ENABLED=true`.
@@ -212,6 +213,13 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     `resources/js/bank-widget.js`), not a modal, so its redirect and flash are every other card
     action's; its shape stays the adapter's, decoded with a depth limit. `bank-widget.js` holds the one
     provider-specific line: how each vendor's setup call is spelled.
+  - **A widget that needs a session gets it at the click.** A flow with `ConnectFlow::$session` (Plaid's
+    link token) is opened by `POST /bank-connections/widget-session`, which asks the adapter's
+    `widgetSession()` while the vendor's script loads. **Not:** creating it as the card is drawn, which
+    spent a provider call on every Accounts page view, for a token that expires. The endpoint checks
+    what Connect checks, before the provider is asked: the offered provider and the row quota for a
+    new connection; for a repair, a reconnectable connection of the reader's own on that provider,
+    whose stored secret is handed over as `$repairing`. It shares the `bank-connect` limiter.
 - **Reconnect-and-link rule.** Every lifecycle change goes through `BankConnector`, so the console and
   the Accounts page cannot disagree.
   - A dead credential is **repaired in place** (`reconnect()`: new credentials on the same row, Active
@@ -263,6 +271,41 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     an hour, shared by Connect and Reconnect): every attempt is a request this server makes to the
     Bridge, and on a shared instance a loop of bad tokens could get the server's address blocked,
     stopping sync for every user.
+- **Plaid adapter rule.** `App\BankSync\Providers\Plaid\PlaidProvider`, switched on by `BANK_SYNC_PLAID`
+  with the operator's `BANK_SYNC_PLAID_CLIENT_ID` and `BANK_SYNC_PLAID_SECRET`, for the environment
+  `BANK_SYNC_PLAID_ENV` names (`production` by default; `sandbox` in dev, with its own secret). Proven
+  against the sandbox on 2026-12-23, from the console and through Link in a browser.
+  - **The proof is the exchange.** Link's answer is a short-lived public token, and
+    `/item/public_token/exchange` turning it into an access token is what proves it, so
+    `verifyConnect()` checks only its shape. The secret kept is `access_token` and `item_id`.
+    `client_user_id` is the user's id, never an address: Plaid forbids personal data there.
+  - **Reconnect is update mode.** The session is made with the stored access token, and Plaid keeps
+    that token, so a repair's public token is never exchanged: `claim($input, $repairing)` checks the
+    stored secret with `/accounts/get` and hands it back.
+  - **The first pull is waited for.** Straight after the exchange Plaid answers `PRODUCT_NOT_READY`
+    until its first pull lands (about four seconds in the sandbox), and the connector discovers
+    accounts in the same request. `claim()` polls for up to twelve seconds; past that, `NotReady` is a
+    `ProviderUnavailable` and the next sync is the retry.
+  - **Reads are date windows.** `/transactions/get`, 500 a page and at most 20 pages a window, fits the
+    engine's chunked windows as SimpleFIN's do. **Not:** `/transactions/sync`, whose cursor the engine
+    has nowhere to keep. Balances come from the same response, as of Plaid's last refresh
+    (`last_updated_datetime`, else the sync's time). **Not:** `/accounts/balance/get`, which is billed
+    per call.
+  - **Signs.** Plaid's amounts are positive for money out, so every one is negated, and a credit or
+    loan balance is an amount owed, so it is negated too. Only a deposit account's available balance
+    is kept.
+  - **Errors are our words.** Each `error_code` maps onto the three exceptions with a sentence of our
+    own, and Plaid's `error_message` is never shown or logged. A login the bank wants again is
+    `ProviderAuthFailed`, and so is an item Plaid no longer has (`ITEM_NOT_FOUND`), whose fix is a new
+    connection.
+  - **Disconnect revokes** (`/item/remove`), which is also the cost control, since each connected item
+    is billed monthly. Closing an account revokes every item through the secrets rule's path.
+  - **CSP:** script and frame `https://cdn.plaid.com` (checked to resolve, 2026-12-23), connect the
+    environment's API host. An OAuth bank opens Plaid's own popup and finishes under
+    `Cross-Origin-Opener-Policy: same-origin` with no redirect URI (sandbox, Chromium, 2026-12-23).
+    Safari and phones are untested.
+  - **Driving the sandbox:** First Platypus Bank, `user_good` / `pass_good`; its OAuth twin asks for
+    the code `1234`.
 - **The Teller note.** A widget adapter, Teller, was built for the hosted instance and removed in
   2026-12 when the service shut down; it was never offered. The adapter, tests, fixtures, config and
   env keys left together. The widget seam stayed (ConnectFlow's Widget kind, `CspAllowances`,

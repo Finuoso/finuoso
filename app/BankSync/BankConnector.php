@@ -116,7 +116,7 @@ class BankConnector
         if ($widgetNonce !== null) {
             $adapter->verifyConnect($input, $widgetNonce);
         }
-        $grant = $adapter->claim($input);
+        $grant = $adapter->claim($input, $connection->credentials ?? []);
 
         $connection->credentials = $grant->secret;
         $connection->forceFill([

@@ -94,9 +94,29 @@ class FakeBankProvider implements BankDataProvider
         }
     }
 
-    public function claim(array $input): ProviderGrant
+    /** @var list<array{user: string, repairing: array<string, mixed>}> */
+    public array $sessions = [];
+
+    /** What widgetSession() answers; a Throwable is thrown instead. */
+    public array|Throwable $session = ['token' => 'session-token'];
+
+    public function widgetSession(string $userRef, array $repairing = []): array
+    {
+        $this->sessions[] = ['user' => $userRef, 'repairing' => $repairing];
+        if ($this->session instanceof Throwable) {
+            throw $this->session;
+        }
+
+        return $this->session;
+    }
+
+    /** @var list<array<string, mixed>> the `$repairing` each claim() was handed */
+    public array $claimRepairing = [];
+
+    public function claim(array $input, array $repairing = []): ProviderGrant
     {
         $this->claims[] = $input;
+        $this->claimRepairing[] = $repairing;
         $token = (string) ($input['setup_token'] ?? $input['accessToken'] ?? '');
         if ($token === 'bad') {
             throw new ProviderAuthFailed('That setup token was not accepted.');

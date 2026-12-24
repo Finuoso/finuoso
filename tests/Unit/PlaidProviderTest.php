@@ -1,0 +1,282 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\BankSync\Contracts\BankDataProvider;
+use App\BankSync\Exceptions\ProviderAuthFailed;
+use App\BankSync\Exceptions\ProviderRateLimited;
+use App\BankSync\Exceptions\ProviderUnavailable;
+use App\BankSync\Providers\Plaid\PlaidProvider;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\ProviderContractTests;
+use Tests\TestCase;
+
+/**
+ * The Plaid adapter against recorded response shapes (the sandbox's, read
+ * 2026-12-23) — never the network. The sign flips are the part a mistake
+ * would cost most: Plaid's money out is positive, and so is what a card owes.
+ */
+class PlaidProviderTest extends TestCase
+{
+    use ProviderContractTests;
+
+    private const SECRET = ['access_token' => 'access-sandbox-0000-1111', 'item_id' => 'item-1'];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(CarbonImmutable::parse('2026-12-23 15:00:00'));
+        config()->set('finuoso.bank_sync.providers.plaid', [
+            'enabled' => true, 'client_id' => 'client-abc', 'secret' => 'secret-xyz', 'env' => 'sandbox',
+        ]);
+        Sleep::fake();
+    }
+
+    protected function contractProvider(): BankDataProvider
+    {
+        return new PlaidProvider;
+    }
+
+    protected function contractClaimInput(): array
+    {
+        return ['public_token' => 'public-sandbox-1234abcd-0000', 'institution' => 'First Platypus Bank'];
+    }
+
+    protected function fakeContractClaim(): void
+    {
+        Http::fake([
+            'sandbox.plaid.com/item/public_token/exchange' => Http::response(['access_token' => 'access-sandbox-new', 'item_id' => 'item-new']),
+            'sandbox.plaid.com/transactions/get' => Http::response($this->fixture()),
+        ]);
+    }
+
+    protected function contractSecret(): array
+    {
+        return self::SECRET;
+    }
+
+    protected function fakeContractFetch(): void
+    {
+        Http::fake(['sandbox.plaid.com/transactions/get' => Http::response($this->fixture())]);
+    }
+
+    protected function contractHosts(): array
+    {
+        return ['sandbox.plaid.com'];
+    }
+
+    /** @return array<string, mixed> */
+    private function fixture(): array
+    {
+        return json_decode(file_get_contents(base_path('tests/Fixtures/plaid/transactions-get.json')), true);
+    }
+
+    private function error(string $type, string $code, int $status = 400): array
+    {
+        return [Http::response(['error_type' => $type, 'error_code' => $code, 'error_message' => 'access-sandbox-0000-1111 is bad', 'display_message' => null], $status)];
+    }
+
+    public function test_it_is_configured_only_with_both_keys_and_a_known_environment(): void
+    {
+        $this->assertTrue((new PlaidProvider)->isConfigured());
+
+        config()->set('finuoso.bank_sync.providers.plaid.secret', '');
+        $this->assertFalse((new PlaidProvider)->isConfigured());
+
+        config()->set('finuoso.bank_sync.providers.plaid.secret', 'secret-xyz');
+        config()->set('finuoso.bank_sync.providers.plaid.env', 'development');
+        $this->assertFalse((new PlaidProvider)->isConfigured(), 'Plaid retired its development environment');
+    }
+
+    public function test_money_out_is_negative_and_a_cards_balance_is_owed(): void
+    {
+        $this->fakeContractFetch();
+        $result = (new PlaidProvider)->fetch(self::SECRET, CarbonImmutable::parse('2026-12-01'), CarbonImmutable::now());
+
+        $rows = collect($result->transactions)->keyBy('externalId');
+        $this->assertSame(-6.33, $rows['txn-uber']->amount);
+        $this->assertSame(2500.0, $rows['txn-payroll']->amount);
+        $this->assertSame(-42.1, $rows['txn-grocer-pending']->amount);
+
+        $accounts = collect($result->accounts)->keyBy('externalId');
+        $this->assertSame(110.0, $accounts['acc-checking']->balance);
+        $this->assertSame(100.0, $accounts['acc-checking']->availableBalance);
+        $this->assertSame(-410.0, $accounts['acc-card']->balance);
+        // A card's available figure is credit left, not money.
+        $this->assertSame(-410.0, $accounts['acc-card']->availableBalance);
+        $this->assertSame('First Platypus Bank', $accounts['acc-card']->institution);
+        $this->assertSame('USD', $accounts['acc-card']->currency);
+        $this->assertTrue($accounts['acc-card']->balanceAsOf->equalTo(CarbonImmutable::now()));
+    }
+
+    public function test_dates_payee_memo_and_category_hint(): void
+    {
+        $this->fakeContractFetch();
+        $rows = collect((new PlaidProvider)->fetch(self::SECRET, CarbonImmutable::parse('2026-12-01'), CarbonImmutable::now())->transactions)->keyBy('externalId');
+
+        $uber = $rows['txn-uber'];
+        $this->assertSame('2026-12-23', $uber->postedOn->toDateString());
+        $this->assertSame('2026-12-22', $uber->transactedOn->toDateString());
+        $this->assertSame('Uber', $uber->payee);
+        $this->assertSame('Uber 072515 SF**POOL**', $uber->memo);
+        $this->assertSame('Taxis and ride shares', $uber->categoryHint);
+
+        $this->assertSame('PAYROLL DEPOSIT', $rows['txn-payroll']->payee);
+        $this->assertNull($rows['txn-payroll']->memo);
+        $this->assertSame('Wages', $rows['txn-payroll']->categoryHint);
+
+        $pending = $rows['txn-grocer-pending'];
+        $this->assertTrue($pending->pending);
+        $this->assertNull($pending->postedOn);
+        $this->assertSame('Groceries', $pending->categoryHint);
+
+        // Reported as absent, never thrown: the engine keeps it out of a ledger.
+        $this->assertTrue($rows['txn-bad-date']->pending);
+        $this->assertNull($rows['txn-bad-date']->postedOn);
+    }
+
+    public function test_a_window_is_read_page_by_page_with_the_apps_keys(): void
+    {
+        $first = $this->fixture();
+        $first['total_transactions'] = 5;
+        $second = [...$this->fixture(), 'total_transactions' => 5, 'transactions' => [[
+            'transaction_id' => 'txn-page-2', 'account_id' => 'acc-checking', 'amount' => 1, 'date' => '2026-12-02', 'pending' => false, 'name' => 'Second page',
+        ]]];
+        Http::fake(['sandbox.plaid.com/transactions/get' => Http::sequence()->push($first)->push($second)]);
+
+        $result = (new PlaidProvider)->fetch(self::SECRET, CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-23'));
+
+        $this->assertCount(5, $result->transactions);
+        Http::assertSent(fn (Request $r) => $r['options']['offset'] === 4
+            && $r['client_id'] === 'client-abc' && $r['secret'] === 'secret-xyz'
+            && $r['access_token'] === self::SECRET['access_token']
+            && $r['start_date'] === '2026-12-01' && $r['end_date'] === '2026-12-23');
+    }
+
+    public function test_a_new_connection_gets_a_link_token_asking_for_transactions(): void
+    {
+        Http::fake(['sandbox.plaid.com/link/token/create' => Http::response(['link_token' => 'link-sandbox-1', 'expiration' => '2026-12-23T19:00:00Z'])]);
+
+        $this->assertSame(['token' => 'link-sandbox-1'], (new PlaidProvider)->widgetSession('42'));
+
+        Http::assertSent(fn (Request $r) => $r['user'] === ['client_user_id' => '42']
+            && $r['products'] === ['transactions']
+            && $r['transactions'] === ['days_requested' => 90]
+            && ! isset($r['access_token']));
+    }
+
+    public function test_a_repair_opens_update_mode_on_the_stored_access_token(): void
+    {
+        Http::fake(['sandbox.plaid.com/link/token/create' => Http::response(['link_token' => 'link-sandbox-update'])]);
+
+        (new PlaidProvider)->widgetSession('42', self::SECRET);
+
+        Http::assertSent(fn (Request $r) => $r['access_token'] === self::SECRET['access_token'] && ! isset($r['products']));
+    }
+
+    public function test_a_claim_exchanges_the_public_token_and_waits_out_the_first_pull(): void
+    {
+        Http::fake([
+            'sandbox.plaid.com/item/public_token/exchange' => Http::response(['access_token' => 'access-sandbox-new', 'item_id' => 'item-new']),
+            'sandbox.plaid.com/transactions/get' => Http::sequence()
+                ->pushResponse($this->error('ITEM_ERROR', 'PRODUCT_NOT_READY')[0])
+                ->push($this->fixture()),
+        ]);
+
+        $grant = (new PlaidProvider)->claim($this->contractClaimInput());
+
+        $this->assertSame(['access_token' => 'access-sandbox-new', 'item_id' => 'item-new'], $grant->secret);
+        $this->assertSame('First Platypus Bank', $grant->label);
+        Sleep::assertSleptTimes(1);
+    }
+
+    /** Update mode does not change the access token, so a repair keeps it once it works again. */
+    public function test_a_repair_keeps_the_stored_secret_once_the_bank_answers(): void
+    {
+        Http::fake(['sandbox.plaid.com/accounts/get' => Http::response($this->fixture())]);
+
+        $grant = (new PlaidProvider)->claim(['public_token' => 'public-sandbox-1234abcd-0000'], self::SECRET);
+
+        $this->assertSame(self::SECRET, $grant->secret);
+        $this->assertSame('First Platypus Bank', $grant->label);
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'exchange'));
+    }
+
+    public function test_a_repair_the_bank_still_refuses_is_refused(): void
+    {
+        Http::fake(['sandbox.plaid.com/accounts/get' => $this->error('ITEM_ERROR', 'ITEM_LOGIN_REQUIRED')[0]]);
+
+        $this->expectException(ProviderAuthFailed::class);
+        (new PlaidProvider)->claim([], self::SECRET);
+    }
+
+    public function test_only_a_public_token_for_this_environment_passes_verification(): void
+    {
+        (new PlaidProvider)->verifyConnect(['public_token' => 'public-sandbox-1234abcd-0000'], 'nonce');
+
+        foreach ([[], ['public_token' => 'public-production-1234abcd-0000'], ['public_token' => 'access-sandbox-1234abcd']] as $input) {
+            try {
+                (new PlaidProvider)->verifyConnect($input, 'nonce');
+                $this->fail('Accepted '.json_encode($input));
+            } catch (ProviderAuthFailed) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    /** @return array<string, array{string, string, class-string, string}> */
+    public static function errors(): array
+    {
+        return [
+            'sign in again' => ['ITEM_ERROR', 'ITEM_LOGIN_REQUIRED', ProviderAuthFailed::class, 'sign in again'],
+            'gone at Plaid' => ['INVALID_INPUT', 'INVALID_ACCESS_TOKEN', ProviderAuthFailed::class, 'Disconnect it'],
+            'still gathering' => ['ITEM_ERROR', 'PRODUCT_NOT_READY', ProviderUnavailable::class, 'still gathering'],
+            'slow down' => ['RATE_LIMIT_EXCEEDED', 'TRANSACTIONS_LIMIT', ProviderRateLimited::class, 'slow down'],
+            'bank down' => ['INSTITUTION_ERROR', 'INSTITUTION_DOWN', ProviderUnavailable::class, 'not answering'],
+            'our keys' => ['INVALID_INPUT', 'INVALID_API_KEYS', ProviderUnavailable::class, 'operator'],
+            'anything else' => ['API_ERROR', 'INTERNAL_SERVER_ERROR', ProviderUnavailable::class, 'INTERNAL_SERVER_ERROR'],
+        ];
+    }
+
+    #[DataProvider('errors')]
+    public function test_plaids_errors_map_onto_the_contract_in_our_own_words(string $type, string $code, string $expected, string $says): void
+    {
+        Http::fake(['sandbox.plaid.com/*' => $this->error($type, $code, $type === 'API_ERROR' ? 500 : 400)[0]]);
+
+        try {
+            (new PlaidProvider)->fetch(self::SECRET, CarbonImmutable::now()->subDay(), CarbonImmutable::now());
+            $this->fail('Nothing was thrown.');
+        } catch (\Throwable $e) {
+            $this->assertInstanceOf($expected, $e);
+            $this->assertStringContainsString($says, $e->getMessage());
+            $this->assertStringNotContainsString('access-sandbox', $e->getMessage(), 'Plaid\'s own message is never repeated');
+        }
+    }
+
+    public function test_revoke_removes_the_item(): void
+    {
+        Http::fake(['sandbox.plaid.com/item/remove' => Http::response(['request_id' => 'r'])]);
+
+        $this->assertTrue((new PlaidProvider)->revoke(self::SECRET));
+        $this->assertFalse((new PlaidProvider)->revoke([]));
+        Http::assertSentCount(1);
+    }
+
+    public function test_the_widget_admits_plaids_origins_and_opens_on_a_session(): void
+    {
+        $flow = (new PlaidProvider)->connectFlow();
+
+        $this->assertTrue($flow->session);
+        $this->assertNull($flow->nonceOption);
+        $this->assertSame('https://cdn.plaid.com/link/v2/stable/link-initialize.js', $flow->script);
+        $this->assertSame([
+            'script-src' => ['https://cdn.plaid.com'],
+            'frame-src' => ['https://cdn.plaid.com'],
+            'connect-src' => ['https://sandbox.plaid.com'],
+        ], $flow->cspSources);
+    }
+}

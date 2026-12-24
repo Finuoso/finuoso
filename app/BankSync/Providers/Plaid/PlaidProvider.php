@@ -62,6 +62,13 @@ class PlaidProvider implements BankDataProvider
     /** A window of more than this many pages is cut short rather than looping without end. */
     private const MAX_PAGES = 20;
 
+    /**
+     * The history every new connection asks Link for: Plaid's ceiling. Plaid
+     * fixes it when the bank is connected and it cannot be raised later, so
+     * asking for less would cap every later import-from at what was asked.
+     */
+    private const DAYS_REQUESTED = 730;
+
     /** How many times a read whose total moved under it starts again before it keeps what it has. */
     private const MAX_RESTARTS = 2;
 
@@ -110,9 +117,10 @@ class PlaidProvider implements BankDataProvider
             // No window limit of Plaid's own: a window is paged. 90 keeps one
             // fetch to a first sync's whole history.
             maxWindowDays: 90,
-            // What a new connection asks Link for (days_requested), from
-            // initial_history_days; Plaid's own ceiling is 730.
-            maxHistoryDays: 90,
+            // Every new connection asks Link for Plaid's ceiling
+            // (DAYS_REQUESTED), so this is how far back Plaid can answer;
+            // a first sync still reads only initial_history_days of it.
+            maxHistoryDays: self::DAYS_REQUESTED,
             // Plaid refreshes an Item's transactions one to four times a day,
             // and /transactions/get reads what it already holds.
             minIntervalMinutes: 360,
@@ -166,7 +174,7 @@ class PlaidProvider implements BankDataProvider
             $body['access_token'] = (string) $repairing['access_token'];
         } else {
             $body['products'] = ['transactions'];
-            $body['transactions'] = ['days_requested' => max(30, min(730, (int) config('finuoso.bank_sync.initial_history_days', 90)))];
+            $body['transactions'] = ['days_requested' => self::DAYS_REQUESTED];
         }
 
         $token = $this->call('/link/token/create', $body)['link_token'] ?? null;

@@ -1026,8 +1026,9 @@ return [
     | overlap_days re-asks for the tail of the last window on every sync, which
     | is how a pending row is seen to post (or vanish). initial_history_days is
     | how far back a new connection's first sync reaches, capped by what the
-    | provider itself allows (90 days for both). It defaults to that cap: the
-    | first sync is the one chance to receive the oldest days, and a feed's
+    | provider itself allows (90 days for SimpleFIN, 730 for Plaid, which every
+    | new connection asks for). It defaults to SimpleFIN's cap: for SimpleFIN
+    | the first sync is the one chance to receive the oldest days, and a feed's
     | "Import from" never offers a day before the oldest one received.
     |
     */

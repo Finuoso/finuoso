@@ -306,6 +306,13 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     until its first pull lands (about four seconds in the sandbox), and the connector discovers
     accounts in the same request. `claim()` polls for up to twelve seconds; past that, `NotReady` is a
     `ProviderUnavailable` and the next sync is the retry.
+  - **Every new connection asks for two years.** The link token carries `transactions.days_requested`
+    730, Plaid's ceiling, whatever `initial_history_days` says, and `maxHistoryDays` is 730 to match.
+    **Why:** Plaid fixes the depth when the bank is connected and it cannot be raised after, so asking
+    for only what the first sync imports capped every later reach back at that. What is imported
+    stays `initial_history_days` (90 by default); raising it later fills older days in on the next
+    sync of every Plaid connection (the fill-in below). Repairs carry no `days_requested`, since update
+    mode keeps the item.
   - **The rest of the history comes later, and the engine waits for it** (the history rule). Plaid
     sends the latest days first and the older ones a minute or more after. `historyComplete()` reads
     `transactions_update_status` from `/transactions/sync`, one row and no cursor kept: `NOT_READY` and
@@ -431,8 +438,9 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     flashes say the older rows are still on their way, and the card reads *Fetching older
     transactions…* rather than *Not synced yet* while a connection with no error has staged rows but
     recorded no sync (`ConnectionsPanel`'s `fetching`). SimpleFIN answers true without a request.
-  - So `initial_history_days` defaults to the providers' cap (90): the first sync is the one chance to
-    receive the oldest days. **Not:** a "fetch back" on the confirm, which could never return anything
+  - So `initial_history_days` defaults to SimpleFIN's cap (90): for SimpleFIN the first sync is the one
+    chance to receive the oldest days. Plaid holds 730 (the Plaid adapter rule), so for it the setting
+    is how much of that is imported. **Not:** a "fetch back" on the confirm, which could never return anything
     older. A connection whose first sync asked less (a shorter setting, or before the column existed) is
     **filled in once**: while `fetched_from` is later than the first-sync depth, the next sync reaches
     back to it.

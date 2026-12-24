@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\BankSync\BankSyncer;
 use App\BankSync\Contracts\BankDataProvider;
 use App\BankSync\Exceptions\ProviderAuthFailed;
 use App\BankSync\Exceptions\ProviderCredentialGone;
@@ -219,8 +220,25 @@ class PlaidProviderTest extends TestCase
 
         Http::assertSent(fn (Request $r) => $r['user'] === ['client_user_id' => '42']
             && $r['products'] === ['transactions']
-            && $r['transactions'] === ['days_requested' => 90]
             && ! isset($r['access_token']));
+    }
+
+    public function test_every_new_connection_asks_for_plaids_whole_two_years_but_a_first_sync_reads_initial_history_days(): void
+    {
+        Http::fake(['sandbox.plaid.com/link/token/create' => Http::response(['link_token' => 'link-sandbox-1'])]);
+
+        foreach ([30, 90, 400] as $days) {
+            config()->set('finuoso.bank_sync.initial_history_days', $days);
+            (new PlaidProvider)->widgetSession('42');
+        }
+
+        $asked = collect(Http::recorded())->map(fn ($pair) => $pair[0]['transactions'])->all();
+        $this->assertSame(array_fill(0, 3, ['days_requested' => 730]), $asked, 'fixed when the bank is connected, so always the ceiling');
+
+        config()->set('finuoso.bank_sync.initial_history_days', 90);
+        $now = CarbonImmutable::parse('2026-12-23 15:00:00');
+        $this->assertTrue(BankSyncer::historyFrom((new PlaidProvider)->capabilities(), $now)->equalTo($now->subDays(90)->startOfDay()),
+            'a first sync still imports only initial_history_days');
     }
 
     public function test_a_repair_opens_update_mode_on_the_stored_access_token(): void

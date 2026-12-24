@@ -230,7 +230,7 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     to whoever links it next, in one transaction, and so does a live feed on a provider no longer
     offered to its owner when the new feed is on the one that is (the drain, one ledger at a time). A draining connection
     with nothing linked is skipped rather than synced, since it would only spend its owner's quota.
-  - `disconnect()` releases the links, wipes the credential, revokes it where the provider allows, and
+  - `disconnect()` releases the links, wipes the credential, has it removed at the provider where the provider allows (the removal rule), and
     **keeps the written rows** as the record of what the connection brought in. Every row it never wrote
     (staged, pending, held, dismissed, vanished) is deleted: a connection that can never be reconnected
     can never promote, review or restore one, and keeping them kept a copy of the bank's history for no
@@ -248,9 +248,29 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
   and left in Downloads, and a restored account reconnects. **Rotating `APP_KEY` without
   `APP_PREVIOUS_KEYS` makes every connection unreadable.** With it, `finuoso:rotate-key` moves them
   onto the new key and the status page's key check samples them; a new encrypted column anywhere in
-  bank sync goes into `App\Support\EncryptedColumns` or it is lost at retirement. Revoking is
-  best-effort and after the commit, from both `LedgerDataPurger` and `UserAccountDeleter`; SimpleFIN
-  has no revoke endpoint, so the user revokes at the Bridge.
+  bank sync goes into `App\Support\EncryptedColumns` or it is lost at retirement.
+- **Removal rule.** A credential leaving Finuoso is removed at the provider by a queued job,
+  `App\Jobs\RemoveBankCredential`, never by a call made once inline. **Why:** a provider that bills
+  per connection (Plaid) bills a credential nobody told it to forget for as long as it exists, and an
+  inline call lost to a provider that was down for a minute was billed for good, with a log line as
+  the only trace.
+  - Four ways in, all through `RemoveBankCredential::request()`: `disconnect()`, *Delete stored data*
+    (`LedgerDataPurger`), closing an account (`UserAccountDeleter`), each after its commit, and a
+    `connect()` whose `claim()` succeeded but whose row never saved, since nobody else holds that
+    credential. A provider whose `revocable` capability is false (SimpleFIN, revoked by the user at the
+    Bridge) queues nothing.
+  - **The job carries the credential**, because by the time it runs the row's copy is wiped or the row
+    is gone. It is `ShouldBeEncrypted`, so the whole payload, in `jobs` and in `failed_jobs`, is
+    encrypted under APP_KEY. A key retired while a removal still waits makes that job unreadable, so
+    let the queue drain before `APP_PREVIOUS_KEYS` drops a key.
+  - **Every failure retries**, not only an outage: a refused application key leaves the credential
+    billed too, and the operator can fix that. Six tries over about seven hours. A credential the
+    provider no longer has (`ProviderCredentialGone`, a kind of `ProviderAuthFailed`) is **done**.
+  - Out of tries, the job fails with a sentence naming the connection and the cost, which
+    `AlertOnFailedJob` mails to the operator; `queue:retry` sends it again once the cause is fixed.
+  - It **releases rather than throws**, so a caller on the sync driver (the tests, a stack with no
+    worker) is never stopped by a provider that is down. Every caller is deleting something its owner
+    asked to delete.
 - **SSRF rule (SimpleFIN).** A setup token is a base64 URL the server **POSTs to**, chosen by whoever
   pastes it. The claim URL and the Access URL it returns must be https on a host in
   `finuoso.bank_sync.providers.simplefin.hosts`, redirects are not followed, and the Access URL's
@@ -286,6 +306,11 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     until its first pull lands (about four seconds in the sandbox), and the connector discovers
     accounts in the same request. `claim()` polls for up to twelve seconds; past that, `NotReady` is a
     `ProviderUnavailable` and the next sync is the retry.
+  - **The rest of the history comes later, and the engine waits for it** (the history rule). Plaid
+    sends the latest days first and the older ones a minute or more after. `historyComplete()` reads
+    `transactions_update_status` from `/transactions/sync`, one row and no cursor kept: `NOT_READY` and
+    `INITIAL_UPDATE_COMPLETE` mean more is coming, and anything else, an unknown status included,
+    reads as complete. The sandbox cannot show the gap, since its history is complete within seconds.
   - **Reads are date windows.** `/transactions/get`, 500 a page and at most 20 pages a window, fits the
     engine's chunked windows as SimpleFIN's do. **Not:** `/transactions/sync`, whose cursor the engine
     has nowhere to keep. Balances come from the same response, as of Plaid's last refresh
@@ -298,8 +323,9 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     own, and Plaid's `error_message` is never shown or logged. A login the bank wants again is
     `ProviderAuthFailed`, and so is an item Plaid no longer has (`ITEM_NOT_FOUND`), whose fix is a new
     connection.
-  - **Disconnect revokes** (`/item/remove`), which is also the cost control, since each connected item
-    is billed monthly. Closing an account revokes every item through the secrets rule's path.
+  - **Every way out removes the item** (`/item/remove`, through the removal rule), which is also the
+    cost control, since each connected item is billed monthly. `ITEM_NOT_FOUND` and
+    `INVALID_ACCESS_TOKEN` are `ProviderCredentialGone`, so a removal that meets either is done.
   - **CSP:** script and frame `https://cdn.plaid.com` (checked to resolve, 2026-12-23), connect the
     environment's API host. An OAuth bank opens Plaid's own popup and finishes under
     `Cross-Origin-Opener-Policy: same-origin` with no redirect URI (sandbox, Chromium, 2026-12-23).
@@ -385,6 +411,19 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     any successful request covered, the minimum of every sync's windows: what the provider has actually
     answered for, not the oldest row's date. A default older than it reads as "everything the bank has
     sent", and a handover that far back says the days between are missing.
+  - **History rule.** `fetched_from` and `last_synced_at` are recorded only once the provider holds the
+    connection's whole history. While either is still unset, the engine asks
+    `BankDataProvider::historyComplete()` **before** the fetch (history that completes in between is
+    then fetched next time, never recorded unseen). Until it says yes, a sync stages and writes what it
+    got and records neither column, so the next window is a first sync's again. **Why:** a provider
+    that gathers history after the claim (Plaid) answered the first sync with the latest days only;
+    recording `fetched_from` 90 days back then stopped every later window at the overlap, and the
+    older rows never arrived. The retry is `BankSyncer::HISTORY_RETRY_SECONDS` (two minutes): inline
+    callers queue a delayed `SyncBankConnection`, and inside that job, whose uniqueness drops the
+    engine's own dispatch, the job releases itself, up to twelve runs (`$maxExceptions` keeps failures
+    at three). Past those the connection is still due, so the schedule asks again. It is not an error,
+    so `last_error` is untouched and the attention mail never hears of it; the Sync now and first-link
+    flashes say the older rows are still on their way. SimpleFIN answers true without a request.
   - So `initial_history_days` defaults to the providers' cap (90): the first sync is the one chance to
     receive the oldest days. **Not:** a "fetch back" on the confirm, which could never return anything
     older. A connection whose first sync asked less (a shorter setting, or before the column existed) is

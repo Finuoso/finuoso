@@ -25,7 +25,14 @@ class SyncBankConnection implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 3;
+    /**
+     * Twelve runs: three failures at most ($maxExceptions), the rest for a
+     * connection whose history is still arriving, which releases the job
+     * rather than failing it.
+     */
+    public int $tries = 12;
+
+    public int $maxExceptions = 3;
 
     /**
      * Stated rather than left to the worker's 60-second default: a first sync
@@ -57,6 +64,13 @@ class SyncBankConnection implements ShouldBeUnique, ShouldQueue
         $report = $syncer->sync($this->bankConnection);
 
         Log::info('Bank sync', ['connection' => $this->bankConnection->id, 'result' => $report->summary()]);
+
+        // The engine's own retry is dropped while this job holds the unique
+        // lock, so the job comes back itself. Out of runs, it ends cleanly:
+        // the connection is still due, and the schedule asks again.
+        if ($report->historyPending && $this->attempts() < $this->tries) {
+            $this->release(BankSyncer::HISTORY_RETRY_SECONDS);
+        }
     }
 
     /**

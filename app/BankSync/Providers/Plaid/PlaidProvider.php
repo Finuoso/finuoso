@@ -6,6 +6,7 @@ use App\BankSync\ConnectFlow;
 use App\BankSync\ConnectKind;
 use App\BankSync\Contracts\BankDataProvider;
 use App\BankSync\Exceptions\ProviderAuthFailed;
+use App\BankSync\Exceptions\ProviderCredentialGone;
 use App\BankSync\Exceptions\ProviderException;
 use App\BankSync\Exceptions\ProviderRateLimited;
 use App\BankSync\Exceptions\ProviderUnavailable;
@@ -16,7 +17,6 @@ use App\BankSync\ProviderGrant;
 use App\BankSync\ProviderTransaction;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
@@ -242,6 +242,28 @@ class PlaidProvider implements BankDataProvider
         return $this->parse($accounts ?? [], $rows, $institution, $warnings);
     }
 
+    /**
+     * Plaid gathers an item's history after the exchange: the latest days
+     * first, the rest a minute or more later. `/transactions/sync` states how
+     * far it has got; one row is asked for and no cursor is kept, since the
+     * reads stay on date windows. Only the two states that mean "more is
+     * coming" hold the engine back; an unknown one reads as complete, as
+     * every connection did before this was asked.
+     */
+    public function historyComplete(array $secret): bool
+    {
+        try {
+            $status = $this->call('/transactions/sync', [
+                'access_token' => (string) ($secret['access_token'] ?? ''),
+                'count' => 1,
+            ])['transactions_update_status'] ?? null;
+        } catch (NotReady) {
+            return false;
+        }
+
+        return ! in_array($status, ['NOT_READY', 'INITIAL_UPDATE_COMPLETE'], true);
+    }
+
     public function revoke(array $secret): bool
     {
         if (! isset($secret['access_token'])) {
@@ -415,7 +437,7 @@ class PlaidProvider implements BankDataProvider
         return match (true) {
             $code === 'ITEM_LOGIN_REQUIRED' => new ProviderAuthFailed('Your bank wants you to sign in again. Press Reconnect.'),
             $code === 'INVALID_PUBLIC_TOKEN' => new ProviderAuthFailed('The bank connection expired before it was saved. Connect again.'),
-            in_array($code, self::GONE, true) => new ProviderAuthFailed('Plaid no longer has this connection. Disconnect it and connect the bank again.'),
+            in_array($code, self::GONE, true) => new ProviderCredentialGone('Plaid no longer has this connection. Disconnect it and connect the bank again.'),
             in_array($code, self::NEEDS_OWNER, true) => new ProviderAuthFailed("Plaid could not reach this bank for you ({$code}). Press Reconnect."),
             $code === 'PRODUCT_NOT_READY' => new NotReady('Plaid is still gathering this bank\'s transactions. Press Sync now in a minute, or wait for the next sync.'),
             $type === 'RATE_LIMIT_EXCEEDED' || $response->status() === 429 => new ProviderRateLimited('Plaid asked us to slow down; the next scheduled sync will try again.'),

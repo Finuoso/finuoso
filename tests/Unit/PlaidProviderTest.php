@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\BankSync\Contracts\BankDataProvider;
 use App\BankSync\Exceptions\ProviderAuthFailed;
+use App\BankSync\Exceptions\ProviderCredentialGone;
 use App\BankSync\Exceptions\ProviderRateLimited;
 use App\BankSync\Exceptions\ProviderUnavailable;
 use App\BankSync\Providers\Plaid\PlaidProvider;
@@ -264,6 +265,40 @@ class PlaidProviderTest extends TestCase
         $this->assertTrue((new PlaidProvider)->revoke(self::SECRET));
         $this->assertFalse((new PlaidProvider)->revoke([]));
         Http::assertSentCount(1);
+    }
+
+    public function test_history_is_complete_only_once_plaid_says_its_historical_update_is(): void
+    {
+        $status = fn (string $s) => Http::response(['added' => [], 'has_more' => true, 'next_cursor' => 'c', 'transactions_update_status' => $s]);
+        Http::fake(['sandbox.plaid.com/transactions/sync' => Http::sequence()
+            ->pushResponse($this->error('ITEM_ERROR', 'PRODUCT_NOT_READY')[0])
+            ->pushResponse($status('NOT_READY'))
+            ->pushResponse($status('INITIAL_UPDATE_COMPLETE'))
+            ->pushResponse($status('HISTORICAL_UPDATE_COMPLETE'))
+            ->pushResponse($status('TRANSACTIONS_UPDATE_STATUS_UNKNOWN'))]);
+
+        $answers = array_map(fn () => (new PlaidProvider)->historyComplete(self::SECRET), range(1, 5));
+
+        $this->assertSame([false, false, false, true, true], $answers);
+        Http::assertSent(fn ($request) => $request['count'] === 1 && ! isset($request['cursor'])
+            && $request['access_token'] === self::SECRET['access_token']);
+    }
+
+    /** The removal job counts an item Plaid no longer has as removed, and retries everything else. */
+    public function test_removing_an_item_plaid_no_longer_has_reads_as_gone(): void
+    {
+        Http::fake(['sandbox.plaid.com/item/remove' => Http::sequence()
+            ->pushResponse($this->error('ITEM_ERROR', 'ITEM_NOT_FOUND')[0])
+            ->pushResponse($this->error('API_ERROR', 'INTERNAL_SERVER_ERROR', 500)[0])]);
+
+        try {
+            (new PlaidProvider)->revoke(self::SECRET);
+            $this->fail('expected the item to read as gone');
+        } catch (ProviderCredentialGone) {
+        }
+
+        $this->expectException(ProviderUnavailable::class);
+        (new PlaidProvider)->revoke(self::SECRET);
     }
 
     public function test_the_widget_admits_plaids_origins_and_opens_on_a_session(): void

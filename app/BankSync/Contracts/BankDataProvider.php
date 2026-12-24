@@ -119,6 +119,22 @@ interface BankDataProvider
     public function fetch(array $secret, CarbonImmutable $from, CarbonImmutable $to): FetchResult;
 
     /**
+     * Whether the provider holds this connection's whole history yet. Asked
+     * before a connection's first sync is recorded, and only then: a provider
+     * that gathers history after the claim (Plaid sends the latest days first)
+     * would otherwise have its later, older rows fall outside every window
+     * the engine asks again. A provider that answers from the bank on every
+     * request (SimpleFIN) says true without a request.
+     *
+     * @param  array<string, mixed>  $secret
+     *
+     * @throws ProviderAuthFailed
+     * @throws ProviderRateLimited
+     * @throws ProviderUnavailable
+     */
+    public function historyComplete(array $secret): bool;
+
+    /**
      * Tell the provider to forget the credential. False when the provider
      * offers no way to (the user then revokes it at the provider themselves).
      *

@@ -13,6 +13,7 @@ use App\BankSync\Exceptions\ProviderException;
 use App\BankSync\Exceptions\SyncOutlastedRequest;
 use App\BankSync\ProviderAssignment;
 use App\BankSync\ProviderRegistry;
+use App\BankSync\SyncReport;
 use App\BankSync\WidgetNonces;
 use App\Enums\BankConnectionStatus;
 use App\Jobs\SyncBankConnection;
@@ -422,7 +423,7 @@ class BankConnectionController extends Controller
         return "Fetched the bank's history: "
             .trans_choice(':count transaction written|:count transactions written', $report->written)
             .($report->held > 0 ? ', '.trans_choice(':count held back as a possible duplicate|:count held back as possible duplicates', $report->held) : '')
-            .'.';
+            .'.'.self::historyNote($report);
     }
 
     /**
@@ -499,7 +500,15 @@ class BankConnectionController extends Controller
         return redirect()->route('accounts.index')->with('status', "Synced {$bankConnection->label}: "
             .trans_choice(':count transaction written|:count transactions written', $report->written)
             .($report->held > 0 ? ', '.trans_choice(':count held back as a possible duplicate|:count held back as possible duplicates', $report->held) : '')
-            .'.');
+            .'.'.self::historyNote($report));
+    }
+
+    /** The provider is still gathering older transactions, and the engine will ask again on its own. */
+    private static function historyNote(SyncReport $report): string
+    {
+        return $report->historyPending
+            ? ' The bank is still sending older transactions; they will be fetched in a few minutes.'
+            : '';
     }
 
     /**

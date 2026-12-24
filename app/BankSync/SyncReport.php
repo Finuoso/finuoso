@@ -20,6 +20,8 @@ final readonly class SyncReport
         public int $held = 0,
         public int $vanished = 0,
         public array $warnings = [],
+        /** The provider is still gathering the connection's history: the sync saved what it got and is tried again shortly. */
+        public bool $historyPending = false,
     ) {}
 
     public static function skipped(string $reason): self
@@ -45,7 +47,7 @@ final readonly class SyncReport
             default => sprintf(
                 '%d accounts, %d fetched, %d written, %d held for review, %d vanished',
                 $this->accounts, $this->fetched, $this->written, $this->held, $this->vanished,
-            ),
+            ).($this->historyPending ? ', history still arriving' : ''),
         };
     }
 }

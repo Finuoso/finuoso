@@ -36,8 +36,13 @@ class FakeBankProvider implements BankDataProvider
     /** @var list<array{from: string, to: string}> */
     public array $fetches = [];
 
-    /** @var list<array<string, mixed>> */
+    /** @var list<array<string, mixed>> what each revoke() that succeeded was handed */
     public array $revoked = [];
+
+    /** @var list<Throwable> thrown by the next revoke() calls, one each, before revoke() succeeds */
+    public array $revokeFailures = [];
+
+    public int $revokeCalls = 0;
 
     public function __construct(public ProviderCapabilities $capabilities = new ProviderCapabilities(
         pending: true, maxWindowDays: 60, maxHistoryDays: 90, minIntervalMinutes: 60, revocable: true,
@@ -125,6 +130,18 @@ class FakeBankProvider implements BankDataProvider
         return new ProviderGrant(['token' => $token], 'Fake Bank');
     }
 
+    /** @var list<bool> the next historyComplete() answers, one each; true once they run out */
+    public array $historyAnswers = [];
+
+    public int $historyChecks = 0;
+
+    public function historyComplete(array $secret): bool
+    {
+        $this->historyChecks++;
+
+        return array_shift($this->historyAnswers) ?? true;
+    }
+
     /** Called at the start of every fetch, e.g. to let the clock run as a slow provider would. */
     public ?\Closure $onFetch = null;
 
@@ -151,6 +168,10 @@ class FakeBankProvider implements BankDataProvider
 
     public function revoke(array $secret): bool
     {
+        $this->revokeCalls++;
+        if (($failure = array_shift($this->revokeFailures)) !== null) {
+            throw $failure;
+        }
         $this->revoked[] = $secret;
 
         return $this->capabilities->revocable;

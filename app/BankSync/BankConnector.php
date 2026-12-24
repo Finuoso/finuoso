@@ -11,6 +11,7 @@ use App\Enums\BankConnectionStatus;
 use App\Enums\RemoteTransactionState;
 use App\Enums\TransactionSource;
 use App\Import\DuplicateDetector;
+use App\Jobs\RemoveBankCredential;
 use App\Models\Account;
 use App\Models\BankConnection;
 use App\Models\BankConsent;
@@ -24,6 +25,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * Every change to a connection's life — made, re-authenticated, linked,
@@ -72,11 +74,19 @@ class BankConnector
         }
         $grant = $adapter->claim($input);
 
-        // The label is provider text — a widget provider may name the
-        // institution from its payload — so it is cleaned like any synced name.
-        $connection = new BankConnection(['provider' => $provider, 'label' => BankSyncer::clean($grant->label, 120) ?: null]);
-        $connection->credentials = $grant->secret;
-        $connection->forceFill(['user_id' => $user->id])->save();
+        try {
+            // The label is provider text — a widget provider may name the
+            // institution from its payload — so it is cleaned like any synced name.
+            $connection = new BankConnection(['provider' => $provider, 'label' => BankSyncer::clean($grant->label, 120) ?: null]);
+            $connection->credentials = $grant->secret;
+            $connection->forceFill(['user_id' => $user->id])->save();
+        } catch (Throwable $e) {
+            // Claimed but never saved: nobody holds the credential now, and a
+            // provider that bills per connection would bill it for good.
+            RemoveBankCredential::request($provider, $grant->secret);
+
+            throw $e;
+        }
 
         return $connection;
     }
@@ -596,7 +606,7 @@ class BankConnector
     /**
      * Stop a connection for good: it stops syncing, its ledger links are
      * released for a replacement to take, its credential is wiped here and
-     * revoked at the provider where the provider allows it.
+     * removed at the provider where the provider allows it (queued and retried).
      *
      * The connection, its bank accounts and its **written** rows stay, as the
      * record of what it brought in. Every row it never wrote — staged, pending,
@@ -625,7 +635,7 @@ class BankConnector
 
         // After the commit: an outbound call that fails must not undo the
         // disconnect, and one that succeeds must not happen for a rollback.
-        $connection->revokeAtProvider($secret);
+        $connection->removeAtProvider($secret);
     }
 
     /** @throws ConnectionRefused */

@@ -14,6 +14,7 @@ use App\Enums\TransactionStatus;
 use App\Import\DuplicateDetector;
 use App\Import\ImportCategoryResolver;
 use App\Import\LedgerWriter;
+use App\Jobs\SyncBankConnection;
 use App\Models\Account;
 use App\Models\BankConnection;
 use App\Models\RemoteAccount;
@@ -54,6 +55,9 @@ class BankSyncer
 
     /** What the external_id columns hold. */
     private const ID_LENGTH = 100;
+
+    /** How soon a connection whose history is still arriving is synced again. */
+    public const HISTORY_RETRY_SECONDS = 120;
 
     public const UNEXPECTED_FAILURE = 'The last sync stopped on an unexpected error. It will be tried again at the next scheduled sync.';
 
@@ -100,6 +104,10 @@ class BankSyncer
         [$from, $to] = $this->window($connection, $provider->capabilities(), $now);
 
         try {
+            // Asked before the fetch, never after: history that completes in
+            // between is then fetched next time rather than recorded unseen.
+            $historyPending = ($connection->fetched_from === null || $connection->last_synced_at === null)
+                && ! $provider->historyComplete($connection->credentials ?? []);
             $result = $this->fetch($connection, $from, $to, $budgetSeconds);
         } catch (ProviderPaymentRequired $e) {
             // The credential is good, so the connection stays Active: the
@@ -138,9 +146,13 @@ class BankSyncer
 
         // How far back the provider has now answered: the floor of every feed's
         // "Import from". Recorded before promotion, which can refuse while the
-        // rows it would have written are already staged.
-        $reached = $connection->fetched_from === null ? $from : $from->min(CarbonImmutable::instance($connection->fetched_from));
-        $connection->forceFill(['fetched_from' => $reached->toDateString()])->save();
+        // rows it would have written are already staged. Not while the provider
+        // is still gathering history: its older rows have not arrived, and
+        // recording the day would stop every later window short of them.
+        if (! $historyPending) {
+            $reached = $connection->fetched_from === null ? $from : $from->min(CarbonImmutable::instance($connection->fetched_from));
+            $connection->forceFill(['fetched_from' => $reached->toDateString()])->save();
+        }
 
         try {
             [$written, $held] = $this->promote($connection, $accounts);
@@ -150,11 +162,20 @@ class BankSyncer
             return $this->refusedByQuota($connection, $e, $now);
         }
 
-        $connection->forceFill([
-            'last_synced_at' => $now,
+        $finished = [
             'last_error' => $result->warnings === [] ? null : mb_substr(implode(' ', $result->warnings), 0, 255),
             'last_error_at' => $result->warnings === [] ? null : $now,
-        ])->save();
+        ];
+        // Left unset while history is pending, so the next window is the first
+        // sync's again and reaches the rows still to come.
+        if (! $historyPending) {
+            $finished['last_synced_at'] = $now;
+        }
+        $connection->forceFill($finished)->save();
+
+        if ($historyPending) {
+            $this->retrySoon($connection);
+        }
 
         return new SyncReport(
             accounts: count($accounts),
@@ -163,7 +184,21 @@ class BankSyncer
             held: $held,
             vanished: $vanished,
             warnings: $result->warnings,
+            historyPending: $historyPending,
         );
+    }
+
+    /**
+     * Sync again in a few minutes, for a connection whose provider is still
+     * gathering its history. Queued for the inline callers (Sync now, a first
+     * link, the console); inside the queued job the job's own uniqueness drops
+     * this, and the job releases itself instead (SyncBankConnection::handle()).
+     * If the history takes longer than the job's tries, the connection stays
+     * due (no last_synced_at), so the schedule carries on asking.
+     */
+    private function retrySoon(BankConnection $connection): void
+    {
+        SyncBankConnection::dispatch($connection)->delay(now()->addSeconds(self::HISTORY_RETRY_SECONDS));
     }
 
     /**

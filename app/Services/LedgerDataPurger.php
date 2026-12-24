@@ -94,7 +94,7 @@ class LedgerDataPurger
         });
 
         // Outbound calls after the commit, for the same reason as the files.
-        $connections->each->revokeAtProvider();
+        $connections->each->removeAtProvider();
 
         // Files after the commit: a rolled-back purge must not have taken them.
         // files() is not recursive, which is what spares imports/{id}/tracking/.

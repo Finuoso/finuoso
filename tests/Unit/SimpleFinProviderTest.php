@@ -244,6 +244,15 @@ class SimpleFinProviderTest extends TestCase
         }
     }
 
+    /** Every SimpleFIN request is answered from the bank, so nothing is asked and the engine is never held back. */
+    public function test_simplefin_history_is_always_complete_without_a_request(): void
+    {
+        Http::fake();
+
+        $this->assertTrue($this->provider()->historyComplete(self::SECRET));
+        Http::assertNothingSent();
+    }
+
     public function test_simplefin_offers_no_revoke(): void
     {
         $this->assertFalse($this->provider()->revoke(self::SECRET));

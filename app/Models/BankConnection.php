@@ -7,14 +7,13 @@ use App\BankSync\BankSyncer;
 use App\BankSync\Contracts\BankDataProvider;
 use App\BankSync\ProviderRegistry;
 use App\Enums\BankConnectionStatus;
+use App\Jobs\RemoveBankCredential;
 use App\Models\Concerns\BelongsToUser;
 use App\Support\UserClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 /**
  * One credential at one provider. `credentials` is whatever the adapter's
@@ -104,26 +103,14 @@ class BankConnection extends Model
     }
 
     /**
-     * Ask the provider to forget this credential, best-effort: a failure is
-     * logged, never thrown, because every caller is deleting the connection
-     * anyway and must not be stopped by a provider that is down.
+     * Queue the provider's removal of this credential (the removal rule in
+     * docs/bank-sync-rules.md). Never throws and never waits: every caller is
+     * deleting the connection anyway, and the job is what retries.
+     *
+     * @param  array<string, mixed>|null  $secret  the credential, when the row's own has already been wiped
      */
-    /**
-     * @param  array<string, mixed>|null  $secret  the credential to revoke, when the row's own has already been wiped
-     */
-    public function revokeAtProvider(?array $secret = null): bool
+    public function removeAtProvider(?array $secret = null): void
     {
-        $secret ??= $this->credentials ?? [];
-        if ($secret === []) {
-            return false;
-        }
-
-        try {
-            return $this->provider()->revoke($secret);
-        } catch (Throwable $e) {
-            Log::warning('Bank connection revoke failed', ['connection' => $this->id, 'provider' => $this->provider, 'error' => $e::class]);
-
-            return false;
-        }
+        RemoveBankCredential::request($this->provider, $secret ?? $this->credentials ?? [], $this->id);
     }
 }

@@ -194,6 +194,12 @@ class SimpleFinProvider implements BankDataProvider
         return $this->parse($set);
     }
 
+    /** Every request is answered from the bank, so there is no history still to arrive. */
+    public function historyComplete(array $secret): bool
+    {
+        return true;
+    }
+
     public function revoke(array $secret): bool
     {
         return false;

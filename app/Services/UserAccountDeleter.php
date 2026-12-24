@@ -115,8 +115,8 @@ class UserAccountDeleter
         Storage::deleteDirectory('imports/'.$id);
 
         // The cascade removed the rows; the credentials still work at the
-        // provider until told otherwise. Best-effort, after the commit.
-        $connections->each->revokeAtProvider();
+        // provider until told otherwise. Queued after the commit, and retried.
+        $connections->each->removeAtProvider();
 
         // The audit trail outlives the account, which is the point of it.
         Log::channel('auth')->info('Account closed', ['user_id' => $id, 'email' => $email]);

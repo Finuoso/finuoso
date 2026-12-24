@@ -62,6 +62,9 @@ class PlaidProvider implements BankDataProvider
     /** A window of more than this many pages is cut short rather than looping without end. */
     private const MAX_PAGES = 20;
 
+    /** How many times a read whose total moved under it starts again before it keeps what it has. */
+    private const MAX_RESTARTS = 2;
+
     /**
      * How long claim() waits for Plaid's first pull, which answers
      * PRODUCT_NOT_READY for a few seconds after the exchange (four in the
@@ -216,9 +219,50 @@ class PlaidProvider implements BankDataProvider
     public function fetch(array $secret, CarbonImmutable $from, CarbonImmutable $to): FetchResult
     {
         $accessToken = (string) ($secret['access_token'] ?? '');
-        $accounts = $institution = null;
+
+        // Pages are read by position, so a row Plaid adds or drops while the
+        // window is being read moves every later row across a page edge: an
+        // added one is read twice, a dropped one is never read at all. Plaid's
+        // total moves with it, so a read whose total changed starts again.
+        for ($restarts = 0; ; $restarts++) {
+            $last = $restarts === self::MAX_RESTARTS;
+            $read = $this->readWindow($accessToken, $from, $to, $last);
+            if (! $read['shifted'] || $last) {
+                break;
+            }
+        }
+
+        $warnings = [];
+        if ($read['shifted']) {
+            $warnings[] = 'Plaid was still changing this period\'s transactions while they were read, so one may be missing. Sync again in a few minutes.';
+        }
+        if ($read['cut']) {
+            $warnings[] = 'Plaid had more transactions in this period than one sync reads; the rest follow on the next.';
+        }
+
+        // A row read twice across a moved page edge is one transaction.
         $rows = [];
-        $offset = $pages = 0;
+        foreach ($read['rows'] as $i => $row) {
+            $id = (string) ($row['transaction_id'] ?? '');
+            $rows[$id === '' ? "#{$i}" : $id] ??= $row;
+        }
+
+        return $this->parse($read['accounts'], array_values($rows), $read['institution'], $warnings);
+    }
+
+    /**
+     * One pass over a window, page by page. A pass stops as soon as the
+     * total moves, since it will be read again, unless it is the last one
+     * allowed, which reads on to keep all it can.
+     *
+     * @return array{rows: list<array>, accounts: list<array>, institution: ?string, shifted: bool, cut: bool}
+     */
+    private function readWindow(string $accessToken, CarbonImmutable $from, CarbonImmutable $to, bool $last): array
+    {
+        $accounts = $institution = $first = null;
+        $rows = [];
+        $offset = $pages = $total = 0;
+        $shifted = false;
 
         do {
             $answer = $this->call('/transactions/get', [
@@ -233,13 +277,17 @@ class PlaidProvider implements BankDataProvider
             array_push($rows, ...$page);
             $offset += count($page);
             $total = (int) ($answer['total_transactions'] ?? 0);
-        } while ($page !== [] && $offset < $total && ++$pages < self::MAX_PAGES);
+            $first ??= $total;
+            $shifted = $shifted || $total !== $first;
+        } while ((! $shifted || $last) && $page !== [] && $offset < $total && ++$pages < self::MAX_PAGES);
 
-        $warnings = $offset < ($total ?? 0)
-            ? ['Plaid had more transactions in this period than one sync reads; the rest follow on the next.']
-            : [];
-
-        return $this->parse($accounts ?? [], $rows, $institution, $warnings);
+        return [
+            'rows' => $rows,
+            'accounts' => $accounts ?? [],
+            'institution' => $institution,
+            'shifted' => $shifted,
+            'cut' => $offset < $total,
+        ];
     }
 
     /**

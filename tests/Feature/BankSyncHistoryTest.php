@@ -160,6 +160,22 @@ class BankSyncHistoryTest extends TestCase
         $this->assertNull($connection->fresh()->last_synced_at, 'still due, so the schedule asks again');
     }
 
+    public function test_the_card_says_older_transactions_are_still_coming_while_the_history_is_pending(): void
+    {
+        Queue::fake();
+        $this->signIn($this->user);
+        $connection = $this->connection();
+        $this->get('/accounts')->assertSee('Not synced yet')->assertDontSee('Fetching older transactions');
+
+        $this->fake->historyAnswers = [false];
+        app(BankSyncer::class)->sync($connection);
+        $this->get('/accounts')->assertSee('Fetching older transactions…')->assertDontSee('Not synced yet');
+
+        $this->olderRowsArrive();
+        app(BankSyncer::class)->sync($connection->fresh());
+        $this->get('/accounts')->assertSee('Last synced')->assertDontSee('Fetching older transactions');
+    }
+
     private function work(): void
     {
         Artisan::call('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--sleep' => 0]);

@@ -158,6 +158,59 @@ class PlaidProviderTest extends TestCase
             && $r['start_date'] === '2026-12-01' && $r['end_date'] === '2026-12-23');
     }
 
+    /** A page of the fixture's answer with the given total and rows. */
+    private function page(int $total, ?array $transactions = null): array
+    {
+        $answer = $this->fixture();
+        $answer['total_transactions'] = $total;
+        if ($transactions !== null) {
+            $answer['transactions'] = $transactions;
+        }
+
+        return $answer;
+    }
+
+    private function row(string $id): array
+    {
+        return ['transaction_id' => $id, 'account_id' => 'acc-checking', 'amount' => 1, 'date' => '2026-12-02', 'pending' => false, 'name' => $id];
+    }
+
+    public function test_a_read_whose_total_moves_between_pages_starts_again_from_the_top(): void
+    {
+        // Five rows when the read began; one dropped before page two, which
+        // moved every later row up across the page edge.
+        Http::fake(['sandbox.plaid.com/transactions/get' => Http::sequence()
+            ->push($this->page(5))
+            ->push($this->page(4, []))
+            ->push($this->page(4))]);
+
+        $result = (new PlaidProvider)->fetch(self::SECRET, CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-23'));
+
+        $this->assertCount(4, $result->transactions);
+        $this->assertSame([], $result->warnings);
+        $offsets = collect(Http::recorded())->map(fn ($pair) => $pair[0]['options']['offset'])->all();
+        $this->assertSame([0, 4, 0], $offsets, 'the second read starts at the first row again');
+    }
+
+    public function test_a_read_that_keeps_moving_keeps_what_its_last_pass_found_once_each_and_says_so(): void
+    {
+        // Every pass finds a row added by its second page, which also repeats
+        // the last row of the first page that the addition pushed down.
+        $sequence = Http::sequence();
+        foreach (range(1, 3) as $pass) {
+            $sequence->push($this->page(5))->push($this->page(6, [$this->row('txn-bad-date'), $this->row("txn-new-{$pass}")]));
+        }
+        Http::fake(['sandbox.plaid.com/transactions/get' => $sequence]);
+
+        $result = (new PlaidProvider)->fetch(self::SECRET, CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-23'));
+
+        Http::assertSentCount(6);
+        $ids = collect($result->transactions)->pluck('externalId')->sort()->values()->all();
+        $this->assertSame(['txn-bad-date', 'txn-grocer-pending', 'txn-new-3', 'txn-payroll', 'txn-uber'], $ids, 'the last pass, a repeated row once');
+        $this->assertCount(1, $result->warnings);
+        $this->assertStringContainsString('still changing', $result->warnings[0]);
+    }
+
     public function test_a_new_connection_gets_a_link_token_asking_for_transactions(): void
     {
         Http::fake(['sandbox.plaid.com/link/token/create' => Http::response(['link_token' => 'link-sandbox-1', 'expiration' => '2026-12-23T19:00:00Z'])]);

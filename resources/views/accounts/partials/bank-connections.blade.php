@@ -102,6 +102,8 @@
                         <div class="small text-muted">
                             @if ($connection->last_synced_at)
                                 Last synced {{ $connection->last_synced_at->diffForHumans() }}
+                            @elseif ($bankSync['fetching'][$connection->id] ?? false)
+                                Fetching older transactions…
                             @else
                                 Not synced yet
                             @endif

@@ -63,7 +63,7 @@ class ConnectionsPanel
     public function for(User $user): array
     {
         if (! config('finuoso.bank_sync.enabled')) {
-            return ['enabled' => false, 'offered' => null, 'moveTo' => null, 'connections' => collect(), 'ledgerChoices' => [], 'starts' => [], 'held' => [], 'draining' => [], 'nextSync' => [], 'reconnectable' => [], 'feedStatus' => [], 'setup' => [], 'expanded' => false, 'connectWidget' => null, 'repairWidgets' => [], 'widgetNonce' => null, 'csp' => [], 'consent' => ['version' => BankConsentTerms::VERSION, 'terms' => [], 'needed' => [], 'review' => [], 'agreedAt' => []]];
+            return ['enabled' => false, 'offered' => null, 'moveTo' => null, 'connections' => collect(), 'ledgerChoices' => [], 'starts' => [], 'held' => [], 'fetching' => [], 'draining' => [], 'nextSync' => [], 'reconnectable' => [], 'feedStatus' => [], 'setup' => [], 'expanded' => false, 'connectWidget' => null, 'repairWidgets' => [], 'widgetNonce' => null, 'csp' => [], 'consent' => ['version' => BankConsentTerms::VERSION, 'terms' => [], 'needed' => [], 'review' => [], 'agreedAt' => []]];
         }
 
         $offered = $this->providers->offered($user);
@@ -120,6 +120,19 @@ class ConnectionsPanel
             ->map(fn ($n) => (int) $n)
             ->all();
 
+        // A connection that has staged rows but recorded no sync is waiting
+        // for its provider's older history (the history rule): the card says
+        // so rather than "Not synced yet" beside rows already in a ledger.
+        $fetching = RemoteTransaction::query()
+            ->whereIn('remote_account_id', $connections
+                ->filter(fn (BankConnection $c) => $c->last_synced_at === null && $c->last_error === null)
+                ->flatMap->remoteAccounts->pluck('id'))
+            ->join('remote_accounts', 'remote_accounts.id', '=', 'remote_transactions.remote_account_id')
+            ->distinct()
+            ->pluck('remote_accounts.bank_connection_id')
+            ->mapWithKeys(fn ($id) => [(int) $id => true])
+            ->all();
+
         $draining = $nextSync = $reconnectable = [];
         foreach ($connections as $connection) {
             $draining[$connection->id] = $offered !== null && $offered->key() !== $connection->provider;
@@ -156,6 +169,7 @@ class ConnectionsPanel
             'ledgerChoices' => $ledgerChoices,
             'starts' => $starts,
             'held' => $held,
+            'fetching' => $fetching,
             'draining' => $draining,
             'nextSync' => $nextSync,
             'reconnectable' => $reconnectable,

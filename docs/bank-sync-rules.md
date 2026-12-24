@@ -313,7 +313,12 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     reads as complete. The sandbox cannot show the gap, since its history is complete within seconds.
   - **Reads are date windows.** `/transactions/get`, 500 a page and at most 20 pages a window, fits the
     engine's chunked windows as SimpleFIN's do. **Not:** `/transactions/sync`, whose cursor the engine
-    has nowhere to keep. Balances come from the same response, as of Plaid's last refresh
+    has nowhere to keep. Pages are read by offset, so a row Plaid adds or drops mid-read moves every
+    later row across a page edge: an added one is read twice, a dropped one is skipped. Plaid's
+    `total_transactions` moves with it, so a read whose total changes starts again from offset 0, at
+    most twice (`MAX_RESTARTS`); the last pass reads on, keeps what it found once per
+    `transaction_id`, and warns that a row may be missing. A drop and an add between the same two
+    pages leave the total alone and are not seen. Balances come from the same response, as of Plaid's last refresh
     (`last_updated_datetime`, else the sync's time). **Not:** `/accounts/balance/get`, which is billed
     per call.
   - **Signs.** Plaid's amounts are positive for money out, so every one is negated, and a credit or
@@ -423,7 +428,9 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     engine's own dispatch, the job releases itself, up to twelve runs (`$maxExceptions` keeps failures
     at three). Past those the connection is still due, so the schedule asks again. It is not an error,
     so `last_error` is untouched and the attention mail never hears of it; the Sync now and first-link
-    flashes say the older rows are still on their way. SimpleFIN answers true without a request.
+    flashes say the older rows are still on their way, and the card reads *Fetching older
+    transactions…* rather than *Not synced yet* while a connection with no error has staged rows but
+    recorded no sync (`ConnectionsPanel`'s `fetching`). SimpleFIN answers true without a request.
   - So `initial_history_days` defaults to the providers' cap (90): the first sync is the one chance to
     receive the oldest days. **Not:** a "fetch back" on the confirm, which could never return anything
     older. A connection whose first sync asked less (a shorter setting, or before the column existed) is

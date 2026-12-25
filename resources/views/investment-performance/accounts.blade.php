@@ -14,29 +14,36 @@
         <div class="card-body text-muted">No accounts yet. Add your first one below.</div>
     @else
         <div class="table-responsive">
-            <table class="table mb-0 align-middle">
+            <table class="table mb-0 align-middle table-stack-lg">
                 <thead>
-                    <tr><th>Name</th><th>Strategy</th><th>Benchmark</th><th class="text-end">Months recorded</th><th class="text-end">Actions</th></tr>
+                    {{-- A field takes no width of its own, so its heading sets the column's. Stacked, the headings go and so do the widths. --}}
+                    <tr>
+                        <th style="min-width: 13rem;">Name</th>
+                        <th style="min-width: 11rem;">Strategy</th>
+                        <th>Benchmark</th>
+                        <th class="text-end">Months recorded</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
                 </thead>
                 <tbody>
                     @foreach ($all as $item)
                         @php($formId = 'performanceAccount'.$item->id)
                         <tr @class(['text-muted' => $item->isArchived()])>
-                            <td>
+                            <td data-label="Name">
                                 <input type="text" class="form-control form-control-sm" name="name" form="{{ $formId }}"
                                        value="{{ $item->name }}" maxlength="80" required aria-label="Name of {{ $item->name }}">
                             </td>
-                            <td>
+                            <td data-label="Strategy">
                                 <input type="text" class="form-control form-control-sm" name="strategy" form="{{ $formId }}"
                                        value="{{ $item->strategy }}" maxlength="80" placeholder="Optional" aria-label="Strategy for {{ $item->name }}">
                             </td>
-                            <td>
+                            <td class="stack-half" data-label="Benchmark">
                                 <input type="hidden" name="is_benchmark" value="0" form="{{ $formId }}">
                                 <input type="checkbox" class="form-check-input" name="is_benchmark" value="1" form="{{ $formId }}"
                                        @checked($item->is_benchmark) aria-label="{{ $item->name }} is a benchmark">
                             </td>
-                            <td class="text-end">{{ $item->months_count }}</td>
-                            <td class="text-end text-nowrap">
+                            <td class="text-end stack-half" data-label="Months recorded">{{ $item->months_count }}</td>
+                            <td class="text-end text-nowrap stack-actions">
                                 <form method="post" id="{{ $formId }}" class="d-inline"
                                       action="{{ route('investment-performance.accounts.update', $item) }}">
                                     @csrf @method('PUT')

@@ -115,7 +115,7 @@
                                 <td class="text-end text-nowrap"><x-money :amount="$line->price" />
                                     @if ($model?->price_on)<div class="small text-muted">{{ $model->price_on->format('M j, Y') }}</div>@endif</td>
                                 <td class="text-end"><x-money :amount="$line->value" /></td>
-                                <td class="text-end text-nowrap">@if ($line->gain !== null)<x-money :amount="$line->gain" />@if ($line->gainPct !== null)<div class="small text-muted">{{ $fmt::signedPct($line->gainPct) }}</div>@endif@else<span class="text-muted">&mdash;</span>@endif</td>
+                                <td class="text-end text-nowrap">@if ($line->gain !== null)<x-money :amount="$line->gain" />@if ($line->gainPct !== null)<div class="small text-muted">{{ $fmt::signedPct($line->gainPct) }}</div>@endif @else<span class="text-muted">&mdash;</span>@endif</td>
                                 <td class="text-end">{{ $fmt::pct($line->actual) }}</td>
                                 <td class="text-end">{{ $fmt::pct($line->target) }}</td>
                                 <td @class(['text-end', 'fw-semibold text-warning-emphasis' => $line->trade])>{{ $fmt::points($line->drift) }}</td>
@@ -166,26 +166,38 @@
     <div class="card mb-4">
         <div class="card-header">Edit holdings</div>
         <div class="table-responsive">
-            <table class="table table-sm mb-0 align-middle">
+            <table class="table table-sm mb-0 align-middle table-stack-lg">
                 <thead>
-                    <tr><th>Sleeve</th><th>Class</th><th>Symbol</th><th>Name</th><th>Shares</th><th>Price</th><th>Price date</th><th>Cost per share</th><th>Target %</th><th class="text-end">Actions</th></tr>
+                    {{-- A field takes no width of its own, so each heading sets its column's. Stacked, the headings go and so do the widths. --}}
+                    <tr>
+                        <th style="min-width: 7.5rem;">Sleeve</th>
+                        <th style="min-width: 6.5rem;">Class</th>
+                        <th style="min-width: 6rem;">Symbol</th>
+                        <th style="min-width: 13rem;">Name</th>
+                        <th style="min-width: 6rem;">Shares</th>
+                        <th style="min-width: 6rem;">Price</th>
+                        <th style="min-width: 9rem;">Price date</th>
+                        <th style="min-width: 6rem;">Cost per share</th>
+                        <th style="min-width: 5.5rem;">Target %</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
                 </thead>
                 <tbody>
                     @foreach ($account->holdings as $holding)
                         @php($f = 'portfolioHolding'.$holding->id)
                         <tr>
-                            <td><input type="text" class="form-control form-control-sm" name="sleeve" form="{{ $f }}" value="{{ $holding->sleeve }}" maxlength="40" required list="portfolioSleeves" aria-label="Sleeve"></td>
-                            <td><select class="form-select form-select-sm" name="asset_class" form="{{ $f }}" aria-label="Class">
+                            <td class="stack-half" data-label="Sleeve"><input type="text" class="form-control form-control-sm" name="sleeve" form="{{ $f }}" value="{{ $holding->sleeve }}" maxlength="40" required list="portfolioSleeves" aria-label="Sleeve"></td>
+                            <td class="stack-half" data-label="Class"><select class="form-select form-select-sm" name="asset_class" form="{{ $f }}" aria-label="Class">
                                 @foreach ($classes as $class)<option value="{{ $class->value }}" @selected($holding->asset_class === $class)>{{ $class->label() }}</option>@endforeach
                             </select></td>
-                            <td><input type="text" class="form-control form-control-sm" name="symbol" form="{{ $f }}" value="{{ $holding->symbol }}" maxlength="16" aria-label="Symbol" data-allow-digits></td>
-                            <td><input type="text" class="form-control form-control-sm" name="name" form="{{ $f }}" value="{{ $holding->name }}" maxlength="80" required aria-label="Name"></td>
-                            <td><input type="text" inputmode="decimal" class="form-control form-control-sm text-end" name="shares" form="{{ $f }}" value="{{ $fmt::input($holding->shares) }}" required aria-label="Shares"></td>
-                            <td><input type="text" inputmode="decimal" class="form-control form-control-sm text-end" name="price" form="{{ $f }}" value="{{ $fmt::input($holding->price) }}" required aria-label="Price"></td>
-                            <td><input type="date" class="form-control form-control-sm" name="price_on" form="{{ $f }}" value="{{ $holding->price_on?->toDateString() }}" aria-label="Price date"></td>
-                            <td><input type="text" inputmode="decimal" class="form-control form-control-sm text-end" name="cost_per_share" form="{{ $f }}" value="{{ $fmt::input($holding->cost_per_share) }}" aria-label="Cost per share"></td>
-                            <td><input type="text" inputmode="decimal" class="form-control form-control-sm text-end" name="target_pct" form="{{ $f }}" value="{{ $fmt::input($holding->target_pct) }}" required aria-label="Target percent"></td>
-                            <td class="text-end text-nowrap">
+                            <td data-label="Symbol"><input type="text" class="form-control form-control-sm" name="symbol" form="{{ $f }}" value="{{ $holding->symbol }}" maxlength="16" aria-label="Symbol" data-allow-digits></td>
+                            <td data-label="Name"><input type="text" class="form-control form-control-sm" name="name" form="{{ $f }}" value="{{ $holding->name }}" maxlength="80" required aria-label="Name"></td>
+                            <td class="stack-half" data-label="Shares"><input type="text" inputmode="decimal" class="form-control form-control-sm text-end" name="shares" form="{{ $f }}" value="{{ $fmt::input($holding->shares) }}" required aria-label="Shares"></td>
+                            <td class="stack-half" data-label="Price"><input type="text" inputmode="decimal" class="form-control form-control-sm text-end" name="price" form="{{ $f }}" value="{{ $fmt::input($holding->price) }}" required aria-label="Price"></td>
+                            <td class="stack-half" data-label="Price date"><input type="date" class="form-control form-control-sm" name="price_on" form="{{ $f }}" value="{{ $holding->price_on?->toDateString() }}" aria-label="Price date"></td>
+                            <td class="stack-half" data-label="Cost per share"><input type="text" inputmode="decimal" class="form-control form-control-sm text-end" name="cost_per_share" form="{{ $f }}" value="{{ $fmt::input($holding->cost_per_share) }}" aria-label="Cost per share"></td>
+                            <td class="stack-half" data-label="Target %"><input type="text" inputmode="decimal" class="form-control form-control-sm text-end" name="target_pct" form="{{ $f }}" value="{{ $fmt::input($holding->target_pct) }}" required aria-label="Target percent"></td>
+                            <td class="text-end text-nowrap stack-actions">
                                 <form method="post" id="{{ $f }}" class="d-inline" action="{{ route('portfolio.holdings.update', $holding) }}">
                                     @csrf @method('PUT')
                                     <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>

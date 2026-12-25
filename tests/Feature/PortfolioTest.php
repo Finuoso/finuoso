@@ -97,6 +97,19 @@ class PortfolioTest extends TestCase
         $this->assertSame(0, PortfolioHolding::query()->count());
     }
 
+    public function test_a_gain_is_shown_without_stray_template_text(): void
+    {
+        $user = $this->signIn();
+        $account = $this->account($user);
+        $this->post("/portfolio/accounts/{$account->id}/holdings", [
+            'sleeve' => 'Stocks', 'asset_class' => 'stocks', 'name' => 'Test Stock Fund',
+            'shares' => '10', 'price' => '120', 'cost_per_share' => '100', 'target_pct' => '50',
+        ])->assertRedirect();
+
+        $this->get("/portfolio/accounts/{$account->id}")
+            ->assertSee('$200.00')->assertSee('+20.00%')->assertDontSee('@else')->assertDontSee('@endif');
+    }
+
     public function test_a_holding_needs_a_price_and_a_target_within_bounds(): void
     {
         $user = $this->signIn();

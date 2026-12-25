@@ -13,6 +13,11 @@ investment account it compares what you hold with what you meant to hold, and sa
 sell to put it right. It never places a trade, and it never looks a price up: every figure is one
 you type.
 
+It looks inside an account at what it holds now, so it suits accounts where you choose the
+investments yourself. It keeps no history. **Investment performance** is the separate tool for how
+well an account has done over time: it records balances month by month and works out the return. Use
+either one or both. Each keeps its own list of accounts.
+
 ## Accounts
 
 On the **Accounts** tab, add each account. Three settings matter:

@@ -7,6 +7,7 @@ namespace App\Portfolio;
  * `target`, `drift`) are fractions of the account's total, cash included.
  * `tradeAmount` and `tradeShares` are signed: positive buys, negative sells.
  * `wholeShares` is the trade rounded toward zero, what an order can be placed for.
+ * A sell-list holding is sold in full, so print its `shares` instead.
  */
 final readonly class HoldingLine
 {

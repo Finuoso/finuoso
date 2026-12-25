@@ -89,6 +89,10 @@ class PortfolioTest extends TestCase
         // A zero target is the sell list.
         $this->get("/portfolio/accounts/{$account->id}")->assertSee('Sell list')->assertSee('Sell all 20 shares');
 
+        // Sold in full means the fraction of a share too.
+        $holding->fresh()->update(['shares' => 12.5]);
+        $this->get("/portfolio/accounts/{$account->id}")->assertSee('Sell all 12.5 shares');
+
         $this->delete("/portfolio-holdings/{$holding->id}")->assertRedirect();
         $this->assertSame(0, PortfolioHolding::query()->count());
     }

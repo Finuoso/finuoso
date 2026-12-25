@@ -3,7 +3,13 @@
 The portfolio tool lists what each investment account holds against what the user means it to
 hold, and says what to buy or sell to get back. It is an optional tool
 (`App\Modules\PortfolioModule`, `docs/module-rules.md`). It covers `app/Portfolio/`, the three
-`portfolio_*` tables and `resources/views/portfolio/`. Built on a branch, not yet released.
+`portfolio_*` tables and `resources/views/portfolio/`.
+
+**It is separate from the investment performance tool on purpose.** This one is a worksheet of what
+an account holds today, overwritten as it changes, for accounts whose holdings the user chooses.
+That one is a month-by-month history of what any account did. They share an account's name and
+little else, so neither reads the other. Which holdings drove a return is a question for neither:
+it would need a history of holdings, and this tool keeps none.
 
 ## The shape
 
@@ -38,7 +44,9 @@ band, which leaves the holding to cross the threshold again at the next wobble.
 
 A target of zero means "being sold out of". Such a holding is always on the trade list as sold in
 full, whatever the threshold, and it is shown under its own *Sell list* heading rather than in its
-sleeve, so it never counts toward a sleeve's figures.
+sleeve, so it never counts toward a sleeve's figures. The page prints every share held, a fraction
+included ("Sell all 12.5 shares"), never `wholeShares`: rounding toward zero is for a trade back to
+a target, and would leave part of a share behind here.
 
 ## Cash and the split
 

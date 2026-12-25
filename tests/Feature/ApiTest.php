@@ -46,11 +46,11 @@ class ApiTest extends TestCase
             ->json($method, '/api/v1'.$uri, $data);
     }
 
-    public function test_every_route_but_me_names_a_scope(): void
+    public function test_every_route_but_me_and_disconnect_names_a_scope(): void
     {
         $unscoped = collect(Route::getRoutes()->getRoutes())
             ->filter(fn (RouteDefinition $route) => str_starts_with($route->uri(), 'api/v1/'))
-            ->reject(fn (RouteDefinition $route) => $route->getName() === 'api.me')
+            ->reject(fn (RouteDefinition $route) => in_array($route->getName(), ['api.me', 'api.connection.destroy'], true))
             ->reject(fn (RouteDefinition $route) => collect($route->gatherMiddleware())
                 ->contains(fn ($middleware) => is_string($middleware) && str_starts_with($middleware, 'scope:')))
             ->map(fn (RouteDefinition $route) => $route->uri())
@@ -265,6 +265,14 @@ class ApiTest extends TestCase
         $build('1.2.0')->assertOk()->assertJsonPath('data.api.min_app_version', '1.2.0');
         $build(null)->assertOk();          // a client that states no version is not an app build
         $build('nightly')->assertOk();     // nor is one that states something else
+    }
+
+    public function test_an_outdated_build_can_still_disconnect(): void
+    {
+        config(['finuoso.api.min_app_version' => '1.2.0']);
+
+        $this->withHeaders(['X-Finuoso-App-Version' => '1.1.9'])->api('DELETE', '/connection')->assertOk();
+        $this->flushHeaders()->api('GET', '/me')->assertUnauthorized();
     }
 
     public function test_api_errors_carry_a_code_and_the_web_apps_do_not(): void

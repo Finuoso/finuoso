@@ -42,9 +42,9 @@ api group reads its bearer token only once `auth:api` has run.
 
 A read-only account can always sign out, secure itself, export its data and close itself. Those
 routes are in `finuoso.access.always_open` (route names, `routeIs` patterns allowed), which the
-middleware checks only after a read-only answer: signing out, Fortify's password confirmation and
-password change, two-factor and passkeys, everything under Security (other sessions, connected apps,
-the email change, Google), appearance and per-view toggles, answers to nudges (from the app too) and
+middleware checks only after a read-only answer: signing out (of the app too), Fortify's password
+confirmation and password change, two-factor and passkeys, everything under Security (other sessions,
+connected apps, the email change, Google), appearance and per-view toggles, answers to nudges (from the app too) and
 sign-in prompts, unsubscribing from an email, disconnecting a bank, and deleting the account. The
 export is a GET and needs no entry.
 

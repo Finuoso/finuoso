@@ -1,0 +1,19 @@
+{
+    "request": {
+        "method": "DELETE",
+        "path": "/api/v1/connection",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "119"
+    },
+    "body": {
+        "data": {
+            "disconnected": true
+        }
+    }
+}

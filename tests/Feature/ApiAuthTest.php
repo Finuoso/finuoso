@@ -232,6 +232,53 @@ class ApiAuthTest extends TestCase
         ])->assertStatus(400);
     }
 
+    public function test_an_app_can_disconnect_itself_and_nothing_else(): void
+    {
+        $user = User::factory()->create();
+        $client = $this->mobileClient();
+        $connect = function () use ($user, $client) {
+            [$verifier, $challenge] = $this->pkce();
+
+            return $this->exchange($client, $this->authorize($user, $client, $challenge), $verifier)->json();
+        };
+        $phone = $connect();
+        $tablet = $connect();
+        [$other, $otherToken] = $this->apiToken();
+
+        app('auth')->forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$phone['access_token'])->deleteJson('/api/v1/connection')
+            ->assertOk()->assertExactJson(['data' => ['disconnected' => true]]);
+
+        // Its access token and its refresh token are both gone, so it cannot come back.
+        $this->bearer($phone['access_token'])->assertUnauthorized();
+        $this->postJson('/oauth/token', [
+            'grant_type' => 'refresh_token',
+            'client_id' => $client->getKey(),
+            'refresh_token' => $phone['refresh_token'],
+        ])->assertStatus(400);
+
+        // The same account's other device, on the same client, stays; so does everyone else.
+        $this->bearer($tablet['access_token'])->assertOk();
+        $this->assertCount(1, app(ConnectedApps::class)->forUser($user));
+        $this->bearer($otherToken)->assertOk()->assertJsonPath('data.email', $other->email);
+    }
+
+    public function test_disconnecting_needs_a_token_of_its_own_and_no_scope(): void
+    {
+        $this->deleteJson('/api/v1/connection')->assertUnauthorized();
+
+        [$user, $token] = $this->apiToken(scopes: []);
+        $assistant = $this->mcpToken($user);
+
+        // An assistant's connection belongs to the other door, and is ended on the web.
+        $this->withHeader('Authorization', 'Bearer '.$assistant)->deleteJson('/api/v1/connection')
+            ->assertUnauthorized()->assertJsonPath('code', 'invalid_token');
+
+        app('auth')->forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$token)->deleteJson('/api/v1/connection')->assertOk();
+        $this->bearer($token)->assertUnauthorized();
+    }
+
     public function test_deleting_the_account_removes_its_oauth_rows(): void
     {
         $user = User::factory()->create();

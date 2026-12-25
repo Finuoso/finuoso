@@ -57,6 +57,15 @@ Send `Authorization: Bearer <access_token>` and `Accept: application/json` on ev
 
 `/me` needs no scope and reports the scopes the token carries.
 
+**Signing out.** Call `DELETE /connection` with the access token, then forget both tokens. It ends
+this connection on the server: both tokens stop working, and the app leaves the user's *Connected
+apps and devices* list. Other devices stay signed in. It needs no scope, and it works for a read-only
+account and for a build too old for the rest of the API. A 401 means the token has already ended or
+expired: refresh once and call again, and if the refresh is refused there is nothing left to end. If
+the server cannot be reached, sign out on the device anyway; the connection then lasts until its
+refresh token expires or the user disconnects it on the web. A server from before this route answers
+404.
+
 The server knows more scopes than these (`read:budget`, `read:goals`, `read:debts`,
 `read:retirement`, `read:insurance`, `read:giving`). They are offered to AI assistants over MCP, and
 no `/api/v1` route needs them yet, so do not request them. Because MCP shares the scopes, the consent
@@ -123,8 +132,8 @@ header a retry creates a duplicate. The `PUT` writes set one whole field and are
 they are.
 
 **App versions.** An app should send `X-Finuoso-App-Version: <major.minor.patch>` on every call. If
-the operator has set a minimum and the build is below it, every call answers 426
-`upgrade_required`. `/me.api.min_app_version` reports the minimum (or `null`) so an app can warn
+the operator has set a minimum and the build is below it, every call but `DELETE /connection` answers
+426 `upgrade_required`. `/me.api.min_app_version` reports the minimum (or `null`) so an app can warn
 before it is enforced. A request without the header is never refused for its version.
 
 ## What v1 does not cover

@@ -254,6 +254,14 @@ class AccountAccessTest extends TestCase
             ->assertJsonMissing(['code' => 'read_only']);
     }
 
+    public function test_disconnecting_the_app_from_the_app_stays_open(): void
+    {
+        $this->readOnly();
+        [, $token] = $this->apiToken();
+
+        $this->withToken($token)->deleteJson('/api/v1/connection')->assertOk();
+    }
+
     public function test_closing_the_account_stays_open(): void
     {
         $this->readOnly();

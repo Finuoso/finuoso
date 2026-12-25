@@ -2,12 +2,14 @@
 
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\ConnectionController;
 use App\Http\Controllers\Api\GlanceController;
 use App\Http\Controllers\Api\GuidanceController as ApiGuidanceController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\TransactionController as ApiTransactionController;
 use App\Http\Controllers\GuidanceController;
 use App\Http\Controllers\TransactionController;
+use App\Http\Middleware\EnsureSupportedAppVersion;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -17,9 +19,9 @@ use Illuminate\Support\Facades\Route;
 |
 | Every route here runs the `api` group (bootstrap/app.php): the gate, a
 | bearer token, suspension, the strike recorder and the per-token limiter.
-| **Every route but /me names the scope it needs** with `scope:`, and a new
-| route without one is a route any token can reach — ApiTest walks this file's
-| routes and fails on one. Shaped for the mobile app alone: the MCP server
+| **Every route but /me and DELETE /connection names the scope it needs** with
+| `scope:`, and a new route without one is a route any token can reach — ApiTest
+| walks this file's routes and fails on one. Shaped for the mobile app alone: the MCP server
 | ROADMAP plans calls services in-process rather than these. See
 | docs/api-rules.md.
 |
@@ -30,6 +32,11 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/me', MeController::class)->name('api.me');
+
+// Signing out of the app ends its connection. Open to a build too old for the
+// rest of the API, which has to be able to leave as well.
+Route::delete('/connection', [ConnectionController::class, 'destroy'])
+    ->withoutMiddleware(EnsureSupportedAppVersion::class)->name('api.connection.destroy');
 
 Route::get('/glance', GlanceController::class)->middleware('scope:read:dashboard')->name('api.glance');
 

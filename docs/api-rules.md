@@ -96,13 +96,14 @@ before changing any of it.
   URI is refused when it is typed rather than on the first sign-in.
 
 - **Scope rule.** `config('finuoso.api.scopes')` is the whole vocabulary — id ⇒ what the consent
-  screen says it permits — and **every `/api/v1` route but `/me` names the scope it needs**
-  (`scope:read:ledger`, the alias for Passport's `CheckToken`; a token lacking it gets a 403).
+  screen says it permits — and **every `/api/v1` route but `/me` and `DELETE /connection` names the
+  scope it needs** (`scope:read:ledger`, the alias for Passport's `CheckToken`; a token lacking it gets a 403).
   `ApiTest` walks the registered routes and fails on one that names none, because a route without a
   scope is a route every token reaches. Scopes are narrow on purpose even though the mobile app
   asks for all of them: an MCP connection is read-only, and a read scope is only worth something if
   no write hides behind it. `/me` names none because a client that cannot ask whose account it is
-  holding cannot show anything at all. Six read scopes (`read:budget`, `read:goals`, `read:debts`,
+  holding cannot show anything at all; `DELETE /connection` names none for the disconnect rule's
+  reason. Six read scopes (`read:budget`, `read:goals`, `read:debts`,
   `read:retirement`, `read:insurance`, `read:giving`) are named by no `/api/v1` route: they are the
   planning areas an MCP connection is offered, one per area so a user can share the budget and
   withhold the debts, and they live here because the consent screen and Passport read one
@@ -165,6 +166,20 @@ before changing any of it.
   is the move an owner makes after a compromise, and a stolen token must not survive them. Its
   confirm names each app, and the card's per-app Disconnect signs one phone out alone. Tokens are
   credentials, not records, so they are absent from `UserDataManifest` for the reason `sessions` is.
+
+- **Disconnect rule: an app can end its own connection, and only its own.** `DELETE /api/v1/connection`
+  revokes the calling token and its refresh token through `ConnectedApps::revoke()`, the card's own
+  Disconnect. An app calls it when its user signs out. Before it, signing out only cleared the
+  phone, and the connection stayed on the card, still able to refresh, for the refresh lifetime.
+  - **It takes no id**, so a stolen token can disconnect only itself, and the list of a user's
+    other devices is never offered to one. It names no scope for the same reason: it takes away only
+    what the caller holds, and a token of any scope must be able to leave.
+  - **Two gates let it through.** A read-only account may call it (`finuoso.access.always_open`, the
+    exit rule in `docs/access-rules.md`), and so may a build below the minimum app version, the one
+    exception to the 426, because a build told to update still has to be able to sign out.
+  - **Not:** Passport's own token routes (`/oauth/tokens`), which list and revoke by id behind the
+    `web` guard and stay unregistered, nor RFC 7009's `/oauth/revoke`, which Passport does not ship.
+  - It writes nothing to `auth.log`, as the card's Disconnect does not.
 
 - **A connection is a live access-token row**, not a client: refreshing replaces the row, so a phone
   in daily use is one row that keeps being reissued, and two phones are two rows of one client. A row
@@ -283,7 +298,7 @@ before changing any of it.
   - **`426 upgrade_required`** is the lever for the break that could not be avoided:
     `FINUOSO_API_MIN_APP_VERSION` refuses builds that send an older `X-Finuoso-App-Version`
     (`EnsureSupportedAppVersion`, ahead of `auth:api` so an outdated build is told to update rather
-    than to sign in). Opt-in on both sides — unset serves everything, and a request with no version
+    than to sign in), everywhere but `DELETE /connection` (the disconnect rule). Opt-in on both sides — unset serves everything, and a request with no version
     header is not an app build — and `/me` reports the minimum so an app can warn before it bites.
     Money stays a two-decimal signed string out and a positive amount plus `direction` in: the
     asymmetry is deliberate (it is the web form's shape, and `PlainTransactionInput` is shared), and

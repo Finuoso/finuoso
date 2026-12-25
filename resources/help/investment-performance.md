@@ -12,6 +12,11 @@ Investment performance is an optional tool. Turn it on from **Settings → Tools
 question: how well has each of your investment accounts done, once the money you put in and took
 out is set aside?
 
+It looks at an account from the outside, by its balance, so it works for any account, including one
+somebody else manages. It does not ask what the account holds. **Portfolio management** is the
+separate tool for that: it lists the funds and shares in an account and says what to buy or sell.
+Use either one or both. Each keeps its own list of accounts.
+
 ## Your accounts
 
 On the **Accounts** tab, add each account you want to follow, such as a brokerage account, an
@@ -57,7 +62,8 @@ contributions, plus withdrawals.
 
 Under the monthly grid you also see the year read in one step from its totals. When you moved a
 lot of money in or out during the year, the two figures can differ a good deal, and the chained
-one is the fairer measure of the investments.
+one is the fairer measure of the investments. Money you moved after the last month with an ending
+balance is left out of that one-step figure until you fill the balance in.
 
 **All accounts** adds your accounts together month by month and works out the same figures for
 the total. A month in which one account is missing its ending balance is left out of the total.

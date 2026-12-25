@@ -4,7 +4,14 @@ The investment performance tool answers one question per account: how did the in
 once the money moved in and out is set aside? It is an optional tool
 (`App\Modules\InvestmentPerformanceModule`, `docs/module-rules.md`). It covers
 `app/InvestmentPerformance/`, the two `performance_*` tables and
-`resources/views/investment-performance/`. Built on a branch, not yet released.
+`resources/views/investment-performance/`.
+
+**It is separate from the portfolio management tool on purpose.** This one is a history of what
+each account did, kept month by month for any account with a balance, managed and closed ones
+included. That one is a worksheet of what an account holds today. They share an account's name and
+little else, so neither reads the other. Not: offering a holdings total as a month's ending
+balance, since holdings are priced on whatever day they were typed and a return needs the
+statement's figure.
 
 ## The shape
 
@@ -55,7 +62,9 @@ drifts from the truth as returns grow and is wrong in sign often enough to misle
 The year read from its totals in one step, `(end + W) ÷ (start + C) − 1` over the year's figures
 (`YearResult::onTotals`), is shown under the monthly grid beside the headline, never instead of
 it. It is the figure a one-row-per-year spreadsheet gives, and it is distorted by large mid-year
-deposits.
+deposits. It runs from the year's first starting balance to its last ending one, and C and W are
+the money moved **between those two**. Not: every deposit typed for the year. One entered after the
+last ending balance is in neither balance, and turned a 10% gain into a loss.
 
 ## The combined rule
 

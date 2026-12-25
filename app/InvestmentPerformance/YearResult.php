@@ -11,6 +11,8 @@ namespace App\InvestmentPerformance;
  * - `onTotals` is the year read in one step from its totals,
  *   (end + withdrawals) ÷ (start + contributions) − 1, the figure a spreadsheet
  *   with one row per year gives. It is shown beside the headline, never instead.
+ *   Money moved outside the balances it runs between is left out, so it can
+ *   differ from the same sum over `contributions` and `withdrawals`.
  * - `cumulative` is month number => the chained return up to that month, null
  *   for a month with nothing in it.
  */

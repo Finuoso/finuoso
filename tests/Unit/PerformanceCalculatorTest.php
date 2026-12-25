@@ -114,6 +114,47 @@ class PerformanceCalculatorTest extends TestCase
         $this->assertSame(9900.0, $year->contributions);
     }
 
+    public function test_the_year_on_its_totals_leaves_out_money_moved_after_the_last_ending_balance(): void
+    {
+        // 1,000 grew to 1,100. March's deposit is typed and its statement is not in yet.
+        $year = $this->calc->year($this->calc->resolve([
+            $this->row(2025, 1, 1050, 1000),
+            $this->row(2025, 2, 1100),
+            $this->row(2025, 3, null, in: 500, out: 20),
+        ]), 2025);
+
+        $this->assertEqualsWithDelta(0.10, $year->onTotals, 1e-12);
+        $this->assertSame(500.0, $year->contributions, 'the totals row still shows every deposit typed');
+    }
+
+    public function test_the_year_on_its_totals_leaves_out_money_a_typed_start_already_holds(): void
+    {
+        // February's typed start is the balance after January's deposit.
+        $year = $this->calc->year($this->calc->resolve([
+            $this->row(2025, 1, null, in: 200),
+            $this->row(2025, 2, 1320, 1200),
+        ]), 2025);
+
+        $this->assertEqualsWithDelta(0.10, $year->onTotals, 1e-12);
+    }
+
+    public function test_the_year_on_its_totals_counts_money_moved_in_a_gap(): void
+    {
+        // Between two ending balances, and before the first when it starts from a carried one.
+        $between = $this->calc->year($this->calc->resolve([
+            $this->row(2025, 1, 1000, 1000),
+            $this->row(2025, 2, null, in: 100),
+            $this->row(2025, 3, 1210),
+        ]), 2025);
+        $before = $this->calc->year($this->calc->resolve([
+            $this->row(2025, 1, null, in: 1000),
+            $this->row(2025, 2, 1100),
+        ]), 2025);
+
+        $this->assertEqualsWithDelta(0.10, $between->onTotals, 1e-12);
+        $this->assertEqualsWithDelta(0.10, $before->onTotals, 1e-12);
+    }
+
     public function test_an_empty_year_is_empty_and_has_no_figures(): void
     {
         $year = $this->calc->year($this->calc->resolve([$this->row(2024, 6, 1000, 1000)]), 2025);

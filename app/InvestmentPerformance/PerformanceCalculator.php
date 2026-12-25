@@ -95,9 +95,32 @@ final class PerformanceCalculator
             end: $end,
             gain: $gains === [] ? null : round(array_sum($gains), 2),
             timeWeighted: $growth === null ? null : $growth - 1,
-            onTotals: $start === null ? null : self::periodReturn($start, $contributions, $withdrawals, $end),
+            onTotals: $this->onTotals($months),
             cumulative: $cumulative,
         );
+    }
+
+    /**
+     * The year in one step, from its first starting balance to its last ending
+     * one. Only money moved between those two balances counts: a deposit typed
+     * after the last ending balance is in neither, and one before a *typed*
+     * start is already in that balance. Money before a carried start is not in
+     * it, so it does count.
+     *
+     * @param  array<int, MonthResult>  $months  month number => result, in order
+     */
+    private function onTotals(array $months): ?float
+    {
+        $ended = array_keys(array_filter($months, fn (MonthResult $m) => $m->end !== null));
+        if ($ended === []) {
+            return null;
+        }
+        $first = $months[$ended[0]];
+        $last = $months[$ended[count($ended) - 1]];
+        $covered = array_filter($months, fn (MonthResult $m) => $m->month <= $last->month
+            && ($m->month >= $first->month || ! $first->startTyped));
+
+        return self::periodReturn($first->start, $this->sum($covered, 'contributions'), $this->sum($covered, 'withdrawals'), $last->end);
     }
 
     /**

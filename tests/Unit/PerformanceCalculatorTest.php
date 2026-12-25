@@ -74,13 +74,48 @@ class PerformanceCalculatorTest extends TestCase
         $this->assertSame(1050.0, $months[1]->start);
     }
 
-    public function test_a_month_with_no_ending_balance_has_no_return_and_does_not_reset_the_carry(): void
+    public function test_a_month_with_no_ending_balance_has_no_return_and_passes_on_the_money_moved(): void
     {
-        $months = $this->calc->resolve([$this->row(2025, 1, 1000, 1000), $this->row(2025, 2, null, in: 50), $this->row(2025, 3, 1100)]);
+        // 1,000, then 150 in and 50 out with no statement: March starts from 1,100.
+        $months = $this->calc->resolve([$this->row(2025, 1, 1000, 1000), $this->row(2025, 2, null, in: 150, out: 50, fees: 5), $this->row(2025, 3, 1155)]);
 
         $this->assertNull($months[1]->return);
         $this->assertNull($months[1]->gain);
-        $this->assertSame(1000.0, $months[2]->start);
+        $this->assertSame(1000.0, $months[1]->start);
+        $this->assertSame(1100.0, $months[2]->start);
+        $this->assertSame(55.0, $months[2]->gain);
+        $this->assertEqualsWithDelta(0.05, $months[2]->return, 1e-12);
+    }
+
+    public function test_money_moved_in_skipped_months_is_never_growth(): void
+    {
+        // Two skipped months over a year end, and no real growth at all.
+        $months = $this->calc->resolve([
+            $this->row(2024, 11, 1000, 1000),
+            $this->row(2024, 12, null, in: 100),
+            $this->row(2025, 1, null, in: 200),
+            $this->row(2025, 2, 1300),
+        ]);
+        $year = $this->calc->year($months, 2025);
+
+        $this->assertSame(1300.0, $months[3]->start);
+        $this->assertEqualsWithDelta(0.0, $year->timeWeighted, 1e-12);
+        $this->assertEqualsWithDelta(0.0, $year->onTotals, 1e-12);
+        $this->assertSame(0.0, $year->gain);
+        // The year opens before January's deposit, so its totals add up.
+        $this->assertSame(1100.0, $year->start);
+        $this->assertSame($year->end, $year->start + $year->contributions - $year->withdrawals + $year->gain);
+    }
+
+    public function test_a_typed_start_in_a_skipped_month_is_passed_on_with_the_money_moved(): void
+    {
+        $months = $this->calc->resolve([$this->row(2025, 1, null, 500, in: 100), $this->row(2025, 2, 660)]);
+        $year = $this->calc->year($months, 2025);
+
+        $this->assertSame(600.0, $months[1]->start);
+        $this->assertEqualsWithDelta(0.10, $year->timeWeighted, 1e-12);
+        $this->assertSame(500.0, $year->start);
+        $this->assertEqualsWithDelta(0.10, $year->onTotals, 1e-12);
     }
 
     public function test_the_year_chains_its_months_rather_than_adding_them(): void
@@ -140,7 +175,7 @@ class PerformanceCalculatorTest extends TestCase
 
     public function test_the_year_on_its_totals_counts_money_moved_in_a_gap(): void
     {
-        // Between two ending balances, and before the first when it starts from a carried one.
+        // Between two ending balances, and before the first one.
         $between = $this->calc->year($this->calc->resolve([
             $this->row(2025, 1, 1000, 1000),
             $this->row(2025, 2, null, in: 100),
@@ -153,6 +188,9 @@ class PerformanceCalculatorTest extends TestCase
 
         $this->assertEqualsWithDelta(0.10, $between->onTotals, 1e-12);
         $this->assertEqualsWithDelta(0.10, $before->onTotals, 1e-12);
+        // The chained headline agrees, since no money moved while it was growing.
+        $this->assertEqualsWithDelta(0.10, $between->timeWeighted, 1e-12);
+        $this->assertEqualsWithDelta(0.10, $before->timeWeighted, 1e-12);
     }
 
     public function test_an_empty_year_is_empty_and_has_no_figures(): void

@@ -81,8 +81,8 @@
                                 <td class="text-end text-nowrap">{{ $pct($row?->return) }}</td>
                                 <td class="text-end text-nowrap">{{ $pct($result->cumulative[$m] ?? null) }}</td>
                             </tr>
-                            @if ($row && $row->end !== null)
-                                @php($carry = $row->end)
+                            @if ($row)
+                                @php($carry = $row->carried())
                             @endif
                         @endforeach
                     </tbody>

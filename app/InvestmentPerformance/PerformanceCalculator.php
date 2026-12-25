@@ -22,8 +22,8 @@ final class PerformanceCalculator
     /**
      * Resolve every month of one account, oldest first.
      *
-     * A month without a typed starting balance starts where the latest earlier
-     * month with an ending balance finished, and an account's very first month
+     * A month without a typed starting balance starts from what the month before
+     * it carried (MonthResult::carried()), and an account's very first month
      * starts at zero (a new account is funded by its contributions).
      *
      * @param  iterable<array{year: int, month: int, start: float|null, contributions: float, fees: float, withdrawals: float, end: float|null}>  $rows
@@ -42,14 +42,12 @@ final class PerformanceCalculator
         foreach ($sorted as $row) {
             $typed = $row['start'] !== null;
             $start = $typed ? (float) $row['start'] : $carried;
-            $results[] = $this->month(
+            $results[] = $result = $this->month(
                 (int) $row['year'], (int) $row['month'], $start, $typed,
                 (float) $row['contributions'], (float) $row['fees'], (float) $row['withdrawals'],
                 $row['end'] === null ? null : (float) $row['end'],
             );
-            if ($row['end'] !== null) {
-                $carried = (float) $row['end'];
-            }
+            $carried = $result->carried();
         }
 
         return $results;
@@ -66,9 +64,9 @@ final class PerformanceCalculator
         }
         ksort($months);
 
-        $withEnd = array_values(array_filter($months, fn (MonthResult $m) => $m->end !== null));
-        $start = $withEnd === [] ? null : $withEnd[0]->start;
-        $end = $withEnd === [] ? null : $withEnd[count($withEnd) - 1]->end;
+        $covered = $this->covered($months);
+        $start = $covered === [] ? null : $covered[0]->start;
+        $end = $covered === [] ? null : $covered[count($covered) - 1]->end;
         $contributions = $this->sum($months, 'contributions');
         $fees = $this->sum($months, 'fees');
         $withdrawals = $this->sum($months, 'withdrawals');
@@ -95,32 +93,36 @@ final class PerformanceCalculator
             end: $end,
             gain: $gains === [] ? null : round(array_sum($gains), 2),
             timeWeighted: $growth === null ? null : $growth - 1,
-            onTotals: $this->onTotals($months),
+            onTotals: $start === null ? null
+                : self::periodReturn($start, $this->sum($covered, 'contributions'), $this->sum($covered, 'withdrawals'), $end),
             cumulative: $cumulative,
         );
     }
 
     /**
-     * The year in one step, from its first starting balance to its last ending
-     * one. Only money moved between those two balances counts: a deposit typed
-     * after the last ending balance is in neither, and one before a *typed*
-     * start is already in that balance. Money before a carried start is not in
-     * it, so it does count.
+     * The months between a year's opening balance and its last ending one, which
+     * is what its start, its end and its one-step return are read from. Months
+     * after the last ending balance are left out: money moved in them is in
+     * neither balance. Skipped months before the first one are kept as far back
+     * as their money was carried into it, which a typed start cuts off.
      *
      * @param  array<int, MonthResult>  $months  month number => result, in order
+     * @return list<MonthResult>
      */
-    private function onTotals(array $months): ?float
+    private function covered(array $months): array
     {
+        $months = array_values($months);
         $ended = array_keys(array_filter($months, fn (MonthResult $m) => $m->end !== null));
         if ($ended === []) {
-            return null;
+            return [];
         }
-        $first = $months[$ended[0]];
-        $last = $months[$ended[count($ended) - 1]];
-        $covered = array_filter($months, fn (MonthResult $m) => $m->month <= $last->month
-            && ($m->month >= $first->month || ! $first->startTyped));
 
-        return self::periodReturn($first->start, $this->sum($covered, 'contributions'), $this->sum($covered, 'withdrawals'), $last->end);
+        $from = $ended[0];
+        while ($from > 0 && ! $months[$from]->startTyped) {
+            $from--;
+        }
+
+        return array_slice($months, $from, $ended[count($ended) - 1] - $from + 1);
     }
 
     /**

@@ -80,7 +80,7 @@ class InvestmentPerformanceController extends Controller
             ?? $calculator->resolve($account->months()->get()->map(fn ($m) => PerformanceBook::row($m)));
     }
 
-    /** What January starts at when it has no typed starting balance: the last ending balance before this year. */
+    /** What January starts at when it has no typed starting balance: what the last month before this year carried. */
     private function carriedInto(PerformanceBook $book, PerformanceAccount $account, PerformanceCalculator $calculator, int $year): float
     {
         $carried = 0.0;
@@ -88,9 +88,7 @@ class InvestmentPerformanceController extends Controller
             if ($month->year >= $year) {
                 break;
             }
-            if ($month->end !== null) {
-                $carried = $month->end;
-            }
+            $carried = $month->carried();
         }
 
         return $carried;

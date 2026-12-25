@@ -104,6 +104,26 @@ class InvestmentPerformanceTest extends TestCase
             ->assertSee('placeholder="1,155.00"', false);
     }
 
+    public function test_a_skipped_month_passes_its_deposit_to_the_next_start_and_the_next_year(): void
+    {
+        $user = $this->signIn();
+        $account = $this->account($user);
+
+        $this->put("/investment-performance/{$this->year}/accounts/{$account->id}/months", [
+            'months' => [11 => ['start' => '1000', 'end' => '1000'], 12 => ['contributions' => '234']],
+        ])->assertRedirect();
+
+        // December itself starts at 1,000; January carries the deposit too.
+        $this->get("/investment-performance/{$this->year}/months?account={$account->id}")->assertDontSee('1,234.00');
+        $next = $this->year + 1;
+        $this->get("/investment-performance/{$next}/months?account={$account->id}")->assertSee('placeholder="1,234.00"', false);
+
+        $this->put("/investment-performance/{$this->year}/accounts/{$account->id}/months", [
+            'months' => [10 => ['start' => '1000', 'end' => '1000'], 11 => ['contributions' => '234']],
+        ])->assertRedirect();
+        $this->get("/investment-performance/{$this->year}/months?account={$account->id}")->assertSee('placeholder="1,234.00"', false);
+    }
+
     public function test_a_negative_figure_is_refused(): void
     {
         $user = $this->signIn();

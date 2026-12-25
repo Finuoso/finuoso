@@ -22,6 +22,16 @@ final readonly class MonthResult
         public ?float $return,
     ) {}
 
+    /**
+     * What the next month starts from (the carried-balance rule): the ending
+     * balance, or, when there is none, the start moved by the money put in and
+     * taken out. Without that, the next month would count a deposit as growth.
+     */
+    public function carried(): float
+    {
+        return $this->end ?? round($this->start + $this->contributions - $this->withdrawals, 2);
+    }
+
     public function key(): string
     {
         return sprintf('%04d-%02d', $this->year, $this->month);

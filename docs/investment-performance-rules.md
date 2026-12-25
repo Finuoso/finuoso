@@ -28,9 +28,14 @@ statement's figure.
 
 ## The carried-balance rule
 
-`starting_balance` is stored only when typed. Null means "where the latest earlier month with an
-ending balance finished", across a year boundary too, and an account's first month starts at
-zero. This is what the spreadsheets did with a formula in every starting cell. Storing the
+`starting_balance` is stored only when typed. Null means "what the month before carried", across a
+year boundary too, and an account's first month starts at zero. A month carries its ending balance.
+One with no ending balance carries its start plus its contributions, less its withdrawals
+(`MonthResult::carried()`, the only place this is worked out). Not: the last ending balance alone,
+which made the next month count a skipped month's deposit as growth. Any real growth in the skipped
+month lands in the next one with an ending balance.
+
+The spreadsheets did this with a formula in every starting cell. Storing the
 carried figure instead would freeze it: correcting March's ending balance would leave April
 starting from the old one.
 
@@ -62,9 +67,10 @@ drifts from the truth as returns grow and is wrong in sign often enough to misle
 The year read from its totals in one step, `(end + W) ÷ (start + C) − 1` over the year's figures
 (`YearResult::onTotals`), is shown under the monthly grid beside the headline, never instead of
 it. It is the figure a one-row-per-year spreadsheet gives, and it is distorted by large mid-year
-deposits. It runs from the year's first starting balance to its last ending one, and C and W are
-the money moved **between those two**. Not: every deposit typed for the year. One entered after the
-last ending balance is in neither balance, and turned a 10% gain into a loss.
+deposits. It runs from the year's opening balance to its last ending one, and C and W are the money
+moved **between those two** (`PerformanceCalculator::covered()`). Not: every deposit typed for the
+year. One entered after the last ending balance is in neither balance, and turned a 10% gain into a
+loss.
 
 ## The combined rule
 

@@ -43,7 +43,9 @@ On **Monthly figures**, choose an account and fill in, for each month:
   ended. Type one only when that is not true, such as an account's first month, or after you
   moved money between accounts.
 
-A month left entirely blank is not counted.
+A month left entirely blank is not counted. If you record money in or out but have no ending balance
+yet, that month shows no return, and the next month starts from the balance with that money
+included, so a deposit is never mistaken for growth.
 
 ## How the return is worked out
 

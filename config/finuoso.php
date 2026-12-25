@@ -546,6 +546,7 @@ return [
             'guidance.update',
             'guidance.refresh',
             'api.guidance.update',
+            'api.connection.destroy',
             'prompts.update',
             'email.unsubscribe.update',
             'bank-connections.destroy',

@@ -116,6 +116,9 @@ class ApiContractTest extends TestCase
         $this->check('transaction-create', 'POST', '/accounts/{account}/transactions', $capture, ['Idempotency-Key' => 'capture-0001']);
         $this->check('transaction-create-replayed', 'POST', '/accounts/{account}/transactions', $capture, ['Idempotency-Key' => 'capture-0001']);
 
+        // Its own token, since it ends the one it is called with.
+        $this->check('connection-delete', 'DELETE', '/connection', token: $this->apiToken($this->user)[1]);
+
         $this->check('error-unauthenticated', 'GET', '/me', token: false);
         $this->check('error-missing-scope', 'GET', '/accounts', token: $this->apiToken($this->user, ['read:dashboard'])[1]);
         $this->check('error-not-found', 'GET', '/accounts/999999/transactions');

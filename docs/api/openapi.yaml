@@ -57,6 +57,32 @@ paths:
         "426": { $ref: "#/components/responses/UpgradeRequired" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
+  /connection:
+    delete:
+      tags: [Account]
+      operationId: deleteConnection
+      summary: End this app's own connection, when its user signs out.
+      description: |
+        Revokes the access token it is called with and that token's refresh token. The account's
+        other devices stay signed in. Needs no scope, and is never refused as `read_only` or
+        `upgrade_required`.
+      security:
+        - oauth: []
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+      responses:
+        "200":
+          description: Disconnected. Fixture `connection-delete.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Disconnected" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
   /glance:
     get:
       tags: [Account]
@@ -407,7 +433,7 @@ components:
       in: header
       required: false
       schema: { type: string, pattern: "^\\d+(\\.\\d+){0,3}$" }
-      description: The calling app build. Below the server's minimum, every call answers 426.
+      description: The calling app build. Below the server's minimum, every call but `deleteConnection` answers 426.
     AccountId:
       name: account
       in: path
@@ -738,6 +764,12 @@ components:
         nudges:
           type: array
           items: { $ref: "#/components/schemas/Nudge" }
+
+    Disconnected:
+      type: object
+      required: [disconnected]
+      properties:
+        disconnected: { type: boolean, const: true }
 
     GuidanceAnswer:
       type: object

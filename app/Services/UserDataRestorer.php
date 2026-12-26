@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Dashboard\WidgetRegistry;
+use App\Enums\BankConnectionStatus;
 use App\Enums\RemoteTransactionState;
 use App\Models\Transaction;
 use App\Models\User;
@@ -46,6 +47,21 @@ class UserDataRestorer
      * make an account "not empty", and a restore replaces them with the file's.
      */
     public const REPLACED = ['settings', 'tools', 'dashboard-widgets', 'suggestion-history', 'prompt-history'];
+
+    /**
+     * Answers to the questions asked of any account, a new one included. One
+     * press of *Don't ask* writes the row and nothing removes it, so it never
+     * makes an account "not empty" either. The file's answers replace it, and a
+     * file without any (every export from before 0.5) leaves it alone.
+     */
+    public const REPLACED_WHEN_IN_FILE = ['situation'];
+
+    /**
+     * What a bank connection leaves behind. The consents outlive it as a record,
+     * and the other two exist only under a connection, so a live connection is
+     * the one bank thing that makes an account "not empty".
+     */
+    private const FOLLOWS_BANK_CONNECTION = ['bank-accounts', 'bank-transactions', 'bank-consents'];
 
     /**
      * Sections a restore never writes, and why, as the preview says it.
@@ -141,13 +157,24 @@ class UserDataRestorer
     public function blockedBecause(User $user): ?string
     {
         $holding = [];
+        $never = [
+            'profile', 'linked-sign-in-methods',
+            ...self::REPLACED, ...self::REPLACED_WHEN_IN_FILE, ...self::FOLLOWS_BANK_CONNECTION,
+        ];
 
         foreach (UserDataManifest::sections($user) as $name => $section) {
-            if (in_array($name, self::REPLACED, true) || in_array($name, ['profile', 'linked-sign-in-methods'], true)) {
+            if (in_array($name, $never, true)) {
                 continue;
             }
 
-            if ((clone $section->query)->exists()) {
+            // A disconnected connection is never drawn, synced or reconnected,
+            // and its owner cannot delete the row, so it blocks nothing.
+            $holds = (clone $section->query)->when(
+                $name === 'bank-connections',
+                fn ($query) => $query->where('status', '!=', BankConnectionStatus::Disconnected),
+            )->exists();
+
+            if ($holds) {
                 $holding[] = self::label($name);
             }
         }
@@ -260,7 +287,8 @@ class UserDataRestorer
                     throw new UserDataRestoreRefused($why);
                 }
 
-                foreach (self::REPLACED as $name) {
+                $replaced = array_filter(self::REPLACED_WHEN_IN_FILE, fn (string $name) => ($data[$name] ?? []) !== []);
+                foreach ([...self::REPLACED, ...$replaced] as $name) {
                     (clone $sections[$name]->query)->delete();
                 }
 

@@ -64,8 +64,8 @@
                 @endif
 
                 <p class="small text-body-secondary mb-0">
-                    Your settings, dashboard and turned-on tools are replaced by the file's. A long ledger
-                    can take a minute to write; if anything goes wrong, nothing is written at all.
+                    Your settings, dashboard and turned-on tools are replaced by the file's{{ isset($preview['restoring']['situation']) ? ', and so are your answers under Your situation' : '' }}.
+                    A long ledger can take a minute to write; if anything goes wrong, nothing is written at all.
                 </p>
             </div>
             <div class="card-footer d-flex flex-wrap justify-content-end gap-2">

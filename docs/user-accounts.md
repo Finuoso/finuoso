@@ -279,7 +279,10 @@ The JSON export comes back in through the same page (`UserDataRestoreController`
 
 - **Into an empty account only.** Empty means no rows in any data section. What a new account
   gains before anyone enters anything (`REPLACED`: settings, tools, dashboard widgets, suggestion
-  and prompt history) never blocks a restore and is replaced by the file's. **Not merge:** each
+  and prompt history) never blocks a restore and is replaced by the file's. Neither do two things a
+  person cannot clear: the situation, which one press of *Don't ask* creates (`REPLACED_WHEN_IN_FILE`:
+  the file's answers replace it, and a file with none leaves it), and what a disconnected bank leaves
+  behind, its consents included. A live bank connection still blocks. **Not merge:** each
   section would need its own conflict rule (budgets unique per category and year, the one-row
   plans, debts with no natural key), and every real case, a new instance or starting again after
   closing an account, lands in an empty account anyway.

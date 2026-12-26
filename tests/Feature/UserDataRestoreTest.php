@@ -2,10 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\BankSync\BankConnector;
 use App\Http\Controllers\UserDataRestoreController;
+use App\Models\BankConnection;
+use App\Models\BankConsent;
 use App\Models\Category;
 use App\Models\DashboardWidget;
+use App\Models\RemoteAccount;
+use App\Models\RemoteTransaction;
 use App\Models\RetirementPlan;
+use App\Models\Situation;
 use App\Models\SocialIdentity;
 use App\Models\Transaction;
 use App\Models\User;
@@ -141,6 +147,77 @@ class UserDataRestoreTest extends TestCase
         $this->assertSame('dark', UserSetting::query()->where('user_id', $to->id)->sole()->theme->value);
         $this->assertSame(0, DashboardWidget::query()->where('user_id', $to->id)->count());
         $this->assertSame(0, UserModule::query()->where('user_id', $to->id)->count());
+    }
+
+    public function test_a_declined_question_does_not_block_a_restore(): void
+    {
+        // The real press, since the bug was what it leaves behind.
+        $to = $this->signIn();
+        $this->post('/situation/decline', ['facts' => ['birth_date']])->assertSessionHasNoErrors();
+        $this->assertSame(1, Situation::query()->where('user_id', $to->id)->count());
+
+        $this->assertNull($this->restorer()->blockedBecause($to));
+        $this->get('/settings/data')->assertOk()->assertSee('Upload and review');
+    }
+
+    public function test_the_files_situation_replaces_the_answers_already_given(): void
+    {
+        $to = User::factory()->create();
+        Situation::factory()->create(['user_id' => $to->id, 'has_partner' => false, 'child_birth_years' => [2019], 'declined' => ['employment']]);
+
+        $file = $this->minimalFile();
+        $file['data']['situation'] = [['ref' => 'situation-1', 'has_partner' => true]];
+
+        Storage::fake();
+        $this->signIn($to);
+        RecentAuthentication::stamp();
+        $this->post('/settings/data/restore', ['file' => $this->upload($file)]);
+        $this->get('/settings/data/restore')->assertOk()
+            ->assertSee("replaced by the file's, and so are your answers under Your situation.", false);
+        $this->post('/settings/data/restore/confirm')->assertSessionHasNoErrors();
+
+        $situation = Situation::query()->where('user_id', $to->id)->sole();
+        $this->assertTrue($situation->has_partner);
+        $this->assertNull($situation->child_birth_years);
+        $this->assertNull($situation->declined);
+    }
+
+    public function test_a_file_without_a_situation_leaves_the_answers_already_given(): void
+    {
+        $to = User::factory()->create();
+        Situation::factory()->create(['user_id' => $to->id, 'child_birth_years' => [2019]]);
+
+        $this->restorer()->restore($to, $this->minimalFile());
+
+        $this->assertSame([2019], Situation::query()->where('user_id', $to->id)->sole()->child_birth_years);
+    }
+
+    public function test_only_a_live_bank_connection_blocks_a_restore(): void
+    {
+        $to = User::factory()->create();
+        $connection = new BankConnection(['provider' => 'fake']);
+        $connection->credentials = ['token' => 'secret'];
+        $connection->forceFill(['user_id' => $to->id])->save();
+        $remote = RemoteAccount::query()->forceCreate([
+            'user_id' => $to->id, 'bank_connection_id' => $connection->id, 'external_id' => 'ACT-1', 'name' => 'Checking',
+        ]);
+        RemoteTransaction::query()->forceCreate([
+            'user_id' => $to->id, 'remote_account_id' => $remote->id, 'external_id' => 'T-1', 'posted_on' => '2026-11-04',
+            'amount' => -9.99, 'payee' => 'Streaming Co', 'state' => 'written',
+        ]);
+        (new BankConsent)->forceFill([
+            'user_id' => $to->id, 'bank_connection_id' => $connection->id, 'provider' => 'fake', 'version' => 1,
+            'text_hash' => str_repeat('c', 64), 'accepted_at' => '2026-11-01 08:00:00',
+        ])->save();
+        $this->assertStringContainsString('already holds bank connections', $this->restorer()->blockedBecause($to));
+
+        app(BankConnector::class)->disconnect($connection);
+        $this->assertNull($this->restorer()->blockedBecause($to));
+
+        $this->restorer()->restore($to, $this->minimalFile());
+        $this->assertSame(1, Category::query()->where('user_id', $to->id)->count());
+        // The record of what was agreed to is not a restore's to remove.
+        $this->assertNotNull(BankConsent::query()->where('user_id', $to->id)->sole()->withdrawn_at);
     }
 
     public function test_a_file_from_a_newer_format_is_refused(): void
@@ -367,6 +444,7 @@ class UserDataRestoreTest extends TestCase
         $this->get('/settings/data/restore')->assertOk()
             ->assertSee('Restore 2 records')
             ->assertSee('Categories')
+            ->assertDontSee('so are your answers under Your situation')
             ->assertSee('exported on December 1, 2026', false);
 
         // Straight to the landing page the file chose: through `/`, a second

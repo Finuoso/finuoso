@@ -1,0 +1,39 @@
+{
+    "request": {
+        "method": "PUT",
+        "path": "/api/v1/transactions/{captured}",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        },
+        "body": {
+            "payee": "Corner Café",
+            "amount": "5.25",
+            "date": "2026-11-19",
+            "memo": null,
+            "direction": "outflow",
+            "category_id": 3
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "102"
+    },
+    "body": {
+        "data": {
+            "id": 63,
+            "account_id": 1,
+            "date": "2026-11-19",
+            "payee": "Corner Café",
+            "memo": null,
+            "amount": "-5.25",
+            "status": "uncleared",
+            "source": "manual",
+            "category_id": 3,
+            "split": false,
+            "transfer": false,
+            "editable": true,
+            "editable_category": true
+        }
+    }
+}

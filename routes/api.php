@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ConnectionController;
+use App\Http\Controllers\Api\CountsController;
 use App\Http\Controllers\Api\GlanceController;
 use App\Http\Controllers\Api\GuidanceController as ApiGuidanceController;
 use App\Http\Controllers\Api\MeController;
@@ -48,6 +49,9 @@ Route::put('/guidance/{key}', [GuidanceController::class, 'update'])
 
 // The ledger, behind the same accounts-off 404 as every web ledger route.
 Route::middleware('accounts-enabled')->group(function () {
+    Route::get('/counts', CountsController::class)->middleware('scope:read:ledger')->name('api.counts');
+    Route::get('/categories/suggestion', [CategoryController::class, 'suggestion'])
+        ->middleware('scope:read:ledger')->name('api.categories.suggestion');
     Route::get('/accounts', [AccountController::class, 'index'])->middleware('scope:read:ledger')->name('api.accounts');
     Route::get('/accounts/{account}/transactions', [ApiTransactionController::class, 'index'])
         ->middleware('scope:read:ledger')->name('api.transactions');
@@ -58,5 +62,10 @@ Route::middleware('accounts-enabled')->group(function () {
         Route::put('/transactions/{transaction}/category', [TransactionController::class, 'category'])->name('api.transactions.category');
         Route::put('/transactions/{transaction}/memo', [TransactionController::class, 'memo'])->name('api.transactions.memo');
         Route::put('/transactions/{transaction}/status', [TransactionController::class, 'status'])->name('api.transactions.status');
+    });
+
+    Route::middleware('scope:edit:transactions')->group(function () {
+        Route::put('/transactions/{transaction}', [ApiTransactionController::class, 'update'])->name('api.transactions.update');
+        Route::delete('/transactions/{transaction}', [ApiTransactionController::class, 'destroy'])->name('api.transactions.destroy');
     });
 });

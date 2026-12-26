@@ -15,7 +15,7 @@
     "status": 422,
     "headers": {
         "X-RateLimit-Limit": "120",
-        "X-RateLimit-Remaining": "103"
+        "X-RateLimit-Remaining": "99"
     },
     "body": {
         "message": "The amount field must be greater than 0.",

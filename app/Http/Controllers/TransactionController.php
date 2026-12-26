@@ -21,7 +21,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Number;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -133,7 +132,7 @@ class TransactionController extends Controller
             // (a stale field, a hand-rolled request) is not a decision anybody
             // made.
             unset($validated['category_id']);
-            $this->authorizeAmountCoversSplits($transaction, (float) $validated['amount']);
+            $this->splits->refuseAmountBelowSplits($transaction, (float) $validated['amount']);
         }
 
         $status = DB::transaction(function () use ($transaction, $validated, $rule) {
@@ -416,31 +415,6 @@ class TransactionController extends Controller
         }
 
         return $rows;
-    }
-
-    /**
-     * The mirror of validatedSplits()'s over-allocation check: that one refuses
-     * a split that allocates past the amount, this one refuses an
-     * amount edited down below what is already allocated. Without it this form
-     * is the single path to a stored transaction whose allocated total exceeds
-     * its own amount, which nothing on the ledger row surfaces. It guards only
-     * the post with no split_mode — with one, validatedSplits() judges the new
-     * rows against the new amount instead.
-     */
-    private function authorizeAmountCoversSplits(Transaction $transaction, float $amount): void
-    {
-        $allocated = $transaction->allocatedSplitTotal();
-
-        if (round(abs($amount), 2) >= $allocated) {
-            return;
-        }
-
-        $count = $transaction->splits()->count();
-
-        throw ValidationException::withMessages([
-            'amount' => 'This is less than the '.Number::currency($allocated).' already allocated across '
-                .$count.' '.Str::plural('split', $count).'. Adjust the split first.',
-        ]);
     }
 
     private function authorizeTransaction(Transaction $transaction): void

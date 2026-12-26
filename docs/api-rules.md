@@ -181,6 +181,18 @@ before changing any of it.
     `web` guard and stay unregistered, nor RFC 7009's `/oauth/revoke`, which Passport does not ship.
   - It writes nothing to `auth.log`, as the card's Disconnect does not.
 
+- **Edit-scope rule: editing and deleting have a scope of their own.** `edit:transactions` covers
+  `PUT` and `DELETE /transactions/{id}`. **Not:** widening `write:transactions`, whose consent text
+  is "Add transactions, and change their category, memo or cleared status": the screen's list is the
+  whole of what the user agreed to, so an app approved before these routes would have gained the
+  power to rewrite an amount or delete a row that nobody was asked about.
+  - The edit takes `PlainTransactionInput`, the ledger form's rules, and the split floor is
+    `TransactionSplitWriter::refuseAmountBelowSplits()`, shared with that form. The web's own
+    methods answer a page and read the split editor and the payee-rule section, neither of which the
+    phone has, so they are not reused whole.
+  - **A transfer is refused** (`transaction_not_editable`): it is two rows in two ledgers, and the
+    phone shows one. `Transaction.editable` says so ahead of the 422.
+
 - **Lost-answer rule: a spent refresh token works until the pair it bought is used.** Passport kills
   a refresh token as it issues the next pair, so a phone cut off before the answer arrived (a tunnel,
   the system suspending the app) held only a dead token: its user signed in again, and the pair

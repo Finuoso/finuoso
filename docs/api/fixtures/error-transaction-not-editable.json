@@ -1,0 +1,18 @@
+{
+    "request": {
+        "method": "DELETE",
+        "path": "/api/v1/transactions/{transfer_in}",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "status": 422,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "96"
+    },
+    "body": {
+        "message": "A transfer is changed or deleted in Finuoso on the web.",
+        "code": "transaction_not_editable"
+    }
+}

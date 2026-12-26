@@ -135,6 +135,34 @@ paths:
         "426": { $ref: "#/components/responses/UpgradeRequired" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
+  /counts:
+    get:
+      tags: [Ledger]
+      operationId: getCounts
+      summary: How many transactions are waiting for a category, in all and per account.
+      description: |
+        For a badge. The accounts are the ones `listAccounts` answers, and each figure is the length
+        of that account's `review=1` listing. 404 while the user has the ledger turned off.
+      security:
+        - oauth: [read:ledger]
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+      responses:
+        "200":
+          description: Fixture `counts.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Counts" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
   /categories:
     get:
       tags: [Ledger]
@@ -158,6 +186,40 @@ paths:
                     items: { $ref: "#/components/schemas/Category" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /categories/suggestion:
+    get:
+      tags: [Ledger]
+      operationId: suggestCategory
+      summary: The category a payee would most likely be filed under.
+      description: |
+        For a transaction being typed in. Answers from the user's own payee rules, then how they have
+        filed that payee before, then a table of well-known merchants. An offer, never applied by the
+        server: fill it in only while the user has not chosen a category. Ask once the payee is
+        entered, not on every keystroke. 404 while the user has the ledger turned off.
+      security:
+        - oauth: [read:ledger]
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+        - { name: payee, in: query, required: true, schema: { type: string, maxLength: 120 } }
+        - { name: memo, in: query, schema: { type: string, maxLength: 255 } }
+        - { name: direction, in: query, required: true, schema: { type: string, enum: [inflow, outflow] } }
+      responses:
+        "200":
+          description: Fixture `category-suggestion.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/CategorySuggestion" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
         "426": { $ref: "#/components/responses/UpgradeRequired" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
@@ -232,6 +294,64 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /transactions/{transaction}:
+    parameters:
+      - $ref: "#/components/parameters/TransactionId"
+      - $ref: "#/components/parameters/AppVersion"
+    put:
+      tags: [Ledger]
+      operationId: updateTransaction
+      summary: Change a transaction's date, payee, amount, memo and category.
+      description: |
+        `memo` and `category_id` are left alone when they are not sent. A split row keeps its
+        categories (`category_id` is ignored), and its amount cannot go below what they add up to.
+        Refused with 422 `transaction_not_editable` for a transfer; `Transaction.editable` says so in
+        advance. Safe to retry as it is.
+      security:
+        - oauth: [edit:transactions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewTransaction" }
+      responses:
+        "200":
+          description: The whole row afterwards. Fixture `transaction-update.json`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransactionEnvelope" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+    delete:
+      tags: [Ledger]
+      operationId: deleteTransaction
+      summary: Delete a transaction.
+      description: |
+        There is no undo. A synced row is not written again by the next sync. Refused with 422
+        `transaction_not_editable` for a transfer. On a retry, 404 means it is already gone.
+      security:
+        - oauth: [edit:transactions]
+      responses:
+        "200":
+          description: Fixture `transaction-delete.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Deleted" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/Unprocessable" }
         "426": { $ref: "#/components/responses/UpgradeRequired" }
         "429": { $ref: "#/components/responses/RateLimited" }
@@ -418,6 +538,7 @@ components:
             read:dashboard: See the figures on your dashboard
             read:ledger: See your accounts, their transactions and your categories
             write:transactions: Add transactions, and change their category, memo or cleared status
+            edit:transactions: Edit and delete transactions
             read:guidance: See your suggested next steps, and the follow-ups from plans you applied
             write:guidance: Dismiss or snooze a suggestion
             read:budget: See your budgets and the budget reports
@@ -469,7 +590,8 @@ components:
     Unprocessable:
       description: |
         `validation_failed` with `errors` (fixture `error-validation.json`), or `category_not_editable`
-        (`error-category-not-editable.json`), `idempotency_mismatch` (`error-idempotency-mismatch.json`),
+        (`error-category-not-editable.json`), `transaction_not_editable`
+        (`error-transaction-not-editable.json`), `idempotency_mismatch` (`error-idempotency-mismatch.json`),
         `invalid_idempotency_key`, `unprocessable`.
       content:
         application/json:
@@ -682,7 +804,7 @@ components:
 
     Transaction:
       type: object
-      required: [id, account_id, date, payee, memo, amount, status, source, category_id, split, transfer, editable_category]
+      required: [id, account_id, date, payee, memo, amount, status, source, category_id, split, transfer, editable, editable_category]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         account_id: { $ref: "#/components/schemas/Id" }
@@ -697,6 +819,7 @@ components:
           oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Id" }]
         split: { type: boolean, description: "The amount is divided across categories; read-only here." }
         transfer: { type: boolean, description: "One leg of a transfer between two accounts; read-only here." }
+        editable: { type: boolean, description: "Whether PUT and DELETE on the row itself will be accepted. Absent from a server older than those routes: read that as false." }
         editable_category: { type: boolean, description: "Whether PUT …/category will be accepted." }
 
     TransactionEnvelope:
@@ -764,6 +887,34 @@ components:
         nudges:
           type: array
           items: { $ref: "#/components/schemas/Nudge" }
+
+    Counts:
+      type: object
+      required: [needs_category, accounts]
+      properties:
+        needs_category: { type: integer, minimum: 0, description: "The sum over `accounts`." }
+        accounts:
+          type: array
+          items:
+            type: object
+            required: [id, needs_category]
+            properties:
+              id: { $ref: "#/components/schemas/Id" }
+              needs_category: { type: integer, minimum: 0 }
+
+    CategorySuggestion:
+      type: object
+      required: [category_id]
+      properties:
+        category_id:
+          description: Null when nothing is known about the payee.
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Id" }]
+
+    Deleted:
+      type: object
+      required: [deleted]
+      properties:
+        deleted: { type: boolean, const: true }
 
     Disconnected:
       type: object

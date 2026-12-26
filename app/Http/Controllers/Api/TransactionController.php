@@ -7,6 +7,8 @@ use App\Exceptions\CodedHttpException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\TransactionResource;
 use App\Models\Account;
+use App\Models\Transaction;
+use App\Services\TransactionSplitWriter;
 use App\Support\CurrentUser;
 use App\Support\LedgerFilter;
 use App\Support\PlainTransactionInput;
@@ -17,7 +19,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * One account's ledger for the phone, and quick capture into it.
+ * One account's ledger for the phone, quick capture into it, and correcting or
+ * deleting a row.
  *
  * The listing is LedgerFilter — the ledger page's and the export's own seed —
  * so "what the phone shows for these filters" and "what the page shows" are
@@ -33,7 +36,9 @@ use Illuminate\Support\Facades\Cache;
  * The inline category, memo and status writes are not here — /api/v1 routes
  * those to the web TransactionController's own methods, which already answer
  * JSON and authorize through CurrentUser, so there is one implementation of
- * each.
+ * each. The edit and the delete are here because the web's answer a page: they
+ * share its validation (PlainTransactionInput) and its split rule
+ * (TransactionSplitWriter).
  */
 class TransactionController extends Controller
 {
@@ -102,6 +107,49 @@ class TransactionController extends Controller
             });
         } catch (LockTimeoutException) {
             throw new CodedHttpException(409, 'request_in_progress', 'The same request is still being handled. Try again in a moment.');
+        }
+    }
+
+    /**
+     * Change a transaction's own facts: date, payee, memo, amount and category,
+     * by the ledger form's rules. A memo or category left out of the request is
+     * left alone. A split row keeps its categories, which live on its split
+     * rows, and its amount cannot drop below what they allocate.
+     */
+    public function update(Request $request, Transaction $transaction, TransactionSplitWriter $splits): JsonResponse
+    {
+        $this->refuseTransfer($transaction);
+        $validated = PlainTransactionInput::validated($request);
+
+        if ($transaction->isSplit()) {
+            unset($validated['category_id']);
+            $splits->refuseAmountBelowSplits($transaction, (float) $validated['amount']);
+        } elseif (! $request->exists('category_id')) {
+            unset($validated['category_id']);
+        }
+
+        $transaction->update($validated);
+
+        return (new TransactionResource($transaction->refresh()->load('splits')))->response();
+    }
+
+    /** Delete a transaction. A synced one stays deleted: the next sync does not write it again. */
+    public function destroy(Transaction $transaction): JsonResponse
+    {
+        $this->refuseTransfer($transaction);
+        $transaction->delete();
+
+        return response()->json(['data' => ['deleted' => true]]);
+    }
+
+    /**
+     * A transfer is two rows in two ledgers, and changing one from a list that
+     * shows only its own side would move the other unseen. Those stay on the web.
+     */
+    private function refuseTransfer(Transaction $transaction): void
+    {
+        if ($transaction->isTransfer()) {
+            throw new CodedHttpException(422, 'transaction_not_editable', 'A transfer is changed or deleted in Finuoso on the web.');
         }
     }
 

@@ -61,18 +61,25 @@ class TransactionClassifier
     public static function historyFor(int $userId): array
     {
         $counts = [];
+        // Plain rows, and each distinct payee read once: a phone asks for this
+        // while a transaction is being typed, and a ledger is mostly repeats.
+        // Counted here rather than by the database, whose collation would fold
+        // together payees the normalizer tells apart.
+        $keys = [];
 
-        Transaction::query()
+        $rows = Transaction::query()
             ->where('user_id', $userId)
             ->whereNotNull('category_id')
+            ->toBase()
             ->select(['payee', 'category_id'])
-            ->lazy()
-            ->each(function (Transaction $transaction) use (&$counts) {
-                $key = MerchantNormalizer::key($transaction->payee);
-                if ($key !== '') {
-                    $counts[$key][$transaction->category_id] = ($counts[$key][$transaction->category_id] ?? 0) + 1;
-                }
-            });
+            ->cursor();
+
+        foreach ($rows as $row) {
+            $key = $keys[$row->payee] ??= MerchantNormalizer::key($row->payee);
+            if ($key !== '') {
+                $counts[$key][$row->category_id] = ($counts[$key][$row->category_id] ?? 0) + 1;
+            }
+        }
 
         $history = [];
         foreach ($counts as $key => $byCategory) {

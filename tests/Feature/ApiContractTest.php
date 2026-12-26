@@ -104,6 +104,8 @@ class ApiContractTest extends TestCase
         $this->check('transactions-review', 'GET', '/accounts/{account}/transactions?review=1', listing: true);
         $first = $this->check('transactions-page', 'GET', '/accounts/{card}/transactions', listing: true);
         $this->check('transactions-next-page', 'GET', '/accounts/{card}/transactions?cursor='.$first->json('meta.next_cursor'), listing: true);
+        $this->check('counts', 'GET', '/counts');
+        $this->check('category-suggestion', 'GET', '/categories/suggestion?payee=Green+Grocer&direction=outflow');
         $this->check('guidance', 'GET', '/guidance');
 
         $this->check('transaction-category', 'PUT', '/transactions/{synced}/category', ['category_id' => (int) $this->ids['groceries']]);
@@ -113,8 +115,12 @@ class ApiContractTest extends TestCase
 
         $capture = ['date' => '2026-11-19', 'payee' => 'Corner Cafe', 'memo' => null, 'amount' => '4.50',
             'direction' => 'outflow', 'category_id' => (int) $this->ids['dining']];
-        $this->check('transaction-create', 'POST', '/accounts/{account}/transactions', $capture, ['Idempotency-Key' => 'capture-0001']);
+        $created = $this->check('transaction-create', 'POST', '/accounts/{account}/transactions', $capture, ['Idempotency-Key' => 'capture-0001']);
+        $this->ids['captured'] = (string) $created->json('data.id');
         $this->check('transaction-create-replayed', 'POST', '/accounts/{account}/transactions', $capture, ['Idempotency-Key' => 'capture-0001']);
+
+        $this->check('transaction-update', 'PUT', '/transactions/{captured}', ['payee' => 'Corner Café', 'amount' => '5.25'] + $capture);
+        $this->check('transaction-delete', 'DELETE', '/transactions/{captured}');
 
         // Its own token, since it ends the one it is called with.
         $this->check('connection-delete', 'DELETE', '/connection', token: $this->apiToken($this->user)[1]);
@@ -127,6 +133,7 @@ class ApiContractTest extends TestCase
         $this->check('error-idempotency-mismatch', 'POST', '/accounts/{account}/transactions',
             ['amount' => '5.00'] + $capture, ['Idempotency-Key' => 'capture-0001']);
         $this->check('error-category-not-editable', 'PUT', '/transactions/{transfer_in}/category', ['category_id' => null]);
+        $this->check('error-transaction-not-editable', 'DELETE', '/transactions/{transfer_in}');
         $this->check('error-not-dismissible', 'PUT', '/guidance/set-up-categories', ['action' => 'dismiss']);
 
         config(['finuoso.api.min_app_version' => '2.0.0']);

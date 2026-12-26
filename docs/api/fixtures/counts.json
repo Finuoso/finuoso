@@ -1,0 +1,33 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/counts",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "111"
+    },
+    "body": {
+        "data": {
+            "needs_category": 2,
+            "accounts": [
+                {
+                    "id": 1,
+                    "needs_category": 2
+                },
+                {
+                    "id": 3,
+                    "needs_category": 0
+                },
+                {
+                    "id": 2,
+                    "needs_category": 0
+                }
+            ]
+        }
+    }
+}

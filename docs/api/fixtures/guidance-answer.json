@@ -12,7 +12,7 @@
     "status": 200,
     "headers": {
         "X-RateLimit-Limit": "120",
-        "X-RateLimit-Remaining": "107"
+        "X-RateLimit-Remaining": "105"
     },
     "body": {
         "data": {

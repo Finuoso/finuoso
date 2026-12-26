@@ -37,6 +37,7 @@
                 "read:dashboard",
                 "read:ledger",
                 "write:transactions",
+                "edit:transactions",
                 "read:guidance",
                 "write:guidance",
                 "read:budget",

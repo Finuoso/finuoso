@@ -179,11 +179,8 @@ review queue.
 
 - **Phase B, the app.** Gate before starting: a passkey sign-in on a real iPhone and Android phone
   against a test deployment, and a token dying at suspension and at sign-out-everywhere.
-- **Endpoints the review queue needs:** held review, suggestion review, a counts summary, edit and
-  delete of a plain transaction, and sync now. Shape them from the prototype; additive only.
-- **The app draws the tracked-month glance.** `/api/v1/glance` now carries `months_tracked`,
-  `untracked_months` and the `…_tracked` figures beside v1's calendar ones; the app should draw
-  those, as the web widget does, and name the untracked months the way the widget's gap line does.
+- **Endpoints the review queue needs:** held review, suggestion review and sync now. Shape them from
+  the prototype; additive only. `GET /counts` is where their counts belong.
 - **A claimed https redirect** (universal links / app links) instead of `finuoso://`.
 - **App Store 4.8.** Hide the Google button when the login page is reached from an OAuth
   authorize request, so the app uses Finuoso's own accounts. Decide before submitting.

@@ -29,7 +29,14 @@ enum ClientAudience: string
     public static function ofBearer(?Authenticatable $user): ?self
     {
         $clientId = self::bearerClientId($user);
-        $audience = $clientId === null ? null : Passport::client()->newQuery()->whereKey($clientId)->value('audience');
+
+        return $clientId === null ? null : self::ofClient($clientId);
+    }
+
+    /** The audience of one client, or null when the client is gone. */
+    public static function ofClient(string $clientId): ?self
+    {
+        $audience = Passport::client()->newQuery()->whereKey($clientId)->value('audience');
 
         return $audience === null ? null : self::tryFrom($audience);
     }

@@ -199,6 +199,10 @@ before changing any of it.
   nobody received sat on the card for the refresh lifetime. `App\Services\RefreshRetries` remembers
   what each spent token bought (`oauth_refresh_retries`) and allows it again while that access token
   is live and unused. A retry revokes the unreceived pair first, so a connection never has two.
+  - **The phone only** (`ClientAudience::Api`). An assistant's spent token is refused at once, as
+    Passport has it. A hosted assistant may refresh from two processes at the same time, and the
+    second would revoke the pair the first had just stored, ending a connection that worked. The
+    phone runs one refresh at a time.
   - **What it gives away:** a refresh token copied from a phone stays usable from the phone's
     refresh until its next request, normally the same second. Once the new pair is used the copy is
     refused, exactly as before, and before the refresh a copy always worked.

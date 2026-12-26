@@ -2,6 +2,7 @@
 
 namespace App\Services\Passport;
 
+use App\Enums\ClientAudience;
 use App\Services\RefreshRetries;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\DB;
@@ -10,9 +11,9 @@ use Laravel\Passport\Bridge\RefreshTokenRepository as BridgeRefreshTokenReposito
 use League\OAuth2\Server\Entities\RefreshTokenEntityInterface;
 
 /**
- * Passport's refresh tokens, with a spent one still good for a retry until the
- * pair it bought is used (App\Services\RefreshRetries). Bound over the parent in
- * AppServiceProvider.
+ * Passport's refresh tokens, with a phone's spent one still good for a retry
+ * until the pair it bought is used (App\Services\RefreshRetries). An assistant's
+ * is dead at once, as Passport has it. Bound over the parent in AppServiceProvider.
  *
  * The grant calls these in one order: isRefreshTokenRevoked, revokeRefreshToken,
  * persistNewRefreshToken. The last is not told which token it replaces, so the
@@ -55,8 +56,12 @@ class RefreshTokenRepository extends BridgeRefreshTokenRepository
 
         // Only a refresh spends a token. A code exchange never does, and must
         // not pick up one left by a refresh that failed halfway.
-        if ($this->spent !== null && request()->input('grant_type') === 'refresh_token') {
-            $this->retries->remember($this->spent, $refreshTokenEntity->getAccessToken()->getIdentifier());
+        // Nor does an assistant get a retry: it may refresh from several processes
+        // at once, and a second one would revoke the pair the first had just stored.
+        $accessToken = $refreshTokenEntity->getAccessToken();
+        if ($this->spent !== null && request()->input('grant_type') === 'refresh_token'
+            && ClientAudience::ofClient($accessToken->getClient()->getIdentifier()) === ClientAudience::Api) {
+            $this->retries->remember($this->spent, $accessToken->getIdentifier());
         }
 
         $this->spent = null;

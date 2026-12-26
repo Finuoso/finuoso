@@ -6,7 +6,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Lets an app whose refresh answer never arrived ask again with the token it
- * still holds. The lost-answer rule in docs/api-rules.md.
+ * still holds. The phone app only, never an assistant (RefreshTokenRepository
+ * remembers no other). The lost-answer rule in docs/api-rules.md.
  *
  * Passport kills a refresh token as it hands out the next pair, so an app cut
  * off in between (a tunnel, a phone suspending it) is left holding only a dead

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\AuthEventKind;
+use App\Enums\ClientAudience;
 use App\Enums\RevocationReason;
 use App\Models\User;
 use App\Services\ConnectedApps;
@@ -277,6 +278,28 @@ class ApiAuthTest extends TestCase
 
         // The row that named the pair goes with the daily purge.
         app(RefreshRetries::class)->prune();
+        $this->assertSame(0, DB::table('oauth_refresh_retries')->count());
+    }
+
+    public function test_an_assistants_spent_refresh_token_is_refused_and_costs_it_nothing(): void
+    {
+        config(['finuoso.mcp.enabled' => true]);
+        $user = User::factory()->create();
+        $assistant = $this->mobileClient();
+        $assistant->forceFill(['audience' => ClientAudience::Mcp->value])->save();
+        [$verifier, $challenge] = $this->pkce();
+        $first = $this->exchange($assistant, $this->authorize($user, $assistant, $challenge), $verifier)->assertOk()->json();
+
+        $second = $this->refresh($assistant, $first['refresh_token'])->assertOk()->json();
+
+        // The same token again before the new pair is used, as two of a hosted
+        // assistant's processes may send it: refused, and the pair stays good.
+        $this->refresh($assistant, $first['refresh_token'])->assertStatus(400)->assertJsonPath('error', 'invalid_grant');
+
+        app('auth')->forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$second['access_token'])
+            ->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])->assertOk();
+        $this->refresh($assistant, $second['refresh_token'])->assertOk();
         $this->assertSame(0, DB::table('oauth_refresh_retries')->count());
     }
 

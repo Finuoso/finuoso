@@ -17,7 +17,7 @@ There are a few things in Finuoso worth a look:
 Open Finuoso
 </x-mail::button>
 
-You get this only after {{ config('finuoso.digest.quiet_days') }} days without signing in, and no item more than once a month.
+You get this only after {{ config('finuoso.digest.quiet_days') }} days without using Finuoso, and no item more than once a month.
 
 <x-mail::opt-out :url="$unsubscribeUrl" />
 </x-mail::message>

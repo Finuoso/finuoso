@@ -99,6 +99,29 @@ class EmailDigestTest extends TestCase
         Mail::assertNothingQueued();
     }
 
+    public function test_using_the_app_counts_as_being_here_and_an_assistant_does_not(): void
+    {
+        $phone = $this->quietUser();
+        $this->untracked($phone);
+        $this->apiToken($phone);
+        // Signed in to the app once, and not opened it for longer than the quiet span.
+        $lapsed = $this->quietUser();
+        $this->untracked($lapsed);
+        $this->travel(-23)->days();
+        $this->apiToken($lapsed);
+        $this->travelTo(Carbon::create(2026, 6, 9, 12));
+        // An assistant refreshes on its own, so it says nothing about its owner.
+        $assisted = $this->quietUser();
+        $this->untracked($assisted);
+        $this->mcpToken($assisted);
+
+        $this->send();
+
+        $this->assertNull($this->sentTo($phone));
+        $this->assertNotNull($this->sentTo($lapsed));
+        $this->assertNotNull($this->sentTo($assisted));
+    }
+
     public function test_a_monthly_rule_is_mailed_again_in_its_next_period(): void
     {
         $user = $this->quietUser();

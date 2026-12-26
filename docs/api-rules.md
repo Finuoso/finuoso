@@ -181,6 +181,28 @@ before changing any of it.
     `web` guard and stay unregistered, nor RFC 7009's `/oauth/revoke`, which Passport does not ship.
   - It writes nothing to `auth.log`, as the card's Disconnect does not.
 
+- **Lost-answer rule: a spent refresh token works until the pair it bought is used.** Passport kills
+  a refresh token as it issues the next pair, so a phone cut off before the answer arrived (a tunnel,
+  the system suspending the app) held only a dead token: its user signed in again, and the pair
+  nobody received sat on the card for the refresh lifetime. `App\Services\RefreshRetries` remembers
+  what each spent token bought (`oauth_refresh_retries`) and allows it again while that access token
+  is live and unused. A retry revokes the unreceived pair first, so a connection never has two.
+  - **What it gives away:** a refresh token copied from a phone stays usable from the phone's
+    refresh until its next request, normally the same second. Once the new pair is used the copy is
+    refused, exactly as before, and before the refresh a copy always worked.
+  - **Not:** a grace period in minutes. A suspended app asks again hours later, so a window short
+    enough to be careful misses the case it is for, and one long enough lets a copied token work
+    after the phone has moved on.
+  - **Noticed in the token repository**, not a middleware: every bearer token on both doors passes
+    `App\Services\Passport\AccessTokenRepository`, and a door that forgot the middleware would
+    leave spent tokens alive. It costs one indexed read per request, and one write per refresh.
+  - **Revoking needs nothing extra.** The retry is allowed by the unused token's own row, so
+    disconnecting, suspension and signing out everywhere end it by revoking that row.
+  - **Its own table**, because `passport:purge` deletes spent rows daily, which would end the retry
+    overnight. The spent token stays revoked in Passport's row, so an older release refuses it.
+  - Two copies of one refresh arriving in the same instant can still each be answered, as in
+    Passport itself, so a client must run one at a time.
+
 - **A connection is a live access-token row**, not a client: refreshing replaces the row, so a phone
   in daily use is one row that keeps being reissued, and two phones are two rows of one client. A row
   whose access token has expired still counts while its refresh token lives (a phone left in a

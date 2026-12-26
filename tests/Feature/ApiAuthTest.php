@@ -6,11 +6,13 @@ use App\Enums\AuthEventKind;
 use App\Enums\RevocationReason;
 use App\Models\User;
 use App\Services\ConnectedApps;
+use App\Services\RefreshRetries;
 use App\Services\UserAccountDeleter;
 use App\Services\UserSuspender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Client;
 use Laravel\Passport\ClientRepository;
 use Tests\TestCase;
@@ -193,6 +195,98 @@ class ApiAuthTest extends TestCase
         $this->bearer($first['access_token'])->assertUnauthorized();
         $this->assertCount(1, app(ConnectedApps::class)->forUser($user));
         $this->assertSame(1, (int) DB::table('auth_event_counts')->where('kind', AuthEventKind::AppConnected->value)->sum('total'));
+    }
+
+    /** @return array{0: Client, 1: User, 2: array<string, mixed>} a phone signed in through the browser */
+    private function connectedPhone(): array
+    {
+        $user = User::factory()->create();
+        $client = $this->mobileClient();
+        [$verifier, $challenge] = $this->pkce();
+
+        return [$client, $user, $this->exchange($client, $this->authorize($user, $client, $challenge), $verifier)->json()];
+    }
+
+    private function refresh(Client $client, string $refreshToken): TestResponse
+    {
+        return $this->postJson('/oauth/token', [
+            'grant_type' => 'refresh_token',
+            'client_id' => $client->getKey(),
+            'refresh_token' => $refreshToken,
+        ]);
+    }
+
+    public function test_a_refresh_whose_answer_was_lost_can_be_asked_for_again(): void
+    {
+        [$client, $user, $first] = $this->connectedPhone();
+
+        // Two answers in a row that never reached the phone.
+        $lost = [$this->refresh($client, $first['refresh_token'])->assertOk()->json()];
+        $lost[] = $this->refresh($client, $first['refresh_token'])->assertOk()->json();
+        // Overnight: the daily purge drops the used token's own row.
+        $this->artisan('passport:purge')->assertSuccessful();
+        $this->travel(9)->hours();
+        $kept = $this->refresh($client, $first['refresh_token'])->assertOk()->json();
+
+        // One phone, one connection: the pairs nobody received are dead.
+        $this->assertCount(1, app(ConnectedApps::class)->forUser($user));
+        foreach ($lost as $pair) {
+            $this->bearer($pair['access_token'])->assertUnauthorized();
+            $this->refresh($client, $pair['refresh_token'])->assertStatus(400);
+        }
+        $this->bearer($kept['access_token'])->assertOk();
+        $this->assertSame(1, (int) DB::table('auth_event_counts')->where('kind', AuthEventKind::AppConnected->value)->sum('total'));
+    }
+
+    public function test_a_used_refresh_token_is_dead_once_its_replacement_is_used(): void
+    {
+        [$client, , $first] = $this->connectedPhone();
+        $second = $this->refresh($client, $first['refresh_token'])->json();
+
+        $this->bearer($second['access_token'])->assertOk();
+
+        // Replayed, it is refused and costs the phone nothing.
+        $this->refresh($client, $first['refresh_token'])->assertStatus(400);
+        $this->bearer($second['access_token'])->assertOk();
+
+        // Refreshing with the replacement counts as using it too.
+        $third = $this->refresh($client, $second['refresh_token'])->assertOk()->json();
+        $fourth = $this->refresh($client, $third['refresh_token'])->assertOk()->json();
+        $this->refresh($client, $second['refresh_token'])->assertStatus(400);
+        $this->bearer($fourth['access_token'])->assertOk();
+        $this->refresh($client, $third['refresh_token'])->assertStatus(400);
+        $this->assertSame(0, DB::table('oauth_refresh_retries')->whereNotIn('access_token_id',
+            DB::table('oauth_access_tokens')->pluck('id'))->count());
+    }
+
+    public function test_a_lost_answer_does_not_outlive_a_disconnect(): void
+    {
+        foreach (['everywhere', 'one', 'deleted'] as $how) {
+            [$client, $user, $first] = $this->connectedPhone();
+            $this->refresh($client, $first['refresh_token'])->assertOk();
+            $apps = app(ConnectedApps::class);
+
+            match ($how) {
+                'everywhere' => $apps->revokeAll($user),
+                'one' => $apps->revoke($user, $apps->forUser($user)->sole()->id),
+                'deleted' => $apps->purge($user),
+            };
+
+            $this->refresh($client, $first['refresh_token'])->assertStatus(400);
+        }
+
+        // The row that named the pair goes with the daily purge.
+        app(RefreshRetries::class)->prune();
+        $this->assertSame(0, DB::table('oauth_refresh_retries')->count());
+    }
+
+    public function test_only_the_client_that_held_the_token_can_ask_again(): void
+    {
+        [$client, , $first] = $this->connectedPhone();
+        $this->refresh($client, $first['refresh_token'])->assertOk();
+
+        $this->refresh($this->mobileClient(), $first['refresh_token'])->assertStatus(400);
+        $this->refresh($client, $first['refresh_token'])->assertOk();
     }
 
     public function test_a_suspended_account_cannot_authorize(): void

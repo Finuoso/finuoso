@@ -189,9 +189,8 @@ review queue.
   authorize request, so the app uses Finuoso's own accounts. Decide before submitting.
 - **Account deletion from the app** by opening `/settings/data`; no API endpoint needed.
 - **Phase C, push.** A `PushChannel` gated by env, content-free payloads, a device-token table and a
-  manifest entry, with the privacy policy updated in the same change.
-- **App use counts as activity for the digest.** A throttled last-seen stamp in the `api` group, so
-  someone who reads the app daily is not mailed. Decide whether push replaces the digest for them.
+  manifest entry, with the privacy policy updated in the same change. Decide whether push replaces
+  the digest for someone who has the app.
 
 ## LLM access (MCP server)
 

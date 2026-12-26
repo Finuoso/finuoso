@@ -17,7 +17,8 @@ use Illuminate\Support\Str;
  * `editable_category` says whether the inline category write will take this
  * row, the same two refusals TransactionController::category() makes (a
  * transfer's inflow leg, a split), so the phone can grey the picker rather
- * than learn it from a 422.
+ * than learn it from a 422. `editable` says the same for the whole row: a
+ * transfer is changed and deleted on the web.
  *
  * @mixin Transaction
  */
@@ -39,6 +40,7 @@ class TransactionResource extends JsonResource
             'category_id' => $split ? null : $this->category_id,
             'split' => $split,
             'transfer' => $this->transfer_id !== null,
+            'editable' => $this->transfer_id === null,
             'editable_category' => ! $split && ! ($this->transfer_id !== null && (float) $this->amount >= 0),
         ];
     }

@@ -2,15 +2,20 @@
 
 namespace Tests\Feature;
 
+use App\Contracts\AccountAccess;
+use App\Enums\RuleMatchField;
 use App\Enums\TransactionSource;
 use App\Models\Account;
 use App\Models\Budget;
 use App\Models\Category;
+use App\Models\CategoryRule;
 use App\Models\SavingsGoal;
 use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\ThrottleStrikes;
+use App\Services\TransferService;
+use App\Support\AccessLevel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RouteDefinition;
 use Illuminate\Support\Facades\Route;
@@ -265,6 +270,139 @@ class ApiTest extends TestCase
         $build('1.2.0')->assertOk()->assertJsonPath('data.api.min_app_version', '1.2.0');
         $build(null)->assertOk();          // a client that states no version is not an app build
         $build('nightly')->assertOk();     // nor is one that states something else
+    }
+
+    public function test_the_counts_are_what_the_review_queues_hold(): void
+    {
+        $owner = ['user_id' => $this->user->id];
+        $busy = Account::factory()->create($owner + ['name' => 'Checking']);
+        $clear = Account::factory()->create($owner + ['name' => 'Savings']);
+        $closed = Account::factory()->create($owner + ['name' => 'Old card', 'active' => false]);
+        $waiting = ['source' => TransactionSource::Sync, 'category_id' => null] + $owner;
+        Transaction::factory()->count(2)->create($waiting + ['account_id' => $busy->id]);
+        Transaction::factory()->create($waiting + ['account_id' => $closed->id]);
+        // Neither a filed row nor a hand-entered one is waiting, and nor is anybody else's.
+        Transaction::factory()->create(['category_id' => Category::factory()->create($owner)->id] + $waiting + ['account_id' => $busy->id]);
+        Transaction::factory()->create(['source' => TransactionSource::Manual] + $waiting + ['account_id' => $busy->id]);
+        $theirs = Account::factory()->create();
+        Transaction::factory()->create(['user_id' => $theirs->user_id, 'account_id' => $theirs->id, 'source' => TransactionSource::Sync, 'category_id' => null]);
+
+        $this->api('GET', '/counts')->assertOk()->assertExactJson(['data' => [
+            'needs_category' => 2,
+            'accounts' => [
+                ['id' => $busy->id, 'needs_category' => 2],
+                ['id' => $clear->id, 'needs_category' => 0],
+            ],
+        ]]);
+        $this->api('GET', "/accounts/{$busy->id}/transactions?review=1")->assertJsonCount(2, 'data');
+
+        $this->user->settings->fill(['accounts_enabled' => false])->save();
+        $this->api('GET', '/counts')->assertNotFound();
+    }
+
+    public function test_a_category_is_suggested_from_the_users_rules_then_their_history(): void
+    {
+        $owner = ['user_id' => $this->user->id];
+        $account = Account::factory()->create($owner);
+        [$coffee, $gifts] = [Category::factory()->create($owner + ['name' => 'Coffee']), Category::factory()->create($owner + ['name' => 'Gifts'])];
+        Transaction::factory()->create($owner + ['account_id' => $account->id, 'payee' => 'Corner Cafe', 'category_id' => $coffee->id]);
+        $suggest = fn (array $query) => $this->api('GET', '/categories/suggestion?'.http_build_query($query + ['direction' => 'outflow']));
+
+        $suggest(['payee' => 'corner cafe'])->assertOk()->assertExactJson(['data' => ['category_id' => $coffee->id]]);
+        $suggest(['payee' => 'Qzxv Holdings'])->assertOk()->assertExactJson(['data' => ['category_id' => null]]);
+
+        CategoryRule::factory()->create($owner + ['pattern' => 'corner', 'match_field' => RuleMatchField::Payee, 'category_id' => $gifts->id]);
+        $suggest(['payee' => 'Corner Cafe'])->assertJsonPath('data.category_id', $gifts->id);
+
+        $suggest([])->assertUnprocessable()->assertJsonValidationErrors('payee');
+        $suggest(['payee' => 'X', 'direction' => 'sideways'])->assertUnprocessable()->assertJsonValidationErrors('direction');
+
+        // Somebody else's history is theirs.
+        [, $stranger] = $this->apiToken();
+        $this->api('GET', '/categories/suggestion?payee=Corner+Cafe&direction=outflow', token: $stranger)
+            ->assertExactJson(['data' => ['category_id' => null]]);
+    }
+
+    public function test_an_edit_shares_the_web_forms_rules_and_leaves_out_what_was_not_sent(): void
+    {
+        $owner = ['user_id' => $this->user->id];
+        $account = Account::factory()->create($owner);
+        $category = Category::factory()->create($owner);
+        $row = Transaction::factory()->create($owner + ['account_id' => $account->id, 'memo' => 'kept', 'category_id' => $category->id]);
+        $edit = ['date' => '2026-10-27', 'payee' => 'Corner Café', 'amount' => '1,234.50', 'direction' => 'inflow'];
+
+        $this->api('PUT', "/transactions/{$row->id}", $edit)->assertOk()
+            ->assertJsonPath('data.date', '2026-10-27')
+            ->assertJsonPath('data.payee', 'Corner Café')
+            ->assertJsonPath('data.amount', '1234.50')
+            ->assertJsonPath('data.memo', 'kept')
+            ->assertJsonPath('data.category_id', $category->id);
+        $this->api('PUT', "/transactions/{$row->id}", $edit + ['memo' => null, 'category_id' => null])
+            ->assertJsonPath('data.memo', null)->assertJsonPath('data.category_id', null);
+
+        $this->api('PUT', "/transactions/{$row->id}", ['amount' => '0'] + $edit)->assertUnprocessable()->assertJsonValidationErrors('amount');
+        $this->api('PUT', "/transactions/{$row->id}", $edit + ['category_id' => Category::factory()->create()->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('category_id');
+    }
+
+    public function test_a_split_row_keeps_its_categories_and_its_floor_when_edited(): void
+    {
+        $owner = ['user_id' => $this->user->id];
+        [$dormant, $food, $other] = Category::factory()->count(3)->create($owner)->all();
+        $row = Transaction::factory()->create($owner + ['account_id' => Account::factory()->create($owner)->id, 'amount' => -50, 'category_id' => $dormant->id]);
+        $row->splits()->create(['category_id' => $food->id, 'amount' => 30, 'sort_order' => 0]);
+        $edit = ['date' => '2026-10-27', 'payee' => 'Market', 'direction' => 'outflow', 'category_id' => $other->id];
+
+        $this->api('PUT', "/transactions/{$row->id}", $edit + ['amount' => '29.99'])->assertUnprocessable()->assertJsonValidationErrors('amount');
+        $this->api('PUT', "/transactions/{$row->id}", $edit + ['amount' => '30.00'])->assertOk()
+            ->assertJsonPath('data.amount', '-30.00')->assertJsonPath('data.split', true);
+        $this->assertSame($dormant->id, $row->fresh()->category_id);
+        $this->assertSame(1, $row->splits()->count());
+    }
+
+    public function test_a_transaction_can_be_deleted_but_a_transfer_is_left_to_the_web(): void
+    {
+        $owner = ['user_id' => $this->user->id];
+        [$from, $to] = Account::factory()->count(2)->create($owner)->all();
+        $row = Transaction::factory()->create($owner + ['account_id' => $from->id]);
+        $this->api('DELETE', "/transactions/{$row->id}")->assertOk()->assertExactJson(['data' => ['deleted' => true]]);
+        $this->assertModelMissing($row);
+        // Asked again after a lost answer: already gone.
+        $this->api('DELETE', "/transactions/{$row->id}")->assertNotFound()->assertJsonPath('code', 'not_found');
+
+        app(TransferService::class)->create($from, $to, ['date' => '2026-10-27', 'amount' => 20, 'memo' => null, 'category_id' => null]);
+        foreach (Transaction::query()->where('user_id', $this->user->id)->pluck('id') as $leg) {
+            $this->api('DELETE', "/transactions/{$leg}")->assertUnprocessable()->assertJsonPath('code', 'transaction_not_editable');
+            $this->api('PUT', "/transactions/{$leg}", ['date' => '2026-10-27', 'payee' => 'X', 'amount' => '1', 'direction' => 'outflow'])
+                ->assertUnprocessable()->assertJsonPath('code', 'transaction_not_editable');
+        }
+        $this->api('GET', "/accounts/{$from->id}/transactions")->assertJsonPath('data.0.editable', false);
+    }
+
+    public function test_editing_and_deleting_need_their_own_scope_and_an_account_that_can_write(): void
+    {
+        $row = Transaction::factory()->create(['user_id' => $this->user->id, 'account_id' => Account::factory()->create(['user_id' => $this->user->id])->id]);
+        $theirs = Transaction::factory()->create();
+        $edit = ['date' => '2026-10-27', 'payee' => 'X', 'amount' => '1', 'direction' => 'outflow'];
+
+        // What an app approved before this scope existed holds.
+        [, $older] = $this->apiToken($this->user, ['read:ledger', 'write:transactions']);
+        $this->api('PUT', "/transactions/{$row->id}", $edit, token: $older)->assertForbidden()->assertJsonPath('code', 'missing_scope');
+        $this->api('DELETE', "/transactions/{$row->id}", token: $older)->assertForbidden()->assertJsonPath('code', 'missing_scope');
+
+        $this->api('PUT', "/transactions/{$theirs->id}", $edit)->assertNotFound();
+        $this->api('DELETE', "/transactions/{$theirs->id}")->assertNotFound();
+
+        $this->app->instance(AccountAccess::class, new class implements AccountAccess
+        {
+            public function levelFor(User $user): AccessLevel
+            {
+                return AccessLevel::readOnly('Paused.');
+            }
+        });
+        $this->api('DELETE', "/transactions/{$row->id}")->assertForbidden()->assertJsonPath('code', 'read_only');
+        $this->assertModelExists($row);
+        $this->assertModelExists($theirs);
     }
 
     public function test_an_outdated_build_can_still_disconnect(): void

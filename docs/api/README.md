@@ -58,10 +58,15 @@ Send `Authorization: Bearer <access_token>` and `Accept: application/json` on ev
 | `read:dashboard` | See the figures on the dashboard (`/glance`) |
 | `read:ledger` | See accounts, their transactions and categories |
 | `write:transactions` | Add transactions, and change their category, memo or cleared status |
+| `edit:transactions` | Edit and delete transactions |
 | `read:guidance` | See suggested next steps |
 | `write:guidance` | Dismiss or snooze a suggestion |
 
 `/me` needs no scope and reports the scopes the token carries.
+
+**Asking for a scope the server does not know refuses the whole sign-in**: the browser comes back
+with `error=invalid_scope` and no code. `edit:transactions` is newer than the others, so an app that
+may meet an older server signs in again without it when that happens, and hides what it needs.
 
 **Signing out.** Call `DELETE /connection` with the access token, then forget both tokens. It ends
 this connection on the server: both tokens stop working, and the app leaves the user's *Connected
@@ -110,7 +115,7 @@ is present on `validation_failed` only. Codes:
 | 405 | `method_not_allowed` | A client bug. |
 | 409 | `request_in_progress` | The same idempotent request is still being handled; retry shortly. |
 | 422 | `validation_failed` | See `errors`. |
-| 422 | `category_not_editable`, `idempotency_mismatch`, `invalid_idempotency_key`, `unprocessable` | Refused for a reason other than a field. |
+| 422 | `category_not_editable`, `transaction_not_editable`, `idempotency_mismatch`, `invalid_idempotency_key`, `unprocessable` | Refused for a reason other than a field. |
 | 426 | `upgrade_required` | This app build is older than the server serves. Show an update screen. |
 | 429 | `rate_limited` | Over **120 requests a minute per access token**. Wait `Retry-After` seconds. Repeated refusals count against the account, so back off — never retry in a tight loop. |
 | 5xx | `server_error` | |
@@ -134,8 +139,8 @@ page numbers because a ledger grows at the top while it is being read. Filters (
 `POST /accounts/{account}/transactions`, and send the *same* key when retrying: for a day the server
 answers the retry with **200**, `Idempotent-Replayed: true` and the row it already made, rather than
 writing a second one. The same key with a different body is 422 `idempotency_mismatch`. Without the
-header a retry creates a duplicate. The `PUT` writes set one whole field and are safe to retry as
-they are.
+header a retry creates a duplicate. The `PUT` writes say what the row should be and are safe
+to retry as they are. So is a `DELETE`: a 404 on the retry means the row is already gone.
 
 **App versions.** An app should send `X-Finuoso-App-Version: <major.minor.patch>` on every call. If
 the operator has set a minimum and the build is below it, every call but `DELETE /connection` answers
@@ -145,6 +150,6 @@ before it is enforced. A request without the header is never refused for its ver
 ## What v1 does not cover
 
 Splits and transfers (read-only here: `split` and `transfer` flag them, and `editable_category`
-says whether the category can be set), editing or deleting a transaction, bank connections and
-their review screens, and every planning surface (budgets, tracking, debt, retirement, insurance).
+says whether the category can be set; a transfer cannot be edited or deleted either, as `editable`
+says), bank connections and their review screens, and every planning surface (budgets, tracking, debt, retirement, insurance).
 Those are the web app's. Anything the API adds will arrive additively, under the rules above.

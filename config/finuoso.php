@@ -1140,6 +1140,9 @@ return [
             'read:dashboard' => 'See the figures on your dashboard',
             'read:ledger' => 'See your accounts, their transactions and your categories',
             'write:transactions' => 'Add transactions, and change their category, memo or cleared status',
+            // Apart from write:transactions, so an app approved before it existed
+            // cannot change an amount or delete a row nobody agreed to.
+            'edit:transactions' => 'Edit and delete transactions',
             'read:guidance' => 'See your suggested next steps, and the follow-ups from plans you applied',
             'write:guidance' => 'Dismiss or snooze a suggestion',
             // The planning areas, one each so a user can share one and withhold

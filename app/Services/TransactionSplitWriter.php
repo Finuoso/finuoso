@@ -3,6 +3,9 @@
 namespace App\Services;
 
 use App\Models\Transaction;
+use Illuminate\Support\Number;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Replaces a transaction's split rows with a final set in one pass — rows that
@@ -38,6 +41,30 @@ class TransactionSplitWriter
                 $transaction->splits()->create($attributes);
             }
         }
+    }
+
+    /**
+     * The mirror of the split editor's over-allocation check: that one refuses a
+     * split that allocates past the amount, this one refuses an amount edited
+     * down below what is already allocated. Without it an edit that leaves the
+     * split alone could store a transaction whose allocated total exceeds its
+     * own amount, which nothing on the ledger row surfaces. For the ledger form
+     * posted with no split_mode, and the client API's edit.
+     */
+    public function refuseAmountBelowSplits(Transaction $transaction, float $amount): void
+    {
+        $allocated = $transaction->allocatedSplitTotal();
+
+        if (round(abs($amount), 2) >= $allocated) {
+            return;
+        }
+
+        $count = $transaction->splits()->count();
+
+        throw ValidationException::withMessages([
+            'amount' => 'This is less than the '.Number::currency($allocated).' already allocated across '
+                .$count.' '.Str::plural('split', $count).'. Adjust the split first.',
+        ]);
     }
 
     /** Un-splitting: category_id was never touched, so it is simply operative again. */

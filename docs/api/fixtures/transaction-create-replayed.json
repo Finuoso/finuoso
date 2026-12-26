@@ -18,7 +18,7 @@
     "status": 200,
     "headers": {
         "X-RateLimit-Limit": "120",
-        "X-RateLimit-Remaining": "105",
+        "X-RateLimit-Remaining": "103",
         "Idempotent-Replayed": "true"
     },
     "body": {
@@ -34,6 +34,7 @@
             "category_id": 3,
             "split": false,
             "transfer": false,
+            "editable": true,
             "editable_category": true
         }
     }

@@ -12,7 +12,7 @@
     "status": 200,
     "headers": {
         "X-RateLimit-Limit": "120",
-        "X-RateLimit-Remaining": "110"
+        "X-RateLimit-Remaining": "108"
     },
     "body": {
         "data": {
@@ -27,6 +27,7 @@
             "category_id": 2,
             "split": false,
             "transfer": false,
+            "editable": true,
             "editable_category": true
         }
     }

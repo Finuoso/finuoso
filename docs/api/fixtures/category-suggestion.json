@@ -1,0 +1,19 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/categories/suggestion?payee=Green+Grocer&direction=outflow",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "110"
+    },
+    "body": {
+        "data": {
+            "category_id": 2
+        }
+    }
+}

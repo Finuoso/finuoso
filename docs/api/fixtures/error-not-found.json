@@ -9,7 +9,7 @@
     "status": 404,
     "headers": {
         "X-RateLimit-Limit": "120",
-        "X-RateLimit-Remaining": "104"
+        "X-RateLimit-Remaining": "100"
     },
     "body": {
         "message": "Not Found",

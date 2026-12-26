@@ -18,7 +18,7 @@
     "status": 422,
     "headers": {
         "X-RateLimit-Limit": "120",
-        "X-RateLimit-Remaining": "102"
+        "X-RateLimit-Remaining": "98"
     },
     "body": {
         "message": "This Idempotency-Key was already used for a different transaction.",

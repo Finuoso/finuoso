@@ -26,6 +26,7 @@
                 "category_id": null,
                 "split": false,
                 "transfer": false,
+                "editable": true,
                 "editable_category": true
             },
             {
@@ -40,6 +41,7 @@
                 "category_id": null,
                 "split": false,
                 "transfer": false,
+                "editable": true,
                 "editable_category": true
             }
         ],

@@ -523,7 +523,7 @@ return [
     | adds can stand between an owner and leaving, which includes stopping an
     | email and withdrawing a bank connection. So do the two calls a page makes
     | for itself (staying signed in, saying its timezone). The data export is a
-    | GET and needs no entry. A package appends its own routes, such as its billing pages.
+    | GET and needs no entry. A package appends its own routes, such as its own pages.
     |
     | `extensions.banners` lists views drawn under the demo banner on every
     | signed-in page; `extensions.settings_tabs` lists extra Settings tabs, each
@@ -682,12 +682,12 @@ return [
         | "the State of Illinois".
         |
         | fees: which fixed paragraph the Fees section carries. `free` says the
-        | instance costs nothing and nothing is charged without agreement;
-        | `grandfathered` says it is free today, that paid plans may come, and
-        | that an account opened before they begin keeps a free plan. A fixed
-        | choice rather than free text, because a promise about money is wording
-        | that should be read once and then not drift between installs. Any
-        | other value renders nothing.
+        | instance costs nothing and nothing is charged without agreement. A
+        | fixed choice rather than free text, because a promise about money is
+        | wording that should be read once and then not drift between installs.
+        | Any other value renders nothing: an install that needs terms of its own
+        | points FINUOSO_TERMS_URL at them, or replaces resources/legal/terms.md
+        | in its own image.
         */
         'governing_law' => env('FINUOSO_GOVERNING_LAW', ''),
         'fees' => env('FINUOSO_TERMS_FEES', ''),

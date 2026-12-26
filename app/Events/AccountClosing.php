@@ -10,7 +10,7 @@ use App\Models\User;
  * everything hanging off it still exist.
  *
  * For a listener with something to undo outside the database, such as an
- * operator's package cancelling a subscription at a payment provider. Nothing in
+ * operator's package ending something it set up at another service. Nothing in
  * the app listens. A listener must not throw to stop the delete: the account
  * owner asked for it, and the exit rule (docs/access-rules.md) says nothing an
  * operator adds may stand in the way. It runs before the transaction for the

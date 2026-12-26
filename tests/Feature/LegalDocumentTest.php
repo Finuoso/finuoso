@@ -235,16 +235,16 @@ class LegalDocumentTest extends TestCase
         $this->get('/terms')->assertOk()->assertDontSee('<h2>Fees</h2>', false);
     }
 
-    public function test_a_grandfathered_instance_promises_early_accounts_a_free_plan(): void
+    public function test_the_retired_grandfathered_policy_renders_nothing(): void
     {
+        // Retired in 0.5.0: an install that needs other wording brings its own
+        // terms (docs/upgrade-notes.md, 0.5.0).
         config()->set('finuoso.about.fees', 'grandfathered');
 
         $this->get('/terms')
             ->assertOk()
-            ->assertSee('<h2>Fees</h2>', false)
-            ->assertSee('Finuoso is free to use today')
-            ->assertSee('keeps a free plan')
-            ->assertSee('Nothing will be charged without your agreement');
+            ->assertDontSee('<h2>Fees</h2>', false)
+            ->assertDontSee('free to use today');
     }
 
     public function test_a_free_instance_says_so(): void
@@ -254,7 +254,7 @@ class LegalDocumentTest extends TestCase
         $this->get('/terms')
             ->assertOk()
             ->assertSee('Using this instance of Finuoso costs nothing')
-            ->assertDontSee('Paid plans');
+            ->assertDontSee('may be introduced');
     }
 
     public function test_the_governing_law_names_the_configured_jurisdiction(): void

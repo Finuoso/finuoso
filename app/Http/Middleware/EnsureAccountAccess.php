@@ -23,7 +23,7 @@ use Symfony\Component\HttpFoundation\Response;
  * default OpenAccess pays one call per write. A write from a read-only account
  * passes only on a route named in finuoso.access.always_open: the exits that
  * docs/access-rules.md keeps in core so that no package can put leaving, or
- * securing, an account behind a payment. A package adds its own routes there.
+ * securing, an account behind anything it adds. A package adds its own routes there.
  *
  * Refused, a request that wants JSON (apiFetch, a modal form, the client API)
  * gets a 403 with the package's sentence and the code read_only; a plain form

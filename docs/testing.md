@@ -40,7 +40,7 @@ against that stack.
   The exceptions pin a **cross-cutting invariant** rather than a page, and are often the only
   enforcement a rule in `docs/architecture.md` has: `ModalFormTest`, `FooterTest`,
   `EmptyStateTest`, `AccountNumberHintTest`, `SecurityHeadersTest`, `DatabaseDriverTest`,
-  `YearMemoryTest` and `MonthMemoryTest`.
+  `SqliteWriteLockTest`, `YearMemoryTest` and `MonthMemoryTest`.
 - **`TestCase::setUp()` calls `withoutVite()`**, because every layout calls `@vite` and a fresh
   clone or CI has no built assets: without it every page-rendering test is a 500. A broken asset
   build still fails `release.yml`, which builds the image.

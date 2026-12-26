@@ -93,7 +93,7 @@ top — so the path every self-hoster runs is the path production runs:
 
 | File | Layer | Holds |
 |---|---|---|
-| `compose.yaml` | base — what `docker compose up` starts in a fresh clone | published images; `release` (migrate) → `app`, `queue`, `scheduler`, `nginx`; SQLite on the `database` volume (WAL + busy timeout, so three containers can share one file); the nightly `backup` sidecar, which follows `DB_CONNECTION`; optional `caddy` under the `tls` profile (`deploy/caddy/Caddyfile`) |
+| `compose.yaml` | base — what `docker compose up` starts in a fresh clone | published images; `release` (migrate) → `app`, `queue`, `scheduler`, `nginx`; SQLite on the `database` volume (WAL + busy timeout, and transactions that take the write lock as they open, so three containers can share one file); the nightly `backup` sidecar, which follows `DB_CONNECTION`; optional `caddy` under the `tls` profile (`deploy/caddy/Caddyfile`) |
 | `compose.mysql.yaml` | opt-in | `mysql`, and the backup's MySQL half: its server and its `mysql-backups` volume |
 
 Selected with `COMPOSE_FILE` in the environment's `.env`, which `docker/deploy.sh` reads too

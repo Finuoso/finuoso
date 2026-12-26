@@ -45,7 +45,11 @@ return [
             'busy_timeout' => env('DB_BUSY_TIMEOUT'),
             'journal_mode' => env('DB_JOURNAL_MODE'),
             'synchronous' => env('DB_SYNCHRONOUS'),
-            'transaction_mode' => 'DEFERRED',
+            // Take the write lock when a transaction opens. DEFERRED waits until its first
+            // write, and if another process wrote since it began reading, SQLite refuses that
+            // write at once and the busy timeout never applies. The rate limiter's counter
+            // reads, then writes, on every API request.
+            'transaction_mode' => 'IMMEDIATE',
         ],
 
         'mysql' => [

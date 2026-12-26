@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\EmailList;
 use App\Mail\DigestMail;
 use App\Models\User;
+use App\Services\ConnectedApps;
 use App\Services\DigestComposer;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,9 +17,9 @@ use Illuminate\Support\Facades\Mail;
  * someone who has stopped signing in, in one email. See docs/prompt-rules.md.
  *
  * Who is mailed: an account that is not suspended, has not turned the digest
- * off, and has not signed in for `finuoso.digest.quiet_days`. Anyone signing in
- * already sees all of it in the app, so the digest is for the reader the
- * in-app surfaces cannot reach. An account with nothing to say gets nothing.
+ * off, and has neither signed in on the web nor used the phone app for
+ * `finuoso.digest.quiet_days`. Anyone who has already sees it there, so the
+ * digest is for the reader the in-app surfaces cannot reach. An account with nothing to say gets nothing.
  *
  * The gate (FINUOSO_DIGEST_ENABLED) being off reports and stops **without
  * composing or recording anything**: a row written while off would mean that
@@ -80,7 +81,8 @@ class SendDigest extends Command
     }
 
     /**
-     * Not suspended, not opted out, and quiet: no web sign-in for quiet_days.
+     * Not suspended, not opted out, and quiet: no web sign-in and no phone app
+     * use for quiet_days (ConnectedApps::withoutAppUseSince).
      * An account that has never signed in since the column existed counts by
      * its age instead, so an account made yesterday is not "quiet". Opted-out
      * is matched with whereDoesntHave for AnnounceRelease's reason: most users
@@ -90,7 +92,7 @@ class SendDigest extends Command
     {
         $cutoff = now()->subDays((int) config('finuoso.digest.quiet_days'));
 
-        return User::query()
+        return ConnectedApps::withoutAppUseSince(User::query(), $cutoff)
             ->whereNull('suspended_at')
             ->whereNotIn('email', config('finuoso.alerts.honey_emails', []))
             ->whereDoesntHave('settings', fn (Builder $query) => $query->where('digest_emails', false))

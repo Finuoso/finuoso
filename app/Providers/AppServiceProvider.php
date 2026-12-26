@@ -21,6 +21,8 @@ use App\Models\EnactmentItem;
 use App\Models\User;
 use App\Modules\ModuleRegistry;
 use App\Services\GuidanceEvaluator;
+use App\Services\Passport\AccessTokenRepository;
+use App\Services\Passport\RefreshTokenRepository;
 use App\Services\PromptInbox;
 use App\Support\CspAllowances;
 use App\Support\CspNonce;
@@ -55,6 +57,8 @@ use Laravel\Mcp\Server\Middleware\AddWwwAuthenticateHeader;
 use Laravel\Passkeys\Actions\DeletePasskey;
 use Laravel\Passkeys\Events\PasskeyDeleted;
 use Laravel\Passkeys\Events\PasskeyRegistered;
+use Laravel\Passport\Bridge\AccessTokenRepository as BridgeAccessTokenRepository;
+use Laravel\Passport\Bridge\RefreshTokenRepository as BridgeRefreshTokenRepository;
 use Laravel\Passport\Events\AccessTokenCreated;
 use Laravel\Passport\Http\Controllers\AuthorizationController;
 use Laravel\Passport\Passport;
@@ -103,6 +107,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->when(OAuthAuthorizationController::class)
             ->needs(StatefulGuard::class)
             ->give(fn () => Auth::guard(config('passport.guard')));
+
+        // A refresh whose answer was lost can be asked for again (the lost-answer
+        // rule in docs/api-rules.md). Passport's provider makes both by class name.
+        $this->app->bind(BridgeRefreshTokenRepository::class, RefreshTokenRepository::class);
+        $this->app->bind(BridgeAccessTokenRepository::class, AccessTokenRepository::class);
 
         // Scoped, not a singleton: the queue worker is one long process, and a
         // tally carried from one job into the next would be a stale count.

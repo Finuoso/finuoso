@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\ClientAudience;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -101,9 +102,33 @@ class ConnectedApps
     {
         $ids = DB::table('oauth_access_tokens')->where('user_id', $user->id)->pluck('id');
 
+        DB::table('oauth_refresh_retries')->whereIn('access_token_id', $ids)->delete();
         DB::table('oauth_refresh_tokens')->whereIn('access_token_id', $ids)->delete();
         DB::table('oauth_access_tokens')->whereIn('id', $ids)->delete();
         DB::table('oauth_auth_codes')->where('user_id', $user->id)->delete();
+    }
+
+    /**
+     * Narrow a query over `users` to those no phone app has checked in for since
+     * `$cutoff`. A phone in use is issued a new token about every hour, so its
+     * rows already say when it was last used, near enough for a span of days and
+     * with no write per request. Only `api` clients count: an assistant
+     * refreshes on its own schedule, which says nothing about its owner.
+     *
+     * Read from every row, revoked or not, but passport:purge drops revoked ones
+     * daily. So a phone signed out of stops counting, and what is left is the
+     * web sign-in that connected it.
+     *
+     * @param  EloquentBuilder<User>  $users
+     * @return EloquentBuilder<User>
+     */
+    public static function withoutAppUseSince(EloquentBuilder $users, Carbon $cutoff): EloquentBuilder
+    {
+        return $users->whereNotExists(fn (Builder $q) => $q->from('oauth_access_tokens as t')
+            ->join('oauth_clients as c', 'c.id', '=', 't.client_id')
+            ->whereColumn('t.user_id', 'users.id')
+            ->where('c.audience', ClientAudience::Api->value)
+            ->where('t.created_at', '>=', $cutoff));
     }
 
     /**

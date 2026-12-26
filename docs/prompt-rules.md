@@ -96,7 +96,10 @@ by the two.
   to the app.
 - **Only to a reader who has gone quiet**: no web sign-in for `finuoso.digest.quiet_days` (22),
   read from `users.last_sign_in_at` (`App\Listeners\StampLastSignIn`, stamped whether or not the
-  digest is on). Anyone signing in already sees all of it. An account that has not signed in
+  digest is on). Anyone signing in already sees all of it. **Using the phone app counts too**
+  (`ConnectedApps::withoutAppUseSince`), read from the tokens a phone in use is issued about every
+  hour. Not: a last-seen stamp on every request, a write for what the token rows already say. An
+  assistant's do not count, since it refreshes with nobody there. An account that has not signed in
   since the column existed counts by its age, so yesterday's account is not "quiet". Not
   suspended, not the honey account, and not opted out (`user_settings.digest_emails`, on
   Settings → General while the digest is on, or the mail's own unsubscribe link; matched with

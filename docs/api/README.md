@@ -45,6 +45,12 @@ OAuth 2 **authorization code with PKCE** (RFC 7636 / RFC 8252); no client secret
    and `refresh_token`: **the refresh token rotates**, so store the new pair atomically and discard
    the old. An app unused for longer than the refresh lifetime signs in again.
 
+**If a refresh answer never arrives**, send the same refresh again, however much later. The refresh
+token you still hold works until the pair it was exchanged for is first used, and asking again
+revokes the pair you never received. So run one refresh at a time, and never keep the old token
+beside a new pair: using the new one ends it. A server from before this rule refuses the second try
+(400), and the user signs in again.
+
 Send `Authorization: Bearer <access_token>` and `Accept: application/json` on every API call.
 
 | Scope | Lets the client |

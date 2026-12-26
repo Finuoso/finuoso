@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\RefreshRetries;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -88,6 +89,7 @@ if (config('finuoso.bank_sync.enabled')) {
 if (config('finuoso.api.enabled') || config('finuoso.mcp.enabled')) {
     Schedule::command('passport:purge', ['--hours' => ((int) config('finuoso.api.refresh_token_days') + 7) * 24])
         ->dailyAt('09:50')
+        ->after(fn () => app(RefreshRetries::class)->prune())
         ->description('Drop revoked and expired OAuth tokens and codes');
 }
 

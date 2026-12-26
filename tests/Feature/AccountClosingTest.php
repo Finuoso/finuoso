@@ -12,8 +12,8 @@ use RuntimeException;
 use Tests\TestCase;
 
 /**
- * AccountClosing, the one event core fires for a package's sake: a billing
- * package cancels the subscription before the account row goes. See
+ * AccountClosing, the one event core fires for a package's sake: a package
+ * ends what it set up elsewhere before the account row goes. See
  * docs/access-rules.md, "Closing an account".
  */
 class AccountClosingTest extends TestCase
@@ -39,7 +39,7 @@ class AccountClosingTest extends TestCase
 
     public function test_a_listener_that_throws_is_reported_and_cannot_stop_the_delete(): void
     {
-        // The owner asked to leave. A payment provider that is down is a
+        // The owner asked to leave. Another service that is down is a
         // problem for the package to retry, never a reason to keep their data.
         Exceptions::fake();
         $user = User::factory()->create();

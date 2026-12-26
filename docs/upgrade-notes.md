@@ -76,6 +76,11 @@ without a command, and their old connections stop syncing.
 
 **Good to know:**
 
+- **`FINUOSO_TERMS_FEES=grandfathered` is gone,** and `free` is the only Fees wording the terms
+  carry. An install that set `grandfathered` now shows no Fees section, as an unset value does. Set
+  `free` if that is true of your install. If your install needs terms of its own, point
+  `FINUOSO_TERMS_URL` at them, or replace `resources/legal/terms.md` in an image of your own.
+
 - Each user's day, month and year now turn over on their own clock. The browser reports the timezone
   the first time they open a page, and Settings → General changes it. There is
   nothing to configure: the server stays on UTC.

@@ -27,8 +27,8 @@ use Tests\TestCase;
  * account may write, and a read-only answer refuses every write but the exits.
  *
  * Core ships OpenAccess, which never refuses, so these tests bind a fake that
- * makes accounts read-only, the way a billing package would for a lapsed
- * subscription. What they hold to is the promise the seam makes to an owner:
+ * makes accounts read-only, the way an operator's package would.
+ * What they hold to is the promise the seam makes to an owner:
  * every page still opens, and nothing a package adds can stand between them
  * and signing out, securing the account, exporting or closing it.
  */
@@ -156,12 +156,12 @@ class AccountAccessTest extends TestCase
     public function test_signing_in_is_not_a_write_the_seam_refuses(): void
     {
         // Nobody is signed in when the form posts, so there is no account to
-        // ask about; a lapsed customer has to be able to get in to see the
+        // ask about; a read-only owner has to be able to get in to see the
         // banner at all.
         $this->readOnly();
-        User::factory()->create(['email' => 'lapsed@example.test', 'password' => Hash::make('the-password')]);
+        User::factory()->create(['email' => 'readonly@example.test', 'password' => Hash::make('the-password')]);
 
-        $this->post('/login', ['email' => 'lapsed@example.test', 'password' => 'the-password']);
+        $this->post('/login', ['email' => 'readonly@example.test', 'password' => 'the-password']);
 
         $this->assertAuthenticated();
     }
@@ -276,8 +276,8 @@ class AccountAccessTest extends TestCase
 
     public function test_a_package_can_open_its_own_routes(): void
     {
-        // A billing package appends its checkout routes here; without that a
-        // lapsed customer could not pay to lift the very state they are in.
+        // A package appends its own routes here; without that a read-only
+        // owner could not reach the page that lifts the very state they are in.
         $this->readOnly();
         config()->push('finuoso.access.always_open', 'accounts.store');
         $this->signIn();

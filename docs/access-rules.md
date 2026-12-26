@@ -13,8 +13,8 @@ a package's own binding wins whichever provider registers first. `EnsureAccountA
 caller on a request, and `finuoso:bank-sync` the only other.
 
 **Why only two answers:** a third, "blocked", would let a package lock an owner out of their own
-figures, which the exit rule below forbids. Read-only covers what an operator needs (a lapsed paid
-plan, a guest account, an archive) and leaves every page, report and export working.
+figures, which the exit rule below forbids. Read-only covers what an operator needs (a guest account,
+an archive, an account the operator has paused) and leaves every page, report and export working.
 
 **Not:** a per-feature `allows()` check. Nothing needs one yet; add it to the interface, with
 `OpenAccess` answering true, when something does.
@@ -49,22 +49,22 @@ sign-in prompts, unsubscribing from an email, disconnecting a bank, and deleting
 export is a GET and needs no entry.
 
 **A bank can be disconnected but not connected.** Disconnecting withdraws the owner's agreement to
-the use of their bank data, which nothing may make them pay to do.
+the use of their bank data, which nothing may stand in the way of.
 
 Two entries are calls a page makes for itself. `session.keep-alive` is *Stay signed in*: refused, it
 read as a dead session and signed the reader out. `settings.timezone.detect` fills in the timezone
 once, and without it a read-only account's days turned over on UTC.
 
-**Why in core:** leaving, and taking your data with you, must never depend on a payment or on a
-package getting its list right. A package **appends** its own routes (its billing pages, say) and
-never removes these. `AccountAccessTest` binds a fake that makes everyone read-only and posts to
+**Why in core:** leaving, and taking your data with you, must never depend on anything a package
+adds or on a package getting its list right. A package **appends** its own routes (its own pages,
+say) and never removes these. `AccountAccessTest` binds a fake that makes everyone read-only and posts to
 each listed exit.
 
 ## Closing an account
 
 `UserAccountDeleter::delete()` fires `AccountClosing` once its own refusals have passed and before
-its transaction, while the user row exists. It is for work outside the database, such as cancelling
-a subscription at a provider, for the same reason the deleter revokes bank links after the commit: a
+its transaction, while the user row exists. It is for work outside the database, such as ending
+something the package set up at another service, for the same reason the deleter revokes bank links after the commit: a
 call to another service cannot be rolled back. **A listener cannot stop the delete:** its exception
 is reported and the delete goes on, because the exit rule says nothing added may stand in the way.
 
@@ -82,5 +82,5 @@ Both are empty lists by default. A package's service provider fills them with `c
 `docs/module-rules.md` keeps the module contract internal, and that still holds: a module is an
 optional tool inside the app. This seam is the opposite edge, a small fixed surface an operator's
 package answers from outside, which the roadmap allows "only as operator-installed packages". It
-names nothing about payments, so the app carries no billing code, and its whole contract is this
-file.
+says nothing about why an account is read-only, which is the package's business, and its whole
+contract is this file.

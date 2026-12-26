@@ -7,8 +7,8 @@ use App\Models\User;
 use App\Support\AccessLevel;
 
 /**
- * An AccountAccess that makes accounts read-only, as a billing package would
- * for a lapsed subscription. Every account by default; only the named ones
+ * An AccountAccess that makes accounts read-only, as an operator's package
+ * would. Every account by default; only the named ones
  * when `only` is given, so a test can hold one account read-only beside one
  * that is not.
  */

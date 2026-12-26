@@ -130,11 +130,6 @@ class LegalController extends Controller
             'free' => 'Using this instance of Finuoso costs nothing. If that ever changes, you '
                 .'will be told before any fee applies, and nothing will be charged without your '
                 .'agreement.',
-            'grandfathered' => 'Finuoso is free to use today. Paid plans may be introduced in the '
-                .'future. If they are, you will be told before any of them begins, and **an account '
-                .'opened before paid plans begin keeps a free plan**: you can stay on it, or choose '
-                .'to upgrade then or at any later time. Nothing will be charged without your '
-                .'agreement.',
             default => null,
         };
 

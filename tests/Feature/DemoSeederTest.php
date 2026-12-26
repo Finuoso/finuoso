@@ -25,6 +25,18 @@ class DemoSeederTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * Faker reseeds PHP's shared generator when a Generator is destroyed. One
+     * left in memory by an earlier test, collected partway through the seeding,
+     * would undo the demo's fixed seed and change its amounts, so collect them now.
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        gc_collect_cycles();
+    }
+
     public function test_it_runs_to_the_end_and_can_run_again(): void
     {
         $this->seed(DemoSeeder::class);

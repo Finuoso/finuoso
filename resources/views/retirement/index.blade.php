@@ -21,6 +21,10 @@
     @php($current = $composed['current'] ?? null)
     @php($lastYear = $curve ? $curve['years'][count($curve['years']) - 1] : null)
     @php($funded = $projection['outlook']->funded)
+    {{-- 0% grades a plan, and one with nothing saved has not started. The outlook
+         keeps its answer: the off-track nudge still says what an empty account
+         needs each month. --}}
+    @php($score = $funded ? $projection['health_score'] : null)
     @php($runsOut = $current && $funded && $current['depleted_index'] !== null ? $curve['years'][$current['depleted_index']] : null)
 
     <div class="card mb-4">
@@ -30,7 +34,7 @@
                  footer reaches the pot and the sustainable spend through the
                  explainer's related() list. See the explain-modal rule. --}}
             <div class="d-flex align-items-center gap-3">
-                @if ($projection['health_score'] !== null)
+                @if ($score !== null)
                     <x-explain-link key="retirement.health" collapse="sm" />
                 @endif
                 <span class="badge text-bg-secondary" title="{{ $stage->description() }}">{{ $stage->label() }}</span>
@@ -56,11 +60,11 @@
 
                 <div class="col-md-3">
                     <div class="fs-2 fw-bold
-                        {{ $projection['status'] === 'on_track' ? 'text-success' : ($projection['status'] === 'at_risk' ? 'text-warning-emphasis' : 'text-danger') }}">
-                        {{ $projection['health_score'] !== null ? $projection['health_score'].'%' : '—' }}
+                        {{ $score === null ? 'text-body-secondary' : ($projection['status'] === 'on_track' ? 'text-success' : ($projection['status'] === 'at_risk' ? 'text-warning-emphasis' : 'text-danger')) }}">
+                        {{ $score !== null ? $score.'%' : '—' }}
                     </div>
                     <div class="text-body-secondary">Retirement health
-                        ({{ ['on_track' => 'on track', 'at_risk' => 'at risk', 'off_track' => 'off track', 'unknown' => 'unknown'][$projection['status']] }})</div>
+                        ({{ ! $funded ? 'not scored yet' : ['on_track' => 'on track', 'at_risk' => 'at risk', 'off_track' => 'off track', 'unknown' => 'unknown'][$projection['status']] }})</div>
                 </div>
 
                 <div class="col-md-3">
@@ -179,7 +183,7 @@
                  score read as reassuring while measuring against the wrong
                  bar. See "an override that undercuts the required pot" in
                  the derived-target rule, docs/retirement-rules.md. --}}
-            @if ($projection['has_own_target'] && $projection['target_amount'] < $projection['required_pot'])
+            @if ($funded && $projection['has_own_target'] && $projection['target_amount'] < $projection['required_pot'])
                 <div class="alert alert-warning mb-0 mt-3">
                     <strong>Your target is below what the drawdown actually needs.</strong>
                     The score above is measured against your own figure —

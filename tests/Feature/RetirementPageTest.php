@@ -73,6 +73,28 @@ class RetirementPageTest extends TestCase
         $this->get('/dashboard')->assertOk()->assertDontSee('Money runs out in');
     }
 
+    /** 0% and "off track" above "Nothing saved yet" graded a plan that had not started. */
+    public function test_a_plan_with_nothing_saved_is_not_scored(): void
+    {
+        RetirementPlan::factory()->for($this->user)->create([
+            'birth_date' => now()->subYears(24), 'target_retirement_age' => 67,
+            'life_expectancy' => 90, 'retirement_spend_monthly' => 3000, 'target_amount' => 1000,
+        ]);
+
+        $this->get('/retirement')->assertOk()
+            ->assertSee('(not scored yet)')
+            ->assertDontSee('(off track)')
+            ->assertDontSee('data-explain="retirement.health"', false)
+            ->assertDontSee('The score above is measured');
+
+        RetirementAccount::factory()->for($this->user)->create(['balance' => 1000, 'monthly_contribution' => 0]);
+
+        $this->get('/retirement')->assertOk()
+            ->assertDontSee('(not scored yet)')
+            ->assertSee('data-explain="retirement.health"', false)
+            ->assertSee('The score above is measured');
+    }
+
     // ---- The derived target ------------------------------------------------
 
     /**

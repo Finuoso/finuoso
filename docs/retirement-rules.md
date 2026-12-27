@@ -150,7 +150,10 @@ always is, since something is then being drawn that is not there. Exempting year
 (`RetirementOutlook::depletion()`, `RetirementAxis::compose()`, `compose()` in
 `retirement-chart.js`), each also answering `funded`, whether the pot ever holds anything. Where it
 is false every surface says *Nothing saved yet* and links to Accounts, in place of a run-out year
-and of the shortfall's "spend $3,000 a month less".
+and of the shortfall's "spend $3,000 a month less", and the Overview prints no score, since 0% and
+*off track* grade a plan that has not started. **Not:** a null from `RetirementOutlook::score()`,
+which would also silence `RetirementOffTrackRule`, the nudge that tells an empty account what it
+needs each month.
 
 **The depletion index outranks the ratio when they disagree.** `E` carries no clamp at zero, so a
 path that dips under and is revived by a later pension reads `E ≥ 0` while the drawn balances hit

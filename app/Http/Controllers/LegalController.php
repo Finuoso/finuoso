@@ -135,6 +135,15 @@ class LegalController extends Controller
                 .'opened before paid plans begin keeps a free plan**: you can stay on it, or choose '
                 .'to upgrade then or at any later time. Nothing will be charged without your '
                 .'agreement.',
+            // The last paragraph is what lets an instance move here from
+            // `grandfathered` without breaking its word, and with no date to keep.
+            'early-access' => 'Finuoso is free to use during early access. **A subscription will be '
+                .'required later, for every account, including one opened during early access.** You '
+                .'will be told by email at least 60 days before that begins, and nothing will be '
+                .'charged without your agreement. If you decide not to subscribe, you can export your '
+                ."data and close your account.\n\n"
+                .'If you opened your account while an earlier version of these terms promised it a '
+                .'free plan, you keep that free plan.',
             default => null,
         };
 

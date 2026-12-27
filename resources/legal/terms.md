@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-05
+updated: 2026-12-26
 ---
 # Terms of service
 

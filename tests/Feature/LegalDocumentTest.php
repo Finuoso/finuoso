@@ -247,6 +247,21 @@ class LegalDocumentTest extends TestCase
             ->assertSee('Nothing will be charged without your agreement');
     }
 
+    public function test_early_access_ends_the_free_plan_for_new_accounts_and_keeps_it_for_old_ones(): void
+    {
+        config()->set('finuoso.about.fees', 'early-access');
+
+        $this->get('/terms')
+            ->assertOk()
+            ->assertSee('<h2>Fees</h2>', false)
+            ->assertSee('free to use during early access')
+            ->assertSee('for every account, including one opened during early access')
+            ->assertSee('by email at least 60 days before')
+            ->assertSee('nothing will be charged without your agreement')
+            ->assertSee('you keep that free plan')
+            ->assertDontSee('opened before paid plans begin');
+    }
+
     public function test_a_free_instance_says_so(): void
     {
         config()->set('finuoso.about.fees', 'free');

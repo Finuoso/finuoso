@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\DebtAccount;
+use App\Models\TrackingEntry;
 use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -98,7 +99,7 @@ class DebtBudgetReconciler
 
         $budgeted = round($categories->sum('monthly'), 2);
         $minimums = round($linked->sum(fn (DebtAccount $d) => (float) $d->minimum_payment), 2);
-        $monthsElapsed = $this->budgets->monthsElapsed($year, $today);
+        $tracked = $this->budgets->trackedMonths($year, $today);
 
         return [
             'year' => $year,
@@ -114,15 +115,19 @@ class DebtBudgetReconciler
             // budgetCeiling() quietly equals `committed` and the green band
             // claims the budget covers payments it does not.
             'shortfall' => round(max(0, $minimums - $budgeted), 2),
-            // What is really being paid, which is a different question from
-            // what was budgeted. Null before any month of the year is tracked.
             // Whether every debt draws on a linked line. `actual` covers the
             // linked debts only and the course pays them all, so the Debts tab
             // compares the two only when they are about the same debts.
             'covers_all' => $linked->count() === $debts->count(),
-            'actual' => $monthsElapsed === 0
-                ? null
-                : round($categoryIds->sum(fn (int $id) => (float) ($rows->get($id)->actual_ytd ?? 0)) / $monthsElapsed, 2),
+            // What is really being paid, which is a different question from
+            // what was budgeted: an average over the months the reader has
+            // *tracked*. Dividing by the calendar's called every untracked
+            // month a missed payment, so three months at $406 in December read
+            // as $101.50. Null when none of these lines holds an entry, since
+            // $0.00 a month would be a claim about payments nobody recorded.
+            'actual' => $this->hasEntries($categoryIds, $year, $tracked)
+                ? round($categoryIds->sum(fn (int $id) => (float) ($rows->get($id)->actual_ytd ?? 0)) / count($tracked), 2)
+                : null,
             // A sharper question than the surplus: is the budgeted amount even
             // enough to outpace what the balances take on, or does spending the
             // whole thing still leave them growing. Scoped to the same linked
@@ -139,5 +144,20 @@ class DebtBudgetReconciler
             ),
             'charges' => round($linked->sum(fn (DebtAccount $d) => $d->monthlyCharge()), 2),
         ];
+    }
+
+    /**
+     * Whether any linked line was tracked at all in the months averaged over.
+     *
+     * @param  Collection<int, int>  $categoryIds
+     * @param  list<int>  $months
+     */
+    private function hasEntries(Collection $categoryIds, int $year, array $months): bool
+    {
+        return $months !== [] && TrackingEntry::forUser()
+            ->where('year', $year)
+            ->whereIn('month', $months)
+            ->whereIn('category_id', $categoryIds)
+            ->exists();
     }
 }

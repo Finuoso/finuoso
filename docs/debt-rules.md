@@ -422,7 +422,8 @@ Read this before changing anything on those screens or in that service layer.
   **`surplus`'s `max(0, …)` has a reported other side, `shortfall`.** A line budgeted *below* its
   debts' minimums and one with no room left would both read `0.00` — and several debts sharing one
   category is exactly how a user reaches the first. So the reconciler reports both, the card names
-  the gap, and the Overview alerts on it beside the interest alert. A **`budgeted` of exactly 0** is
+  the gap, and the Overview alerts on it beside the interest alert. Both at zero is an exact cover,
+  said plainly and without the warning. A **`budgeted` of exactly 0** is
   a third state: the categories carry no budget at all, so the card says that, and
   `PaymentCapacityService` turns it into a missing tier (the payment-capacity rule).
   The card renders the **per-line breakdown** — each linked category's monthly budget, the debts on
@@ -551,7 +552,9 @@ Read this before changing anything on those screens or in that service layer.
   with itself. And **only transfer legs count** — a plain inflow is a refund as often as a payment
   (the charge forecast rule's gross-vs-net reasoning) — with no payment transfers seen reading as
   unknown, not $0, so the line falls back to the walk.
-  The budget card's *"You have actually been paying about $X/mo"* adds *"against the $Y/mo your
+  The budget card's *"You have actually been paying about $X/mo"* averages over **tracked** months
+  (`BudgetSummaryService::trackedMonths()`), never the calendar's, which read an untracked month as a
+  payment of $0, and it is absent when no linked line holds an entry. It adds *"against the $Y/mo your
   course plans"* only when every open debt draws on a linked line (`DebtBudgetReconciler`'s
   `covers_all`) and past `MIN_MEANINGFUL_SURPLUS`, since that actual covers the linked debts alone.
   **The Overview's "How you've been doing" card is the same rules over the whole portfolio and its

@@ -219,6 +219,16 @@
                             <strong><x-money :amount="$capacity->fundedCeiling()" />/mo</strong>
                             toward these without touching savings.
                         @endif
+                    @elseif ($reconciliation['shortfall'] <= 0)
+                        {{-- Neither short nor spare. The shortfall branch used
+                             to take this and warn of being "$0.00/mo short". --}}
+                        <strong>That covers them exactly.</strong>
+                        @if ($capacity && ! $capacity->blind() && $capacity->unallocated > 0)
+                            <strong><x-money :amount="$capacity->unallocated" />/mo</strong> of your
+                            income is not budgeted anywhere, so you could put up to
+                            <strong><x-money :amount="$capacity->fundedCeiling()" />/mo</strong>
+                            toward these without touching savings.
+                        @endif
                     @else
                         <strong class="text-warning-emphasis">That is
                             <x-money :amount="$reconciliation['shortfall']" />/mo short</strong>
@@ -283,7 +293,7 @@
                      the actual covers those debts alone, the course pays them all. --}}
                 @php($versusCourse = $reconciliation['covers_all'] && abs($reconciliation['actual'] - $currentPool) >= App\Services\DebtBudgetReconciler::MIN_MEANINGFUL_SURPLUS)
                 <p class="small text-muted mb-2">You have actually been paying about
-                    <x-money :amount="$reconciliation['actual']" />/mo across those categories this year{{ $versusCourse ? ',' : '.' }}
+                    <x-money :amount="$reconciliation['actual']" />/mo across those categories in the months you have tracked this year{{ $versusCourse ? ',' : '.' }}
                     @if ($versusCourse)
                         against the <x-money :amount="$currentPool" />/mo your course plans.
                     @endif

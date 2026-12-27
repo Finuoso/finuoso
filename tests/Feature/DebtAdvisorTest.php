@@ -461,6 +461,24 @@ class DebtAdvisorTest extends TestCase
             ->assertSee('available as extra');
     }
 
+    public function test_a_budget_equal_to_the_minimums_is_not_a_shortfall(): void
+    {
+        $category = Category::factory()->for($this->user)->create(['name' => 'Credit Cards']);
+        Budget::factory()->for($this->user)->create([
+            'category_id' => $category->id, 'year' => now()->year, 'amount' => 1800,
+        ]);
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Visa', 'balance' => 3000, 'apr_pct' => 20,
+            'minimum_payment' => 150, 'category_id' => $category->id,
+        ]);
+
+        $this->get('/debt-advisor/debts')
+            ->assertOk()
+            ->assertSee('That covers them exactly.')
+            ->assertDontSee('/mo short')
+            ->assertDontSee('actually been paying');
+    }
+
     public function test_the_reconciliation_is_absent_without_a_linked_category(): void
     {
         DebtAccount::factory()->for($this->user)->create([

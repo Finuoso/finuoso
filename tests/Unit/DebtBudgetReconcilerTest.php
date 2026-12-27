@@ -154,7 +154,8 @@ class DebtBudgetReconcilerTest extends TestCase
         $cards = $this->category('Credit Cards', 7200);
         $this->debt(['name' => 'Visa', 'category_id' => $cards->id, 'minimum_payment' => 150]);
 
-        // Six months tracked at $500; July is in progress, so monthsElapsed is 7
+        // Six months tracked at $500. July is under way and holds nothing, so
+        // it is not a month of paying $0.
         foreach (range(1, 6) as $month) {
             TrackingEntry::factory()->for($this->user)->create([
                 'category_id' => $cards->id, 'year' => 2026, 'month' => $month, 'amount' => 500,
@@ -163,7 +164,36 @@ class DebtBudgetReconcilerTest extends TestCase
 
         $result = $this->reconciler->forUser(DebtAccount::forUser()->get(), 2026, $this->today);
 
-        $this->assertEqualsWithDelta(3000 / 7, $result['actual'], 0.01);
+        $this->assertSame(500.0, $result['actual']);
+    }
+
+    public function test_untracked_months_are_not_months_of_paying_nothing(): void
+    {
+        $cards = $this->category('Credit Cards', 7200);
+        $this->debt(['name' => 'Visa', 'category_id' => $cards->id, 'minimum_payment' => 150]);
+        foreach ([1, 2, 3] as $month) {
+            TrackingEntry::factory()->for($this->user)->create([
+                'category_id' => $cards->id, 'year' => 2026, 'month' => $month, 'amount' => 406,
+            ]);
+        }
+
+        $result = $this->reconciler->forUser(DebtAccount::forUser()->get(), 2026, $this->today);
+
+        $this->assertSame(406.0, $result['actual']);
+    }
+
+    public function test_a_line_never_tracked_says_nothing_rather_than_zero(): void
+    {
+        $cards = $this->category('Credit Cards', 7200);
+        $food = $this->category('Groceries', 6000);
+        $this->debt(['name' => 'Visa', 'category_id' => $cards->id, 'minimum_payment' => 150]);
+        TrackingEntry::factory()->for($this->user)->create([
+            'category_id' => $food->id, 'year' => 2026, 'month' => 1, 'amount' => 400,
+        ]);
+
+        $result = $this->reconciler->forUser(DebtAccount::forUser()->get(), 2026, $this->today);
+
+        $this->assertNull($result['actual']);
     }
 
     public function test_a_future_year_has_no_actuals_to_average(): void
@@ -171,8 +201,8 @@ class DebtBudgetReconcilerTest extends TestCase
         $cards = $this->category('Credit Cards', 1200);
         $this->debt(['name' => 'Visa', 'category_id' => $cards->id, 'minimum_payment' => 50]);
 
-        // monthsElapsed is 0 for a year that has not started, and dividing by
-        // it would be worse than saying nothing.
+        // No month of a year that has not started can be tracked, and dividing
+        // by zero would be worse than saying nothing.
         $result = $this->reconciler->forUser(DebtAccount::forUser()->get(), 2027, $this->today);
 
         $this->assertNull($result['actual']);

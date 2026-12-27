@@ -314,7 +314,8 @@ class RetirementStrategyTest extends TestCase
 
         $this->post("/retirement-strategies/{$strategy->id}/apply")->assertSessionHasNoErrors();
         $this->assertSame(62, (int) RetirementPlan::first()->target_retirement_age);
-        $this->assertSame(['stocks' => 60, 'bonds' => 35, 'cash' => 5], array_map('intval', $account->fresh()->allocation));
+        // Equal, not same: MySQL hands a JSON object back with its keys in its own order.
+        $this->assertEquals(['stocks' => 60, 'bonds' => 35, 'cash' => 5], $account->fresh()->allocation);
         $this->assertNull($account->fresh()->expected_return_pct);
     }
 

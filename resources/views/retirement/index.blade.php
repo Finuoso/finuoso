@@ -20,7 +20,8 @@
 @if ($projection && $stage)
     @php($current = $composed['current'] ?? null)
     @php($lastYear = $curve ? $curve['years'][count($curve['years']) - 1] : null)
-    @php($runsOut = $current && $current['depleted_index'] !== null ? $curve['years'][$current['depleted_index']] : null)
+    @php($funded = $projection['outlook']->funded)
+    @php($runsOut = $current && $funded && $current['depleted_index'] !== null ? $curve['years'][$current['depleted_index']] : null)
 
     <div class="card mb-4">
         <div class="card-header section-head">
@@ -44,11 +45,11 @@
             <div class="row text-center g-3">
                 @if ($stage->leadsWithDrawdown())
                     <div class="col-md-3">
-                        <div class="fs-2 fw-bold {{ $runsOut ? 'text-danger' : 'text-success' }}">
-                            {{ $runsOut ?? 'Lasts' }}
+                        <div class="fs-2 fw-bold {{ ! $funded ? 'text-body-secondary' : ($runsOut ? 'text-danger' : 'text-success') }}">
+                            {{ $funded ? ($runsOut ?? 'Lasts') : '—' }}
                         </div>
                         <div class="text-body-secondary">
-                            {{ $runsOut ? 'The money runs out' : 'Still has money past '.$lastYear }}
+                            {{ ! $funded ? 'Nothing saved yet' : ($runsOut ? 'The money runs out' : 'Still has money past '.$lastYear) }}
                         </div>
                     </div>
                 @endif
@@ -114,7 +115,21 @@
                  happen to be sitting, which is why it is server-rendered and
                  retirement-chart.js never touches it. --}}
             @php($outlook = $projection['outlook'])
-            @if ($projection['status'] === 'unknown')
+            @if (! $funded)
+                {{-- Before the shortfall: "spend $3,000 a month less" is true of
+                     an empty plan and no use to anyone. --}}
+                <div class="alert alert-info mb-0 mt-3">
+                    <strong>Nothing saved yet.</strong>
+                    @if ($accounts->isEmpty())
+                        Add what you have saved for retirement, or what you mean to put in each month, and
+                        this page can say how long it lasts.
+                    @else
+                        Give your accounts a balance or a monthly contribution, and this page can say how
+                        long it lasts.
+                    @endif
+                    <a href="{{ route('retirement.accounts') }}" class="alert-link text-nowrap">Go to Accounts</a>
+                </div>
+            @elseif ($projection['status'] === 'unknown')
                 <div class="alert alert-info mb-0 mt-3">
                     Retirement health waits on one figure: what your retirement will cost.
                     <button type="button" class="btn btn-link p-0 align-baseline"
@@ -326,10 +341,15 @@
                             </td>
                             <td class="text-center text-body-secondary d-none d-md-table-cell" aria-hidden="true">&rarr;</td>
                             @php($lastsYear = $depleted === null ? $curve['years'][count($curve['years']) - 1] : $curve['years'][$depleted])
+                            @php($holds = $result['funded'] ?? false)
                             <td data-course-depleted="{{ $series['key'] }}" data-label="Money lasts until"
-                                class="stack-half {{ $depleted === null ? 'text-success' : 'text-danger' }}">
-                                {{ $depleted === null ? 'Not before '.$lastsYear : $lastsYear }}
-                                <span class="text-body-secondary">(Age: {{ $lastsYear - $plan->birth_date->year }})</span>
+                                class="stack-half {{ ! $holds ? 'text-body-secondary' : ($depleted === null ? 'text-success' : 'text-danger') }}">
+                                @if ($holds)
+                                    {{ $depleted === null ? 'Not before '.$lastsYear : $lastsYear }}
+                                    <span class="text-body-secondary">(Age: {{ $lastsYear - $plan->birth_date->year }})</span>
+                                @else
+                                    Nothing saved yet
+                                @endif
                             </td>
                         </tr>
                     @endforeach

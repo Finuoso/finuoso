@@ -144,6 +144,14 @@ $740/mo more, or plan to spend $1,100/mo less"* without computing anything twice
 and both absences are real: `b[T]` is zero once the retirement date has passed (the case
 `retirement-age-reached` owns), and `d[T]` is zero when nothing is ever withdrawn.
 
+**An empty pot has not run out.** Zero is a crossing only once the pot has held money; below zero
+always is, since something is then being drawn that is not there. Exempting year zero alone told a
+24-year-old with no accounts that their money ran out next year. The rule has three copies
+(`RetirementOutlook::depletion()`, `RetirementAxis::compose()`, `compose()` in
+`retirement-chart.js`), each also answering `funded`, whether the pot ever holds anything. Where it
+is false every surface says *Nothing saved yet* and links to Accounts, in place of a run-out year
+and of the shortfall's "spend $3,000 a month less".
+
 **The depletion index outranks the ratio when they disagree.** `E` carries no clamp at zero, so a
 path that dips under and is revived by a later pension reads `E ≥ 0` while the drawn balances hit
 zero on the way. The balances are what the reader sees, so depletion decides the *status* and the
@@ -388,6 +396,18 @@ can be empty and the page offers no Apply button.
 **A strategy's drawdown does not inherit the situation's.** A strategy is a whole investment
 proposal, and half-inheriting one — this strategy's accumulation mix with the situation's drawdown
 mix — would describe a plan nobody stated.
+
+**`Current` ("Keep my current mix") is the exception, and the default for a new strategy.** It asks
+"what if I stopped at 62" without also proposing a new portfolio, so it *is* the current course at
+the strategy's own retirement age: the accounts' own rates, their blended risk, and the situation's
+after-retirement mix. It resolves in `RetirementAssumptions::forStrategy()`, which hands it to
+`forCurrentCourse()`, and applying it writes nothing about investments. **Not:** the strategy's own
+getters, which answer null for it and would put the drawdown at 0%. The form used to open on
+Moderate, so a strategy meant to move only the date also moved the mix. Saved strategies keep the
+level they had.
+
+**The card and the Overview read one horizon, the strategy's own retirement age.** The card read the
+situation's, so a strategy that moved the date showed one rate on each page.
 
 **Applying a preset writes the mix and clears the rate override**, rather than writing a flat rate
 onto every account. The projection lands where it always did, because the mix blends to the preset's
@@ -799,6 +819,12 @@ reduces to the budgeted figure. `tierAt(0.0)` therefore answers the budgeted tie
 is linked, which would draw a zero-width band and a "Budgeted for retirement" key row for a line the
 reader does not have; `RetirementAxis::zones()` folds that tier into its neighbor, since the chip
 reads the same array.
+
+**An account on no budget line is never said to use a pool.** It is usually a payroll deduction,
+taken before the income these bands measure. With any account unlinked the second band reads *Fits
+within unallocated income* rather than *Uses*; with none linked, the chip reads *Not in your budget*
+up to today's contribution (`unbudgeted_to`), matching the Accounts tab. Wording only: no band moves,
+since netting out money the budget cannot see would be a guess.
 
 **The bands are painted on the contribution slider's own track**, forced by the axis: `PaymentAxis`'s
 x axis *is* the payment, so `payment-curve.js` draws `<rect class="viz-band">`s across the plot; here

@@ -117,7 +117,8 @@ class RetirementPotDepletesRule extends GuidanceRule
             RetirementMilestone::forUser()->whereNull('strategy_id')->get(),
         );
 
-        if ($outlook->depletedIndex === null) {
+        // Nothing saved yet is not a pot that empties; the page says that itself.
+        if ($outlook->depletedIndex === null || ! $outlook->funded) {
             return null;
         }
 

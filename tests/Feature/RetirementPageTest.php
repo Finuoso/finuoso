@@ -53,6 +53,26 @@ class RetirementPageTest extends TestCase
         ))];
     }
 
+    // ---- An empty plan -----------------------------------------------------
+
+    public function test_a_plan_with_nothing_saved_says_so_on_every_surface(): void
+    {
+        RetirementPlan::factory()->for($this->user)->create([
+            'birth_date' => now()->subYears(24), 'target_retirement_age' => 67,
+            'life_expectancy' => 90, 'retirement_spend_monthly' => 3000,
+        ]);
+
+        $this->get('/retirement')->assertOk()
+            ->assertSee('Nothing saved yet.')
+            ->assertSee(route('retirement.accounts'), false)
+            ->assertDontSee('This runs out before')
+            ->assertDontSee('a month less');
+        $this->get('/retirement/strategies')->assertOk()
+            ->assertSee('Nothing saved yet')
+            ->assertDontSee('and runs out in');
+        $this->get('/dashboard')->assertOk()->assertDontSee('Money runs out in');
+    }
+
     // ---- The derived target ------------------------------------------------
 
     /**

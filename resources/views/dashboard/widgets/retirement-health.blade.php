@@ -1,5 +1,11 @@
 @php($projection = $data['projection'])
-@if ($projection)
+@if ($projection && ! $projection['outlook']->funded)
+    @include('dashboard.widgets._empty', [
+        'message' => 'Nothing saved for retirement yet.',
+        'action' => 'Go to retirement accounts',
+        'href' => route('retirement.accounts'),
+    ])
+@elseif ($projection)
     @php($tone = $projection['status'] === 'on_track' ? 'text-success' : ($projection['status'] === 'at_risk' ? 'text-warning' : 'text-danger'))
     <div class="card-body widget-body text-center">
         <div class="widget-lead">

@@ -23,28 +23,31 @@
                      situation there is no horizon, so the labels fall back to the
                      at-retirement mix and the help text says the age part is not
                      known yet rather than quoting a number as if it were. --}}
+                @php($currentMix = app(\App\Services\RetirementProjector::class)->blendedAllocation($accounts))
                 @php($years = $plan ? \App\Support\Glidepath::yearsToRetirement($plan) : 0.0)
                 <div class="mb-3">
                     <label class="form-label fw-bold" for="strategyProfile">Risk level</label>
                     <select class="form-select" id="strategyProfile" name="risk_profile" required>
                         @foreach ($profiles as $profile)
-                            @php($preset = $profile->allocation($years))
-                            <option value="{{ $profile->value }}" @selected($profile->value === 'moderate')>
+                            @php($preset = $profile->keepsCurrentMix() ? $currentMix : $profile->allocation($years))
+                            <option value="{{ $profile->value }}" @selected($profile->keepsCurrentMix())>
                                 {{-- Note the space before the closing directive: Blade matches a
                                      directive with \B, so an endif glued to a word character is
                                      left in the output as literal text and the if never closes. --}}
-                                {{ $profile->label() }}@if ($preset !== null) — {{ $preset->shorthand() }}, {{ rtrim(rtrim(number_format(\App\Support\MarketAssumptions::returnFor($preset), 2, '.', ''), '0'), '.') }}% a year @endif
+                                {{ $profile->label() }}@if ($preset !== null) — {{ $preset->shorthand() }}, {{ rtrim(rtrim(number_format($profile->keepsCurrentMix() ? app(\App\Services\RetirementProjector::class)->blendedReturn($accounts) : \App\Support\MarketAssumptions::returnFor($preset), 2, '.', ''), '0'), '.') }}% a year @endif
                             </option>
                         @endforeach
                     </select>
                     <div class="form-text">
+                        <strong>Keep my current mix</strong> leaves your accounts invested as they are, so
+                        the strategy changes only what you fill in below.
                         @if ($plan)
-                            Shown for someone your distance from retiring. Each preset holds more in
+                            The presets are shown for someone your distance from retiring. Each preset holds more in
                             shares while retirement is far off and shifts toward bonds and cash as it
                             nears, so these figures move as you do — a preset is a path, not a fixed
                             mix.
                         @else
-                            Shown as they stand at retirement. Fill in your date of birth and target
+                            The presets are shown as they stand at retirement. Fill in your date of birth and target
                             age above and these shift to your own distance from retiring — each
                             preset holds more in shares while retirement is far off.
                         @endif

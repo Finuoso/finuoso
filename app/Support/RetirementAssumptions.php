@@ -115,13 +115,22 @@ final class RetirementAssumptions
      * Both figures are floored at zero. A negative monthly rate would make the
      * annuity denominators misbehave, and the engine's i <= 0 branch already
      * means "no growth".
+     *
+     * A strategy that keeps the current mix *is* the current course at its own
+     * retirement date, after-retirement mix included, so it resolves there
+     * rather than through getters that would answer null and land on 0%.
      */
     public static function forStrategy(
         RetirementStrategy $strategy,
         RetirementPlan $plan,
         int $monthsToRetirement,
         int $horizonMonths,
+        float $blendedReturnPct,
     ): self {
+        if ($strategy->risk_profile->keepsCurrentMix()) {
+            return self::forCurrentCourse($plan, $monthsToRetirement, $horizonMonths, $blendedReturnPct);
+        }
+
         // The horizon this strategy's own retirement age implies, which is not
         // necessarily the situation's: a strategy that moves the date moves
         // where it sits on the glide path too, and so moves its own mix.

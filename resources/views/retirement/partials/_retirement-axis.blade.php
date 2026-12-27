@@ -96,6 +96,10 @@
     // The tier the handle opens in, server-rendered so the chip does not flash
     // in after the module runs. retirement-chart.js owns it from then on.
     $openTier = $zones === [] ? null : ($contribution['tiers'][$contribution['selected']] ?? null);
+    // updateTierChip()'s own test, at the position the handle opens on.
+    $openAt = $contribution['points'][$contribution['selected']] ?? 0;
+    $openUnbudgeted = $contribution['unbudgeted_to'] !== null
+        && $openAt > 0 && $openAt <= $contribution['unbudgeted_to'] + 0.005;
 
     // Positions resolved here rather than in the loop, so the whole file keeps
     // to the block form (see the note above).
@@ -232,7 +236,7 @@
          exactly the moment the handle is covering it. --}}
     <span class="payment-band-chip ms-1" data-contribution-tier
           @if ($openTier) data-tier="{{ $openTier }}" @else hidden @endif>{{
-        $openTier ? ($contribution['tier_labels'][$openTier] ?? $openTier) : ''
+        $openTier ? ($openUnbudgeted ? 'Not in your budget' : $contribution['tier_labels'][$openTier] ?? $openTier) : ''
     }}</span>
 </label>
 

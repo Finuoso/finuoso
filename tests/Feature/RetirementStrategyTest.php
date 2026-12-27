@@ -264,7 +264,71 @@ class RetirementStrategyTest extends TestCase
         $this->get('/retirement/strategies')
             ->assertOk()
             ->assertSee('Moderate — 90/10/0, 8.5% a year')
-            ->assertSee('Shown for someone your distance from retiring.');
+            ->assertSee('The presets are shown for someone your distance from retiring.');
+    }
+
+    /**
+     * The card read the glide path at the situation's retirement age and the
+     * Overview at the strategy's own, so one strategy showed two rates.
+     */
+    public function test_the_card_and_the_overview_quote_one_rate_for_a_strategy_that_moves_the_date(): void
+    {
+        RetirementAccount::factory()->for($this->user)->create(['monthly_contribution' => 500]);
+        RetirementStrategy::factory()->for($this->user)->create([
+            'name' => 'Early', 'risk_profile' => 'moderate', 'retirement_age' => 45,
+        ]);
+
+        $response = $this->get('/retirement')->assertOk();
+        $series = collect($response->viewData('curve')['series'])->firstWhere('label', 'Early');
+        $rate = rtrim(rtrim(number_format($series['return_pct'], 2), '0'), '.');
+
+        $this->assertNotSame('8.5', $rate, 'the strategy\'s own date must move the mix');
+        $this->get('/retirement/strategies')->assertOk()->assertSee('('.$rate.'%)');
+    }
+
+    public function test_keeping_the_current_mix_reads_the_accounts_and_changes_none_of_them(): void
+    {
+        RetirementPlan::first()->update(['post_retirement_allocation' => ['stocks' => 40, 'bonds' => 50, 'cash' => 10]]);
+        $account = RetirementAccount::factory()->for($this->user)->create([
+            'balance' => 50000, 'monthly_contribution' => 500, 'expected_return_pct' => null,
+            'allocation' => ['stocks' => 60, 'bonds' => 35, 'cash' => 5],
+        ]);
+
+        $this->get('/retirement/strategies')->assertOk()
+            ->assertSee('Keep my current mix — 60/35/5')
+            ->assertSee('value="current" selected', false);
+
+        $this->post('/retirement-strategies', $this->payload([
+            'name' => 'Stop at 62', 'risk_profile' => 'current', 'retirement_age' => 62,
+        ]))->assertSessionHasNoErrors();
+        $strategy = RetirementStrategy::firstOrFail();
+
+        $series = $this->get('/retirement')->assertOk()->viewData('curve')['series'];
+        $this->assertSame($series[0]['return_pct'], $series[1]['return_pct']);
+        $this->assertGreaterThan(0, $series[1]['return_pct']);
+        $this->assertLessThan($series[0]['a_at_retirement'], $series[1]['a_at_retirement'], 'fewer years to grow');
+
+        $this->get('/retirement/strategies')->assertOk()
+            ->assertSee('60/35/5')
+            ->assertSee('as your accounts are now');
+
+        $this->post("/retirement-strategies/{$strategy->id}/apply")->assertSessionHasNoErrors();
+        $this->assertSame(62, (int) RetirementPlan::first()->target_retirement_age);
+        $this->assertSame(['stocks' => 60, 'bonds' => 35, 'cash' => 5], array_map('intval', $account->fresh()->allocation));
+        $this->assertNull($account->fresh()->expected_return_pct);
+    }
+
+    /** With no date of its own either, it is the current course exactly. */
+    public function test_keeping_the_current_mix_alone_draws_the_current_course(): void
+    {
+        RetirementAccount::factory()->for($this->user)->create(['balance' => 50000, 'monthly_contribution' => 500]);
+        RetirementStrategy::factory()->for($this->user)->create(['name' => 'Same', 'risk_profile' => 'current']);
+
+        $series = $this->get('/retirement')->assertOk()->viewData('curve')['series'];
+
+        foreach (['a', 'b', 'd', 'return_pct', 'retirement_year'] as $key) {
+            $this->assertEquals($series[0][$key], $series[1][$key], $key);
+        }
     }
 
     public function test_applying_writes_the_strategy_onto_the_accounts(): void

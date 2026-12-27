@@ -536,6 +536,31 @@ class RetirementGuidanceTest extends TestCase
         $this->assertStringContainsString((string) $nudge->context['depleted_year'], $nudge->title);
     }
 
+    /** A mix with no typed rate was cast to 0% when the strategy stated none. */
+    public function test_a_strategy_that_keeps_the_current_mix_still_grows(): void
+    {
+        $this->plan();
+        RetirementAccount::factory()->for($this->user)->create([
+            'balance' => 100000, 'monthly_contribution' => 200, 'expected_return_pct' => null,
+            'allocation' => ['stocks' => 60, 'bonds' => 35, 'cash' => 5],
+        ]);
+        RetirementStrategy::factory()->for($this->user)->create([
+            'name' => 'Save more', 'risk_profile' => 'current', 'monthly_contribution' => 3000,
+        ]);
+
+        $nudge = $this->rule(RetirementStrategyUnappliedRule::class)->evaluate($this->user);
+
+        $this->assertNotNull($nudge);
+        $this->assertGreaterThan($nudge->context['current'], $nudge->context['projected']);
+    }
+
+    public function test_pot_depletes_is_quiet_when_nothing_is_saved(): void
+    {
+        $this->plan(['retirement_spend_monthly' => 3000]);
+
+        $this->assertNull($this->rule(RetirementPotDepletesRule::class)->evaluate($this->user));
+    }
+
     public function test_pot_depletes_is_quiet_when_the_money_lasts(): void
     {
         $this->plan(['retirement_spend_monthly' => 200]);

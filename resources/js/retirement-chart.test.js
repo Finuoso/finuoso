@@ -156,6 +156,42 @@ describe('the pot a sentence names at retirement', () => {
     });
 });
 
+describe('a plan with nothing saved', () => {
+    const empty = (b) => curve({
+        series: [{
+            key: 'now', label: 'Current course', slot: 1, retirement_offset: 1,
+            a_at_retirement: 0, b_at_retirement: b[1], a: [0, 0, 0], b, d: [0, 0, 12],
+        }],
+        spend: { floor: 0, top: 100, points: [0, 50, 100], selected: 1, current: 50, markers: [], inflation_factor: 2 },
+    });
+
+    beforeEach(() => {
+        document.body.insertAdjacentHTML('beforeend', '<table><tr><td class="stack-half" data-course-depleted="now"></td></tr></table>');
+    });
+
+    test('has not run out, in the table, the readout or the chart description', () => {
+        initRetirementChart(empty([0, 12, 24]));
+
+        const cell = document.querySelector('[data-course-depleted]');
+        expect(cell.textContent).toBe('Nothing saved yet');
+        expect(cell.classList.contains('text-danger')).toBe(false);
+        expect(cell.classList.contains('stack-half')).toBe(true);
+        expect(document.getElementById('retirementReadout').textContent).toContain('Nothing saved yet');
+        expect(document.querySelector('#retirementChart [aria-label]').getAttribute('aria-label'))
+            .toContain('has nothing saved yet');
+    });
+
+    test('answers with a year once the handle puts money in', () => {
+        initRetirementChart(empty([0, 1, 1]));
+
+        const slider = document.getElementById('contributionSlider');
+        slider.value = '200';
+        slider.dispatchEvent(new Event('input'));
+
+        expect(document.querySelector('[data-course-depleted]').textContent).toContain('2028');
+    });
+});
+
 describe('the funding key', () => {
     test('names each tier the contribution grid crosses, in the payload\'s own words', () => {
         initRetirementChart(curve());
@@ -185,6 +221,19 @@ describe('the funding key', () => {
 });
 
 describe('the tier chip', () => {
+    test('names no pool for money already going in from outside the budget', () => {
+        initRetirementChart(curve({ contribution: { unbudgeted_to: 400, selected: 2, current: 400 } }));
+
+        expect(chip().textContent).toBe('Not in your budget');
+        expect(chip().dataset.tier).toBe('unallocated');
+
+        const slider = document.getElementById('contributionSlider');
+        slider.value = '600';
+        slider.dispatchEvent(new Event('input'));
+
+        expect(chip().textContent).toBe('Uses unallocated income');
+    });
+
     test('opens on the tier the handle opens in', () => {
         initRetirementChart(curve());
 

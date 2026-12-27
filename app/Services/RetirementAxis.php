@@ -255,7 +255,8 @@ class RetirementAxis
             // each course carries its own offset rather than sharing the page's.
             $months = RetirementAssumptions::monthsToAge($plan, $strategy->retirementAge($plan), $today);
 
-            $assumptions = RetirementAssumptions::forStrategy($strategy, $plan, $months, $horizon);
+            $assumptions = RetirementAssumptions::forStrategy($strategy, $plan, $months, $horizon, $blended);
+            $keeps = $strategy->risk_profile->keepsCurrentMix();
 
             // Where this course sits on the glide path. Its own retirement age,
             // not the situation's — a strategy that retires five years early is
@@ -277,10 +278,12 @@ class RetirementAxis
                 assumptions: $assumptions,
                 timeline: $this->timeline($own, $plan, $assumptions, $today),
                 returnPct: round($strategy->expectedReturn($years) ?? $blended, 2),
-                volatility: $strategy->volatility($years),
-                drawdownVolatility: $strategy->drawdownVolatility($years),
-                mix: $strategy->mix ?? $strategy->risk_profile->allocation($years),
-                drawdownMix: $strategy->drawdownMix ?? $strategy->risk_profile->drawdownAllocation(),
+                // "Keep my current mix" is the current course's investments at
+                // this course's own date, so every risk figure is that course's.
+                volatility: $keeps ? $courses[0]->volatility : $strategy->volatility($years),
+                drawdownVolatility: $keeps ? $courses[0]->drawdownVolatility : $strategy->drawdownVolatility($years),
+                mix: $keeps ? $mix : $strategy->mix ?? $strategy->risk_profile->allocation($years),
+                drawdownMix: $keeps ? $drawdownMix : $strategy->drawdownMix ?? $strategy->risk_profile->drawdownAllocation(),
             );
         }
 
@@ -482,6 +485,7 @@ class RetirementAxis
     ): array {
         $required = $outlook->requiredContribution;
         $match = $this->matchTerms($accounts);
+        $unlinked = $accounts->whereNull('category_id');
 
         $anchors = array_filter([
             $current,
@@ -548,6 +552,10 @@ class RetirementAxis
             'selected' => $this->nearestIndex($points, $current),
             'zones' => $zones,
             'tiers' => array_map(fn (PaymentTier $t) => $t->value, $tiers),
+            // Up to here the handle describes money already going in from
+            // outside the budget, so no pool is paying for it. Null when a
+            // linked line pays for some of it: the split is not known.
+            'unbudgeted_to' => $current > 0 && $unlinked->count() === $accounts->count() ? $current : null,
             'markers' => $markers,
             'capacity' => $capacity->toArray(),
             // Per matched account, what a dollar on the slider adds in match
@@ -568,7 +576,13 @@ class RetirementAxis
             // reading twice, and it cost the light band its meaning as well.
             'tier_labels' => [
                 PaymentTier::DebtBudget->value => 'Budgeted for retirement',
-                PaymentTier::Unallocated->value => 'Uses unallocated income',
+                // A verb the app cannot know is true once an account draws on no
+                // budget line: a payroll deduction leaves before the income
+                // this band measures. The band says what would fit there, not
+                // what is being spent.
+                PaymentTier::Unallocated->value => $unlinked->isEmpty()
+                    ? 'Uses unallocated income'
+                    : 'Fits within unallocated income',
                 PaymentTier::SavingsPastTarget->value => 'Savings past your goal targets',
                 PaymentTier::SavingsInGoals->value => 'Money inside your savings goals',
                 PaymentTier::Unfunded->value => 'Beyond what we can see funding',
@@ -858,7 +872,11 @@ class RetirementAxis
      * themselves honest.
      *
      * @param  array<string, mixed>  $series  one entry from build()['series']
-     * @return array{balances: list<float>, depleted_index: int|null, at_retirement: float, peak: float}
+     * Zero is a crossing only once the pot has held money (or is drawn below
+     * nothing): see RetirementOutlook::depletion(). `funded` is whether it ever
+     * did.
+     *
+     * @return array{balances: list<float>, depleted_index: int|null, funded: bool, at_retirement: float, peak: float}
      */
     public function compose(array $series, float $contribution, float $annualSpend): array
     {
@@ -867,13 +885,16 @@ class RetirementAxis
 
         $balances = [];
         $depleted = null;
+        $held = false;
 
         foreach ($series['a'] as $k => $a) {
             $value = $a + $contribution * $series['b'][$k] - $annualSpend * $series['d'][$k];
 
-            if ($value <= 0 && $depleted === null && $k > 0) {
+            if ($k > 0 && $depleted === null && ($value < 0 || ($held && $value <= 0))) {
                 $depleted = $k;
             }
+
+            $held = $held || $value > 0;
 
             $balances[] = round(max(0.0, $value), 2);
         }
@@ -887,6 +908,7 @@ class RetirementAxis
         return [
             'balances' => $balances,
             'depleted_index' => $depleted,
+            'funded' => $held,
             'at_retirement' => round(
                 $series['a_at_retirement'] + $contribution * $series['b_at_retirement'],
                 2,

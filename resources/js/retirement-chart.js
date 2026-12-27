@@ -166,13 +166,16 @@ function compose(whole, contribution, annualSpend) {
     const series = pieceAt(whole, contribution);
     const balances = [];
     let depleted = null;
+    let funded = false;
 
     for (let k = 0; k < series.a.length; k += 1) {
         const value = series.a[k] + contribution * series.b[k] - annualSpend * series.d[k];
 
-        // k > 0 because a plan that opens at zero has not "run out"; it has not
-        // started. Only a crossing counts.
-        if (value <= 0 && depleted === null && k > 0) depleted = k;
+        // A pot that has never held anything has not "run out", it has not
+        // started, so zero counts only after money and below zero always does.
+        // The rule is RetirementOutlook::depletion()'s.
+        if (k > 0 && depleted === null && (value < 0 || (funded && value <= 0))) depleted = k;
+        funded ||= value > 0;
 
         balances.push(Math.max(0, value));
     }
@@ -180,6 +183,7 @@ function compose(whole, contribution, annualSpend) {
     return {
         balances,
         depleted,
+        funded,
         atRetirement: series.a_at_retirement + contribution * series.b_at_retirement,
     };
 }
@@ -793,7 +797,7 @@ function draw(el, curve, state) {
     }
 
     // 5. One line per course.
-    composed.forEach(({ series, balances, depleted }, i) => {
+    composed.forEach(({ series, balances, depleted, funded }, i) => {
         const color = `var(--viz-s${series.slot ?? i + 1})`;
         let d = '';
 
@@ -807,7 +811,7 @@ function draw(el, curve, state) {
 
         // Where the money runs out, marked on the line rather than only in the
         // table — it is the single most consequential thing this chart can say.
-        if (depleted !== null && depleted <= end) {
+        if (funded && depleted !== null && depleted <= end) {
             svg.appendChild(svgEl('circle', {
                 class: 'viz-dot viz-dot-empty', cx: x(depleted), cy: y(0), r: 4, fill: color,
             }));
@@ -997,7 +1001,7 @@ function updateCourseTable(curve, state) {
     const annualSpend = curve.spend.points[state.spendIndex] * 12;
 
     for (const series of curve.series) {
-        const { depleted, atRetirement } = compose(series, contribution, annualSpend);
+        const { depleted, funded, atRetirement } = compose(series, contribution, annualSpend);
 
         const pot = document.querySelector(`[data-course-pot="${series.key}"]`);
         // The exact retirement month, not the nearest January — the same pair
@@ -1014,14 +1018,19 @@ function updateCourseTable(curve, state) {
         age.className = 'text-body-secondary';
         age.textContent = `(Age: ${lastsYear - curve.birth_year})`;
 
-        runs.replaceChildren(
-            document.createTextNode(`${depleted === null ? `Not before ${lastsYear}` : lastsYear} `),
-            age,
-        );
+        if (funded) {
+            runs.replaceChildren(
+                document.createTextNode(`${depleted === null ? `Not before ${lastsYear}` : lastsYear} `),
+                age,
+            );
+        } else {
+            runs.textContent = 'Nothing saved yet';
+        }
         // Toggled rather than assigned: the cell carries layout classes too
         // (stack-half, the table-stack rule) that a className write would drop.
-        runs.classList.toggle('text-success', depleted === null);
-        runs.classList.toggle('text-danger', depleted !== null);
+        runs.classList.toggle('text-success', funded && depleted === null);
+        runs.classList.toggle('text-danger', funded && depleted !== null);
+        runs.classList.toggle('text-body-secondary', !funded);
     }
 }
 
@@ -1065,7 +1074,14 @@ function updateTierChip(curve, state) {
     }
 
     chip.hidden = false;
-    chip.textContent = labels[tier] ?? tier;
+
+    // Up to what goes in today, accounts linked to no budget line are paid from
+    // outside the budget, so naming a pool the money came from would be a guess.
+    const paying = curve.contribution.points[state.contributionIndex];
+    const unbudgeted = curve.contribution.unbudgeted_to ?? 0;
+    chip.textContent = paying > 0 && paying <= unbudgeted + 0.005
+        ? 'Not in your budget'
+        : labels[tier] ?? tier;
     chip.dataset.tier = tier;
 }
 
@@ -1075,7 +1091,12 @@ function updateReadout(el, curve, state) {
     const contribution = curve.contribution.points[state.contributionIndex];
     const spend = curve.spend.points[state.spendIndex];
     const first = curve.series[0];
-    const { depleted, atRetirement } = compose(first, contribution, spend * 12);
+    const { depleted, funded, atRetirement } = compose(first, contribution, spend * 12);
+
+    if (!funded) {
+        el.textContent = `Nothing saved yet, so there is no pot for ${first.label} to draw on.`;
+        return;
+    }
 
     const lasts = depleted === null
         ? `and still has money past ${curve.years[curve.years.length - 1]}`
@@ -1087,7 +1108,9 @@ function updateReadout(el, curve, state) {
 }
 
 function describe(curve, composed, contribution, annualSpend, end = curve.years.length - 1) {
-    const parts = composed.map(({ series, depleted, atRetirement }) => {
+    const parts = composed.map(({ series, depleted, funded, atRetirement }) => {
+        if (!funded) return `${series.label} has nothing saved yet`;
+
         const end = depleted === null
             ? `lasting past ${curve.years[curve.years.length - 1]}`
             : `running out in ${curve.years[depleted]}`;

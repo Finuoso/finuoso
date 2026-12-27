@@ -17,7 +17,9 @@
      Zero when there is no situation yet — the Strategies tab renders before a
      plan exists — which reads as "at retirement" and is the least misleading
      thing to show when the app has not been told when that is. --}}
-@php($years = $plan ? \App\Support\Glidepath::yearsToRetirement($plan) : 0.0)
+@php($years = $plan
+    ? \App\Support\RetirementAssumptions::monthsToAge($plan, $strategy->retirementAge($plan)) / 12
+    : 0.0)
 
 {{-- The mix, when the strategy states one, is the more informative of the two
      and the one the σ is actually read off. A preset reads the glide path at
@@ -27,15 +29,26 @@
      This used to print "6.5%±3" — a half-width left over from the removed band,
      which by then described nothing on any chart. See the allocation rule in
      docs/retirement-rules.md. --}}
-@php($mix = $strategy->mix ?? $profile->allocation($years))
+@php($keeps = $profile->keepsCurrentMix())
+@php($projector = app(\App\Services\RetirementProjector::class))
+{{-- "Keep my current mix" has no figures of its own: these are the current
+     course's, read the way RetirementAxis::courses() reads them. --}}
+@php($mix = $keeps ? $projector->blendedAllocation($accounts) : $strategy->mix ?? $profile->allocation($years))
+@php($rate = ! $keeps ? $strategy->expectedReturn($years) : ($accounts->isEmpty() ? null : $projector->blendedReturn($accounts)))
+@php($swing = match (true) {
+    ! $keeps => $strategy->volatility($years),
+    $mix !== null => \App\Support\MarketAssumptions::volatilityFor($mix),
+    $rate !== null => \App\Enums\RiskProfile::volatilityForReturn($rate),
+    default => null,
+})
 
 <dl class="row mb-0 small">
     <dt class="col-6 fw-normal text-body-secondary">Risk</dt>
     <dd class="col-6 text-end mb-1">
         {{ $profile->label() }}
-        @if ($strategy->expectedReturn($years) !== null)
+        @if ($rate !== null)
             <span class="text-body-secondary">
-                ({{ rtrim(rtrim(number_format($strategy->expectedReturn($years), 2, '.', ''), '0'), '.') }}%)
+                ({{ rtrim(rtrim(number_format($rate, 2, '.', ''), '0'), '.') }}%)
             </span>
         @endif
     </dd>
@@ -49,16 +62,20 @@
                  thirty-year-old. A preset's mix is a point on a path, and the
                  page has to admit which point. A Custom strategy states one
                  fixed mix and so gets no such line. --}}
-            @if (! $strategy->mix)
+            @if ($keeps)
+                <span class="text-body-secondary d-block">as your accounts are now</span>
+            @elseif (! $strategy->mix)
                 <span class="text-body-secondary d-block">at your age today</span>
             @endif
         @else
             <span class="text-body-secondary">not stated</span>
         @endif
-        <span class="text-body-secondary d-block"
-              title="How much a year of returns is expected to bounce either side of the rate. The Overview's simulation draws from this.">
-            &plusmn;{{ rtrim(rtrim(number_format($strategy->volatility($years), 1, '.', ''), '0'), '.') }}% swing
-        </span>
+        @if ($swing !== null)
+            <span class="text-body-secondary d-block"
+                  title="How much a year of returns is expected to bounce either side of the rate. The Overview's simulation draws from this.">
+                &plusmn;{{ rtrim(rtrim(number_format($swing, 1, '.', ''), '0'), '.') }}% swing
+            </span>
+        @endif
     </dd>
 
     <dt class="col-6 fw-normal text-body-secondary">Retires at</dt>
@@ -84,7 +101,9 @@
 
         <dt class="col-6 fw-normal text-body-secondary">Money runs out</dt>
         <dd class="col-6 text-end mb-0" data-strategy-depleted="{{ $strategy->id }}">
-            @if ($stats['depleted_index'] === null)
+            @if (! $stats['funded'])
+                <span class="text-body-secondary">Nothing saved yet</span>
+            @elseif ($stats['depleted_index'] === null)
                 {{-- Not "never": the horizon is where the plan stops asking, not
                      where the money stops. Saying never would overclaim past a
                      date the projection does not reach. --}}

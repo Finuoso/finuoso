@@ -16,11 +16,16 @@
      than synthesized into the card list, so the list stays a list of real rows. --}}
 @if ($plan && isset($composed['current']))
     <p class="text-body-secondary">
-        Your current course reaches
-        <strong><x-money :amount="$composed['current']['at_retirement']" /></strong>
-        by {{ $curve['retirement_year'] }}@if ($composed['current']['depleted_index'] !== null), and runs out in
-        <strong>{{ $curve['years'][$composed['current']['depleted_index']] }}</strong>@endif.
-        <a href="{{ route('retirement.index') }}">See the Overview</a> to change it.
+        @if ($composed['current']['funded'])
+            Your current course reaches
+            <strong><x-money :amount="$composed['current']['at_retirement']" /></strong>
+            by {{ $curve['retirement_year'] }}@if ($composed['current']['depleted_index'] !== null), and runs out in
+            <strong>{{ $curve['years'][$composed['current']['depleted_index']] }}</strong>@endif.
+            <a href="{{ route('retirement.index') }}">See the Overview</a> to change it.
+        @else
+            Nothing saved yet, so every strategy below starts from an empty pot.
+            <a href="{{ route('retirement.accounts') }}" class="text-nowrap">Go to Accounts</a>
+        @endif
     </p>
     <p class="text-body-secondary">
         Strategies let you model alternative approaches side by side — nothing changes on your
@@ -165,7 +170,7 @@ modal.addEventListener('show.bs.modal', (e) => {
         ? `/retirement-strategies/${trigger.dataset.id}`
         : '{{ route('retirement.strategies.store') }}';
     document.getElementById('strategyName').value = isEdit ? trigger.dataset.name : '';
-    profile.value = isEdit ? trigger.dataset.profile : 'moderate';
+    profile.value = isEdit ? trigger.dataset.profile : 'current';
     document.getElementById('strategyExpected').value = isEdit ? (trigger.dataset.expected || '') : '';
     document.getElementById('strategyPostReturn').value = isEdit ? (trigger.dataset.post || '') : '';
     // Two mixes on this form, so each is filled by its own group rather than by

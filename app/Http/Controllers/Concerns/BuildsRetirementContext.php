@@ -173,6 +173,7 @@ trait BuildsRetirementContext
                     $plan,
                     RetirementAssumptions::monthsToAge($plan, $strategy->retirementAge($plan), $today),
                     $horizon,
+                    $blended,
                 );
 
             $context = new MilestoneContext($today, $plan, $assumptions);

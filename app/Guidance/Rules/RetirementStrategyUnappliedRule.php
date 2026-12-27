@@ -186,7 +186,11 @@ class RetirementStrategyUnappliedRule extends GuidanceRule
             // stored row, and nothing below saves it.
             $under = $account->replicate();
             $under->monthly_contribution = $share;
-            $under->expected_return_pct = $rate ?? (float) $account->expected_return_pct;
+            // A strategy with no rate of its own keeps the account's, which may
+            // be a stated mix: casting its null rate to 0 would project no growth.
+            if ($rate !== null) {
+                $under->expected_return_pct = $rate;
+            }
 
             // Net of the retirement tax on a pre-tax account, as the current
             // course's projected_total is: the two are compared, so they have

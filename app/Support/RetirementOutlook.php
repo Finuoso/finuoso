@@ -90,6 +90,12 @@ final class RetirementOutlook
          * savedGrowth`, by construction.
          */
         public readonly float $contributionGrowth = 0.0,
+        /**
+         * Whether the pot ever holds anything. False is a plan nobody has saved
+         * toward yet, whose shortfall is not news and whose run-out year is the
+         * retirement date restated: the page says "Nothing saved yet" instead.
+         */
+        public readonly bool $funded = true,
     ) {}
 
     /**
@@ -130,6 +136,8 @@ final class RetirementOutlook
         // retirement_spend_monthly draws upstream.
         $answerable = $annualSpend !== null;
 
+        [$depleted, $funded] = self::depletion($a, $b, $d, $contribution, $spend);
+
         return new self(
             projectedPot: round($projected, 2),
             requiredPot: $answerable && $k[$last] > 0
@@ -141,7 +149,7 @@ final class RetirementOutlook
             sustainableSpendMonthly: $answerable && $d[$last] > 0
                 ? round(max(0.0, $spend + $ending / $d[$last]) / 12, 2)
                 : null,
-            depletedIndex: self::depletion($a, $b, $d, $contribution, $spend),
+            depletedIndex: $depleted,
             annualSpend: $annualSpend,
             contribution: round($contribution, 2),
             targetOverride: $targetOverride,
@@ -154,32 +162,46 @@ final class RetirementOutlook
             spendFactor: $d[$last],
             savedGrowth: round($basis['a_at_retirement'], 2),
             contributionGrowth: round($contribution * $basis['b_at_retirement'], 2),
+            funded: $funded,
         );
     }
 
     /**
-     * The first year the drawn balance reaches zero.
+     * The first year the drawn balance reaches zero, and whether it ever held
+     * anything.
      *
      * The same one-line rule RetirementAxis::compose() and its browser mirror
      * both apply, and deliberately a third copy rather than a shared call: this
      * class must be usable from a guidance rule and a dashboard widget, neither
      * of which builds an axis, and threading a composed series through them to
-     * borrow four lines would cost more than it saves. Year zero is exempt
-     * because a plan that starts at nothing has not run out of anything.
+     * borrow four lines would cost more than it saves.
+     *
+     * **An empty pot has not run out.** Zero counts only once the pot has held
+     * money, and below zero always counts, since something is then being drawn
+     * that is not there. Exempting year zero alone told a 24-year-old with no
+     * accounts that their money ran out next year.
      *
      * @param  list<float>  $a
      * @param  list<float>  $b
      * @param  list<float>  $d
+     * @return array{0: int|null, 1: bool}
      */
-    private static function depletion(array $a, array $b, array $d, float $contribution, float $spend): ?int
+    private static function depletion(array $a, array $b, array $d, float $contribution, float $spend): array
     {
+        $depleted = null;
+        $held = false;
+
         foreach ($a as $i => $base) {
-            if ($i > 0 && $base + $contribution * $b[$i] - $spend * $d[$i] <= 0) {
-                return $i;
+            $value = $base + $contribution * $b[$i] - $spend * $d[$i];
+
+            if ($i > 0 && $depleted === null && ($value < 0 || ($held && $value <= 0))) {
+                $depleted = $i;
             }
+
+            $held = $held || $value > 0;
         }
 
-        return null;
+        return [$depleted, $held];
     }
 
     /**

@@ -32,6 +32,10 @@ use App\Support\PortfolioAllocation;
  * why "Moderate" was a 65-year-old's portfolio handed to every user at every
  * age. See the allocation rule in docs/retirement-rules.md for the archaeology.
  *
+ * `Current` sits on no path either: it is whatever the accounts already hold, so
+ * a strategy can ask "what if I stopped at 62" without also proposing a new
+ * portfolio. It resolves through RetirementAssumptions::forStrategy(), not here.
+ *
  * Custom answers null and defers to the strategy's own columns. That is the
  * whole mechanism: a nullable column on retirement_strategies means "inherit",
  * so a preset needs no columns of its own and a custom strategy needs no
@@ -39,6 +43,9 @@ use App\Support\PortfolioAllocation;
  */
 enum RiskProfile: string
 {
+    /** The accounts as they are invested today: changes nothing about them. */
+    case Current = 'current';
+
     case Conservative = 'conservative';
 
     case Moderate = 'moderate';
@@ -50,6 +57,7 @@ enum RiskProfile: string
     public function label(): string
     {
         return match ($this) {
+            self::Current => 'Keep my current mix',
             self::Conservative => 'Conservative',
             self::Moderate => 'Moderate',
             self::Aggressive => 'Aggressive',
@@ -60,7 +68,7 @@ enum RiskProfile: string
     /**
      * How far this profile shifts the equity share off the middle of the glide
      * path, in percentage points. Null for Custom, which sits on no path and
-     * states its own mix.
+     * states its own mix, and for Current, which keeps the accounts'.
      *
      * The magnitude is Glidepath::TIER_SHIFT, and why it is 18 rather than a
      * rounder 15 is measured there.
@@ -71,7 +79,7 @@ enum RiskProfile: string
             self::Conservative => -Glidepath::TIER_SHIFT,
             self::Moderate => 0.0,
             self::Aggressive => Glidepath::TIER_SHIFT,
-            self::Custom => null,
+            self::Current, self::Custom => null,
         };
     }
 
@@ -187,6 +195,7 @@ enum RiskProfile: string
     public function description(): string
     {
         return match ($this) {
+            self::Current => 'Your accounts as they are invested today. Applying it changes none of them.',
             self::Conservative => 'Less in shares than usual for your age, and it gets safer as retirement nears. The narrowest range of outcomes, and the lowest middle.',
             self::Aggressive => 'More in shares than usual for your age, and it still gets safer as retirement nears. The highest middle, and the widest range on either side of it.',
             self::Moderate => 'The usual mix for someone your distance from retiring, shifting toward bonds and cash as it approaches.',
@@ -194,12 +203,9 @@ enum RiskProfile: string
         };
     }
 
-    /**
-     * Whether this case sits on the glide path. False only for Custom, and
-     * every read of the getters above is gated on it.
-     */
-    public function isPreset(): bool
+    /** Whether the strategy leaves the investments as they are. */
+    public function keepsCurrentMix(): bool
     {
-        return $this !== self::Custom;
+        return $this === self::Current;
     }
 }

@@ -573,6 +573,48 @@ class RetirementAxisTest extends TestCase
     }
 
     /**
+     * An account on no budget line is paid from outside the budget, usually a
+     * payroll deduction, so the axis must not say which pool the money uses.
+     */
+    public function test_an_unlinked_account_is_never_said_to_use_unallocated_income(): void
+    {
+        $plan = $this->plan();
+        $this->account();
+        $build = fn () => $this->axis->build($plan, RetirementAccount::forUser()->get(), collect(), $this->capacity(), collect(), $this->today)['contribution'];
+        $unallocated = PaymentTier::Unallocated->value;
+
+        $none = $build();
+        $this->assertSame(800.0, $none['unbudgeted_to']);
+        $this->assertSame('Fits within unallocated income', $none['tier_labels'][$unallocated]);
+
+        $line = Category::factory()->for($this->user)->create();
+        $this->account(['name' => 'IRA', 'category_id' => $line->id]);
+        $some = $build();
+        $this->assertNull($some['unbudgeted_to']);
+        $this->assertSame('Fits within unallocated income', $some['tier_labels'][$unallocated]);
+
+        RetirementAccount::forUser()->update(['category_id' => $line->id]);
+        $this->assertSame('Uses unallocated income', $build()['tier_labels'][$unallocated]);
+    }
+
+    /** Nothing saved is not a pot that ran out next January. */
+    public function test_an_empty_plan_has_not_run_out_before_it_starts(): void
+    {
+        $plan = $this->plan(['retirement_spend_monthly' => 3000]);
+        $curve = $this->axis->build($plan, collect(), collect(), $this->capacity(), collect(), $this->today);
+        $empty = $this->axis->compose($curve['series'][0], 0.0, 36000.0);
+
+        $this->assertFalse($empty['funded']);
+        $this->assertGreaterThanOrEqual(25, $empty['depleted_index'], 'not before the withdrawals begin');
+        $outlook = app(RetirementProjector::class)->outlook($plan, collect(), collect(), $this->today);
+        $this->assertFalse($outlook->funded);
+        $this->assertSame($empty['depleted_index'], $outlook->depletedIndex);
+
+        // Nothing saved and nothing drawn never runs out of anything.
+        $this->assertNull($this->axis->compose($curve['series'][0], 0.0, 0.0)['depleted_index']);
+    }
+
+    /**
      * With nothing linked the budgeted band does not exist, and a band that
      * does not exist must not appear anywhere — not as the zero-width zone
      * tierAt() would otherwise answer at $0, and not in the tier array the

@@ -190,7 +190,7 @@ paths:
         "429": { $ref: "#/components/responses/RateLimited" }
 
   /categories/suggestion:
-    get:
+    post:
       tags: [Ledger]
       operationId: suggestCategory
       summary: The category a payee would most likely be filed under.
@@ -198,14 +198,19 @@ paths:
         For a transaction being typed in. Answers from the user's own payee rules, then how they have
         filed that payee before, then a table of well-known merchants. An offer, never applied by the
         server: fill it in only while the user has not chosen a category. Ask once the payee is
-        entered, not on every keystroke. 404 while the user has the ledger turned off.
+        entered, not on every keystroke. Writes nothing and is safe to repeat; it is a POST so that
+        the payee and memo stay out of URLs, which servers log. The body is the only place they are
+        read from. Like any POST it is refused as `read_only` for an account that can only read,
+        which could not add the transaction either. 404 while the user has the ledger turned off.
       security:
         - oauth: [read:ledger]
       parameters:
         - $ref: "#/components/parameters/AppVersion"
-        - { name: payee, in: query, required: true, schema: { type: string, maxLength: 120 } }
-        - { name: memo, in: query, schema: { type: string, maxLength: 255 } }
-        - { name: direction, in: query, required: true, schema: { type: string, enum: [inflow, outflow] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CategorySuggestionRequest" }
       responses:
         "200":
           description: Fixture `category-suggestion.json`.
@@ -573,7 +578,7 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
     Forbidden:
-      description: "`missing_scope` (fixture `error-missing-scope.json`), `forbidden` or `not_dismissible` (fixture `error-not-dismissible.json`), or `read_only` on any write while the account is held to reading."
+      description: "`missing_scope` (fixture `error-missing-scope.json`), `forbidden` or `not_dismissible` (fixture `error-not-dismissible.json`), or `read_only` (fixture `error-read-only.json`) on any write while the account is held to reading."
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -632,7 +637,7 @@ components:
         code:
           type: string
           description: Stable. New codes may be added; treat an unknown one by its HTTP status.
-          examples: [unauthenticated, invalid_token, missing_scope, forbidden, not_dismissible, read_only, not_found, method_not_allowed, request_in_progress, validation_failed, category_not_editable, idempotency_mismatch, invalid_idempotency_key, unprocessable, upgrade_required, rate_limited, server_error]
+          examples: [unauthenticated, invalid_token, missing_scope, forbidden, not_dismissible, read_only, not_found, method_not_allowed, request_in_progress, validation_failed, category_not_editable, transaction_not_editable, idempotency_mismatch, invalid_idempotency_key, unprocessable, upgrade_required, rate_limited, server_error]
         errors:
           type: object
           description: On `validation_failed` only. Field name to messages.
@@ -901,6 +906,14 @@ components:
             properties:
               id: { $ref: "#/components/schemas/Id" }
               needs_category: { type: integer, minimum: 0 }
+
+    CategorySuggestionRequest:
+      type: object
+      required: [payee, direction]
+      properties:
+        payee: { type: string, maxLength: 120 }
+        memo: { type: [string, "null"], maxLength: 255 }
+        direction: { type: string, enum: [inflow, outflow] }
 
     CategorySuggestion:
       type: object

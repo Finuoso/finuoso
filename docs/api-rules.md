@@ -193,6 +193,17 @@ before changing any of it.
   - **A transfer is refused** (`transaction_not_editable`): it is two rows in two ledgers, and the
     phone shows one. `Transaction.editable` says so ahead of the 422.
 
+- **Suggestion rule: a read that carries a payee is a POST.** `POST /categories/suggestion` writes
+  nothing, but a `GET` put the payee and memo in the URL, and nginx and most proxies log whole URLs.
+  The app asks at each pause in typing, so the access log became a list of who its user pays. The
+  controller refuses them in the query string too, so a client cannot put them back there.
+  - It keeps `scope:read:ledger`. A read-only account is refused it (`EnsureAccountAccess` lets only
+    `GET` through), which costs nothing: the capture it serves is refused as well. **Not:** an
+    `always_open` entry, which is for leaving and securing an account.
+  - **Still in a URL:** a listing's `search`, published as a `GET` in 0.4 and so fixed by the
+    compatibility rule. A new endpoint that takes a payee, memo or amount to look something up takes
+    it in a body.
+
 - **Lost-answer rule: a spent refresh token works until the pair it bought is used.** Passport kills
   a refresh token as it issues the next pair, so a phone cut off before the answer arrived (a tunnel,
   the system suspending the app) held only a dead token: its user signed in again, and the pair
@@ -297,7 +308,8 @@ before changing any of it.
   JSON callers never see the envelope — `apiFetch` reads today's shapes, and the label is scoped to
   `api/*`. Codes in use: `unauthenticated`, `missing_scope`, `forbidden`, `not_found`,
   `method_not_allowed`, `validation_failed`, `unprocessable`, `rate_limited`, `upgrade_required`,
-  `server_error`, and the specific `category_not_editable`, `not_dismissible`, `read_only`,
+  `server_error`, and the specific `invalid_token`, `category_not_editable`,
+  `transaction_not_editable`, `not_dismissible`, `read_only`,
   `idempotency_mismatch`, `invalid_idempotency_key`, `request_in_progress`.
 
 - **Idempotent capture.** `POST /api/v1/accounts/{a}/transactions` takes an optional

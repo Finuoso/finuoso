@@ -1,9 +1,13 @@
 {
     "request": {
-        "method": "GET",
-        "path": "/api/v1/categories/suggestion?payee=Green+Grocer&direction=outflow",
+        "method": "POST",
+        "path": "/api/v1/categories/suggestion",
         "headers": {
             "Authorization": "Bearer <access token>"
+        },
+        "body": {
+            "payee": "Green Grocer",
+            "direction": "outflow"
         }
     },
     "status": 200,

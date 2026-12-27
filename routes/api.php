@@ -50,7 +50,8 @@ Route::put('/guidance/{key}', [GuidanceController::class, 'update'])
 // The ledger, behind the same accounts-off 404 as every web ledger route.
 Route::middleware('accounts-enabled')->group(function () {
     Route::get('/counts', CountsController::class)->middleware('scope:read:ledger')->name('api.counts');
-    Route::get('/categories/suggestion', [CategoryController::class, 'suggestion'])
+    // A POST that writes nothing: a payee in a URL is a payee in every access log.
+    Route::post('/categories/suggestion', [CategoryController::class, 'suggestion'])
         ->middleware('scope:read:ledger')->name('api.categories.suggestion');
     Route::get('/accounts', [AccountController::class, 'index'])->middleware('scope:read:ledger')->name('api.accounts');
     Route::get('/accounts/{account}/transactions', [ApiTransactionController::class, 'index'])

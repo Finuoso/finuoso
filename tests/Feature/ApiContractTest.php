@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Contracts\AccountAccess;
 use App\Enums\AccountType;
 use App\Enums\CashFlow;
 use App\Enums\LedgerStatusFilter;
@@ -19,6 +20,7 @@ use App\Models\SavingsGoal;
 use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Support\AccessLevel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -105,7 +107,7 @@ class ApiContractTest extends TestCase
         $first = $this->check('transactions-page', 'GET', '/accounts/{card}/transactions', listing: true);
         $this->check('transactions-next-page', 'GET', '/accounts/{card}/transactions?cursor='.$first->json('meta.next_cursor'), listing: true);
         $this->check('counts', 'GET', '/counts');
-        $this->check('category-suggestion', 'GET', '/categories/suggestion?payee=Green+Grocer&direction=outflow');
+        $this->check('category-suggestion', 'POST', '/categories/suggestion', ['payee' => 'Green Grocer', 'direction' => 'outflow']);
         $this->check('guidance', 'GET', '/guidance');
 
         $this->check('transaction-category', 'PUT', '/transactions/{synced}/category', ['category_id' => (int) $this->ids['groceries']]);
@@ -135,6 +137,16 @@ class ApiContractTest extends TestCase
         $this->check('error-category-not-editable', 'PUT', '/transactions/{transfer_in}/category', ['category_id' => null]);
         $this->check('error-transaction-not-editable', 'DELETE', '/transactions/{transfer_in}');
         $this->check('error-not-dismissible', 'PUT', '/guidance/set-up-categories', ['action' => 'dismiss']);
+
+        // Only reads follow, so the account can stay held to them.
+        $this->app->instance(AccountAccess::class, new class implements AccountAccess
+        {
+            public function levelFor(User $user): AccessLevel
+            {
+                return AccessLevel::readOnly('Your account is paused. You can still see everything in it.');
+            }
+        });
+        $this->check('error-read-only', 'POST', '/accounts/{account}/transactions', $capture);
 
         config(['finuoso.api.min_app_version' => '2.0.0']);
         $this->check('error-upgrade-required', 'GET', '/me', headers: [EnsureSupportedAppVersion::HEADER => '1.4.0']);

@@ -306,7 +306,7 @@ class ApiTest extends TestCase
         $account = Account::factory()->create($owner);
         [$coffee, $gifts] = [Category::factory()->create($owner + ['name' => 'Coffee']), Category::factory()->create($owner + ['name' => 'Gifts'])];
         Transaction::factory()->create($owner + ['account_id' => $account->id, 'payee' => 'Corner Cafe', 'category_id' => $coffee->id]);
-        $suggest = fn (array $query) => $this->api('GET', '/categories/suggestion?'.http_build_query($query + ['direction' => 'outflow']));
+        $suggest = fn (array $query) => $this->api('POST', '/categories/suggestion', $query + ['direction' => 'outflow']);
 
         $suggest(['payee' => 'corner cafe'])->assertOk()->assertExactJson(['data' => ['category_id' => $coffee->id]]);
         $suggest(['payee' => 'Qzxv Holdings'])->assertOk()->assertExactJson(['data' => ['category_id' => null]]);
@@ -317,9 +317,13 @@ class ApiTest extends TestCase
         $suggest([])->assertUnprocessable()->assertJsonValidationErrors('payee');
         $suggest(['payee' => 'X', 'direction' => 'sideways'])->assertUnprocessable()->assertJsonValidationErrors('direction');
 
+        // Never in a URL, where an access log would keep it.
+        $this->api('GET', '/categories/suggestion?payee=Corner+Cafe&direction=outflow')->assertStatus(405);
+        $this->api('POST', '/categories/suggestion?payee=Corner+Cafe', ['direction' => 'outflow'])->assertJsonValidationErrors('payee');
+
         // Somebody else's history is theirs.
         [, $stranger] = $this->apiToken();
-        $this->api('GET', '/categories/suggestion?payee=Corner+Cafe&direction=outflow', token: $stranger)
+        $this->api('POST', '/categories/suggestion', ['payee' => 'Corner Cafe', 'direction' => 'outflow'], token: $stranger)
             ->assertExactJson(['data' => ['category_id' => null]]);
     }
 

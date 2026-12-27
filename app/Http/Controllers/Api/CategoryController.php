@@ -27,15 +27,18 @@ class CategoryController extends Controller
      * answers, so the phone, a CSV and bank sync all say the same thing.
      *
      * Only ever offered. Nothing is written here, and the capture that follows
-     * carries whatever the person left in the picker.
+     * carries whatever the person left in the picker. It is a POST all the same,
+     * so the payee and memo travel in the body: the suggestion rule in
+     * docs/api-rules.md.
      */
     public function suggestion(Request $request): JsonResponse
     {
-        $input = $request->validate([
+        // The body alone: validate() would take them from the query string as well.
+        $input = validator($request->post(), [
             'payee' => ['required', 'string', 'max:120'],
             'memo' => ['nullable', 'string', 'max:255'],
             'direction' => ['required', Rule::in(['inflow', 'outflow'])],
-        ]);
+        ])->validate();
 
         // Only the sign of the amount is ever read, and no category name is given.
         $found = ImportCategoryResolver::forUser(CurrentUser::id(), hasCategoryNames: false)->resolve(

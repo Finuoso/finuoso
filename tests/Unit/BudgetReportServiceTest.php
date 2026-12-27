@@ -398,7 +398,29 @@ class BudgetReportServiceTest extends TestCase
         $this->assertSame(2500.0, $summary['spendGauge']['views']['monthly_average']['value'], '7500 ÷ 3 tracked months');
         $this->assertSame(2000.0, $summary['spendGauge']['views']['monthly_average']['reference']);
         $this->assertSame(7500.0, $summary['spendGauge']['views']['annual_total']['value']);
-        $this->assertSame(24000.0, $summary['spendGauge']['views']['annual_total']['reference']);
+        // April and May are finished and hold nothing, so the year's whole
+        // budget would call them two months of spending $0.
+        $this->assertSame(2, $summary['spendGauge']['missingMonths']);
+        $this->assertSame(6000.0, $summary['spendGauge']['views']['annual_total']['reference'], '24000 × 3/12');
+        $this->assertSame(24000.0, $summary['spendGauge']['annualBudget']);
+    }
+
+    public function test_the_month_in_progress_is_never_a_missing_one(): void
+    {
+        $expense = Category::factory()->for($this->user)->create();
+        Budget::factory()->for($this->user)->create(['category_id' => $expense->id, 'year' => 2026, 'amount' => 24000]);
+        foreach ([1, 2, 3] as $month) {
+            $this->track($expense, 2026, $month, 2500);
+        }
+
+        $april = $this->service->summary(2026, Carbon::create(2026, 4, 15))['spendGauge'];
+        $this->assertSame(0, $april['missingMonths']);
+        $this->assertSame(24000.0, $april['views']['annual_total']['reference'], 'the whole year, not prorated');
+
+        // The same three months, looked back on: nine are missing.
+        $later = $this->service->summary(2026, Carbon::create(2027, 2, 1))['spendGauge'];
+        $this->assertSame(9, $later['missingMonths']);
+        $this->assertSame(6000.0, $later['views']['annual_total']['reference']);
     }
 
     public function test_the_spend_gauge_is_null_when_only_income_is_tracked(): void

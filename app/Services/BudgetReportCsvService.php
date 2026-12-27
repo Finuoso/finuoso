@@ -11,6 +11,7 @@ use App\Support\UserClock;
 use Generator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * The budget report as a CSV.
@@ -540,9 +541,14 @@ class BudgetReportCsvService
         if ($summary['spendGauge'] !== null) {
             foreach (ReportGaugeView::cases() as $view) {
                 $figures = $summary['spendGauge']['views'][$view->value];
+                // The page's readout says how many months the annual figure
+                // covers when one is missing, so the file has to as well.
+                $covers = $view === ReportGaugeView::AnnualTotal && $summary['spendGauge']['missingMonths'] > 0
+                    ? ' ('.$summary['spendGauge']['monthsWithData'].' tracked '.Str::plural('month', $summary['spendGauge']['monthsWithData']).')'
+                    : '';
                 yield [
                     $spendLabel,
-                    $view->label(),
+                    $view->label().$covers,
                     Money::plain($figures['value']),
                     Money::plain($figures['reference']),
                 ];

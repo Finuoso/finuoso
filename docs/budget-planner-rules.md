@@ -241,7 +241,12 @@ boolean key; this key is a string enum.
 
 **Two enums, because the two selects make different claims.** The spend gauge's views are two
 readings. **Annual total** is a progress dial: the year's actual so far against the **whole** budget,
-not prorated, so a needle a quarter round in March means a quarter of the budget spent. **Monthly
+not prorated, so a needle a quarter round in March means a quarter of the budget spent. **That needs
+every finished month to be tracked.** With one missing, "left for 2026" counted it as a month with
+nothing spent (three tracked months in December read as $30,354 left), so the reference becomes the
+tracked months' share of the budget, the readout says *"$120 over budget for 3 tracked months"*, the
+caption keeps the full-year figure, and the CSV's label carries the count. The month in progress is
+never missing. **Monthly
 average** is a pace dial: the actual over the months that carry data, against `annual ÷ 12`. The cash
 gauge's two are one reading in two units: its net and its plan divide by the same months, so the
 needle lands in the same place either way. One enum would put a label on one card that lies about
@@ -254,7 +259,7 @@ the missing months. `BudgetReportService::expenseTotalsByMonth()` is the one mea
 the monthly over/under chart divide by: a month is tracked when it has an expense entry, never
 because the calendar passed it. It is also the gauge's **gate**: an income-only tracked year shows
 the empty-state copy rather than a needle at zero. The tracked-month count appears in the *monthly*
-caption only, where it is the divisor.
+caption, where it is the divisor, and in the annual lines only when a finished month is missing.
 
 **The readout leads with the difference.** `drawGauge`'s `readout` spec takes the big
 `.viz-gauge-value` slot, and as an object splits into `amount` plus a smaller `tail`

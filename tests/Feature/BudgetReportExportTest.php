@@ -162,7 +162,9 @@ class BudgetReportExportTest extends TestCase
 
         // The cards ship all their views and take the choice from a select, so
         // exporting only the selected one would drop half of what the page holds.
-        $this->assertStringContainsString('"Cash Out vs. Budget","Annual total",2000.00,24000.00', $body);
+        // March to July are finished and untracked, so the annual row covers two
+        // months of budget and names them.
+        $this->assertStringContainsString('"Cash Out vs. Budget","Annual total (2 tracked months)",2000.00,4000.00', $body);
         $this->assertStringContainsString('"Cash Out vs. Budget","Monthly average",1000.00,2000.00', $body);
         $this->assertStringContainsString('"Net Cash Flow","Year to Date"', $body);
         $this->assertStringContainsString('"Net Cash Flow","Monthly Average"', $body);

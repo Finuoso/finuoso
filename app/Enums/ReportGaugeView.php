@@ -7,7 +7,9 @@ namespace App\Enums;
  *
  * `AnnualTotal` is a progress dial: the year's actual so far against the whole
  * twelve-month budget, deliberately *not* prorated, so the needle sitting low in
- * March means what it looks like. `MonthlyAverage` is a pace dial: the average
+ * March means what it looks like. That holds only while every finished month is
+ * tracked; with one missing, it is measured against the tracked months' share of
+ * the budget and says so. `MonthlyAverage` is a pace dial: the average
  * across the months that actually carry data, against one month's budget.
  *
  * The second one exists because the first cannot be made honest by proration.

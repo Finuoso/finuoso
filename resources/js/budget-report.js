@@ -68,7 +68,13 @@ export function initBudgetReport(payload) {
 // about an average. Its caption keeps the tracked-month count: that count is the
 // divisor, so it is part of the figure rather than trivia. The annual caption
 // drops it, having divided by nothing.
-function spendGaugeText(viewKey, value, reference, monthsWithData, year) {
+//
+// Unless a finished month was never tracked. "Left for 2026" would then count
+// that month as one with nothing spent, so the server measures against the
+// tracked months' budget instead and both lines say how many that is.
+export function spendGaugeText(viewKey, value, reference, spendGauge, year) {
+    const { monthsWithData, missingMonths = 0, annualBudget } = spendGauge;
+
     if (viewKey === 'monthly_average') {
         const months = `${monthsWithData} tracked ${monthsWithData === 1 ? 'month' : 'months'}`;
         // `|| 0` folds -0, which Intl would otherwise print as "-$0.00" — the
@@ -83,6 +89,19 @@ function spendGaugeText(viewKey, value, reference, monthsWithData, year) {
 
     const left = Math.round((reference - value) * 100) / 100 || 0;
 
+    if (missingMonths > 0) {
+        const months = `${monthsWithData} tracked ${monthsWithData === 1 ? 'month' : 'months'}`;
+
+        return {
+            readout: {
+                amount: fullMoney.format(Math.abs(left)),
+                tail: `${left < 0 ? 'over' : 'under'} budget for ${months}`,
+            },
+            caption: `${fullMoney.format(value)} of ${fullMoney.format(reference)}, `
+                + `from ${fullMoney.format(annualBudget)} budgeted for the year`,
+        };
+    }
+
     return {
         readout: {
             amount: fullMoney.format(Math.abs(left)),
@@ -95,11 +114,11 @@ function spendGaugeText(viewKey, value, reference, monthsWithData, year) {
 function drawSpendGauge(el, spendGauge, year, viewKey) {
     const view = spendGauge.views[viewKey] ?? spendGauge.views.annual_total;
     const { value, reference } = view;
-    const { warnPct, alertPct, monthsWithData } = spendGauge;
+    const { warnPct, alertPct } = spendGauge;
     const warnAt = reference * (1 + warnPct / 100);
     const alertAt = reference * (1 + alertPct / 100);
     const max = Math.max(value, alertAt) * 1.05;
-    const { readout, caption } = spendGaugeText(viewKey, value, reference, monthsWithData, year);
+    const { readout, caption } = spendGaugeText(viewKey, value, reference, spendGauge, year);
 
     renderGauge(el, {
         value,
@@ -111,7 +130,8 @@ function drawSpendGauge(el, spendGauge, year, viewKey) {
         max,
         reference,
         // Under the annual view the needle sits low for most of the year and that
-        // is the reading: it is a progress dial against twelve months of budget,
+        // is the reading: it is a progress dial against twelve months of budget
+        // (or the tracked months' share of it, when a finished one is missing),
         // where the monthly view is the pace dial.
         bands: [
             { from: 0, to: reference, tone: 'good' },

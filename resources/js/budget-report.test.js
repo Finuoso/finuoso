@@ -14,6 +14,7 @@ import {
     mergeRequested,
     restoreCards,
     rowColsFor,
+    spendGaugeText,
 } from './budget-report';
 
 const picker = `
@@ -88,6 +89,24 @@ afterEach(() => {
     vi.unstubAllGlobals();
     document.body.innerHTML = '';
     localStorage.clear();
+});
+
+describe('spendGaugeText', () => {
+    const gauge = { monthsWithData: 3, missingMonths: 0, annualBudget: 40632 };
+
+    test('reads against the whole year while every finished month is tracked', () => {
+        const { readout, caption } = spendGaugeText('annual_total', 10278, 40632, gauge, 2026);
+
+        expect(`${readout.amount} ${readout.tail}`).toBe('$30,354 left for 2026');
+        expect(caption).toBe('$10,278 of $40,632 budgeted for the year');
+    });
+
+    test('reads against the tracked months once a finished one is missing', () => {
+        const { readout, caption } = spendGaugeText('annual_total', 10278, 10158, { ...gauge, missingMonths: 8 }, 2026);
+
+        expect(`${readout.amount} ${readout.tail}`).toBe('$120 over budget for 3 tracked months');
+        expect(caption).toBe('$10,278 of $10,158, from $40,632 budgeted for the year');
+    });
 });
 
 describe('restoreCards', () => {

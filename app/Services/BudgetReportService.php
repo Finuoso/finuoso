@@ -147,6 +147,15 @@ class BudgetReportService
         $expenseBudget = (float) $expense->sum('annual_budget');
         $monthsWithData = $expenseByMonth->count();
 
+        // Finished months with no spending tracked. The whole-year dial reads
+        // "left for 2026" as money not spent, which is only true when every
+        // month behind the reader is in it: three tracked months in December
+        // said $30,354 was left. With one missing, the budget it is measured
+        // against covers the tracked months alone. The month under way is
+        // never missing, only unfinished.
+        $finished = $year < $today->year ? 12 : max(0, $monthsElapsed - 1);
+        $missing = $finished - $expenseByMonth->keys()->filter(fn ($month) => (int) $month <= $finished)->count();
+
         // Months with data, not months elapsed: a year tracked through June and
         // read in August must not weigh six months of spending against eight
         // months of budget. The gate follows the same measure, which also drops
@@ -155,7 +164,7 @@ class BudgetReportService
             'views' => [
                 ReportGaugeView::AnnualTotal->value => [
                     'value' => round($expenseActual, 2),
-                    'reference' => round($expenseBudget, 2),
+                    'reference' => round($missing > 0 ? $expenseBudget * $monthsWithData / 12 : $expenseBudget, 2),
                 ],
                 ReportGaugeView::MonthlyAverage->value => [
                     'value' => round($expenseActual / $monthsWithData, 2),
@@ -163,6 +172,8 @@ class BudgetReportService
                 ],
             ],
             'monthsWithData' => $monthsWithData,
+            'missingMonths' => $missing,
+            'annualBudget' => round($expenseBudget, 2),
             'warnPct' => (int) $variance['warn_pct'],
             'alertPct' => (int) $variance['alert_pct'],
         ] : null;

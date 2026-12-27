@@ -181,6 +181,7 @@ trait BuildsRetirementContext
 
             $narration[(int) $milestone->id] = [
                 'summary' => $handler->summary($accounts, $params),
+                'unsettled' => $handler->unsettled($params),
                 'notices' => $handler->notices($accounts, $params, $context->at(
                     $context->resolveMonth($milestone->anchor, (int) $milestone->anchor_offset),
                 )),

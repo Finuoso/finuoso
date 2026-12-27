@@ -16,6 +16,7 @@ use App\Support\UserClock;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Number;
 
 /**
  * What retirement is likely to cost, seeded from what this person already
@@ -52,8 +53,8 @@ use Illuminate\Support\Facades\DB;
  * the user rather than left at today's figure, and all rest on something
  * already in the database rather than on a guess about how people live:
  *
- * - A group whose categories fund a **debt that will be paid off before the
- *   retirement year** pre-fills at $0. That is the nicest seam in this build: the
+ * - A category that funds a **debt that will be paid off before the retirement
+ *   year** comes out of its group's figure. That is the nicest seam in this build: the
  *   budget-category link on debt_accounts already exists for the debt advisor's
  *   reconciliation card, and it means the app can say "your mortgage is gone by
  *   then" from the user's own figures rather than from an assumption.
@@ -117,7 +118,7 @@ class RetirementSpendEstimator
             $answer = $answers[$group] ?? null;
 
             // The user's own stored answer wins; failing that, a suggested
-            // override (a cleared debt, pre-filled at $0); failing that,
+            // override (a cleared debt's payment left out); failing that,
             // today's own figure. Today's figure always comes from the data,
             // never from the stored blob — the money moved on, and reopening
             // the modal on last year's costs beside this year's decisions is
@@ -389,26 +390,40 @@ class RetirementSpendEstimator
             ];
         }
 
+        // Two parts of a group need no planning for, and only that part comes
+        // out: whatever else shares the group carries on. The reasons state the
+        // facts and never the pre-fill, since a stored answer outranks it and
+        // the reason is shown beside either.
+        $out = [];
+
         // Tax on income is already in the projection, as the rate taken off
         // pre-tax money when it comes out, so a row that kept it would be
         // taxed twice. Only where the plan does take a rate.
         $rate = (float) ($plan?->retirement_tax_rate_pct ?? 0);
 
         foreach ($rate > 0 ? $this->incomeTax($today) : [] as $group => $tax) {
-            $suggestions[$group] = [
-                'override' => max(0.0, round(($groups[$group] ?? 0.0) - $tax['monthly'], 2)),
-                'reason' => Arr::join($tax['names'], ', ', ' and ').' is left out, since your plan already takes '
-                    .rtrim(rtrim(number_format($rate, 2), '0'), '.').'% tax off pre-tax money as you withdraw it. '
-                    .'If it includes property tax, add that back.',
-            ];
+            $out[$group]['monthly'] = $tax['monthly'];
+            $out[$group]['reasons'][] = 'Your plan already takes '.rtrim(rtrim(number_format($rate, 2), '0'), '.')
+                .'% tax off pre-tax money as you withdraw it, so '.Arr::join($tax['names'], ', ', ' and ').' ('
+                .Number::currency($tax['monthly']).' a month) need not be counted here. If that includes '
+                .'property tax, keep that part.';
         }
 
-        // Debt wins over discretionary where both apply: "this is paid off by
-        // then" is a fact about a date, and a fact beats a classification.
-        foreach ($this->groupsFundingClearedDebt($plan, $today) as $group => $name) {
+        foreach ($this->clearedDebtSpend($plan, $today, $rate > 0) as $group => $cleared) {
+            $out[$group]['monthly'] = ($out[$group]['monthly'] ?? 0.0) + $cleared['monthly'];
+            $whole = round(($groups[$group] ?? 0.0) - $cleared['monthly'], 2) <= 0;
+            $out[$group]['reasons'][] = Arr::join($cleared['debts'], ', ', ' and ')
+                .(count($cleared['debts']) > 1 ? ' are' : ' is').' scheduled to be paid off before you retire.'
+                .($whole || $cleared['monthly'] <= 0 ? '' : ' That is '.Number::currency($cleared['monthly'])
+                    .' a month of this group, and the rest carries on.');
+        }
+
+        // A fact about a date or a rate beats a classification, so these
+        // replace a discretionary group's reason.
+        foreach ($out as $group => $part) {
             $suggestions[$group] = [
-                'override' => 0.0,
-                'reason' => $name.' is scheduled to be paid off before you retire.',
+                'override' => max(0.0, round(($groups[$group] ?? 0.0) - $part['monthly'], 2)),
+                'reason' => implode(' ', $part['reasons']),
             ];
         }
 
@@ -440,8 +455,13 @@ class RetirementSpendEstimator
     }
 
     /**
-     * Groups whose categories fund a debt that clears before the retirement
-     * year, mapped to the debt that says so.
+     * What today's spending holds for debts that clear before the retirement
+     * year, per group, with the debts that say so.
+     *
+     * **The linked category's spending, never its whole group.** A mortgage
+     * filed under Housing sits beside property tax and repairs, and zeroing the
+     * group said those stop with the loan. A category an outliving debt is
+     * also paid from stays: some of it is still owed, and nothing says how much.
      *
      * The payoff date comes from DebtPayoffCalculator::yearStartBalances(),
      * which amortizes **one debt on its own minimum payment** and is already
@@ -450,12 +470,13 @@ class RetirementSpendEstimator
      * instead would tie this suggestion to the debt advisor's current monthly
      * amount, so changing that setting would silently move a retirement
      * suggestion two screens away. On its own minimum a debt clears at its
-     * latest plausible date, so a Drop suggested here is one the real plan can
+     * latest plausible date, so a payment dropped here is one the real plan can
      * only beat.
      *
-     * @return array<string, string>
+     * @param  bool  $taxOut  income tax has already been taken out, so a tax debt's category is not taken twice
+     * @return array<string, array{monthly: float, debts: list<string>}>
      */
-    private function groupsFundingClearedDebt(?RetirementPlan $plan, Carbon $today): array
+    private function clearedDebtSpend(?RetirementPlan $plan, Carbon $today, bool $taxOut): array
     {
         if ($plan === null) {
             return [];
@@ -463,31 +484,37 @@ class RetirementSpendEstimator
 
         $retirementYear = $this->projector->retirementYear($plan, $today);
 
-        $debts = DebtAccount::forUser()->open()
+        // Only a real crossing counts, and it has to land on or before the
+        // retirement year. Reading a *missing* year as cleared would be the
+        // dangerous shortcut: the series stops at the calculator's month cap as
+        // well as at a zero balance, so a debt that never pays off would
+        // suggest dropping the very spending that outlives the retirement date.
+        $cleared = DebtAccount::forUser()->open()
             ->whereNotNull('category_id')
             ->with('category')
             ->get()
-            ->filter(fn (DebtAccount $debt) => $debt->category?->cash_flow === CashFlow::Expense);
+            ->filter(fn (DebtAccount $debt) => $debt->category?->cash_flow === CashFlow::Expense)
+            ->groupBy('category_id')
+            ->filter(fn ($debts) => $debts->every(function (DebtAccount $debt) use ($today, $retirementYear) {
+                $year = $this->clearedYear($this->payoffs->yearStartBalances($debt, $today), $today);
 
-        $groups = [];
+                return $year !== null && $year <= $retirementYear;
+            }));
 
-        foreach ($debts as $debt) {
-            $cleared = $this->clearedYear($this->payoffs->yearStartBalances($debt, $today), $today);
-
-            // Only a real crossing counts, and it has to land on or before the
-            // retirement year. Reading a *missing* year as cleared would be the
-            // dangerous shortcut: the series stops at the calculator's month
-            // cap as well as at a zero balance, so a debt that never pays off
-            // would suggest dropping the very spending that outlives the
-            // retirement date.
-            if ($cleared === null || $cleared > $retirementYear) {
-                continue;
-            }
-
-            $groups[$debt->category->group_name] = $debt->name;
+        if ($cleared->isEmpty()) {
+            return [];
         }
 
-        return $groups;
+        $spend = $this->categorySpend($today, fn (Category $c) => $cleared->has($c->id)
+            && ! ($taxOut && CategorySynonyms::isIncomeTax(CategoryMatcher::normalize((string) $c->name))));
+
+        return $cleared->flatten(1)
+            ->groupBy(fn (DebtAccount $debt) => $debt->category->group_name)
+            ->map(fn ($debts, string $group) => [
+                'monthly' => $spend[$group]['monthly'] ?? 0.0,
+                'debts' => $debts->pluck('name')->values()->all(),
+            ])
+            ->all();
     }
 
     /**

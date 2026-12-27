@@ -49,12 +49,15 @@ final class MilestoneContext
      * The caller decides what to do about a month past the horizon — the
      * timeline drops those, since a change after the last year on the chart can
      * change nothing on it.
+     *
+     * A year means its **January**. Counting whole years from today instead put
+     * "in 2030" in December 2030 for anyone looking in December.
      */
     public function resolveMonth(MilestoneAnchor $anchor, int $offset): int
     {
         return max(0, match ($anchor) {
             MilestoneAnchor::Age => RetirementAssumptions::monthsToAge($this->plan, $offset, $this->today),
-            MilestoneAnchor::Year => ($offset - $this->today->year) * 12,
+            MilestoneAnchor::Year => ($offset - $this->today->year) * 12 - ($this->today->month - 1),
             MilestoneAnchor::Retirement => $this->assumptions->monthsToRetirement + $offset * 12,
         });
     }

@@ -103,6 +103,18 @@ abstract class Milestone
         return [];
     }
 
+    /**
+     * A question an older row leaves open because its form never asked it, with
+     * the params each answer would store, or null when there is none. The list
+     * draws one button per answer, so a figure is only ever moved by the reader.
+     *
+     * @return array{question: string, choices: list<array{label: string, params: array<string, mixed>}>}|null
+     */
+    public function unsettled(array $params): ?array
+    {
+        return null;
+    }
+
     /** A percentage rendered without trailing zeros — "6.5", not "6.5000". */
     protected function pct(mixed $value): string
     {

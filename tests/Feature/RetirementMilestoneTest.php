@@ -277,7 +277,7 @@ class RetirementMilestoneTest extends TestCase
             ->assertOk()
             ->assertSee('What else happens along the way')
             ->assertSee('At age 67')
-            ->assertSee('$2,800.00 a month, rising 2.5% a year.');
+            ->assertSee('$2,800.00 a month in today’s money, rising 2.5% a year.');
     }
 
     public function test_a_strategys_milestones_appear_on_its_own_card(): void
@@ -348,7 +348,7 @@ class RetirementMilestoneTest extends TestCase
         $this->get(route('retirement.strategies.index'))
             ->assertOk()
             ->assertSee('Milestones this adopts')
-            ->assertSee('$1,900.00 a month.');
+            ->assertSee('$1,900.00 a month, never rising.');
     }
 
     /**
@@ -374,5 +374,55 @@ class RetirementMilestoneTest extends TestCase
         $this->get(route('retirement.strategies.index'))
             ->assertOk()
             ->assertSee('Apply');
+    }
+
+    public function test_a_new_income_says_how_it_rises(): void
+    {
+        $post = fn (array $params) => $this->postJson(route('retirement.milestones.store'), [
+            'type' => 'income_stream', 'anchor' => 'age', 'anchor_offset' => 67, 'params' => ['monthly_amount' => '2850'] + $params,
+        ]);
+
+        $post(['rises' => 'rate'])->assertStatus(422)->assertJsonValidationErrors('params.growth_pct');
+        $post(['rises' => 'sometimes'])->assertStatus(422)->assertJsonValidationErrors('params.rises');
+        $post(['rises' => 'inflation'])->assertRedirect();
+
+        $this->assertSame('inflation', RetirementMilestone::sole()->params['rises']);
+    }
+
+    public function test_an_older_flat_income_is_answered_from_the_list_in_one_click(): void
+    {
+        $this->account();
+        $milestone = RetirementMilestone::factory()->for($this->user)
+            ->ofType('income_stream', ['monthly_amount' => 2850, 'growth_pct' => null])
+            ->at(MilestoneAnchor::Age, 67)->create(['note' => 'Social Security']);
+
+        $this->get(route('retirement.index'))->assertOk()
+            ->assertSee('This stays at $2,850.00 every year')
+            ->assertSee('Rise with prices')
+            ->assertSee('Keep it fixed')
+            ->assertSee('name="params[rises]" value="inflation"', false);
+
+        // Exactly what the button's form carries.
+        $this->put(route('retirement.milestones.update', $milestone), [
+            'anchor' => 'age', 'anchor_offset' => 67, 'note' => 'Social Security',
+            'params' => ['rises' => 'inflation', 'monthly_amount' => '2850', 'growth_pct' => ''],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertSame('Social Security', $milestone->refresh()->note);
+        $this->get(route('retirement.index'))->assertOk()
+            ->assertSee('$2,850.00 a month in today’s money, rising with prices.')
+            ->assertDontSee('Keep it fixed');
+    }
+
+    public function test_the_chart_labels_a_calendar_year_as_that_year(): void
+    {
+        // January 2030 is 37 months from here, which rounds to 2029.
+        $this->travelTo('2026-12-27 12:00:00');
+        $this->account();
+        RetirementMilestone::factory()->for($this->user)->oneOff(5000)->at(MilestoneAnchor::Year, 2030)->create();
+
+        $this->get(route('retirement.index'))->assertOk()
+            ->assertViewHas('curve', fn (array $curve) => $curve['milestones'][0]['year'] === 2030
+                && $curve['milestones'][0]['offset'] === 3.083);
     }
 }

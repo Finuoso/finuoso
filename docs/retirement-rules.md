@@ -470,6 +470,14 @@ retirement — the accounts have merged — so `ReturnChange` exists to say "I m
 at 75" on that side of the line, and the shift's `notices()` points at it. Without it a
 post-retirement risk change is unsayable.
 
+**Every amount says whose dollars it is in.** An income asks how it rises (`rises`): with prices at the
+plan's inflation (what the form opens on), at a rate of its own, or never. The first two are today's
+money, the last is that year's. A blank rate used to mean flat for life while the docs said today's
+money, so $2,850 of Social Security was still $2,850 twenty-five years on. **Older rows keep their
+figures**: one with no `rises` is read by its rate, and a blank one is asked about in the list with a
+button per answer (`Milestone::unsettled()`). **Not:** converting them, which would move a projection
+nobody touched.
+
 **A contribution change is a multiplier on the slider's figure, never an amount.**
 `ContributionChange` ("stop at 60 and coast", "half as much again once the loan is gone") scales the
 one quantity the reader moves live, so "$800 a month from 50" would leave half the trajectory deaf to
@@ -494,7 +502,10 @@ When a milestone happens is `anchor` + `anchor_offset` (`App\Enums\MilestoneAnch
 is why the other two are not enough:
 
 - `age` — the everyday spelling, and what most milestones use.
-- `year` — for genuine calendar facts. A house sale is not rescheduled by retiring early.
+- `year` — for genuine calendar facts. A house sale is not rescheduled by retiring early. It means
+  that year's **January**. **Not:** whole years from today, which put "in 2030" in December 2030 for a
+  reader looking in December. The chart's tick is labelled with the year named, since 37 months out
+  rounds to the year before.
 - `retirement` — an offset in years either side of the retirement date. **A strategy may move
   `retirement_age`**, so "shift to bonds when I retire" has to move with the course that says when
   that is. A stored year could not.
@@ -596,8 +607,8 @@ the worksheet writes it back. $0 says a category goes away; a bigger number says
 inflation. Three pre-fills rest on data rather than guesses: income tax comes out of its group's figure
 when the plan takes a tax rate off withdrawals, since keeping it taxed the same money twice (which
 categories count is the income-tax rule in `docs/savings-goal-rules.md`, and the row's reason names
-them); a group funding a debt that clears before
-the retirement year pre-fills at $0, and a `Discretionary` group keeps today's figure with a reason
+them); a **debt that clears before the retirement year** takes its linked category's spending out, and
+only that; and a `Discretionary` group keeps today's figure with a reason
 to reconsider it.
 
 That reason says "this" only when every category in the group is discretionary, and otherwise names the
@@ -611,8 +622,11 @@ which was tried and read as an invitation to describe lifestyle growth here.
 The debt pre-fill uses `DebtPayoffCalculator::yearStartBalances()` — the **standalone** amortization
 on the debt's own minimum, deliberately *not* the portfolio simulation. Tying it to the debt
 advisor's monthly amount would let one setting move a retirement suggestion two screens away; and on
-its own minimum a debt clears at its latest plausible date, so the $0 is one the real plan can only
-beat. **Read that series with care:** it records a January balance for every year a debt survives
+its own minimum a debt clears at its latest plausible date, so the date is one the real plan can only
+beat. **Not:** zeroing the category's whole group, which dropped the property tax filed beside a
+mortgage and made retirement look cheaper than it is. A category that an outliving debt is also paid
+from stays. The reasons state the fact and not the pre-fill, because a stored answer outranks it.
+**Read that series with care:** it records a January balance for every year a debt survives
 and then *stops*, so a payoff shows as a recorded zero only when it lands in December. Looking for
 the zero misses almost every payoff; treating a missing year as cleared clears every debt once the
 calculator's month cap runs out. Both cases are handled explicitly, and the cap is checked.

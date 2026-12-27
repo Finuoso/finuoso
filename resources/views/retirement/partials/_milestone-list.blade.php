@@ -24,6 +24,23 @@
                     @foreach ($told['notices'] ?? [] as $notice)
                         <div class="text-warning-emphasis">{{ $notice }}</div>
                     @endforeach
+                    @if ($told['unsettled'] ?? null)
+                        <div class="text-warning-emphasis mt-1">{{ $told['unsettled']['question'] }}</div>
+                        <div class="d-flex flex-wrap gap-2 my-1">
+                            @foreach ($told['unsettled']['choices'] as $choice)
+                                <form method="post" action="{{ route('retirement.milestones.update', $milestone) }}">
+                                    @csrf @method('PUT')
+                                    <input type="hidden" name="anchor" value="{{ $milestone->anchor->value }}">
+                                    <input type="hidden" name="anchor_offset" value="{{ $milestone->anchor_offset }}">
+                                    <input type="hidden" name="note" value="{{ $milestone->note }}">
+                                    @foreach ($choice['params'] as $param => $value)
+                                        <input type="hidden" name="params[{{ $param }}]" value="{{ $value }}">
+                                    @endforeach
+                                    <button type="submit" class="btn btn-sm btn-outline-primary py-0">{{ $choice['label'] }}</button>
+                                </form>
+                            @endforeach
+                        </div>
+                    @endif
                     @if ($milestone->note)
                         <div class="text-body-secondary">{{ $milestone->note }}</div>
                     @endif

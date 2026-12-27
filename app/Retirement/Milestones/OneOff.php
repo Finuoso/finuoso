@@ -16,9 +16,8 @@ use Illuminate\Support\Number;
  * than a direction picker beside a magnitude, because the two spellings then
  * disagree about what a negative number in the "amount" box means.
  *
- * It is entered in **today's dollars**, the same reading the retirement spend
- * figure takes, and `inflate` says whether it should keep pace with prices
- * between now and then. Both answers are right for different things: a house
+ * `inflate` says whose dollars it is in: today's, keeping pace with prices
+ * between now and then as the retirement spend figure does, or that year's. Both answers are right for different things: a house
  * sale twenty years out is worth arguing about in future dollars, while a
  * fixed-sum bequest named in a will is not.
  *
@@ -97,7 +96,7 @@ class OneOff extends Milestone
         $name = $this->accountName($accounts, $params['account_id'] ?? null);
 
         $money = Number::currency(abs($amount));
-        $inflated = ($params['inflate'] ?? false) ? ' in today’s money, keeping pace with prices' : '';
+        $inflated = ($params['inflate'] ?? false) ? ' in today’s money, keeping pace with prices' : ' in that year’s money';
 
         if (($params['account_id'] ?? null) !== null && $name === null) {
             return 'Move money to or from an account that no longer exists — this milestone does nothing.';

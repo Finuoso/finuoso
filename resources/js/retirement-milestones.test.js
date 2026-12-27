@@ -28,7 +28,10 @@ function form() {
         <input type="checkbox" id="ooInflate">
 
         <input id="isAmount">
-        <input id="isGrowth">
+        <select id="isRises" data-milestone-rises>
+            <option value="inflation">Prices</option><option value="rate">Rate</option><option value="none">Never</option>
+        </select>
+        <div data-milestone-rate class="d-none"><input id="isGrowth"></div>
         <select id="isEndAnchor" data-milestone-end>
             <option value="">Never</option><option value="age">Age</option>
         </select>
@@ -116,6 +119,21 @@ describe('fillMilestoneFields', () => {
         });
         expect(el.querySelector('[data-milestone-end-offset]').classList.contains('d-none')).toBe(false);
         expect(el.querySelector('#isEndOffset').value).toBe('72');
+    });
+
+    it('says how an income rises, reading an older one by its rate', () => {
+        const rises = () => [el.querySelector('#isRises').value, el.querySelector('#isGrowth').value, el.querySelector('#isGrowth').disabled];
+
+        fillMilestoneFields(el, 'income_stream', { monthly_amount: 2850, rises: 'inflation' });
+        expect(rises()).toEqual(['inflation', '', true]);
+        fillMilestoneFields(el, 'income_stream', { monthly_amount: 2850, rises: 'rate', growth_pct: 1.5 });
+        expect(rises()).toEqual(['rate', '1.5', false]);
+
+        // From before it was asked: a rate is a rate, and a blank never rose.
+        fillMilestoneFields(el, 'income_stream', { monthly_amount: 2850, growth_pct: 2 });
+        expect(rises()).toEqual(['rate', '2', false]);
+        fillMilestoneFields(el, 'income_stream', { monthly_amount: 2850, growth_pct: null });
+        expect(rises()).toEqual(['none', '', true]);
     });
 
     it('enables only the half of a spend change its mode names', () => {

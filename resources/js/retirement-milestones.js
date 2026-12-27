@@ -28,6 +28,7 @@ function syncMilestoneFields(form) {
     // whenever a different one becomes the visible form.
     syncDestination(form);
     syncEnd(form);
+    syncRises(form);
     syncSpendMode(form);
 }
 
@@ -79,6 +80,21 @@ function syncEnd(form) {
     }
 }
 
+/** Only an income rising at a rate of its own has a rate to type. */
+function syncRises(form) {
+    const select = form.querySelector('[data-milestone-rises]');
+    const wrap = form.querySelector('[data-milestone-rate]');
+    if (!select || !wrap) return;
+
+    const active = select.value === 'rate';
+    wrap.classList.toggle('d-none', !active);
+    const input = wrap.querySelector('input');
+    if (input) {
+        input.disabled = !active;
+        if (!active) input.value = '';
+    }
+}
+
 /** A spend change is a share or an amount, never both on the wire. */
 function syncSpendMode(form) {
     const select = form.querySelector('[data-milestone-spend-mode]');
@@ -126,7 +142,11 @@ export function fillMilestoneFields(form, type, params) {
         if (inflate) inflate.checked = Boolean(Number(params.inflate ?? 0));
     } else if (type === 'income_stream') {
         setValue(form, '#isAmount', params.monthly_amount);
-        setValue(form, '#isGrowth', params.growth_pct);
+        // A row from before this was asked says it by its rate, the reading
+        // IncomeStream::rises() gives it.
+        setValue(form, '#isRises', params.rises ?? (Number(params.growth_pct) > 0 ? 'rate' : 'none'));
+        syncRises(form);
+        if (form.querySelector('#isRises')?.value === 'rate') setValue(form, '#isGrowth', params.growth_pct);
         setValue(form, '#isEndAnchor', params.end_anchor ?? '');
         syncEnd(form);
         setValue(form, '#isEndOffset', params.end_offset);
@@ -152,6 +172,7 @@ export function initMilestoneModal() {
         if (event.target.id === 'milestoneAnchor') syncAnchor(form);
         if (event.target.matches('[data-milestone-destination]')) syncDestination(form);
         if (event.target.matches('[data-milestone-end]')) syncEnd(form);
+        if (event.target.matches('[data-milestone-rises]')) syncRises(form);
         if (event.target.matches('[data-milestone-spend-mode]')) syncSpendMode(form);
     });
 

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\CashFlow;
+use App\Enums\MilestoneAnchor;
 use App\Enums\PaymentTier;
 use App\Enums\RiskProfile;
 use App\Models\RetirementAccount;
@@ -418,7 +419,13 @@ class RetirementAxis
                 // the bend a year apart, which is worse than no notch. The
                 // fractional offset goes along for the placement, the same
                 // arrangement retirement_offset already has with its own marker.
-                $year = $today->year + (int) round($entry['month'] / 12);
+                //
+                // A calendar year is the exception, because the reader named
+                // it: January 2030 is 37 months from a December, which rounds
+                // to 2029. One already past fires now, so it reads as this year.
+                $year = $milestone->anchor === MilestoneAnchor::Year
+                    ? max($today->year, (int) $milestone->anchor_offset)
+                    : $today->year + (int) round($entry['month'] / 12);
 
                 $byMilestone[$id][$year][] = $course;
                 $offsets[$id][$year] = $entry['month'] / 12;
@@ -871,11 +878,11 @@ class RetirementAxis
      * line each, and RetirementDrawdownTest is what holds the coefficients
      * themselves honest.
      *
-     * @param  array<string, mixed>  $series  one entry from build()['series']
      * Zero is a crossing only once the pot has held money (or is drawn below
      * nothing): see RetirementOutlook::depletion(). `funded` is whether it ever
      * did.
      *
+     * @param  array<string, mixed>  $series  one entry from build()['series']
      * @return array{balances: list<float>, depleted_index: int|null, funded: bool, at_retirement: float, peak: float}
      */
     public function compose(array $series, float $contribution, float $annualSpend): array

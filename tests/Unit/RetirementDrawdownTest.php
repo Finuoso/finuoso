@@ -340,6 +340,9 @@ class RetirementDrawdownTest extends TestCase
                 'end_anchor' => 'age', 'end_offset' => 72,
             ], MilestoneAnchor::Age, 66, id: 7),
 
+            $this->milestone('income_stream', ['monthly_amount' => 700, 'rises' => 'inflation'],
+                MilestoneAnchor::Year, 2054, id: 13),
+
             $this->milestone('spend_change', ['mode' => 'share', 'share_pct' => 85],
                 MilestoneAnchor::Age, 75, id: 8),
             $this->milestone('spend_change', ['mode' => 'amount', 'amount_monthly' => 600],

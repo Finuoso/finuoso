@@ -471,8 +471,8 @@ class RetirementMilestoneTest extends TestCase
 
         // Age 40 today, so age 65 is 300 months out.
         $this->assertSame(300, $context->resolveMonth(MilestoneAnchor::Age, 65));
-        // Today is 2026, so 2038 is twelve years out.
-        $this->assertSame(144, $context->resolveMonth(MilestoneAnchor::Year, 2038));
+        // Today is July 2026, and a year means its January: twelve years less six months.
+        $this->assertSame(138, $context->resolveMonth(MilestoneAnchor::Year, 2038));
         // Retirement is 300 months out; five years past it is 360.
         $this->assertSame(360, $context->resolveMonth(MilestoneAnchor::Retirement, 5));
         $this->assertSame(240, $context->resolveMonth(MilestoneAnchor::Retirement, -5));
@@ -561,5 +561,72 @@ class RetirementMilestoneTest extends TestCase
         ]);
 
         $this->assertSame([360], $timeline->months());
+    }
+
+    public function test_a_year_is_its_january_whatever_month_it_is_today(): void
+    {
+        foreach (['2026-01-15' => 48, '2026-07-06' => 42, '2026-12-27' => 37] as $today => $months) {
+            $context = new MilestoneContext(Carbon::parse($today), $this->plan(), $this->assumptions());
+
+            $this->assertSame($months, $context->resolveMonth(MilestoneAnchor::Year, 2030), $today);
+            $this->assertSame('2030-01', Carbon::parse($today)->startOfMonth()->addMonths($months)->format('Y-m'));
+            // This year's January is behind the reader, so it fires now.
+            $this->assertSame(0, $context->resolveMonth(MilestoneAnchor::Year, 2026));
+        }
+    }
+
+    // ---------------------------------------------------------- how income rises
+
+    /** What $2,850 a month at 67 pays in its first month and 25 years later. */
+    private function incomeOver(array $params, float $inflation = 2.5): array
+    {
+        $assumptions = $this->assumptions(['growth' => $inflation]);
+        $state = $this->state($this->accounts([['balance' => 0]]), $assumptions);
+        $this->registry->get('income_stream')->apply($state, ['monthly_amount' => 2850] + $params, $this->context($assumptions, 324));
+
+        return [round($state->incomeAt(324), 2), round($state->incomeAt(624), 2)];
+    }
+
+    public function test_income_rises_with_prices_at_its_own_rate_or_never(): void
+    {
+        $at = fn (float $rate, int $month) => round(2850 * pow(1 + $rate, $month / 12), 2);
+
+        $this->assertSame([$at(0.025, 324), $at(0.025, 624)], $this->incomeOver(['rises' => 'inflation']));
+        // It follows the plan's own inflation, not a figure frozen when it was saved.
+        $this->assertSame([$at(0.04, 324), $at(0.04, 624)], $this->incomeOver(['rises' => 'inflation'], 4));
+        $this->assertSame([$at(0.01, 324), $at(0.01, 624)], $this->incomeOver(['rises' => 'rate', 'growth_pct' => 1]));
+        $this->assertSame([2850.0, 2850.0], $this->incomeOver(['rises' => 'none']));
+    }
+
+    public function test_income_saved_before_it_was_asked_keeps_its_figures(): void
+    {
+        $this->assertSame([2850.0, 2850.0], $this->incomeOver([]));
+        $this->assertSame([2850.0, 2850.0], $this->incomeOver(['growth_pct' => null]));
+        $this->assertSame($this->incomeOver(['rises' => 'rate', 'growth_pct' => 2]), $this->incomeOver(['growth_pct' => 2]));
+    }
+
+    public function test_only_a_blank_older_income_is_asked_about(): void
+    {
+        $handler = $this->registry->get('income_stream');
+
+        $asked = $handler->unsettled(['monthly_amount' => 2850, 'growth_pct' => null, 'end_anchor' => 'age', 'end_offset' => 90]);
+        $this->assertStringContainsString('stays at $2,850.00 every year', $asked['question']);
+        $this->assertSame(['inflation', 'none'], array_column(array_column($asked['choices'], 'params'), 'rises'));
+        $this->assertSame(90, $asked['choices'][0]['params']['end_offset']);
+
+        foreach ([['growth_pct' => 2], ['growth_pct' => 0], ['rises' => 'none'], ['rises' => 'inflation']] as $settled) {
+            $this->assertNull($handler->unsettled(['monthly_amount' => 2850] + $settled));
+        }
+    }
+
+    public function test_a_summary_says_whose_money_an_amount_is_in(): void
+    {
+        $say = fn (string $type, array $params) => $this->registry->get($type)->summary(collect(), $params);
+
+        $this->assertSame('$2,850.00 a month in today’s money, rising with prices.', $say('income_stream', ['monthly_amount' => 2850, 'rises' => 'inflation']));
+        $this->assertSame('$2,850.00 a month in today’s money, rising 2% a year, until age 72.', $say('income_stream', ['monthly_amount' => 2850, 'growth_pct' => 2, 'end_anchor' => 'age', 'end_offset' => 72]));
+        $this->assertSame('$2,850.00 a month, never rising, until 2035.', $say('income_stream', ['monthly_amount' => 2850, 'end_anchor' => 'year', 'end_offset' => 2035]));
+        $this->assertSame('Add $500.00 in that year’s money.', $say('one_off', ['amount' => 500]));
+        $this->assertSame('Spend $400.00 a month more than planned, in today’s money.', $say('spend_change', ['mode' => 'amount', 'amount_monthly' => 400]));
     }
 }

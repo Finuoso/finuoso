@@ -86,8 +86,8 @@ class SpendChange extends Milestone
             $amount = (float) ($params['amount_monthly'] ?? 0);
 
             return $amount >= 0
-                ? sprintf('Spend %s a month more than planned.', Number::currency($amount))
-                : sprintf('Spend %s a month less than planned.', Number::currency(abs($amount)));
+                ? sprintf('Spend %s a month more than planned, in today’s money.', Number::currency($amount))
+                : sprintf('Spend %s a month less than planned, in today’s money.', Number::currency(abs($amount)));
         }
 
         return sprintf('Spend %s%% of what you planned.', $this->pct($params['share_pct'] ?? 100));

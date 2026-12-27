@@ -525,10 +525,73 @@ class RetirementSpendTest extends TestCase
         $row = $this->getJson('/retirement/spend/estimate')->assertOk()->json('rows.0');
         $this->assertEquals(1150, $row['today']);
         $this->assertEquals(250, $row['planned']);
-        $this->assertStringContainsString('Taxes is left out, since your plan already takes 15% tax', $row['reason']);
+        $this->assertStringContainsString('Your plan already takes 15% tax', $row['reason']);
+        $this->assertStringContainsString('so Taxes ($900.00 a month) need not be counted here', $row['reason']);
 
         // A plan that takes nothing off withdrawals leaves the row alone.
         RetirementPlan::query()->update(['retirement_tax_rate_pct' => 0]);
         $this->assertEquals(1150, $this->getJson('/retirement/spend/estimate')->json('rows.0.planned'));
+    }
+
+    /** Tracked in January of this year, in one group. */
+    private function spend(string $group, array $categories): array
+    {
+        return collect($categories)->map(function (float $amount, string $name) use ($group) {
+            $category = $this->category($name);
+            $category->update(['group_name' => $group]);
+            TrackingEntry::factory()->for($this->user)->for($category)->create(['year' => now()->year, 'month' => 1, 'amount' => $amount]);
+
+            return $category;
+        })->all();
+    }
+
+    /** Two years of payments at 0%, long before the plan retires. */
+    private function clearingDebt(string $name, Category $category, array $attributes = []): DebtAccount
+    {
+        return DebtAccount::factory()->for($this->user)->create($attributes + [
+            'name' => $name, 'category_id' => $category->id, 'balance' => 12000, 'apr_pct' => 0, 'minimum_payment' => 500,
+        ]);
+    }
+
+    public function test_a_cleared_debt_takes_out_its_own_payment_and_leaves_the_rest_of_the_group(): void
+    {
+        $housing = $this->spend('Housing', ['Mortgage payment' => 1100.0, 'Property Tax' => 300.0, 'Repairs' => 150.0]);
+        $this->clearingDebt('Home loan', $housing['Mortgage payment']);
+
+        $row = $this->getJson('/retirement/spend/estimate')->assertOk()->json('rows.0');
+
+        $this->assertEquals(1550, $row['today']);
+        $this->assertEquals(450, $row['planned']);
+        $this->assertSame(
+            'Home loan is scheduled to be paid off before you retire. That is $1,100.00 a month of this group, and the rest carries on.',
+            $row['reason'],
+        );
+    }
+
+    public function test_a_category_an_outliving_debt_is_also_paid_from_stays(): void
+    {
+        $loans = $this->spend('Loans', ['Loan payments' => 900.0]);
+        $this->clearingDebt('Car', $loans['Loan payments']);
+        // Accrues exactly what it pays, so it never clears.
+        $this->clearingDebt('Store card', $loans['Loan payments'], ['balance' => 20000, 'apr_pct' => 24, 'minimum_payment' => 400]);
+
+        $row = $this->getJson('/retirement/spend/estimate')->assertOk()->json('rows.0');
+
+        $this->assertEquals(900, $row['planned']);
+        $this->assertNull($row['reason']);
+    }
+
+    public function test_income_tax_and_a_cleared_debt_come_out_of_one_group_once_each(): void
+    {
+        $bills = $this->spend('Bills', ['Taxes' => 900.0, 'Car payment' => 400.0, 'Insurance' => 200.0]);
+        $this->clearingDebt('Car', $bills['Car payment']);
+        // A payment plan with the tax office, filed under the tax itself.
+        $this->clearingDebt('Tax plan', $bills['Taxes']);
+
+        $row = $this->getJson('/retirement/spend/estimate')->assertOk()->json('rows.0');
+
+        $this->assertEquals(200, $row['planned']);
+        $this->assertStringContainsString('Your plan already takes', $row['reason']);
+        $this->assertStringContainsString('Car and Tax plan are scheduled to be paid off', $row['reason']);
     }
 }

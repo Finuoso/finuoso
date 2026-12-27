@@ -28,7 +28,8 @@ you already track, then from your budget, then from your bare category groups â€
 has. It stages its answer onto the spend slider rather than saving over your other settings.
 
 Income tax you track is left out of the estimate, because the projection already takes tax off
-pre-tax money as you withdraw it. Property tax stays in.
+pre-tax money as you withdraw it. Property tax stays in. The payment on a debt that will be paid
+off before you retire is left out too, when the debt names its budget category.
 
 ## Accounts
 
@@ -55,7 +56,12 @@ differently. **Apply to my accounts** lists every change before making it.
 
 Dated changes to the trajectory â€” Social Security at 67, selling the house in 2038, shifting
 into bonds at 60, spending less from 75. A milestone on your situation is a fact every
-projection counts; one on a strategy is that strategy's proposal.
+projection counts; one on a strategy is that strategy's proposal. A year means January of that
+year.
+
+Income can rise **with prices**, **at its own rate**, or **never**. Enter an amount that rises in
+today's money. Social Security rises with prices, while many pensions are a fixed amount that buys
+less each year.
 
 ## Run simulation
 

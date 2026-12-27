@@ -155,13 +155,15 @@
                         <label class="form-check-label" for="ooInflate">
                             Let it keep pace with prices between now and then
                         </label>
+                        <div class="form-text mt-0">Ticked, the amount is in today's money. Unticked, it is the
+                            exact sum on that date.</div>
                     </div>
                 </fieldset>
 
                 {{-- Income in retirement --------------------------------------- --}}
                 <fieldset data-milestone-fields="income_stream" disabled class="d-none">
                     <div class="row g-2 mb-3">
-                        <div class="col-sm-7">
+                        <div class="col-sm-5">
                             <label for="isAmount" class="form-label">Every month</label>
                             <div class="input-group">
                                 <span class="input-group-text">$</span>
@@ -169,13 +171,25 @@
                                        id="isAmount" name="params[monthly_amount]">
                             </div>
                         </div>
-                        <div class="col-sm-5">
-                            <label for="isGrowth" class="form-label">Rising each year</label>
+                        <div class="col-sm-7">
+                            <label for="isRises" class="form-label">Rising each year</label>
+                            <select class="form-select" id="isRises" name="params[rises]" data-milestone-rises>
+                                <option value="inflation">With prices, at your plan's inflation</option>
+                                <option value="rate">At its own rate</option>
+                                <option value="none">Never, it is a fixed amount</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-5 d-none" data-milestone-rate>
+                            <label for="isGrowth" class="form-label">Its own rate</label>
                             <div class="input-group">
                                 <input type="text" inputmode="decimal" class="form-control money-input"
                                        id="isGrowth" name="params[growth_pct]">
                                 <span class="input-group-text">%</span>
                             </div>
+                        </div>
+                        <div class="form-text">
+                            An amount that rises is in today's money. A fixed one is the sum that arrives, and
+                            buys less each year.
                         </div>
                     </div>
                     <div class="row g-2">
@@ -228,7 +242,8 @@
                             <input type="text" inputmode="decimal" class="form-control money-input"
                                    id="scAmount" name="params[amount_monthly]">
                         </div>
-                        <div class="form-text">Negative to spend less.</div>
+                        <div class="form-text">In today's money, rising with your plan's inflation. Negative to
+                            spend less.</div>
                     </div>
                 </fieldset>
 

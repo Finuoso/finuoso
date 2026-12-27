@@ -52,6 +52,12 @@ It is a **card in the page, not a modal**, so it can never stack on a modal a pa
 itself (a new account's category setup). It sits above the guidance banner and is drawn apart
 from it.
 
+**The buttons sit beside the text up to three lines, and beneath it past that.** They cannot
+shrink, so on a tablet or a narrow window they left the welcome's text a thin bar beside them.
+`prompts.js` counts the lines, always as they fall side by side, and counts again when the card's
+width changes. **Not:** a breakpoint, since the width at which the text runs long depends on the
+message.
+
 ## Three answers, and ignoring is not one of them
 
 - **The link** (`acted`) and **Dismiss** are final for the occurrence.

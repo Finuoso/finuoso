@@ -11,16 +11,20 @@
     apart from the guidance banner on purpose — a prompt is not a suggestion
     about the data, and it answers to Dismiss and Remind me later, not to
     /guidance.
+
+    The buttons sit beside the text while it runs to three lines or fewer, and
+    drop beneath it past that: they cannot shrink, so the text took all of the
+    squeeze. Which one applies depends on the width, so prompts.js measures it.
 --}}
 @if ($promptMessage)
     <div class="card border-primary-subtle mt-3" role="status" data-prompt="{{ $promptKey }}">
-        <div class="card-body d-flex flex-column flex-sm-row align-items-sm-center gap-3">
+        <div class="card-body d-flex flex-column flex-sm-row align-items-sm-center gap-3" data-prompt-layout>
             <div class="flex-grow-1">
                 <h2 class="h6 mb-1">{{ $promptMessage->title }}</h2>
-                <p class="mb-0 small">{{ $promptMessage->body }}</p>
+                <p class="mb-0 small" data-prompt-body>{{ $promptMessage->body }}</p>
             </div>
 
-            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
                 <a class="btn btn-sm btn-primary" href="{{ $promptMessage->ctaUrl }}"
                    data-prompt-action="acted">{{ $promptMessage->ctaLabel }}</a>
                 <button type="button" class="btn btn-sm btn-link text-body-secondary text-decoration-none"

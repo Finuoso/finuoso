@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\AccountType;
+use App\Enums\CashFlow;
 use App\Guidance\GuidanceRegistry;
 use App\Guidance\Rules\DebtBalancesStaleRule;
 use App\Guidance\Rules\DebtUnplannedRule;
@@ -13,6 +14,7 @@ use App\Models\DebtAccount;
 use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\GuidanceEvaluator;
 use App\Support\InterestCharges;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -271,5 +273,36 @@ class DebtUnplannedRuleTest extends TestCase
         // A linked card: balances-stale stands aside for it, and so does this.
         $this->assertNull($this->rule()->evaluate($this->user));
         $this->assertNotNull(app(DebtBalancesStaleRule::class)->dormantReason($this->user));
+    }
+
+    /** Adding or linking the debt is the answer, so the cached "does not know about" goes with the save. */
+    public function test_adding_or_linking_the_debt_clears_the_cached_nudge(): void
+    {
+        $category = $this->loanLine('Car Loan');
+        $payload = ['name' => 'Car', 'balance' => 9000, 'apr_pct' => 6, 'minimum_payment' => 250];
+        $says = function (): bool {
+            // A new request each time, or the evaluator's memo answers and not the cache.
+            $this->app->forgetInstance(GuidanceEvaluator::class);
+
+            return app(GuidanceEvaluator::class)->for($this->user)->contains(fn ($nudge) => $nudge->key === 'debt-unplanned');
+        };
+
+        $this->assertTrue($says());
+        $this->post('/debts', $payload + ['category_id' => $category->id])->assertSessionHasNoErrors();
+        $this->assertFalse($says(), 'adding a linked debt');
+
+        $debt = DebtAccount::sole();
+        $this->put("/debts/{$debt->id}", $payload + ['category_id' => ''])->assertSessionHasNoErrors();
+        $this->assertTrue($says(), 'unlinking it');
+        $this->put("/debts/{$debt->id}", $payload + ['category_id' => $category->id])->assertSessionHasNoErrors();
+        $this->assertFalse($says(), 'linking it by edit');
+    }
+
+    /** "Link it to that line" has to be something the debt's own picker offers. */
+    public function test_a_transfer_line_named_for_a_loan_is_not_named(): void
+    {
+        $this->loanLine('Car Loan')->update(['cash_flow' => CashFlow::Transfer]);
+
+        $this->assertNull($this->rule()->evaluate($this->user));
     }
 }

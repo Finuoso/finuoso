@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AccountType;
 use App\Enums\CashFlow;
 use App\Enums\GoalTargetSource;
 use App\Enums\SavingsGoalStatus;
@@ -14,6 +15,7 @@ use App\Models\SavingsGoal;
 use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\GuidanceEvaluator;
 use App\Support\GoalPace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -865,5 +867,42 @@ class SavingsGoalTest extends TestCase
         $this->get('/savings-goals')
             ->assertOk()
             ->assertDontSee('data-guidance-nudge="high-apr-vs-savings"', false);
+    }
+
+    public function test_a_credit_card_is_neither_offered_nor_accepted_as_a_goals_account(): void
+    {
+        $savings = Account::factory()->for($this->user)->create(['type' => AccountType::Savings]);
+        $card = Account::factory()->for($this->user)->create(['type' => AccountType::CreditCard]);
+        $payload = ['target_amount' => 100, 'target_date' => now()->addYear()->toDateString()];
+
+        $this->assertSame([$savings->id], $this->get('/savings-goals')->viewData('accounts')->pluck('id')->all());
+        $this->post('/savings-goals', $payload + ['name' => 'Card', 'account_ids' => [$card->id]])
+            ->assertSessionHasErrors('account_ids.0');
+
+        // One linked before the rule is kept, or an edit would quietly unlink it.
+        $goal = SavingsGoal::factory()->for($this->user)->create(['name' => 'Old']);
+        $goal->accounts()->sync([$card->id]);
+        $this->assertTrue($this->get('/savings-goals')->viewData('accounts')->contains($card));
+        $this->put("/savings-goals/{$goal->id}", $payload + ['name' => 'Old', 'account_ids' => [$card->id]])
+            ->assertSessionHasNoErrors();
+        $this->assertSame([$card->id], $goal->accounts()->pluck('accounts.id')->all());
+    }
+
+    public function test_creating_a_goal_clears_the_cached_suggestion_to_create_one(): void
+    {
+        Account::factory()->for($this->user)->create(['type' => AccountType::Savings, 'starting_balance' => 5000]);
+        $says = function (): bool {
+            // A new request each time, or the evaluator's memo answers and not the cache.
+            $this->app->forgetInstance(GuidanceEvaluator::class);
+
+            return app(GuidanceEvaluator::class)->for($this->user)->contains(fn ($nudge) => $nudge->key === 'savings-without-goal');
+        };
+
+        $this->assertTrue($says());
+        $this->post('/savings-goals', [
+            'name' => 'Trip', 'target_amount' => 1000, 'current_amount' => 0,
+            'target_date' => now()->addYear()->toDateString(),
+        ])->assertSessionHasNoErrors();
+        $this->assertFalse($says());
     }
 }

@@ -58,7 +58,7 @@
                                 data-bs-target="#healthMemberModal" data-mode="edit" data-id="{{ $member->id }}"
                                 data-name="{{ $member->name }}" data-role="{{ $member->role->value }}" aria-label="Edit {{ $member->name }}"><x-icon-pencil /></button>
                         <form class="d-inline" method="post" action="{{ route('health-insurance.members.destroy', $member) }}"
-                              data-confirm="Remove {{ $member->name }}{{ $member->needs->isEmpty() ? '' : ' and their '.$member->needs->count().' '.Str::plural('care need', $member->needs->count()) }}?">
+                              data-confirm="Remove {{ $member->isYou() ? 'yourself' : $member->name }}{{ $member->needs->isEmpty() ? '' : ' and '.($member->isYou() ? 'your' : 'their').' '.$member->needs->count().' '.Str::plural('care need', $member->needs->count()) }}?">
                             @csrf @method('DELETE')
                             <button type="submit" class="btn btn-sm btn-link p-0 text-danger" aria-label="Remove {{ $member->name }}"><x-icon-trash /></button>
                         </form>
@@ -85,7 +85,7 @@
         <div class="card-body">
             <p class="small text-muted">
                 For each kind of care, its <strong>billed cost</strong> &mdash; what the provider charges your insurer, not your copay &mdash; and
-                how many times it happens in a <strong>low</strong>, a <strong>likely</strong> and a <strong>high</strong> year. Counts save as you type.
+                how many times it happens in a <strong>Low</strong>, a <strong>Medium</strong> and a <strong>High</strong> year. Counts save as you type.
             </p>
             <x-grid-zoom />
             <div class="table-responsive text-nowrap zoomable-grid sticky-head">

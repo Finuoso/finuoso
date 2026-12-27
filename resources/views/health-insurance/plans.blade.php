@@ -57,7 +57,7 @@
                     <dl class="row small mb-0">
                         @if ($sponsor = $comparison->members->firstWhere('id', $plan->sponsor_member_id))
                             <dt class="col-7 fw-normal text-muted">Offered through</dt>
-                            <dd class="col-5 text-end mb-1">{{ $sponsor->name }}'s employer</dd>
+                            <dd class="col-5 text-end mb-1">{{ Str::ucfirst($sponsor->possessive()) }} employer</dd>
                         @endif
                         @if ($plan->hasPremiumTiers())
                             @foreach (\App\Enums\HealthCoverageTier::cases() as $tier)

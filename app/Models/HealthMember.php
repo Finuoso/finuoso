@@ -28,6 +28,34 @@ class HealthMember extends Model
         return ['role' => HealthMemberRole::class, 'sort_order' => 'integer'];
     }
 
+    /**
+     * The reader's own row, which "Add your household" names "You". A name that
+     * is a pronoun cannot take the forms a name takes ("You's employer", "You is
+     * not on any plan"), so copy that puts the name in a sentence asks here.
+     */
+    public function isYou(): bool
+    {
+        return mb_strtolower(trim((string) $this->name)) === 'you';
+    }
+
+    /** The name inside a sentence: "all on you", "all on Dana". */
+    public function inSentence(): string
+    {
+        return $this->isYou() ? 'you' : $this->name;
+    }
+
+    /** Before a noun: "your employer", "Dana's employer". Str::ucfirst() it to open a label. */
+    public function possessive(): string
+    {
+        return $this->isYou() ? 'your' : "{$this->name}'s";
+    }
+
+    /** Standing alone: "as yours changes", "as Dana's changes". */
+    public function possessiveAlone(): string
+    {
+        return $this->isYou() ? 'yours' : "{$this->name}'s";
+    }
+
     public function comparison(): BelongsTo
     {
         return $this->belongsTo(HealthComparison::class, 'comparison_id');

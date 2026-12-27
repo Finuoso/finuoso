@@ -461,4 +461,20 @@ class HealthCostCurveSamplerTest extends TestCase
                 ['plans' => [3], 'from' => 2500.0, 'to' => null],
             ], [], $names)->summary());
     }
+
+    public function test_a_curve_about_the_reader_says_your_and_yours(): void
+    {
+        $you = $this->member(0, 'You');
+        $sam = $this->member(1, 'Sam');
+        $this->withNeeds($you, [$this->need($you, 300, [0, 1, 2])]);
+        $this->withNeeds($sam, [$this->need($sam, 500, [1, 2, 4])]);
+        $comparison = $this->comparison();
+        $comparison->setRelation('plans', collect([$this->plan()]));
+        $comparison->setRelation('members', collect([$you, $sam]));
+
+        $curve = $this->sampler->curve($comparison, $this->calculator->compare($comparison), HealthCurveQuery::care($you->id));
+
+        $this->assertSame('Everyone else at Medium, none of your care', $curve->origin);
+        $this->assertStringNotContainsString("You's", json_encode($curve, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR));
+    }
 }

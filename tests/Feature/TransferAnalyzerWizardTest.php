@@ -256,4 +256,16 @@ class TransferAnalyzerWizardTest extends TestCase
 
         $this->assertLessThan(15, $queries);
     }
+
+    /** The button Enter presses says what the visible one says; the intro has only the visible one. */
+    public function test_the_default_button_matches_the_visible_one_and_the_intro_has_none(): void
+    {
+        $html = $this->step(OfferStep::Cash, $this->ticked())->assertOk()->getContent();
+        $this->assertSame(2, substr_count($html, '>Analyze this offer</button>'));
+        $this->assertStringNotContainsString('>Review</button>', $html);
+
+        foreach ([route('debt-advisor.analyzer'), route('budget.setup.start')] as $intro) {
+            $this->get($intro)->assertOk()->assertDontSee('class="visually-hidden" tabindex="-1"', false);
+        }
+    }
 }

@@ -594,7 +594,14 @@ function draw(el, curve, state) {
     const end = visibleEnd(curve, state.span);
     const peaks = composed.map((c) => Math.max(...c.balances.slice(0, end + 1)));
 
-    const { top: yMax, ticks } = niceScale(Math.max(1000, ...peaks, curve.target_amount || 0, curve.required_pot || 0));
+    const highest = Math.max(...peaks, curve.target_amount || 0, curve.required_pot || 0);
+    const { top: yMax, ticks: scaleTicks } = niceScale(Math.max(1000, highest));
+
+    // With nothing to plot the scale is only the $1,000 floor above, a range
+    // nobody's money is on, and its $500 gridline runs straight at the spend
+    // handle beside the plot and reads as that handle's value. So only $0 is
+    // drawn, which is the one figure on the axis that is true.
+    const ticks = highest > 0 ? scaleTicks : [0];
 
     const x = (index) => margin.left + (index / Math.max(1, end)) * plotW;
     const y = (value) => margin.top + plotH - (value / yMax) * plotH;

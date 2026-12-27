@@ -72,6 +72,9 @@ stored a second time (`GoalTargetDerivation::amount()`, `closedLeftover()`, and 
   (nothing to divide by), a funded one, and one whose date has passed. **Not:** dividing an overdue
   remainder by one month, which is arithmetic rather than advice; the Behind badge speaks for that
   goal.
+- **A goal links only to accounts that can hold money** (`AccountType::canBeAsset()`), so never a credit
+  card, whose balance is what is owed. `SavingsGoalController::linkableAccounts()` serves the picker and
+  the validation. An account some goal already reads stays offered, or editing that goal would unlink it.
 - **The funding-line rule**: a goal may name the budget line that pays into it
   (`savings_goals.category_id`, the third twin of `debt_accounts.category_id` and
   `retirement_accounts.category_id`), and `App\Services\GoalBudgetReconciler` sets that line's

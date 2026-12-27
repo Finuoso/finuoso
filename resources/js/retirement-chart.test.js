@@ -181,6 +181,21 @@ describe('a plan with nothing saved', () => {
             .toContain('has nothing saved yet');
     });
 
+    // The empty scale's $500 gridline ran into the spend handle beside the plot
+    // and read as its value.
+    test('labels only $0 until there is a balance to measure', () => {
+        const labels = () => [...document.querySelectorAll('#retirementChart .viz-tick[text-anchor="end"]')]
+            .map((el) => el.textContent);
+
+        initRetirementChart(empty([0, 12, 24]));
+        expect(labels()).toEqual(['$0']);
+
+        const slider = document.getElementById('contributionSlider');
+        slider.value = '200';
+        slider.dispatchEvent(new Event('input'));
+        expect(labels().length).toBeGreaterThan(1);
+    });
+
     test('answers with a year once the handle puts money in', () => {
         initRetirementChart(empty([0, 1, 1]));
 

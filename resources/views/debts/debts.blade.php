@@ -390,12 +390,17 @@
         @php($a = $strategies['avalanche'])
         @php($s = $strategies['snowball'])
         @php($courseRollover = $settings->rollover)
+        {{-- One debt has no order: both strategies are the same projection, so
+             the card shows it once and drops the comparison and its reason. --}}
+        @php($oneDebt = $debts->count() === 1)
+        @php($orders = $oneDebt ? ['Your payoff plan' => $a] : ['Your payoff order' => $a, 'The alternative' => $s])
         <div class="card mb-4" id="payoff-plan">
             <div class="card-header section-head">
-                How to pay these off
+                {{ $oneDebt ? 'How to pay this off' : 'How to pay these off' }}
                 <x-explain-link key="debt.payoff-order" collapse="sm" />
             </div>
             <div class="card-body">
+            @unless ($oneDebt)
             <p class="text-muted">Pay every debt its minimum each month, then put everything left over against
                 whichever is top of this list. When it clears,
                 @if ($courseRollover)
@@ -404,14 +409,17 @@
                     your monthly outlay drops by its payment.
                 @endif
             </p>
+            @endunless
     
-            <div class="row row-cols-1 row-cols-md-2 g-3 mb-2">
-                @foreach (['Your payoff order' => $a, 'The alternative' => $s] as $label => $result)
+            <div @class(['row row-cols-1 g-3 mb-2', 'row-cols-md-2' => ! $oneDebt])>
+                @foreach ($orders as $label => $result)
                     <div class="col">
-                        <div @class(['card h-100', 'border-primary' => $result === $a])>
+                        <div @class(['card h-100', 'border-primary' => $label !== 'The alternative'])>
                             <div class="card-header fw-bold">{{ $label }}
-                                <span class="text-muted fw-normal">
-                                    ({{ $result === $a ? 'highest rate first' : 'smallest balance first' }})</span>
+                                @unless ($oneDebt)
+                                    <span class="text-muted fw-normal">
+                                        ({{ $label === 'Your payoff order' ? 'highest rate first' : 'smallest balance first' }})</span>
+                                @endunless
                             </div>
                             <div class="card-body">
                                 <p class="mb-1"><x-debt-free-label :held="$result['held_balance']" />: <strong>{{ $result['debt_free_date'] }}</strong>
@@ -427,7 +435,7 @@
                                      clear before the card the extra is going to.
                                      Each line still carries its own date, so the
                                      dates need not run in order. --}}
-                                <ol class="mb-0" data-payoff-order>
+                                <ol @class(['mb-0', 'list-unstyled' => $oneDebt]) data-payoff-order>
                                     @foreach (\App\Services\DebtPayoffCalculator::ranked($result) as $payoff)
                                         <li>{{ $payoff['name'] }} — pay <strong><x-money :amount="$payoff['monthly_payment']" /></strong>/mo —
                                             @if ($payoff['target'] > 0)
@@ -438,6 +446,7 @@
                                             {{ $payoff['date'] }}</li>
                                     @endforeach
                                 </ol>
+                                @unless ($oneDebt)
                                 <p class="small text-muted mt-2 mb-0">
                                     @if ($courseRollover)
                                         Payments shown are this month's plan; when a debt is finished, its payment rolls
@@ -447,17 +456,19 @@
                                         Payments shown are this month's plan; when a debt is finished, its payment leaves
                                         the plan and your monthly outlay drops.
                                     @endif
-                                    @if ($result === $a && $debts->contains(fn ($d) => $d->hasPromo() && ! $d->promoExpired()))
+                                    @if ($label === 'Your payoff order' && $debts->contains(fn ($d) => $d->hasPromo() && ! $d->promoExpired()))
                                         The order is this month's too: when a promotional rate ends, that debt moves
                                         up to wherever its new rate places it.
                                     @endif
                                 </p>
+                                @endunless
                             </div>
                         </div>
                     </div>
                 @endforeach
             </div>
     
+            @unless ($oneDebt)
             <p class="text-muted mb-4">
                 @if ($strategies['interest_saved_by_avalanche'] > 0)
                     <strong>Why this order:</strong> paying the highest rate first costs
@@ -472,6 +483,7 @@
                     plan follows the highest rate — which is the one that cannot cost more.
                 @endif
             </p>
+            @endunless
     
             {{-- The comparison above is the summary; this is its hundred-row
                  detail, collapsed the way the budget report's year-by-year table
@@ -494,8 +506,8 @@
                 <x-grid-zoom />
             </div>
             <div class="collapse mb-4" id="paymentDetail">
-                <div class="row row-cols-1 row-cols-xl-2 g-3">
-                    @foreach (['Your payoff order' => $a, 'The alternative' => $s] as $label => $result)
+                <div @class(['row row-cols-1 g-3', 'row-cols-xl-2' => ! $oneDebt])>
+                    @foreach ($orders as $label => $result)
                         <div class="col">
                             <div class="card h-100">
                                 <div class="card-header fw-bold">{{ $label }} monthly payments</div>
@@ -516,7 +528,9 @@
                      requires. Saying "a finished debt's payment rolling in" there
                      describes a plan the reader has switched off. --}}
                 <p class="small text-muted text-center mt-2 mb-0">A bold payment increased from the month before —
-                    @if ($courseRollover)
+                    @if ($oneDebt)
+                        that's what the debt requires going up, such as when a promotional rate ends.
+                    @elseif ($courseRollover)
                         that's a finished debt's payment rolling in.
                     @else
                         with rolling off that's the extra moving down the list, or a promotional rate ending.

@@ -821,6 +821,9 @@ class DebtAdvisorTest extends TestCase
         DebtAccount::factory()->for($this->user)->create([
             'name' => 'Visa', 'balance' => 3000, 'apr_pct' => 20, 'minimum_payment' => 90,
         ]);
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Car Loan', 'balance' => 8000, 'apr_pct' => 6, 'minimum_payment' => 250,
+        ]);
 
         $this->get('/debt-advisor/plans')
             ->assertOk()
@@ -938,6 +941,9 @@ class DebtAdvisorTest extends TestCase
     {
         DebtAccount::factory()->for($this->user)->create([
             'name' => 'Visa', 'balance' => 3000, 'apr_pct' => 20, 'minimum_payment' => 90,
+        ]);
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Car Loan', 'balance' => 8000, 'apr_pct' => 6, 'minimum_payment' => 250,
         ]);
 
         $response = $this->get('/debt-advisor/debts')
@@ -1141,5 +1147,58 @@ class DebtAdvisorTest extends TestCase
             strpos($html, 'How your plans compare'),
             strpos($html, 'Plans &rarr;'),
         );
+    }
+
+    public function test_one_debt_shows_its_payoff_once_with_no_order_to_compare(): void
+    {
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Visa', 'balance' => 3000, 'apr_pct' => 20, 'minimum_payment' => 90,
+        ]);
+
+        $html = $this->get('/debt-advisor/debts')->assertOk()
+            ->assertSee('id="payoff-plan"', false)
+            ->assertSee('How to pay this off')
+            ->assertSee('Debt-free:')
+            ->assertSee('Your payoff plan monthly payments')
+            ->assertDontSee('The alternative')
+            ->assertDontSee('highest rate first')
+            ->assertDontSee('Why this order:')
+            ->getContent();
+
+        $this->assertSame(1, substr_count($html, 'data-payoff-order'));
+        $this->assertSame(1, substr_count($html, 'debt-schedule'));
+    }
+
+    public function test_the_debt_picker_offers_expense_lines_and_accepts_no_other(): void
+    {
+        [$income, $expense, $transfer] = array_map(
+            fn (CashFlow $flow) => Category::factory()->for($this->user)->create(['cash_flow' => $flow]),
+            [CashFlow::Income, CashFlow::Expense, CashFlow::Transfer],
+        );
+        $payload = ['balance' => 3000, 'apr_pct' => 20, 'minimum_payment' => 90];
+
+        $offered = $this->get('/debt-advisor/debts')->assertOk()->viewData('categories')->pluck('id')->all();
+        $this->assertSame([$expense->id], $offered);
+
+        foreach ([$income, $transfer] as $i => $line) {
+            $this->post('/debts', $payload + ['name' => "Debt {$i}", 'category_id' => $line->id])
+                ->assertSessionHasErrors('category_id');
+        }
+        $this->post('/debts', $payload + ['name' => 'Visa', 'category_id' => $expense->id])->assertSessionHasNoErrors();
+    }
+
+    /** A link made before the picker narrowed survives an edit of the debt. */
+    public function test_a_transfer_line_a_debt_already_names_stays_offered(): void
+    {
+        $line = Category::factory()->for($this->user)->create(['cash_flow' => CashFlow::Transfer]);
+        $debt = DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Visa', 'balance' => 3000, 'apr_pct' => 20, 'minimum_payment' => 90, 'category_id' => $line->id,
+        ]);
+
+        $this->assertTrue($this->get('/debt-advisor/debts')->viewData('categories')->contains($line));
+        $this->put("/debts/{$debt->id}", [
+            'name' => 'Visa', 'balance' => 2900, 'apr_pct' => 20, 'minimum_payment' => 90, 'category_id' => $line->id,
+        ])->assertSessionHasNoErrors();
+        $this->assertSame($line->id, $debt->refresh()->category_id);
     }
 }

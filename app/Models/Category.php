@@ -42,6 +42,21 @@ class Category extends Model
         );
     }
 
+    /**
+     * The categories a debt may name as the line that pays it: expenses, which
+     * is where every sample category for a loan or a card sits. Narrower than
+     * moneyOut(), whose transfers are savings and retirement contributions.
+     *
+     * A line some debt already names stays in whatever its section, or editing
+     * a debt linked before this rule would quietly unlink it.
+     */
+    public function scopePaysDebt(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $either) => $either
+            ->where('cash_flow', CashFlow::Expense)
+            ->orWhereIn('id', DebtAccount::forUser()->whereNotNull('category_id')->select('category_id')));
+    }
+
     protected function casts(): array
     {
         return [

@@ -544,6 +544,10 @@ Two ways to *arrive at* it, and **one writer** — `PUT /retirement/model`:
   endpoint. One existed and redirected, which reset the contribution handle and discarded whatever
   the reader had placed there — the defect the unified commit exists to fix, in a third door.
 
+**Pending and unsaved are two tests** (`retirement-model.js`). A spend that was never stored is
+*pending* as the page opens, since saving would write the default, so Save is lit. It is not
+*unsaved* until a handle moves, so leaving an untouched page raises no warning.
+
 The staged rows arrive under the worksheet's own field names and are validated with its rules. Two
 things follow, both pinned:
 
@@ -589,6 +593,9 @@ the worksheet writes it back. $0 says a category goes away; a bigger number says
 inflation. Two pre-fills rest on data rather than guesses: a group funding a debt that clears before
 the retirement year pre-fills at $0, and a `Discretionary` group keeps today's figure with a reason
 to reconsider it.
+
+That reason says "this" only when every category in the group is discretionary, and otherwise names the
+ones that are.
 
 **`spend_growth_pct` is cost-of-living inflation only, never lifestyle change.** A deliberate shift
 in spending level is a `spend_change` milestone: inflation runs continuously from today, a milestone

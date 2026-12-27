@@ -211,7 +211,8 @@ Read this before changing anything on those screens or in that service layer.
   date, so dates down the list need not run in order. A freed payment rolls into the highest debt on
   the list *still open*, and while a promotion runs the avalanche column says the order can change
   when the rate does. The Overview's *Your monthly payments* table stays in clearing order, since it
-  is labelled as when each debt finishes.
+  is labelled as when each debt finishes. **With one debt the card shows one projection** and drops the
+  second column, the reason and the order's wording, since both strategies are then the same walk.
 
 - **Strategy rule**: every projection runs **avalanche**, and **no screen asks the user to choose**.
   A picker asked the reader to settle an optimization question before seeing a single number, and
@@ -373,6 +374,7 @@ Read this before changing anything on those screens or in that service layer.
   On the Overview the axis is the **third payment mode** and the only one that is not a property of
   a single debt: how much to put toward the debts at all is a budget question. **"Set as my monthly
   amount"** posts the chosen level to the settings endpoint, so there is one writer for the figure.
+  On the amount already stored the button is disabled and says so; a null `monthly_pool` matches nothing.
   **Plan series are opt-in** behind `debt.axis_plans`, the first `ViewPreference` key to gate
   *work* — hence `data-view-pref-reload`. Plans reuse their comparison-table `slot`, so a plan is
   one color on both surfaces, and each contributes a **marker** at its own committed `monthly_total`
@@ -420,7 +422,8 @@ Read this before changing anything on those screens or in that service layer.
   answer, just not one this page can draw.
 
 - **Debt budget link rule**: `debt_accounts.category_id` (nullable, `nullOnDelete`) names the budget
-  line that pays a debt, and `App\Services\DebtBudgetReconciler` turns it into the sentence that
+  line that pays a debt (an expense line, or one some debt already names: `Category::paysDebt()`, which
+  the picker, the validation and `debt-unplanned`'s loan tier share), and `App\Services\DebtBudgetReconciler` turns it into the sentence that
   makes "extra" a derived figure — *you budget $600/mo, minimums total $210, $390 is available as
   extra* — with a Debts-tab button that posts `monthly_pool` (`max(budgeted, committed_total)`),
   the whole budgeted amount floored at what the debts require. It sums over **distinct**

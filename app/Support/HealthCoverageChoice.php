@@ -116,15 +116,17 @@ final readonly class HealthCoverageChoice
         $covered = array_merge([], ...array_map(fn (HealthEnrollment $e) => $e->memberIds(), $enrollments));
         foreach ($members as $member) {
             if (! in_array($member->id, $covered, true)) {
-                $problems[] = "{$member->name} is not on any plan in this option.";
+                $problems[] = ($member->isYou() ? 'You are' : "{$member->name} is").' not on any plan in this option.';
             }
         }
 
-        $names = collect($members)->mapWithKeys(fn (HealthMember $member) => [$member->id => $member->name]);
+        $byId = collect($members)->keyBy('id');
         foreach ($enrollments as $enrollment) {
             $sponsor = $enrollment->plan->sponsor_member_id;
-            if ($sponsor !== null && ! $enrollment->covers($sponsor) && $names->has($sponsor)) {
-                $problems[] = "{$enrollment->plan->name} is offered through {$names[$sponsor]}'s employer, so it can only cover others if {$names[$sponsor]} is on it too.";
+            if ($sponsor !== null && ! $enrollment->covers($sponsor) && $byId->has($sponsor)) {
+                $who = $byId[$sponsor];
+                $problems[] = "{$enrollment->plan->name} is offered through {$who->possessive()} employer, so it can only cover others if "
+                    .($who->isYou() ? 'you are' : "{$who->name} is").' on it too.';
             }
         }
 

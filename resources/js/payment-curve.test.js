@@ -244,3 +244,32 @@ describe('the marker labels', () => {
         expect(document.querySelector('#paymentCurve svg').getAttribute('height')).toBe('300');
     });
 });
+
+describe('the commit button', () => {
+    const commit = (committed, index) => {
+        document.body.insertAdjacentHTML(
+            'beforeend', `<button data-curve-commit data-curve-committed="${committed}"></button>`,
+        );
+        initPaymentCurve(curve({ selected: index }));
+
+        return document.querySelector('[data-curve-commit]');
+    };
+
+    test('offers nothing on the amount already stored, and offers again off it', () => {
+        const button = commit('800.00', 2);
+        expect(button.disabled).toBe(true);
+        expect(button.textContent).toBe('$800 is your monthly amount');
+
+        const slider = document.getElementById('paymentSlider');
+        slider.value = '1400';
+        slider.dispatchEvent(new Event('input'));
+        expect(button.disabled).toBe(false);
+        expect(button.textContent).toBe('Set $1,400 as my monthly amount');
+    });
+
+    test('offers the opening amount when nothing is stored', () => {
+        const button = commit('', 0);
+        expect(button.disabled).toBe(false);
+        expect(button.textContent).toBe('Set $500 as my monthly amount');
+    });
+});

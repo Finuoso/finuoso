@@ -47,7 +47,7 @@
                             <select class="form-select" id="healthPlanSponsor" name="sponsor_member_id">
                                 <option value="">Anyone may enroll</option>
                                 @foreach ($comparison->members->filter(fn ($m) => $m->role === \App\Enums\HealthMemberRole::Adult) as $adult)
-                                    <option value="{{ $adult->id }}">{{ $adult->name }}'s employer</option>
+                                    <option value="{{ $adult->id }}">{{ Str::ucfirst($adult->possessive()) }} employer</option>
                                 @endforeach
                                 <option value="new">New person&hellip;</option>
                             </select>

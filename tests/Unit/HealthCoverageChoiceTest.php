@@ -235,4 +235,21 @@ class HealthCoverageChoiceTest extends TestCase
         $this->assertFalse($choice->isValid());
         $this->assertStringContainsString('rules out the HSA on Beta', $choice->problems[0]);
     }
+
+    /** "Add your household" names the reader "You", which takes no 's and no "is". */
+    public function test_the_problems_speak_to_the_reader_when_the_person_is_you(): void
+    {
+        $this->alex->name = 'You';
+        $acme = $this->plan(['name' => 'Acme', 'sponsor_member_id' => $this->alex->id]);
+        $beta = $this->plan(['name' => 'Beta']);
+        $problems = fn (array $on) => HealthCoverageChoice::fromOption(
+            $this->option(1, 'Wrong', $on), [$acme->id => $acme, $beta->id => $beta], [$this->alex, $this->sam],
+        )->problems;
+
+        $this->assertSame(
+            ['Acme is offered through your employer, so it can only cover others if you are on it too.'],
+            $problems([$this->alex->id => $beta->id, $this->sam->id => $acme->id]),
+        );
+        $this->assertSame(['You are not on any plan in this option.'], $problems([$this->sam->id => $beta->id]));
+    }
 }

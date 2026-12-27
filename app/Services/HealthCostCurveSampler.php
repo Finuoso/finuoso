@@ -253,14 +253,14 @@ class HealthCostCurveSampler
             markers: null,
             unit: HealthCostCurve::MONEY,
             noun: 'of billed care',
-            origin: $member === null ? null : "Everyone else at Medium, none of {$member->name}'s care",
+            origin: $member === null ? null : "Everyone else at Medium, none of {$member->possessive()} care",
             // The walker's own three estimates, where they land on the axis.
             marks: $member === null ? [] : $this->levelMarks(['low' => $x(1.0), 'medium' => $x(2.0), 'high' => $x(3.0)]),
-            axisTitle: $member === null ? 'Your care, billed in the year' : "Everyone's care billed in the year, as {$member->name}'s changes",
+            axisTitle: $member === null ? 'Your care, billed in the year' : "Everyone's care billed in the year, as {$member->possessiveAlone()} changes",
             caption: 'Each line is one plan. '.($member === null
                 ? 'The dots are your Low, Medium and High years; the lines step because visits come whole.'
                 : 'The dot is your Medium year, in the same place as on Everyone\'s care; Low, Medium and High on the '
-                    .'axis are '.$member->name.'\'s own estimates.'),
+                    .'axis are '.$member->possessive().' own estimates.'),
             // Only what the axis title cannot say: what stays put while it moves.
             intro: $member === null ? '' : 'Everyone else is held at their Medium estimate.',
         );
@@ -310,7 +310,7 @@ class HealthCostCurveSampler
         $markers = $query->base === null && $member === null ? $this->resultMarkers($result) : [];
         $reach = collect($markers)->flatten(1)->max('x') ?? 0.0;
 
-        $on = $member === null ? 'shared evenly by everyone covered' : "all on {$member->name}";
+        $on = $member === null ? 'shared evenly by everyone covered' : "all on {$member->inSentence()}";
         $charged = $query->service === null
             ? 'on each plan\'s deductible and coinsurance'
             : 'as '.Str::lcfirst(HealthCurveQuery::serviceLabel($query->service)).' under each plan\'s own benefits';
@@ -329,13 +329,13 @@ class HealthCostCurveSampler
             knots: [],
             markers: $markers,
             unit: HealthCostCurve::MONEY,
-            noun: ($query->base === null ? 'of billed care' : 'of extra care').($member === null ? '' : " on {$member->name}"),
+            noun: ($query->base === null ? 'of billed care' : 'of extra care').($member === null ? '' : " on {$member->inSentence()}"),
             origin: $query->base === null ? null : "Your {$query->base->label()} year",
             marks: [],
             axisTitle: $query->base === null ? 'Care billed in the year' : 'Extra care billed on top',
             caption: 'Each line is one plan.'
                 .($markers === [] ? '' : ' Hollow dots are your Low, Medium and High years, charged with their own copays, so one can sit off its line.')
-                .($member === null ? '' : " It stops at {$member->name}'s own out-of-pocket maximum."),
+                .($member === null ? '' : " It stops at {$member->possessive()} own out-of-pocket maximum."),
             intro: Str::ucfirst("charged {$charged}, {$on}")
                 .($query->base === null ? ', with no other medical care in the year.' : '.'),
         );

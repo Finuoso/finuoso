@@ -52,7 +52,9 @@ given, and n+1 is the review.
   is `visually-hidden` rather than `display: none` (an unrendered default button is not reliably
   clicked), `tabindex="-1"` and `aria-hidden`, since it duplicates the visible Next. A feature test
   cannot see browser behaviour, so `BudgetPlanWizardTest` pins only the markup order. **Include
-  `_next-step` before any other button in the form.**
+  `_next-step` before any other button in the form.** The intro draws no hidden button: it has no
+  Back, so its visible Next is already the default. A screen whose visible button does not say
+  `nextLabel()` passes its own words as `$nextLabel`, so the two agree.
 - **`wizards/_back` is `formnovalidate`**, so going back is never blocked by something
   half-typed. It takes a `formaction` when the form's own action is the final write, as on both
   reviews.

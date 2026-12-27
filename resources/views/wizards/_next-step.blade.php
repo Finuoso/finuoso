@@ -12,6 +12,14 @@
      only the hidden field above it: forward. Visually hidden rather than
      display:none, since an unrendered default button is not reliably clicked,
      and out of the tab order and the accessibility tree, since it duplicates the
-     visible Next. Include this partial before any other button in the form. --}}
+     visible Next. Include this partial before any other button in the form.
+
+     Not on the intro: it has no Back, so its visible Next is already the first
+     submit button and a second one is only a stray for a tool to find.
+
+     $nextLabel is for a screen whose visible button says something other than
+     the step's own label, so the two never disagree about where forward goes. --}}
 <input type="hidden" name="step" value="{{ $step->next()->index }}">
-<button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">{{ $step->nextLabel() }}</button>
+@unless ($step->isIntro())
+    <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">{{ $nextLabel ?? $step->nextLabel() }}</button>
+@endunless

@@ -17,11 +17,12 @@
 
 @php($isLoan = $kind === App\Enums\OfferKind::ConsolidationLoan)
 @php($final = $step->next()->isReview())
+@php($nextLabel = $final ? 'Analyze this offer' : $step->nextLabel())
 
 <form method="POST" id="offerForm"
       action="{{ $final ? route('debt-advisor.analyzer.analyze').'#analysis-results' : route('debt-advisor.analyzer.step') }}">
     @csrf
-    @include('wizards._next-step')
+    @include('wizards._next-step', ['nextLabel' => $nextLabel])
     @include('wizards._carry', ['fields' => $carry])
 
     <div class="card mb-4">
@@ -31,7 +32,7 @@
         </div>
         <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
             @include('wizards._back', $final ? ['formaction' => route('debt-advisor.analyzer.step')] : [])
-            <button type="submit" class="btn btn-primary">{{ $final ? 'Analyze this offer' : $step->nextLabel() }}</button>
+            <button type="submit" class="btn btn-primary">{{ $nextLabel }}</button>
         </div>
     </div>
 </form>

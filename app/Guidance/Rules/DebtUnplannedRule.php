@@ -153,13 +153,15 @@ class DebtUnplannedRule extends GuidanceRule
 
     /**
      * Loan lines with a budget or a tracked amount this year and no debt linked.
+     * Only lines the debt's own picker offers (Category::paysDebt()), or "link it
+     * to that line" would be advice nobody could take.
      *
      * @return Collection<int, Category>
      */
     private function unlinkedLoanLines(): Collection
     {
         $linked = DebtAccount::forUser()->whereNotNull('category_id')->pluck('category_id');
-        $loans = Category::forUser()->whereNotIn('id', $linked)->ordered()->get()
+        $loans = Category::forUser()->paysDebt()->whereNotIn('id', $linked)->ordered()->get()
             ->filter(fn (Category $category) => in_array(
                 CategoryMatcher::normalize($category->name), self::LOAN_NAMES, true,
             ));

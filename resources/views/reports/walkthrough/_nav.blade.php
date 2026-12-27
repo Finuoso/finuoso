@@ -6,7 +6,8 @@
 <form method="GET" action="{{ route('reports.budget.walkthrough', $walk->year) }}"
       class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     @unless ($step->isReview())
-        @include('wizards._next-step')
+        @php($nextLabel = $step->next()->isReview() ? 'Next: what to do' : $step->nextLabel())
+        @include('wizards._next-step', ['nextLabel' => $nextLabel])
     @endunless
     <input type="hidden" name="month" value="{{ $walk->month }}">
     @if ($step->isIntro())
@@ -17,6 +18,6 @@
     @if ($step->isReview())
         <a href="{{ route('reports.budget.month', ['year' => $walk->year, 'month' => $walk->month]) }}" class="btn btn-primary">Finish</a>
     @else
-        <button type="submit" class="btn btn-primary">{{ $step->next()->isReview() ? 'Next: what to do' : $step->nextLabel() }}</button>
+        <button type="submit" class="btn btn-primary">{{ $nextLabel }}</button>
     @endif
 </form>

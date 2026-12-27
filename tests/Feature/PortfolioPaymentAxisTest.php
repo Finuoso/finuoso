@@ -477,4 +477,18 @@ class PortfolioPaymentAxisTest extends TestCase
         $this->assertTrue(ViewPreference::has('debt.axis_plans'));
         $this->assertFalse(ViewPreference::default('debt.axis_plans'));
     }
+
+    /** After "Raise it to your budget" the button offered to set the figure just set. */
+    public function test_the_button_offers_nothing_on_the_amount_already_stored(): void
+    {
+        $this->debts();
+        $this->put('/debt-advisor/settings', ['monthly_pool' => 700, 'rollover' => 1]);
+
+        $html = $this->get('/debt-advisor')->assertOk()
+            ->assertSee('data-curve-committed="700.00" disabled', false)
+            ->assertDontSee('as my monthly amount')
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('/\$700\.00\s+is your monthly amount/', strip_tags($html));
+    }
 }

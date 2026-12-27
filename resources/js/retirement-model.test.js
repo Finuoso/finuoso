@@ -335,6 +335,25 @@ function click(target, extra = {}) {
     }));
 }
 
+/**
+ * Mount, and answer whether the browser would let *this* page go without its
+ * own prompt. The handler is called directly, since `window` still carries the
+ * one every earlier test's page left behind.
+ */
+function mountForLeaving(options) {
+    const listen = vi.spyOn(window, 'addEventListener');
+    mount(options);
+    const guard = listen.mock.calls.find(([type]) => type === 'beforeunload')[1];
+    listen.mockRestore();
+
+    return () => {
+        const event = new Event('beforeunload', { cancelable: true });
+        guard(event);
+
+        return !event.defaultPrevented;
+    };
+}
+
 // The browser's own beforeunload prompt cannot be given real copy — every
 // browser substitutes its own fixed, generic text over any custom message.
 // A click on one of this app's own links never has to leave the app, so it
@@ -346,6 +365,24 @@ describe('the leave guard', () => {
 
         expect(notCanceled).toBe(true);
         expect(leaveModal.show).not.toHaveBeenCalled();
+    });
+
+    // Save is lit here, since it would write the default, but walking away from
+    // a default nobody chose loses nothing. Every exit used to raise the prompt.
+    test('lets an untouched page go when no spend has ever been saved', () => {
+        const leaving = mountForLeaving({ committedSpend: '' });
+
+        expect(save().disabled).toBe(false);
+        expect(click(link())).toBe(true);
+        expect(leaveModal.show).not.toHaveBeenCalled();
+        expect(leaving()).toBe(true);
+
+        moveTo({ spend: 5600 });
+        expect(leaving()).toBe(false);
+        expect(click(link())).toBe(false);
+
+        moveTo({ spend: 5100 });
+        expect(leaving()).toBe(true);
     });
 
     test('intercepts a link click while pending and names the worksheet', () => {

@@ -24,7 +24,12 @@
 //     spend differing from what is stored. Dragging a handle plainly moves it;
 //     a modal with a submit button in it feels like a save and is not one, and
 //     that gap is the only one worth a tag.
-//   - beforeunload is armed while pending, because leaving now discards
+//   - Leaving is guarded while there is something to *lose*, which is not the
+//     same test. A spend that has never been saved is pending from the moment
+//     the page opens, since saving would write the default, but walking away
+//     from a default nobody chose loses nothing. So the guard compares the
+//     spend with where the handle opened, and Save with what is stored.
+//   - beforeunload is armed while that holds, because leaving now discards
 //     worksheet rows that used to be written the moment they were entered.
 //     Its text is never written, because no browser has honoured a custom
 //     beforeunload message in years — they all show their own fixed, generic
@@ -32,7 +37,7 @@
 //     saved.", Firefox's own similar line). That is unfixable for an actual
 //     tab close or refresh. It is fixable for a click on one of this app's
 //     own links, which is why #leaveRetirementModal exists: it intercepts
-//     those clicks while pending and says, specifically, what would be lost.
+//     those clicks while it holds and says, specifically, what would be lost.
 //
 // It listens for `retirement:change` and dispatches `retirement:reset` — see
 // the event contract at the top of retirement-chart.js.
@@ -126,7 +131,7 @@ function stagedGrowth(staged) {
 }
 
 /**
- * Wire Save, Reset, the unsaved tag and the leave guard to one pending flag.
+ * Wire Save, Reset, the unsaved tag and the leave guard to the two handles.
  */
 function initPending(form, staged, contributionField, spendField) {
     if (!form) return;
@@ -151,7 +156,11 @@ function initPending(form, staged, contributionField, spendField) {
         ? null
         : Number(form.dataset.modelCommittedSpend);
 
-    let pending = false;
+    // Where the handle opened. Differs from the stored figure only when there
+    // is none, which is the case the leave guard has to let through.
+    const openedSpend = Number(spendField.value) || 0;
+
+    let unsaved = false;
     let reasons = { worksheet: false, spend: false, contribution: false };
 
     const evaluate = () => {
@@ -167,8 +176,12 @@ function initPending(form, staged, contributionField, spendField) {
         const contributionMoved = contributionField !== null
             && Math.abs((Number(contributionField.value) || 0) - committedContribution) >= 0.005;
 
-        pending = spendMoved || contributionMoved;
-        reasons = { worksheet: hasWorksheet, spend: spendMoved, contribution: contributionMoved };
+        const pending = spendMoved || contributionMoved;
+        const spendTouched = hasWorksheet
+            || Math.abs(spend - (spendBaseline ?? openedSpend)) >= 0.005;
+
+        unsaved = spendTouched || contributionMoved;
+        reasons = { worksheet: hasWorksheet, spend: spendTouched, contribution: contributionMoved };
 
         if (save) save.disabled = !pending;
         if (reset) reset.disabled = !pending;
@@ -196,7 +209,7 @@ function initPending(form, staged, contributionField, spendField) {
     // were typed. Nothing else on this form is recoverable either — both
     // handles go back to the stored figures on the next load.
     window.addEventListener('beforeunload', (event) => {
-        if (!pending) return;
+        if (!unsaved) return;
         event.preventDefault();
         // Assigning returnValue is what still arms the prompt in Safari and
         // older Chromium; the text itself has been ignored by every browser
@@ -207,9 +220,9 @@ function initPending(form, staged, contributionField, spendField) {
     // Saving *is* leaving, so the guard has to stand down before the navigation
     // it would otherwise interrupt. submit fires on the confirm modal's button,
     // which is a plain form="modelForm" submit.
-    form.addEventListener('submit', () => { pending = false; });
+    form.addEventListener('submit', () => { unsaved = false; });
 
-    initLeaveGuard(() => pending, () => reasons, () => { pending = false; });
+    initLeaveGuard(() => unsaved, () => reasons, () => { unsaved = false; });
 
     evaluate();
 }
@@ -219,7 +232,7 @@ function initPending(form, staged, contributionField, spendField) {
  * links stays inside the app, so it can be intercepted and told what would
  * actually be lost, rather than falling through to the browser's generic
  * "may not be saved" prompt. Delegated from `document`, like the other
- * page-wide listeners in this file, and active only while pending.
+ * page-wide listeners in this file, and active only while something would be lost.
  */
 // One page ever calls initRetirementModel(), so this only matters for tests
 // re-mounting the page inside one module instance: without it, each mount's
@@ -227,7 +240,7 @@ function initPending(form, staged, contributionField, spendField) {
 // keep answering for buttons and closures a later test replaced.
 let teardownLeaveGuard = null;
 
-function initLeaveGuard(isPending, currentReasons, clearPending) {
+function initLeaveGuard(isUnsaved, currentReasons, clearUnsaved) {
     const modal = document.getElementById('leaveRetirementModal');
     teardownLeaveGuard?.();
     teardownLeaveGuard = null;
@@ -238,7 +251,7 @@ function initLeaveGuard(isPending, currentReasons, clearPending) {
     let pendingHref = null;
 
     const onClick = (event) => {
-        if (!isPending()) return;
+        if (!isUnsaved()) return;
         if (event.defaultPrevented || event.button !== 0) return;
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
@@ -258,7 +271,7 @@ function initLeaveGuard(isPending, currentReasons, clearPending) {
         // Standing down here, the same as on submit, is what stops the native
         // beforeunload prompt from also firing on the navigation this button
         // is about to cause.
-        clearPending();
+        clearUnsaved();
         window.bootstrap.Modal.getOrCreateInstance(modal).hide();
         if (pendingHref) window.location.href = pendingHref;
     };

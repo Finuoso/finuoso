@@ -202,4 +202,15 @@ class HealthPlanTest extends TestCase
         $this->assertSame(1, HealthMember::count());
         $this->assertSame(0, HealthPlan::count());
     }
+
+    public function test_the_readers_own_row_reads_as_your_employer(): void
+    {
+        $you = HealthMember::factory()->for($this->user)->create(['comparison_id' => $this->comparison->id, 'name' => 'You']);
+        HealthPlan::factory()->for($this->user)->create(['comparison_id' => $this->comparison->id, 'sponsor_member_id' => $you->id]);
+
+        $this->get("/health-insurance/{$this->comparison->id}/plans")->assertOk()
+            ->assertSee('Your employer')->assertDontSee("You's");
+        $this->get("/health-insurance/{$this->comparison->id}/care")->assertOk()
+            ->assertSee('a <strong>Low</strong>, a <strong>Medium</strong> and a <strong>High</strong> year', false);
+    }
 }

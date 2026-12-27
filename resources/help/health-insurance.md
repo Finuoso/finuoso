@@ -22,7 +22,7 @@ You build a **comparison** — "2027 Open Enrollment", say — holding:
   standard form every insurer hands out);
 - **who is covered**, each an adult or a child, since two or more people on a plan put it on its
   family figures and the mix of adults and children decides which premium it charges;
-- **the care you expect**, as a low, a likely and a high year.
+- **the care you expect**, as a Low, a Medium and a High year.
 
 Next year, start a new comparison as a copy of this one: the people, plans and care come
 across, ready to update when the new enrollment packet arrives.
@@ -90,8 +90,8 @@ See [Reading the break-even chart](/help/health-insurance-break-even) for what e
 past your High year, and how far the chart runs.
 
 **If something happens** appears once you add a what-if on the Care estimate tab — a broken
-bone, a baby, a surgery. It shows what each one would add under each plan on top of a low,
-likely or high year, and marks the plan whose whole year, with it, costs least.
+bone, a baby, a surgery. It shows what each one would add under each plan on top of a Low,
+Medium or High year, and marks the plan whose whole year, with it, costs least.
 
 **Over the years, with the HSA invested** appears when a plan has an HSA. It repeats this
 year — the same premiums and care — and lets what is left in the HSA grow, so it shows what

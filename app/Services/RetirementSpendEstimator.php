@@ -13,6 +13,7 @@ use App\Support\CategoryMatcher;
 use App\Support\Data\CategorySynonyms;
 use App\Support\RetirementSpendDerivation;
 use App\Support\UserClock;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -341,10 +342,13 @@ class RetirementSpendEstimator
     {
         $suggestions = [];
 
-        foreach ($this->discretionaryGroups() as $group) {
+        foreach ($this->discretionaryGroups() as $group => $names) {
             $suggestions[$group] = [
                 'override' => null,
-                'reason' => 'You marked this discretionary, so it is the kind of spending most likely to change.',
+                'reason' => $names === null
+                    ? 'You marked this discretionary, so it is the kind of spending most likely to change.'
+                    : 'You marked '.Arr::join($names, ', ', ' and ').' discretionary, so that part is the kind of '
+                        .'spending most likely to change.',
             ];
         }
 
@@ -360,14 +364,27 @@ class RetirementSpendEstimator
         return $suggestions;
     }
 
-    /** @return list<string> */
+    /**
+     * Each group with a discretionary category in it: null when every category
+     * is one, and otherwise the names that are. A worksheet row is a whole
+     * group, so "you marked this" on Food, where only Restaurants was marked,
+     * put words in the reader's mouth about Groceries.
+     *
+     * @return array<string, list<string>|null>
+     */
     private function discretionaryGroups(): array
     {
         return Category::forUser()
             ->where('cash_flow', CashFlow::Expense)
-            ->where('show_as', SpendingStyle::Discretionary)
-            ->distinct()
-            ->pluck('group_name')
+            ->ordered()
+            ->get(['name', 'group_name', 'show_as'])
+            ->groupBy('group_name')
+            ->map(fn ($group) => [
+                'all' => $group->count(),
+                'marked' => $group->where('show_as', SpendingStyle::Discretionary)->pluck('name')->all(),
+            ])
+            ->filter(fn (array $group) => $group['marked'] !== [])
+            ->map(fn (array $group) => count($group['marked']) === $group['all'] ? null : $group['marked'])
             ->all();
     }
 

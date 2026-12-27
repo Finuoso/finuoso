@@ -21,7 +21,7 @@
                         <option value="care" @selected($curveQuery->driver === \App\Support\HealthCurveQuery::CARE)>{{ $multiple ? "Everyone's care" : 'Your care' }}</option>
                         @if ($multiple)
                             @foreach ($carers as $member)
-                                <option value="care:{{ $member->id }}">{{ $member->name }}'s care</option>
+                                <option value="care:{{ $member->id }}">{{ Str::ucfirst($member->possessive()) }} care</option>
                             @endforeach
                         @endif
                     </optgroup>

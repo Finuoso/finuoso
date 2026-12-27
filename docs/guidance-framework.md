@@ -141,8 +141,14 @@ which is the one that matters as the registry grows.
 
   7. `SituationController::update()`: saying you are self-employed is the answer to the employer-match
      question (`docs/situation-rules.md`).
+  8. `DebtAccountController` and `SavingsGoalController`, `store()` and `update()`: adding or linking the
+     debt is the answer to `debt-unplanned`, and creating the goal to `savings-without-goal`. The dashboard
+     went on saying the advisor did not know about a car loan that had just been linked. Both are forms
+     saved by hand, so the cost is one cache delete per save.
+     (`DebtUnplannedRuleTest::test_adding_or_linking_the_debt_clears_the_cached_nudge`,
+     `SavingsGoalTest::test_creating_a_goal_clears_the_cached_suggestion_to_create_one`.)
 
-  View an eighth with suspicion. The test is not "does this write change a rule's answer" (most do) but "is
+  View a ninth with suspicion. The test is not "does this write change a rule's answer" (most do) but "is
   this write *for* the rule".
 - **`recordShown()` runs on a cold compute only**, so `shown_count`/`last_shown_at` count evaluation
   windows rather than views. Nothing reads either, and the cadence rollover is unaffected because the TTL

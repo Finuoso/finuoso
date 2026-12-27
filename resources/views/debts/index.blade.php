@@ -357,8 +357,21 @@
                          required", which nothing here renders, so the click
                          silently did nothing. --}}
                     <input type="hidden" name="rollover" value="{{ $settings->rollover ? 1 : 0 }}">
-                    <button type="submit" class="btn btn-primary btn-wrap" data-curve-commit>
-                        Set <x-money :amount="$curve['points'][$curve['selected']]" /> as my monthly amount
+                    {{-- Disabled, and saying so, while the handle sits on the
+                         amount already stored: "Raise it to your $750 budget"
+                         landed here on a button offering to set the $750 it had
+                         just set. payment-curve.js applies the same test as the
+                         handle moves, off data-curve-committed; a null pool (the
+                         course follows the minimums) matches nothing. --}}
+                    @php($committedPool = $settings->monthly_pool === null ? null : (float) $settings->monthly_pool)
+                    @php($atCommitted = $committedPool !== null && abs($curve['points'][$curve['selected']] - $committedPool) < 0.005)
+                    <button type="submit" class="btn btn-primary btn-wrap" data-curve-commit
+                            data-curve-committed="{{ $committedPool === null ? '' : \App\Support\Money::plain($committedPool) }}" @disabled($atCommitted)>
+                        @if ($atCommitted)
+                            <x-money :amount="$committedPool" /> is your monthly amount
+                        @else
+                            Set <x-money :amount="$curve['points'][$curve['selected']]" /> as my monthly amount
+                        @endif
                     </button>
                     <p class="form-text mt-2 mb-0">Saves it as <strong>Monthly amount for debt</strong> in
                         <em>Your current course</em> above, and every figure on this page is re-projected from

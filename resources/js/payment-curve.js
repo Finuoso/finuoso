@@ -558,10 +558,20 @@ function setImpactDelta(root, key, text, className) {
 }
 
 // The commit button names the amount it would save, so pressing it is never a
-// guess about which number the page is currently on.
+// guess about which number the page is currently on. On the amount already
+// stored there is nothing to save, so it says that instead and cannot be
+// pressed. Empty means nothing is stored, which is not zero.
 function updateCommitLabel(curve, index) {
+    const payment = curve.points[index];
+
     document.querySelectorAll('[data-curve-commit]').forEach((button) => {
-        button.textContent = `Set ${paymentMoney.format(curve.points[index])} as my monthly amount`;
+        const committed = button.dataset.curveCommitted ?? '';
+        const already = committed !== '' && Math.abs(payment - Number(committed)) < 0.005;
+
+        button.disabled = already;
+        button.textContent = already
+            ? `${paymentMoney.format(payment)} is your monthly amount`
+            : `Set ${paymentMoney.format(payment)} as my monthly amount`;
     });
 }
 

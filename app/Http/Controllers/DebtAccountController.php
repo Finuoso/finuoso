@@ -7,10 +7,12 @@ use App\Enums\ChargeStat;
 use App\Guidance\FollowThrough;
 use App\Models\Account;
 use App\Models\Asset;
+use App\Models\Category;
 use App\Models\DebtAccount;
 use App\Models\DebtBalanceReading;
 use App\Services\CardChargeObserver;
 use App\Services\DebtPayoffCalculator;
+use App\Services\GuidanceEvaluator;
 use App\Support\ChargeDerivation;
 use App\Support\ChargeNotice;
 use App\Support\CurrentUser;
@@ -28,18 +30,28 @@ class DebtAccountController extends Controller
 {
     public function __construct(private CardChargeObserver $observer) {}
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, GuidanceEvaluator $guidance): RedirectResponse
     {
         DB::transaction(function () use ($request) {
             $debt = DebtAccount::query()->create($this->validated($request));
             DebtBalanceReading::record($debt, BalanceReadingKind::Reported);
         });
 
+        // Adding the debt is the answer to debt-unplanned, and linking one is
+        // too, so both drop the cached guidance: the dashboard went on saying
+        // the advisor did not know about a loan that had just been entered.
+        // See the guidance cache rule in docs/guidance-framework.md.
+        $guidance->forget($request->user());
+
         return redirect()->route('debt-advisor.debts')->with('status', 'Debt added.');
     }
 
-    public function update(Request $request, DebtAccount $debt, FollowThrough $followThrough): RedirectResponse
-    {
+    public function update(
+        Request $request,
+        DebtAccount $debt,
+        FollowThrough $followThrough,
+        GuidanceEvaluator $guidance,
+    ): RedirectResponse {
         $this->authorizeDebt($debt);
         DB::transaction(fn () => $debt->update($this->validated($request, $debt)));
 
@@ -57,6 +69,8 @@ class DebtAccountController extends Controller
         // Unchanged or not, the reader has just vouched for this balance today,
         // which is what a reading is. See App\Support\DebtProgress.
         DebtBalanceReading::record($debt, BalanceReadingKind::Reported);
+
+        $guidance->forget($request->user());
 
         return redirect()->route('debt-advisor.debts')->with('status', $followThrough->status($request, 'Debt updated.'));
     }
@@ -186,9 +200,12 @@ class DebtAccountController extends Controller
                     ->where('user_id', CurrentUser::id())
                     ->ignore($debt?->id),
             ],
+            // From the scope the picker renders, so what is offered and what is
+            // accepted cannot disagree.
             'category_id' => [
                 'nullable', 'integer',
                 Rule::exists('categories', 'id')->where('user_id', CurrentUser::id()),
+                Rule::in(Category::forUser()->paysDebt()->pluck('id')),
             ],
             // Not just unavailable in the UI: with Accounts off a posted id must
             // be refused, or a debt could be re-linked to a ledger the user

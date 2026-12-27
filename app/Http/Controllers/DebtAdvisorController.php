@@ -281,7 +281,9 @@ class DebtAdvisorController extends Controller
             // of CloseoutPartners rather than read here: no debt page may read
             // SavingsGoal directly — see the debt-savings contact rule.
             'closeoutGoals' => CloseoutPartners::openGoals(),
-            'categories' => Category::forUser()->ordered()->get(),
+            // Expense lines only: a debt payment is spending, and an income or
+            // transfer line here is only something to scroll past.
+            'categories' => Category::forUser()->paysDebt()->ordered()->get(),
             // Only accounts a debt's balance can meaningfully come from — the
             // same canBeOwed() filter the insurance liability link uses, since
             // a checking or savings balance would read as "owed" as a flat

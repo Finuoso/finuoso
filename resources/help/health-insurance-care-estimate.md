@@ -7,8 +7,8 @@ related: [health-insurance, health-insurance-plan-terms]
 pages: [health-insurance.care]
 ---
 
-Next year's care is unknowable, so the estimate is three guesses rather than one: a **low**
-year, a **likely** year and a **high** year. For each kind of care, you say how many times it
+Next year's care is unknowable, so the estimate is three guesses rather than one: a **Low**
+year, a **Medium** year and a **High** year. For each kind of care, you say how many times it
 happens in each.
 
 ## One price per kind of care, and it is the billed one

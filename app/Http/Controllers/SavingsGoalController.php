@@ -25,6 +25,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -103,7 +104,7 @@ class SavingsGoalController extends Controller
                 ->filter(fn (?SavingsVersusDebt $caution) => $caution !== null),
             // Empty when the user has turned Accounts off; the view already hides
             // the whole link picker for anyone with no accounts to pick.
-            'accounts' => Account::visible()->orderBy('name')->get(),
+            'accounts' => $this->linkableAccounts(),
             // Resolved here rather than named in Blade, the convention every
             // other enum-backed picker in this app follows.
             'targetSources' => GoalTargetSource::available(),
@@ -213,7 +214,7 @@ class SavingsGoalController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, GuidanceEvaluator $guidance): RedirectResponse
     {
         $data = $this->validated($request);
         $accountIds = Arr::pull($data, 'account_ids') ?? [];
@@ -222,11 +223,20 @@ class SavingsGoalController extends Controller
             SavingsGoal::query()->create($data)->accounts()->sync($accountIds);
         });
 
+        // Creating the goal is the answer to savings-without-goal, and an edit
+        // below can be the answer to any of the goal rules: see the guidance
+        // cache rule in docs/guidance-framework.md.
+        $guidance->forget($request->user());
+
         return redirect()->route('savings-goals.index')->with('status', 'Goal created.');
     }
 
-    public function update(Request $request, SavingsGoal $goal, FollowThrough $followThrough): RedirectResponse
-    {
+    public function update(
+        Request $request,
+        SavingsGoal $goal,
+        FollowThrough $followThrough,
+        GuidanceEvaluator $guidance,
+    ): RedirectResponse {
         $this->authorizeGoal($goal);
         // The goal goes in so resolveStartedOn() can fall back to the stored
         // start date: an ongoing goal posts none, and must keep its anchor.
@@ -247,6 +257,8 @@ class SavingsGoalController extends Controller
             }
         });
 
+        $guidance->forget($request->user());
+
         // Wrapped for the emergency-cushion arrival, which opens this modal on
         // the cushion field: the arrival rule's closing of the loop.
         return redirect()->route('savings-goals.index')
@@ -260,6 +272,22 @@ class SavingsGoalController extends Controller
         $goal->delete();
 
         return redirect()->route('savings-goals.index')->with('status', 'Goal deleted.');
+    }
+
+    /**
+     * The accounts a goal's saved amount may be read from: ones that can hold
+     * money, so never a credit card, whose balance is what is owed. The picker
+     * and the validation share this so they cannot disagree. An account some
+     * goal already reads stays in, or editing a goal linked to a card before
+     * this rule would quietly unlink it.
+     *
+     * @return Collection<int, Account>
+     */
+    private function linkableAccounts(): Collection
+    {
+        return Account::visible()->withExists('savingsGoals')->orderBy('name')->get()
+            ->filter(fn (Account $account) => $account->type->canBeAsset() || $account->savings_goals_exists)
+            ->values();
     }
 
     private function validated(Request $request, ?SavingsGoal $goal = null): array
@@ -309,7 +337,7 @@ class SavingsGoalController extends Controller
             // Not just unavailable in the UI: with Accounts off a posted id must be
             // refused, or a goal could be re-linked to a ledger the user cannot see.
             'account_ids' => [CurrentUser::accountsEnabled() ? 'nullable' : 'prohibited', 'array'],
-            'account_ids.*' => [Rule::exists('accounts', 'id')->where('user_id', CurrentUser::id())],
+            'account_ids.*' => [Rule::in($this->linkableAccounts()->pluck('id'))],
             'current_amount' => ['required_without:account_ids', 'nullable', 'numeric', 'min:0', 'max:999999999'],
             // The budget line that pays into the goal: the debt and retirement
             // funding links' rule verbatim, money-out lines only, from the same

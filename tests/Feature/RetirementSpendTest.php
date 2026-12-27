@@ -500,4 +500,17 @@ class RetirementSpendTest extends TestCase
 
         $this->get('/retirement')->assertOk()->assertSee('worked out from 2025');
     }
+
+    /** A row is a whole group, so the reason names what was marked when that is only part of it. */
+    public function test_a_partly_discretionary_group_names_the_categories_that_are(): void
+    {
+        $this->category('Groceries')->update(['group_name' => 'Food']);
+        $this->category('Restaurants', SpendingStyle::Discretionary)->update(['group_name' => 'Food']);
+        $this->category('Fun', SpendingStyle::Discretionary);
+
+        $rows = collect($this->getJson('/retirement/spend/estimate')->assertOk()->json('rows'))->keyBy('group');
+
+        $this->assertStringStartsWith('You marked Restaurants discretionary, so that part', $rows['Food']['reason']);
+        $this->assertStringStartsWith('You marked this discretionary', $rows['Fun']['reason']);
+    }
 }

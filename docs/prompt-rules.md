@@ -45,8 +45,7 @@ A class in `app/Prompts/Library/` extending `App\Prompts\Prompt`, and its key in
 `sign-in-prompt` view composer *pulls* that flag. So the first full page render after a sign-in
 is the only one that asks the registry anything, and it shows the single highest-priority prompt
 that is due. A redirect or a JSON response never renders the layout and so never uses up the
-flag. **The first-run setup spends the flag and shows nothing**, since its first screen is the
-welcome. Every web sign-in path ends in `Login`: password, Google, passkey, invite acceptance, and a
+flag. Every web sign-in path ends in `Login`: password, Google, passkey, invite acceptance, and a
 remember-me cookie opening a new session. `actingAs()` and the API's bearer guard fire none,
 which is why tests sign in through the form.
 
@@ -73,16 +72,15 @@ back at all.
 
 ## Shipped prompts
 
-- **`welcome`**: for an account younger than `finuoso.prompts.welcome_days` (14) that is not on the
-  first-run setup. With no categories it says the setup is still waiting, and *Not now* is its only
-  other answer, because `set-up-categories` (guidance, not dismissible) goes on saying so. With
-  categories it points at Getting started. **It does not greet**: a new account lands on the setup,
-  whose intro is titled "Welcome to Finuoso", and finishing the setup answers this prompt, since the
-  arrival banner has already said what comes next. **Not:** a greeting card on every first page. The
-  first page *is* the setup, so its button offered the setup already open, beside *Remind me later*
-  and *Dismiss* on a screen with its own ways out. **Not:** holding the card until the reader leaves
-  the setup, which sends them straight back. The age limit keeps an account that predates the
-  feature from being treated as a newcomer.
+- **`welcome`**: points an account younger than `finuoso.prompts.welcome_days` (14) at Getting
+  started, once it has categories. **It does not greet**: a new account lands on the first-run
+  setup, whose intro is titled "Welcome to Finuoso", and finishing the setup answers this prompt,
+  since the arrival banner has already said what comes next. So it reaches only someone who made
+  their categories another way. **Silent while there are none**: `set-up-categories` (guidance, not
+  dismissible) says that on the same page. **Not:** a card offering the setup to an empty account.
+  On the setup itself its button offered the page already open, and at a later sign-in it was one of
+  three messages saying the same thing. The age limit keeps an account that predates the feature
+  from being treated as a newcomer.
 - **`month-review`**: once the month that has just closed has tracking, offer the budget review
   walk-through for it. The occurrence is the month (`2026-10`). Reviewing writes nothing, so
   nothing in the data could say it was done: an occasion, while `track-last-month` (guidance) owns

@@ -18,14 +18,22 @@ class SignInPromptTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** The welcome prompt's title for an account with no categories yet. */
-    private const WELCOME = 'Your setup is still waiting';
+    private const WELCOME = 'New here?';
 
     protected function setUp(): void
     {
         parent::setUp();
 
         config(['finuoso.prompts.enabled' => true]);
+    }
+
+    /** A new account that made its first category without the setup: who the welcome is for. */
+    private function newcomer(): User
+    {
+        $user = User::factory()->create();
+        Category::factory()->for($user)->create();
+
+        return $user;
     }
 
     private function signInThroughTheForm(User $user): void
@@ -38,9 +46,9 @@ class SignInPromptTest extends TestCase
         $this->post('/logout');
     }
 
-    public function test_an_unfinished_setup_is_offered_on_the_first_page_after_signing_in_and_no_other(): void
+    public function test_a_newcomer_is_welcomed_on_the_first_page_after_signing_in_and_no_other(): void
     {
-        $user = User::factory()->create();
+        $user = $this->newcomer();
 
         $this->signInThroughTheForm($user);
 
@@ -54,27 +62,30 @@ class SignInPromptTest extends TestCase
         $this->assertNull($row->answer);
     }
 
-    public function test_an_unfinished_setup_offers_not_now_and_a_started_account_offers_dismiss(): void
+    public function test_the_welcome_points_at_getting_started_and_offers_only_dismiss(): void
     {
-        $user = User::factory()->create();
+        $this->signInThroughTheForm($this->newcomer());
 
-        $this->signInThroughTheForm($user);
         $this->get(route('dashboard'))
-            ->assertSeeInOrder(['Start setup', 'data-prompt-action="later">Not now'], false)
-            ->assertDontSee('data-prompt-action="dismiss"', false);
-        $this->signOut();
-
-        Category::factory()->for($user)->create();
-        $this->signInThroughTheForm($user);
-        $this->get(route('dashboard'))
-            ->assertSeeInOrder(['New here?', 'Read Getting started', 'data-prompt-action="dismiss">Dismiss'], false)
+            ->assertSeeInOrder([self::WELCOME, 'Read Getting started', 'data-prompt-action="dismiss">Dismiss'], false)
             ->assertDontSee('data-prompt-action="later"', false);
+    }
+
+    /** Set up your categories (guidance) already says it, so a card would be the second to. */
+    public function test_an_account_with_no_categories_gets_the_suggestion_and_no_card(): void
+    {
+        $this->signInThroughTheForm(User::factory()->create());
+
+        $this->get(route('dashboard'))->assertOk()
+            ->assertSee('Set up your categories')
+            ->assertDontSee('data-prompt=', false);
+        $this->assertSame(0, UserPrompt::query()->count());
     }
 
     public function test_nothing_is_shown_or_answerable_while_the_feature_is_off(): void
     {
         config(['finuoso.prompts.enabled' => false]);
-        $user = User::factory()->create();
+        $user = $this->newcomer();
 
         $this->signInThroughTheForm($user);
 
@@ -102,7 +113,7 @@ class SignInPromptTest extends TestCase
 
     public function test_an_ignored_prompt_returns_at_the_next_sign_in(): void
     {
-        $user = User::factory()->create();
+        $user = $this->newcomer();
 
         $this->signInThroughTheForm($user);
         $this->get(route('dashboard'))->assertSee(self::WELCOME);
@@ -116,7 +127,7 @@ class SignInPromptTest extends TestCase
 
     public function test_a_dismissed_prompt_never_returns(): void
     {
-        $user = User::factory()->create();
+        $user = $this->newcomer();
 
         $this->signInThroughTheForm($user);
         $this->get(route('dashboard'));
@@ -129,7 +140,7 @@ class SignInPromptTest extends TestCase
 
     public function test_following_the_link_counts_as_an_answer(): void
     {
-        $user = User::factory()->create();
+        $user = $this->newcomer();
 
         $this->signInThroughTheForm($user);
         $this->get(route('dashboard'));
@@ -142,7 +153,7 @@ class SignInPromptTest extends TestCase
 
     public function test_remind_me_later_holds_the_prompt_back_until_its_date(): void
     {
-        $user = User::factory()->create();
+        $user = $this->newcomer();
 
         $this->signInThroughTheForm($user);
         $this->get(route('dashboard'));
@@ -216,6 +227,6 @@ class SignInPromptTest extends TestCase
         $this->track($new, 2026, 10);
 
         $this->signInThroughTheForm($new);
-        $this->get(route('dashboard'))->assertSee('New here?')->assertDontSee('October is tracked');
+        $this->get(route('dashboard'))->assertSee(self::WELCOME)->assertDontSee('October is tracked');
     }
 }

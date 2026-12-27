@@ -8,19 +8,18 @@ use App\Prompts\Prompt;
 use App\Prompts\PromptMessage;
 
 /**
- * For a new account that is not on the first-run setup: go back to it, or, once
- * there are categories, on to Getting started.
+ * Points a new account that went round the first-run setup at Getting started.
  *
  * It does not greet. A new account lands on the setup, whose first screen is
- * the welcome, and no card is drawn there (the composer in AppServiceProvider);
- * finishing the setup answers this one (StarterSetupController). So it is met
- * only at a later sign-in, by someone who left the setup or went round it.
+ * the welcome, and finishing it answers this one (StarterSetupController),
+ * since the arrival banner says what comes next. So it is met only by someone
+ * who made their categories another way.
+ *
+ * Silent until there are categories: set-up-categories is guidance, never
+ * dismissible, and already says that much on the same page.
  *
  * Only for an account younger than `welcome_days`, so an account that predates
- * the feature is not treated as a newcomer. Not a substitute for
- * set-up-categories, which is guidance — persistent and not dismissible —
- * because an account with no categories cannot do anything else. That is also
- * why "Not now" is the only other answer an unfinished setup needs.
+ * the feature is not treated as a newcomer.
  */
 class WelcomePrompt extends Prompt
 {
@@ -33,23 +32,15 @@ class WelcomePrompt extends Prompt
     {
         $cutoff = now()->subDays((int) config('finuoso.prompts.welcome_days'));
 
-        return $user->created_at !== null && $user->created_at->greaterThanOrEqualTo($cutoff)
-            ? ''
-            : null;
+        return $user->created_at !== null
+            && $user->created_at->greaterThanOrEqualTo($cutoff)
+            && Category::forUser()->exists()
+                ? ''
+                : null;
     }
 
     public function message(User $user): PromptMessage
     {
-        if (Category::forUser()->doesntExist()) {
-            return new PromptMessage(
-                title: 'Your setup is still waiting',
-                body: 'It takes a few short screens.',
-                ctaLabel: 'Start setup',
-                ctaUrl: route('budget.setup.start'),
-                answers: ['later' => 'Not now'],
-            );
-        }
-
         return new PromptMessage(
             title: 'New here?',
             body: 'See what to do next.',

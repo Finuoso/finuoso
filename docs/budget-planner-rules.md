@@ -147,9 +147,9 @@ before changing anything it covers.
 - **Category-onboarding rule**: **sign-up seeds nothing**, so every account begins with zero
   categories and this is the first-run path, not a recovery path.
   - **The guided setup is never more than two clicks from anywhere.** A page without the modal goes
-    **straight to the first-run setup**: the `set-up-categories` nudge (Next Steps), the welcome
-    prompt and the Summary report's empty state. **Not:** the nudge landing on the empty planner,
-    which put the setup three clicks deep (planner, banner, modal) once the welcome had been shown.
+    **straight to the first-run setup**: the `set-up-categories` nudge (Next Steps) and the
+    Summary report's empty state. **Not:** the nudge landing on the empty planner,
+    which put the setup three clicks deep (planner, banner, modal).
   - The planner's and worksheet's empty states keep one **Set up categories** button that opens the
     modal (`resources/views/components/category-setup-modal.blade.php`), whose first card is the
     setup. Never the deprecated `/categories` page, never opened automatically. The worksheet's
@@ -682,9 +682,8 @@ The three flows below run on the shared wizard engine (`docs/wizard-rules.md`).
 Categories, accounts and a first budget for an account with **no categories yet**, in one sitting,
 with one transactional write at Create. A new account is **sent here once**, straight from
 accepting its invitation or claiming `/setup` (the landing page rule in `docs/architecture.md`).
-After that it is reached from the `set-up-categories` nudge, the Summary report's empty state, the
-Set up categories modal's first option and the `welcome` sign-in prompt, whose link points here
-while the account is empty (the category-onboarding rule).
+After that it is reached from the `set-up-categories` nudge, the Summary report's empty state and
+the Set up categories modal's first option (the category-onboarding rule).
 
 - **Its intro is the app's welcome**, titled "Welcome to Finuoso", and no sign-in card is drawn on any
   of its screens. Create answers the `welcome` prompt, so the arrival banner is not followed by it at

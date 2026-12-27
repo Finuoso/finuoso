@@ -240,17 +240,11 @@ class StarterSetupTest extends TestCase
         $this->assertSame(0, Budget::query()->count());
     }
 
-    public function test_the_setup_modal_and_the_welcome_offer_it_to_an_empty_account(): void
+    public function test_the_setup_modal_offers_it_to_an_empty_account(): void
     {
         $this->get(route('budget.index'))->assertOk()
             ->assertSeeInOrder(['Set up step by step', 'Start with a sample set'])
             ->assertSee(route('budget.setup.start'), false);
-
-        config(['finuoso.prompts.enabled' => true]);
-        $this->post('/logout');
-        $fresh = User::factory()->create();
-        $this->post('/login', ['email' => $fresh->email, 'password' => 'password'])->assertRedirect();
-        $this->get(route('dashboard'))->assertSee('data-prompt="welcome"', false)->assertSee(route('budget.setup.start'), false);
     }
 
     /**
@@ -269,8 +263,6 @@ class StarterSetupTest extends TestCase
         $this->get(route('budget.setup.start'))->assertOk()
             ->assertSee('Welcome to Finuoso')
             ->assertDontSee('data-prompt=', false);
-        // Leaving it does not bring the card up either: that waits for a later sign-in.
-        $this->get(route('dashboard'))->assertOk()->assertDontSee('data-prompt=', false);
 
         $this->post(route('budget.setup.save'), ['keep' => $this->everyKept()])
             ->assertRedirect(route('budget.index', now()->year));

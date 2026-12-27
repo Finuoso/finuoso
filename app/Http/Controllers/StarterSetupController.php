@@ -20,8 +20,7 @@ use Illuminate\View\View;
 /**
  * The first-run setup: categories, accounts and a first budget, step by step,
  * for an account that has no categories yet. The Set up categories modal's
- * first option, the welcome prompt's link for an account in that state, and
- * where a new account lands: the intro is the app's welcome.
+ * first option, and where a new account lands: the intro is the app's welcome.
  *
  * The wizard engine's posted-state shape (docs/wizard-rules.md): Back and Next
  * one action, nothing written until the review's Create. Refused once any

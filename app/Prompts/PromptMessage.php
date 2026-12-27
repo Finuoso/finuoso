@@ -9,10 +9,15 @@ namespace App\Prompts;
  */
 final readonly class PromptMessage
 {
+    /**
+     * @param  array<string, string>  $answers  the buttons beside the link, each
+     *                                          answer (later, dismiss) to its label
+     */
     public function __construct(
         public string $title,
         public string $body,
         public string $ctaLabel,
         public string $ctaUrl,
+        public array $answers = ['later' => 'Remind me later', 'dismiss' => 'Dismiss'],
     ) {}
 }

@@ -30,7 +30,8 @@ A class in `app/Prompts/Library/` extending `App\Prompts\Prompt`, and its key in
   `user_prompts` is unique on (user, key, occurrence), so an answer is final for one occurrence
   and the next starts clean. It is asked of every available prompt at every sign-in, so keep it
   to cheap reads.
-- **`message(User): PromptMessage`** gives a title, a body and one link. It is a readonly value
+- **`message(User): PromptMessage`** gives a title, a body, one link and the answers offered beside
+  it (*Remind me later* and *Dismiss* unless it says otherwise). It is a readonly value
   object with no model in it, for `Nudge`'s reason: a later email or push channel renders the
   same message.
 - **`priority()`, `requiresAccounts()`, `module()`, `remindDays()`** are optional. The registry's
@@ -44,7 +45,8 @@ A class in `app/Prompts/Library/` extending `App\Prompts\Prompt`, and its key in
 `sign-in-prompt` view composer *pulls* that flag. So the first full page render after a sign-in
 is the only one that asks the registry anything, and it shows the single highest-priority prompt
 that is due. A redirect or a JSON response never renders the layout and so never uses up the
-flag. Every web sign-in path ends in `Login`: password, Google, passkey, invite acceptance, and a
+flag. **The first-run setup spends the flag and shows nothing**, since its first screen is the
+welcome. Every web sign-in path ends in `Login`: password, Google, passkey, invite acceptance, and a
 remember-me cookie opening a new session. `actingAs()` and the API's bearer guard fire none,
 which is why tests sign in through the form.
 
@@ -52,11 +54,8 @@ It is a **card in the page, not a modal**, so it can never stack on a modal a pa
 itself (a new account's category setup). It sits above the guidance banner and is drawn apart
 from it.
 
-**The buttons sit beside the text up to three lines, and beneath it past that.** They cannot
-shrink, so on a tablet or a narrow window they left the welcome's text a thin bar beside them.
-`prompts.js` counts the lines, always as they fall side by side, and counts again when the card's
-width changes. **Not:** a breakpoint, since the width at which the text runs long depends on the
-message.
+Its buttons drop beneath text longer than three lines (the narrow-width wrapping rule in
+`docs/frontend-rules.md`).
 
 ## Three answers, and ignoring is not one of them
 
@@ -74,11 +73,16 @@ back at all.
 
 ## Shipped prompts
 
-- **`welcome`**: an account younger than `finuoso.prompts.welcome_days` (14) is greeted once and
-  pointed at Getting started, or at the first-run setup while the account has no categories (its
-  last step offers the optional tools, which is why the body names them). The age limit keeps an
-  account that predates the feature from being greeted as a stranger. It does not replace
-  `set-up-categories`, which is guidance and is not dismissible.
+- **`welcome`**: for an account younger than `finuoso.prompts.welcome_days` (14) that is not on the
+  first-run setup. With no categories it says the setup is still waiting, and *Not now* is its only
+  other answer, because `set-up-categories` (guidance, not dismissible) goes on saying so. With
+  categories it points at Getting started. **It does not greet**: a new account lands on the setup,
+  whose intro is titled "Welcome to Finuoso", and finishing the setup answers this prompt, since the
+  arrival banner has already said what comes next. **Not:** a greeting card on every first page. The
+  first page *is* the setup, so its button offered the setup already open, beside *Remind me later*
+  and *Dismiss* on a screen with its own ways out. **Not:** holding the card until the reader leaves
+  the setup, which sends them straight back. The age limit keeps an account that predates the
+  feature from being treated as a newcomer.
 - **`month-review`**: once the month that has just closed has tracking, offer the budget review
   walk-through for it. The occurrence is the month (`2026-10`). Reviewing writes nothing, so
   nothing in the data could say it was done: an occasion, while `track-last-month` (guidance) owns

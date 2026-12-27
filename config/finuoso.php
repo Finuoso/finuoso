@@ -217,7 +217,7 @@ return [
     | One-shot messages shown on the first page after a sign-in (app/Prompts/,
     | docs/prompt-rules.md) — not guidance, which is persistent. Off until
     | FINUOSO_PROMPTS_ENABLED, the bank-sync precedent, while 0.4 builds on it.
-    | `remind_days` is how long "Remind me later" holds a prompt back;
+    | `remind_days` is how long "Remind me later" (or "Not now") holds a prompt;
     | `welcome_days` is how new an account must be to be welcomed, so an
     | account that predates the feature is not greeted as a stranger.
     |

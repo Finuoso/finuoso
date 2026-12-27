@@ -250,7 +250,34 @@ class StarterSetupTest extends TestCase
         $this->post('/logout');
         $fresh = User::factory()->create();
         $this->post('/login', ['email' => $fresh->email, 'password' => 'password'])->assertRedirect();
-        $this->get(route('dashboard'))->assertSee('Welcome to Finuoso')->assertSee(route('budget.setup.start'), false);
+        $this->get(route('dashboard'))->assertSee('data-prompt="welcome"', false)->assertSee(route('budget.setup.start'), false);
+    }
+
+    /**
+     * A new account lands on the setup, so its intro is the welcome. A sign-in
+     * card over it offered the very setup already open, and one after finishing
+     * would only repeat the arrival banner.
+     */
+    public function test_the_setup_is_the_welcome_and_no_sign_in_card_is_drawn_over_or_after_it(): void
+    {
+        config(['finuoso.prompts.enabled' => true]);
+        $this->post('/logout');
+        $fresh = User::factory()->create();
+        $signIn = fn () => $this->post('/login', ['email' => $fresh->email, 'password' => 'password'])->assertRedirect();
+
+        $signIn();
+        $this->get(route('budget.setup.start'))->assertOk()
+            ->assertSee('Welcome to Finuoso')
+            ->assertDontSee('data-prompt=', false);
+        // Leaving it does not bring the card up either: that waits for a later sign-in.
+        $this->get(route('dashboard'))->assertOk()->assertDontSee('data-prompt=', false);
+
+        $this->post(route('budget.setup.save'), ['keep' => $this->everyKept()])
+            ->assertRedirect(route('budget.index', now()->year));
+        $this->post('/logout');
+
+        $signIn();
+        $this->get(route('dashboard'))->assertOk()->assertDontSee('data-prompt=', false);
     }
 
     /** A new account as sign-up leaves it: no optional tool on (docs/module-rules.md). */

@@ -30,6 +30,7 @@ import { initViewPrefs } from './view-prefs';
 import { initGuidance } from './guidance';
 import { initGuidanceArrival } from './guidance-arrival';
 import { initPrompts } from './prompts';
+import { initMessageLayout } from './message-layout';
 import { initBudgetPlan } from './budget-plan';
 import { initExplain } from './explain';
 import { initHelp } from './help';
@@ -115,6 +116,7 @@ initRetirementSimulation((params) => apiFetch(
 // layout and the Next Steps widget can arrive over fetch.
 initGuidance();
 initPrompts();
+initMessageLayout();
 initBudgetPlan();
 // Guarded on the layout's own dialog, and handed its fetcher for the reason
 // initRetirementSimulation is: the module is then drivable from a test without

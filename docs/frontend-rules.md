@@ -692,7 +692,7 @@ one without reading its paragraph first.
 - **Narrow-width wrapping rule**: on a phone a command moves, it never breaks. A flex row
   shrinks every item in it before it wraps the row, and a button's label is the thing that gives
   way, so "New Goal", "Add Plan" and "Connect a bank" each broke over two lines beside a heading
-  squeezed to one word a line. Five parts, all in `app.scss` beside `.page-header`:
+  squeezed to one word a line. Six parts, in `app.scss` beside `.page-header` unless one names its file:
   - **`.btn` is `white-space: nowrap`.** The exceptions keep wrapping because they are not
     commands: a card-like choice (`.btn.text-start`), a full-width button (`.w-100`, which has
     nowhere else to go), a link drawn as text (`.btn-link.p-0`, and `.explain-link`), which reads as
@@ -714,6 +714,12 @@ one without reading its paragraph first.
     widget's "flex-wrap + text-nowrap" row was this rule written once by hand, which is why the
     problem kept returning everywhere else. An action row that can outgrow its container is
     `flex-wrap` for the same reason (the guidance nudge and banner).
+  - **A message's buttons sit beside its text up to three lines, and beneath it past that**
+    (`resources/js/message-layout.js`, `data-message-layout`): the guidance banner, a carried nudge and
+    the sign-in card. The buttons cannot shrink, so on a tablet or a narrow window the text was a thin
+    bar beside them. The lines are always counted as they fall side by side, and counted again when the
+    width changes. **Not:** a breakpoint, since the width at which the text runs long depends on the
+    message.
   - **A short link that ends its text as the call to action is `.text-nowrap`**: "Nothing tracked
     for 2026 yet. Open the worksheet" broke as *Open* / *the worksheet* in a dashboard card, which
     reads as two things. It applies to a link that *is* the next move (*Add past years*, *Turn

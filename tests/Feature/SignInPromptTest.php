@@ -18,7 +18,8 @@ class SignInPromptTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const WELCOME = 'Welcome to Finuoso';
+    /** The welcome prompt's title for an account with no categories yet. */
+    private const WELCOME = 'Your setup is still waiting';
 
     protected function setUp(): void
     {
@@ -37,7 +38,7 @@ class SignInPromptTest extends TestCase
         $this->post('/logout');
     }
 
-    public function test_a_new_account_is_welcomed_on_the_first_page_after_signing_in_and_no_other(): void
+    public function test_an_unfinished_setup_is_offered_on_the_first_page_after_signing_in_and_no_other(): void
     {
         $user = User::factory()->create();
 
@@ -51,6 +52,23 @@ class SignInPromptTest extends TestCase
         $this->assertSame('', $row->occurrence);
         $this->assertSame(1, $row->shown_count);
         $this->assertNull($row->answer);
+    }
+
+    public function test_an_unfinished_setup_offers_not_now_and_a_started_account_offers_dismiss(): void
+    {
+        $user = User::factory()->create();
+
+        $this->signInThroughTheForm($user);
+        $this->get(route('dashboard'))
+            ->assertSeeInOrder(['Start setup', 'data-prompt-action="later">Not now'], false)
+            ->assertDontSee('data-prompt-action="dismiss"', false);
+        $this->signOut();
+
+        Category::factory()->for($user)->create();
+        $this->signInThroughTheForm($user);
+        $this->get(route('dashboard'))
+            ->assertSeeInOrder(['New here?', 'Read Getting started', 'data-prompt-action="dismiss">Dismiss'], false)
+            ->assertDontSee('data-prompt-action="later"', false);
     }
 
     public function test_nothing_is_shown_or_answerable_while_the_feature_is_off(): void
@@ -198,6 +216,6 @@ class SignInPromptTest extends TestCase
         $this->track($new, 2026, 10);
 
         $this->signInThroughTheForm($new);
-        $this->get(route('dashboard'))->assertSee(self::WELCOME)->assertDontSee('October is tracked');
+        $this->get(route('dashboard'))->assertSee('New here?')->assertDontSee('October is tracked');
     }
 }

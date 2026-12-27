@@ -19,10 +19,10 @@
         $dismissible = app(\App\Guidance\GuidanceRegistry::class)->get($nudge->key)->dismissible();
     @endphp
     <div {{ $attributes->merge(['class' => 'alert alert-'.$nudge->severity->variant().' d-flex flex-column flex-sm-row align-items-sm-center gap-3']) }}
-         role="status" data-guidance-nudge="{{ $nudge->key }}">
+         role="status" data-guidance-nudge="{{ $nudge->key }}" data-message-layout>
         <div class="flex-grow-1">
             <h2 class="h6 mb-1">{{ $nudge->title }}</h2>
-            <p class="mb-0 small">{{ $nudge->body }}</p>
+            <p class="mb-0 small" data-message-body>{{ $nudge->body }}</p>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
             <x-guidance-cta :nudge="$nudge" :variant="$nudge->severity->buttonVariant()" />

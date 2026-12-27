@@ -8,14 +8,19 @@ use App\Prompts\Prompt;
 use App\Prompts\PromptMessage;
 
 /**
- * The greeting ROADMAP's onboarding entry says nothing gives: a new account is
- * told the shape of the app once, and pointed at Getting started rather than
- * walked through an overlay (that entry's own judgment of the honest version).
+ * For a new account that is not on the first-run setup: go back to it, or, once
+ * there are categories, on to Getting started.
+ *
+ * It does not greet. A new account lands on the setup, whose first screen is
+ * the welcome, and no card is drawn there (the composer in AppServiceProvider);
+ * finishing the setup answers this one (StarterSetupController). So it is met
+ * only at a later sign-in, by someone who left the setup or went round it.
  *
  * Only for an account younger than `welcome_days`, so an account that predates
- * the feature is not greeted as a stranger at its next sign-in. Not a substitute
- * for set-up-categories, which is guidance — persistent and not dismissible —
- * because an account with no categories cannot do anything else.
+ * the feature is not treated as a newcomer. Not a substitute for
+ * set-up-categories, which is guidance — persistent and not dismissible —
+ * because an account with no categories cannot do anything else. That is also
+ * why "Not now" is the only other answer an unfinished setup needs.
  */
 class WelcomePrompt extends Prompt
 {
@@ -35,26 +40,26 @@ class WelcomePrompt extends Prompt
 
     public function message(User $user): PromptMessage
     {
-        // An account with nothing in it yet is offered the first-run setup
-        // itself; one that has started is pointed at the order to go on in.
         if (Category::forUser()->doesntExist()) {
             return new PromptMessage(
-                title: 'Welcome to Finuoso',
-                body: 'Underneath is a budget and a tracker; on top sit the planning tools, which read those figures rather than asking for them again. Setting up takes a few screens: your categories, your accounts, a first budget and which planning tools to turn on.',
-                ctaLabel: 'Set up step by step',
+                title: 'Your setup is still waiting',
+                body: 'It takes a few short screens.',
+                ctaLabel: 'Start setup',
                 ctaUrl: route('budget.setup.start'),
+                answers: ['later' => 'Not now'],
             );
         }
 
         return new PromptMessage(
-            title: 'Welcome to Finuoso',
-            body: 'Underneath is a budget and a tracker; on top sit the planning tools, which read those figures rather than asking for them again. Getting started has the order to set it up in.',
+            title: 'New here?',
+            body: 'See what to do next.',
             ctaLabel: 'Read Getting started',
             ctaUrl: route('help.show', 'getting-started'),
+            answers: ['dismiss' => 'Dismiss'],
         );
     }
 
-    /** First of all: a greeting that arrives after anything else is not one. */
+    /** First of all: finding your feet comes before anything the app has to offer. */
     public function priority(): int
     {
         return 0;

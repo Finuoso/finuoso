@@ -686,6 +686,9 @@ After that it is reached from the `set-up-categories` nudge, the Summary report'
 Set up categories modal's first option and the `welcome` sign-in prompt, whose link points here
 while the account is empty (the category-onboarding rule).
 
+- **Its intro is the app's welcome**, titled "Welcome to Finuoso", and no sign-in card is drawn on any
+  of its screens. Create answers the `welcome` prompt, so the arrival banner is not followed by it at
+  the next sign-in (`docs/prompt-rules.md`).
 - **It is the modal's sample set, asked about rather than installed blind.** Every sample category
   starts ticked. Nothing exists until Create, so the category-onboarding rule holds, and installs go
   through `CategorySetInstaller`. Categories are addressed by position in

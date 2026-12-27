@@ -13,10 +13,10 @@
 --}}
 @if ($nudge)
     <div class="alert alert-{{ $nudge->severity->variant() }} d-flex flex-column flex-sm-row align-items-sm-center gap-3 mt-3 mb-0"
-         role="status" data-guidance-nudge="{{ $nudge->key }}">
+         role="status" data-guidance-nudge="{{ $nudge->key }}" data-message-layout>
         <div class="flex-grow-1">
             <h2 class="h6 mb-1">{{ $nudge->title }}</h2>
-            <p class="mb-0 small">{{ $nudge->body }}</p>
+            <p class="mb-0 small" data-message-body>{{ $nudge->body }}</p>
         </div>
 
         <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">

@@ -258,10 +258,14 @@ class AppServiceProvider extends ServiceProvider
         // after a sign-in that may show one, and no other — a redirect or a JSON
         // answer never renders the layout and so never spends it. Nothing is
         // asked of the registry on any other page load.
+        //
+        // The first-run setup spends the flag and shows nothing: its first
+        // screen is the welcome, and a card there offered the setup already open.
         View::composer('components.sign-in-prompt', function ($view) {
             $delivery = null;
 
-            if (PromptInbox::enabled() && auth()->check() && session()->pull(PromptInbox::SESSION_KEY)) {
+            if (PromptInbox::enabled() && auth()->check() && session()->pull(PromptInbox::SESSION_KEY)
+                && ! request()->routeIs('budget.setup.*')) {
                 $delivery = app(PromptInbox::class)->deliver(auth()->user());
             }
 

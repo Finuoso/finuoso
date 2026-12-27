@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Modules\ModuleRegistry;
 use App\Services\CategorySetInstaller;
 use App\Services\GuidanceEvaluator;
+use App\Services\PromptInbox;
 use App\Support\UserClock;
 use App\Wizards\Carry;
 use App\Wizards\WizardStep;
@@ -19,7 +20,8 @@ use Illuminate\View\View;
 /**
  * The first-run setup: categories, accounts and a first budget, step by step,
  * for an account that has no categories yet. The Set up categories modal's
- * first option, and the welcome prompt's link for an account in that state.
+ * first option, the welcome prompt's link for an account in that state, and
+ * where a new account lands: the intro is the app's welcome.
  *
  * The wizard engine's posted-state shape (docs/wizard-rules.md): Back and Next
  * one action, nothing written until the review's Create. Refused once any
@@ -62,7 +64,7 @@ class StarterSetupController extends Controller
         return $this->render($setup, $setup->steps->fromRequest($request), $setup->state($request));
     }
 
-    public function save(Request $request, GuidanceEvaluator $guidance): RedirectResponse
+    public function save(Request $request, GuidanceEvaluator $guidance, PromptInbox $prompts): RedirectResponse
     {
         if ($refused = $this->guard()) {
             return $refused;
@@ -79,6 +81,12 @@ class StarterSetupController extends Controller
         // The snapshot was built before the tools were on, and every registry
         // filters on them (the ModuleController write does the same).
         $guidance->forget($request->user());
+
+        // The arrival banner says what comes next, so the welcome card has
+        // nothing left to add at the next sign-in.
+        if (PromptInbox::enabled()) {
+            $prompts->answer($request->user(), 'welcome', 'acted');
+        }
 
         $status = "You're set up. These are your categories and your {$setup->year} budget; change anything here.";
         if ($next = $setup->nextYear()) {

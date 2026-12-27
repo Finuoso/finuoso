@@ -106,7 +106,7 @@ class DebtPlanActionController extends Controller
 
             foreach ($params[$list] as $key => $row) {
                 if (is_array($row)) {
-                    $params[$list][$key] = NumericInput::sanitizeFields($row, ['amount']);
+                    $params[$list][$key] = NumericInput::sanitizeFields($row, ['amount', 'stay_payment']);
                 }
             }
         }

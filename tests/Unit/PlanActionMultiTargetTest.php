@@ -12,6 +12,7 @@ use App\Services\DebtPayoffCalculator;
 use App\Services\DebtPlanProjector;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -128,16 +129,17 @@ class PlanActionMultiTargetTest extends TestCase
     {
         $visa = $this->debt(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);
         $store = $this->debt(['name' => 'Store', 'balance' => 2000, 'apr_pct' => 27, 'minimum_payment' => 60]);
-        $params = $this->transferParams(['sources' => [
+        $params = $this->transferParams(['name' => 'Slate', 'sources' => [
             ['debt_id' => $visa->id, 'amount' => 4000],
             ['debt_id' => $store->id, 'amount' => null],
         ]]);
         $action = $this->registry->get('balance_transfer');
 
         $this->assertSame(
-            ['Visa keeps $50.00 of its $150.00 a month and the new card takes $100.00, by the share of the balance that moves.'],
-            $action->notices(collect([$visa, $store]), $params, $this->context()),
+            'At least $50.00 a month stays on Visa and $160.00 goes to Slate. Together $210.00 a month, the same as today.',
+            $action->payments(collect([$visa, $store]), $params, $this->context())?->sentence(),
         );
+        $this->assertSame([], $action->notices(collect([$visa, $store]), $params, $this->context()));
         $this->assertSame(150.0, (float) $visa->minimum_payment, 'asking moves nothing');
 
         $result = $action->apply(collect([$visa, $store]), $params, $this->context());
@@ -146,16 +148,110 @@ class PlanActionMultiTargetTest extends TestCase
         $this->assertSame(160.0, (float) $result->last()->minimum_payment, '$100 of Visa\'s and all of Store\'s');
     }
 
-    public function test_a_partial_move_with_a_payment_named_leaves_the_old_cards_alone(): void
+    /**
+     * One rule for a blank payment, and none of them moves another: typing the
+     * grayed figure used to put the old card back on its whole payment.
+     *
+     * @param  array<string, mixed>  $named
+     */
+    #[DataProvider('partialPayments')]
+    public function test_a_named_payment_never_moves_the_other_card(array $named, ?float $stay, float $old, float $new, string $compared): void
     {
-        foreach ([['minimum_payment' => 90], ['minimum_rule' => 'fixed', 'minimum_fixed' => 40]] as $named) {
-            $visa = $this->debt(['balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);
-            $params = $this->transferParams(['from_debt_id' => $visa->id, 'amount' => 3000] + $named);
+        $visa = $this->debt(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);
+        $params = $this->transferParams([
+            'sources' => [['debt_id' => $visa->id, 'amount' => 3000, 'stay_payment' => $stay]],
+        ] + $named);
+        $action = $this->registry->get('balance_transfer');
 
-            $this->registry->get('balance_transfer')->apply(collect([$visa]), $params, $this->context());
+        $this->assertStringEndsWith($compared, $action->payments(collect([$visa]), $params, $this->context())->sentence());
 
-            $this->assertSame(150.0, (float) $visa->minimum_payment);
-        }
+        $result = $action->apply(collect([$visa]), $params, $this->context());
+
+        $this->assertSame($old, (float) $visa->minimum_payment);
+        $this->assertSame($new, (float) $result->last()->minimum_payment);
+    }
+
+    public static function partialPayments(): array
+    {
+        return [
+            'both blank' => [[], null, 75.0, 75.0, 'the same as today.'],
+            'the grayed figure typed' => [['minimum_payment' => 75], null, 75.0, 75.0, 'the same as today.'],
+            'more on the new card' => [['minimum_payment' => 90], null, 75.0, 90.0, '$15.00 more than today.'],
+            'the old card kept whole' => [[], 150.0, 150.0, 75.0, '$75.00 more than today.'],
+            'both typed' => [['minimum_payment' => 60], 40.0, 40.0, 60.0, '$50.00 less than today.'],
+            'a requirement under the share' => [['minimum_rule' => 'fixed', 'minimum_fixed' => 25], null, 75.0, 75.0, 'the same as today.'],
+            'a requirement over the share' => [['minimum_rule' => 'fixed', 'minimum_fixed' => 100], null, 75.0, 100.0, '$25.00 more than today.'],
+        ];
+    }
+
+    /** The form promises the larger of the two, and a blank payment paid the smaller. */
+    public function test_a_full_move_with_a_small_requirement_keeps_todays_payment(): void
+    {
+        $visa = $this->debt(['balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);
+        $params = $this->transferParams([
+            // A payment left on a row that moves everything has no card to go to.
+            'sources' => [['debt_id' => $visa->id, 'amount' => null, 'stay_payment' => 40]],
+            'minimum_rule' => 'fixed', 'minimum_fixed' => 25,
+        ]);
+        $action = $this->registry->get('balance_transfer');
+
+        $this->assertNull($action->payments(collect([$visa]), $params, $this->context()), 'one card, nothing to share');
+        $this->assertSame(150.0, (float) $action->apply(collect([$visa]), $params, $this->context())->last()->minimum_payment);
+        $this->assertSame(150.0, (float) $visa->minimum_payment);
+    }
+
+    public function test_a_blank_payment_below_the_requirement_says_which_one_is_paid(): void
+    {
+        $visa = $this->debt(['balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);
+        $params = $this->transferParams([
+            'from_debt_id' => $visa->id, 'amount' => 3000, 'minimum_rule' => 'fixed', 'minimum_fixed' => 100,
+        ]);
+
+        $this->assertSame(
+            ['The card requires $100.00 a month, more than the $75.00 that moves to it — the plan pays the larger.'],
+            $this->registry->get('balance_transfer')->notices(collect([$visa]), $params, $this->context()),
+        );
+    }
+
+    public function test_each_card_that_keeps_a_balance_has_its_own_payment(): void
+    {
+        $visa = $this->debt(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);
+        $store = $this->debt(['name' => 'Store', 'balance' => 2000, 'apr_pct' => 27, 'minimum_payment' => 60]);
+        $params = $this->transferParams(['name' => 'Slate', 'sources' => [
+            ['debt_id' => $visa->id, 'amount' => 3000, 'stay_payment' => 150],
+            ['debt_id' => $store->id, 'amount' => 1000],
+        ]]);
+        $action = $this->registry->get('balance_transfer');
+
+        $this->assertSame(
+            'At least $150.00 a month stays on Visa, $30.00 stays on Store and $105.00 goes to Slate. Together $285.00 a month, $75.00 more than today.',
+            $action->payments(collect([$visa, $store]), $params, $this->context())->sentence(),
+        );
+        $action->apply(collect([$visa, $store]), $params, $this->context());
+        $this->assertSame([150.0, 30.0], [(float) $visa->minimum_payment, (float) $store->minimum_payment]);
+    }
+
+    public function test_a_payment_under_what_a_deadline_needs_is_raised_and_says_so(): void
+    {
+        $calculator = new DebtPayoffCalculator;
+        $visa = $this->debt([
+            'name' => 'Visa', 'balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150,
+            'pay_by_date' => $this->today->copy()->addMonths(12),
+        ]);
+        $left = clone $visa;
+        $left->balance = 3000;
+        $needs = $calculator->payByRequirement($left, $this->today)['required'];
+        $params = $this->transferParams(['sources' => [['debt_id' => $visa->id, 'amount' => 3000, 'stay_payment' => 50]]]);
+        $action = $this->registry->get('balance_transfer');
+
+        $this->assertSame(
+            [sprintf('Visa needs $%s a month to meet its pay by date, more than the $50.00 you set — the plan pays the larger.', number_format($needs, 2))],
+            $action->notices(collect([$visa]), $params, $this->context()),
+        );
+        $this->assertStringContainsString(
+            sprintf('At least $%s a month stays on Visa', number_format($needs, 2)),
+            $action->payments(collect([$visa]), $params, $this->context())->sentence(),
+        );
     }
 
     public function test_a_partial_move_off_a_deadline_still_costs_todays_payment(): void

@@ -143,22 +143,38 @@ Read this before changing anything on those screens or in that service layer.
   owns three answers: an optional *planned* payment, an optional *required* minimum in the two shapes
   issuers quote (a fixed amount, or a percentage of the balance with a dollar floor), and the
   resolution `max(planned, required)` — a plan paying less than the card demands is raised rather
-  than modeled. With neither, it falls back to **what the ticked sources already cost each month**,
-  the offer analyzer's rule too, so the two surfaces agree. "Cost" is **asked of the payoff
+  than modeled. A blank *planned* payment is **what the balances that move already cost each month**,
+  the offer analyzer's rule too, and it is held to the requirement like a typed one: a card asking
+  $25 used to cut a blank $150 payment to $25, under a form promising the larger. "Cost" is **asked of the payoff
   engine**, never read off `minimum_payment`: `DebtPayoffCalculator::committedPayment()` is the
   `max(minimum, required)` `simulate()` commits, so a source on a pay-by deadline is carried at what
   its deadline needs, clamped at the balance. `BalanceTransfer` reads it **before** moving money (a
   full move leaves a source at zero), and the modal and analyzer render the same figure as
   `data-committed` (`PlanActionMultiTargetTest::test_a_blank_payment_carries_a_sources_pay_by_requirement`).
-  **A partial move shares that cost between the two cards**, by the share of the balance moved
-  (`BalanceTransfer::split()`), so a plan's monthly total stays at today's payment. The old card's
-  part is asked of the engine again on what it still owes, so a pay-by deadline is still met, and
-  Apply writes its smaller minimum, listed in the confirm step first. **Not:** handing the new card
-  the whole cost while the old one kept its own, which added a second copy of the payment to the
-  plan and made every partial offer look better than it was. A payment or a required minimum named
-  for the new card is the reader's own answer, and then the old card keeps the one it had. The
-  percentage is evaluated **once, at month 0**, against the opening balance: the calculator has no notion of a minimum that shrinks
-  with the balance, and giving it one belongs in its own hand-checked arithmetic or nowhere.
+  The percentage is evaluated **once, at month 0**, against the opening balance: the calculator has
+  no notion of a minimum that shrinks with the balance, and giving it one belongs in its own
+  hand-checked arithmetic or nowhere.
+
+- **Split-payment rule**: a partial move leaves two cards to pay, and **a blank payment always means
+  that card's share of today's**, by the balance moved (`BalanceTransfer::split()`), so left alone a
+  plan's monthly total stays where it is. A typed payment is used as typed and **never moves the
+  other card's**: *Still pay on Card B* (`sources[].stay_payment`) for the old card, the planned
+  payment for the new one. **Not:** handing the new card the whole cost while the old one kept its
+  own, which added a second copy of the payment, and **not** restoring the old card's whole payment
+  once the new card's is typed, which made typing the grayed $127.45 cost $127.55 a month more than
+  leaving it there.
+  The old card's part is asked of the engine again on what it still owes, so a pay-by deadline is
+  still met, and a typed payment below what it needs is raised with a notice.
+  `App\DebtPlanning\TransferPayments` is the one sentence for who is paid what and how that compares
+  with today. The plan card and the Apply step both print it, the second built from the rows about to
+  be written, and `syncTransferPayments()` keeps the form's running total to the same ending. It says
+  **"at least"** because these are floors: a plan's monthly amount goes where its payoff order says.
+  **The old card's minimum is its issuer's to set.** Apply writes the plan's figure all the same,
+  since leaving the old one makes the reader's debts cost more than the plan they accepted, but it
+  labels it the *minimum monthly payment*, says the next statement sets the real one, and offers
+  *Edit this move*. The move's follow-up says to keep making the old payment until the transfer goes
+  through. The choice is asked in the move form only, never in the Apply step, so what is applied is
+  always what was projected.
 
 - **Debt tabs rule**: three tabs over one subject. **Overview** (`/debt-advisor`): the current
   course and the controls that *are* it, led by the **total owed**, then the "How you've been doing"

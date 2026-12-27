@@ -64,7 +64,9 @@
                                                name="params[sources][{{ $loop->index }}][debt_id]"
                                                value="{{ $debt->id }}"
                                                data-committed="{{ app(\App\Services\DebtPayoffCalculator::class)->committedPayment($debt) }}"
-                                               data-balance="{{ \App\Support\Money::plain($debt->balance) }}">
+                                               data-balance="{{ \App\Support\Money::plain($debt->balance) }}"
+                                               data-target="{{ \App\Support\Money::plain($debt->balance_target ?? 0) }}"
+                                               data-required="{{ app(\App\Services\DebtPayoffCalculator::class)->payByRequirement($debt)['required'] }}">
                                         <label class="form-check-label d-flex align-items-center"
                                                style="min-width: 0" for="btSrc{{ $debt->id }}">
                                             <span class="text-truncate" style="min-width: 0">{{ $debt->name }}</span>
@@ -78,6 +80,21 @@
                                                data-multi-amount aria-label="Amount to move from {{ $debt->name }}"
                                                placeholder="all of it" disabled
                                                name="params[sources][{{ $loop->index }}][amount]"></div>
+                                </div>
+                                {{-- Only while part of the balance stays: debt-advisor.js
+                                     shows and enables it, and writes the share as a
+                                     placeholder for the reason btMinimum's is one. --}}
+                                <div class="col-12 d-none" data-stay-row>
+                                    <div class="d-flex flex-wrap align-items-center gap-2 ps-4 pb-2">
+                                        <label class="small mb-0" for="btStay{{ $debt->id }}">Still pay on {{ $debt->name }}</label>
+                                        <div class="input-group input-group-sm flex-grow-0" style="width: 9rem;">
+                                            <span class="input-group-text">$</span>
+                                            <input type="text" inputmode="decimal" class="form-control money-input"
+                                                   id="btStay{{ $debt->id }}" data-stay-payment disabled
+                                                   name="params[sources][{{ $loop->index }}][stay_payment]"></div>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                                data-stay-keep>Keep {{ Illuminate\Support\Number::currency(app(\App\Services\DebtPayoffCalculator::class)->committedPayment($debt)) }}</button>
+                                    </div>
                                 </div>
                             </div>
                         @endforeach
@@ -169,15 +186,16 @@
                         <div class="input-group"><span class="input-group-text">$</span>
                             <input type="text" inputmode="decimal" class="form-control money-input"
                                    id="btMinimum" name="params[minimum_payment]"></div>
+                        <div class="fw-bold mt-1" data-transfer-total aria-live="polite"></div>
                         {{-- The grayed figure is a placeholder written by
                              debt-advisor.js, never a value: blank has to survive
                              the save for MinimumRule's fallback to stay live.
                              The old seed prefilled it, so "leave it blank" named
                              a state the form would not let you reach. --}}
-                        <div class="form-text">What you intend to pay, not what the card will demand. Leave it
-                            blank to keep paying what the balances you tick already cost you each month &mdash;
-                            worked out afresh as those change. When only part of a balance moves, its payment is
-                            shared between the two cards.</div>
+                        <div class="form-text">What you intend to pay on the new card, not what it will demand.
+                            Leave it blank to carry over what the balances you move already cost you each month
+                            &mdash; worked out afresh as those change. When only part of a balance moves, that is
+                            its share.</div>
                     </div>
                     @include('debts.partials._minimum-rule', ['prefix' => 'bt'])
                 </fieldset>

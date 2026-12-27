@@ -227,6 +227,30 @@ class DebtPlanTest extends TestCase
         $this->assertSame(24.99, (float) $action->params['goto_apr_pct']);
     }
 
+    public function test_a_partial_transfer_shows_who_is_paid_what_on_the_card_and_before_applying(): void
+    {
+        $plan = $this->plan();
+        $debt = DebtAccount::firstOrFail();
+        $post = fn (mixed $stay) => $this->post("/debt-plans/{$plan->id}/actions", [
+            'type' => 'balance_transfer',
+            'params' => [
+                'sources' => [3 => ['debt_id' => $debt->id, 'amount' => '3,000', 'stay_payment' => $stay]],
+                'name' => 'New card', 'fee_pct' => 3, 'goto_apr_pct' => 9.99,
+            ],
+        ]);
+
+        $post('0')->assertSessionHasErrors('params.sources.3.stay_payment');
+        $post('$1,50.00')->assertSessionHasNoErrors();
+        $this->assertSame(150.0, (float) DebtPlanAction::firstOrFail()->params['sources'][3]['stay_payment']);
+
+        $sentence = 'At least $150.00 a month stays on Visa and $75.00 goes to New card. Together $225.00 a month, $75.00 more than today.';
+        $page = $this->get('/debt-advisor/plans')->assertOk()
+            ->assertSee('Still pay on Visa')
+            ->assertSee('Anything above the minimums in the plan&rsquo;s $400.00 a month follows its payoff order.', false)
+            ->assertSee('Edit this move');
+        $this->assertSame(2, substr_count($page->getContent(), $sentence), 'the plan card and the Apply step');
+    }
+
     public function test_a_balance_transfer_needs_no_promo_but_refuses_half_of_one(): void
     {
         $plan = $this->plan();

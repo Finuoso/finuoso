@@ -45,7 +45,7 @@
                                         &rarr; {{ rtrim(rtrim(number_format($change['to'], 2), '0'), '.') }}%
                                         @break
                                     @default
-                                        &mdash; monthly payment
+                                        &mdash; minimum monthly payment
                                         <x-money :amount="$change['from']" /> &rarr;
                                         <x-money :amount="$change['to']" />
                                 @endswitch
@@ -68,6 +68,25 @@
                             </li>
                         @endforeach
                     </ul>
+                @endif
+
+                @if ($preview['payments'])
+                    <h6 class="small text-uppercase text-muted">What these cards are paid</h6>
+                    <p class="mb-2">{{ $preview['payments']->sentence() }}</p>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        {{-- Opening one modal from another: Bootstrap closes this
+                             one first, and the move form reads its button the way
+                             it reads the plan card's own Edit. --}}
+                        @foreach ($plan->actions as $action)
+                            @continue(($narration[$plan->id][$action->id]['payments'] ?? null) === null)
+                            <button type="button" class="btn btn-sm btn-outline-secondary"
+                                    data-bs-toggle="modal" data-bs-target="#actionModal"
+                                    data-mode="edit" data-id="{{ $action->id }}"
+                                    data-type="{{ $action->type }}"
+                                    data-note="{{ $action->note }}"
+                                    data-params="{{ json_encode($action->params ?? []) }}">Edit this move</button>
+                        @endforeach
+                    </div>
                 @endif
 
                 @if ($preview['settings'])

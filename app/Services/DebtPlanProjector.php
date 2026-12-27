@@ -207,6 +207,7 @@ class DebtPlanProjector
                 $told[$action->id] = [
                     'summary' => 'Unknown action — this plan skips it.',
                     'notices' => [],
+                    'payments' => null,
                 ];
 
                 continue;
@@ -220,6 +221,7 @@ class DebtPlanProjector
             $told[$action->id] = [
                 'summary' => $handler->summary($derived, $params),
                 'notices' => $handler->notices($derived, $params, $context),
+                'payments' => $handler->payments($derived, $params, $context),
             ];
 
             $derived = $handler->apply($derived, $params, $context)->values();

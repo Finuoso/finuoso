@@ -106,6 +106,117 @@ describe('seedPlannedPayment', () => {
     });
 });
 
+// "Still pay on Card B", and the total that says what the choice comes to. One
+// rule on both sides of the form (BalanceTransfer::split()): a blank payment is
+// that card's share of today's, and typing one never moves the other.
+describe('a partial transfer', () => {
+    const $ = (id) => document.getElementById(id);
+    const type = (id, value) => {
+        $(id).value = value;
+        $(id).dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    beforeEach(() => {
+        document.body.innerHTML = `
+            <div id="actionModal"><form id="actionForm">
+                <select id="actionType"><option value="balance_transfer">T</option></select>
+                <fieldset data-action-fields="balance_transfer">
+                    <div data-multi-row>
+                        <input type="checkbox" data-multi-check id="btSrc1" value="1"
+                               data-committed="255" data-balance="3601.33" data-target="0">
+                        <input data-multi-amount id="amount1" disabled>
+                        <div data-stay-row class="d-none">
+                            <input data-stay-payment id="stay1" disabled>
+                            <button type="button" data-stay-keep id="keep1">Keep $255.00</button>
+                        </div>
+                    </div>
+                    <input id="btFeePct" value="3"><input id="btFeeMin"><input id="btFeeMax">
+                    <input id="btMinimum"><input type="checkbox" id="btDeferred">
+                    <div data-transfer-total></div>
+                    <div class="collapse">
+                        <select id="btMinRule" data-minimum-rule>
+                            <option value="none"></option><option value="fixed"></option><option value="percent"></option>
+                        </select>
+                        <div data-minimum-rule-fields="fixed" hidden><input id="btMinFixed" disabled></div>
+                        <div data-minimum-rule-fields="percent" hidden><input id="btMinPct" disabled><input id="btMinFloor" disabled></div>
+                    </div>
+                </fieldset>
+            </form></div>`;
+        initDebtAdvisor();
+        $('btSrc1').checked = true;
+        $('btSrc1').dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    const total = () => document.querySelector('[data-transfer-total]').textContent;
+    const row = () => document.querySelector('[data-stay-row]');
+
+    test('asks about the old card only while part of it stays', () => {
+        expect(row().classList.contains('d-none')).toBe(true);
+        expect(total()).toBe('');
+
+        type('amount1', '1,800');
+        expect(row().classList.contains('d-none')).toBe(false);
+        expect($('stay1').disabled).toBe(false);
+        expect($('stay1').placeholder).toBe('127.55');
+        expect($('stay1').value).toBe('');
+        expect($('btMinimum').placeholder).toBe('127.45');
+        expect(total()).toBe('Together $255.00 a month, the same as today.');
+
+        type('amount1', '3,601.33');
+        expect(row().classList.contains('d-none')).toBe(true);
+        expect($('stay1').disabled).toBe(true);
+        expect(total()).toBe('');
+    });
+
+    test('typing the grayed figure changes nothing, and a different one only its own card', () => {
+        type('amount1', '1800');
+        type('btMinimum', '127.45');
+        expect(total()).toBe('Together $255.00 a month, the same as today.');
+
+        type('btMinimum', '200');
+        expect($('stay1').placeholder).toBe('127.55');
+        expect(total()).toBe('Together $327.55 a month, $72.55 more than today.');
+
+        type('btMinimum', '100');
+        expect(total()).toBe('Together $227.55 a month, $27.45 less than today.');
+    });
+
+    test('Keep puts the old payment back in its field', () => {
+        type('amount1', '1800');
+        $('keep1').click();
+
+        expect($('stay1').value).toBe('255.00');
+        expect(total()).toBe('Together $382.45 a month, $127.45 more than today.');
+    });
+
+    test('a minimum the card requires counts only where it is the larger', () => {
+        type('amount1', '1800');
+        $('btMinRule').value = 'fixed';
+        $('btMinRule').dispatchEvent(new Event('change', { bubbles: true }));
+        type('btMinFixed', '25');
+        expect(total()).toBe('Together $255.00 a month, the same as today.');
+
+        type('btMinFixed', '200');
+        expect(total()).toBe('Together $327.55 a month, $72.55 more than today.');
+    });
+
+    test('a saved payment comes back on edit, and unticking clears it', () => {
+        const box = $('btSrc1');
+        fillActionFields($('actionForm'), 'balance_transfer', {
+            sources: { 1: { debt_id: 1, amount: 1800, stay_payment: 200 } }, goto_apr_pct: 20,
+        });
+        seedPlannedPayment($('actionForm'));
+        expect($('stay1').value).toBe('200');
+        expect(total()).toBe('Together $327.45 a month, $72.45 more than today.');
+
+        box.checked = false;
+        box.dispatchEvent(new Event('change', { bubbles: true }));
+        expect($('stay1').value).toBe('');
+        expect(row().classList.contains('d-none')).toBe(true);
+        expect(total()).toBe('');
+    });
+});
+
 // json_encode() only emits a JSON array when a PHP array's keys are a
 // contiguous list from 0 — and DebtPlanActionController deliberately keeps
 // each sources/targets row under its markup checkbox index rather than
@@ -297,5 +408,11 @@ describe('a walk-through screen of the offer analyzer', () => {
         amount.value = '4000';
         amount.dispatchEvent(new Event('input', { bubbles: true }));
         expect(document.querySelector('[data-source-minimums]').textContent).toContain('take $100');
+        expect(document.querySelector('[data-source-minimums]').textContent).not.toContain('saved as a plan');
+
+        // Only a transfer's plan has a payment to change; a loan's is its contract.
+        document.getElementById('offerForm').insertAdjacentHTML('beforeend', '<input type="hidden" name="offer_kind" value="balance_transfer">');
+        amount.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(document.querySelector('[data-source-minimums]').textContent).toContain('once this is saved as a plan');
     });
 });

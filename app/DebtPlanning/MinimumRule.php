@@ -18,10 +18,10 @@ use Illuminate\Support\Number;
  *
  * The resolved payment is `max(planned, required)`: a plan that pays less than
  * the card demands is not a plan the issuer would allow, so it is raised
- * rather than modeled. With neither, the payment falls back to what the
- * sources already cost each month — which is the rule the offer analyzer has
- * always used for the new card ("the new card's minimum is the debt's own"),
- * so the two surfaces finally agree.
+ * rather than modeled. A blank *planned* payment is what the balances that
+ * moved already cost each month, the rule the offer analyzer uses for the new
+ * card too, and it is held to the requirement like a typed one: a card that
+ * asks for $25 does not cut a $150 payment to $25.
  *
  * The percentage is evaluated **once, at month 0**, against the opening
  * balance. DebtPayoffCalculator has no notion of a minimum that shrinks with
@@ -41,8 +41,7 @@ class MinimumRule
     public static function rules(): array
     {
         return [
-            // Nullable now: blank means "whatever the card requires", and with
-            // no rule either, whatever the sources already cost.
+            // Blank means what the balances that moved already cost.
             'minimum_payment' => ['nullable', 'numeric', 'gt:0', 'max:999999'],
             'minimum_rule' => ['nullable', 'in:'.self::NONE.','.self::FIXED.','.self::PERCENT],
             'minimum_fixed' => ['nullable', 'required_if:params.minimum_rule,'.self::FIXED, 'numeric', 'gt:0', 'max:999999'],
@@ -72,53 +71,40 @@ class MinimumRule
     }
 
     /**
-     * The payment the simulation commits: what you plan to pay, never less
-     * than what the card requires, and with neither, $fallback.
+     * The payment the simulation commits: what you plan to pay, or $fallback
+     * where you did not say, never less than what the card requires.
      */
     public static function resolve(array $params, float $balance, float $fallback = 0.0): float
     {
         $planned = ($params['minimum_payment'] ?? null) === null
-            ? null
+            ? $fallback
             : (float) $params['minimum_payment'];
-        $required = self::required($params, $balance);
 
-        if ($planned !== null) {
-            return round(max($planned, $required ?? 0.0), 2);
-        }
-
-        return round($required ?? $fallback, 2);
-    }
-
-    /**
-     * Whether resolve() answers with $fallback: the reader named no payment
-     * and no minimum the card asks for.
-     */
-    public static function fallsBack(array $params, float $balance): bool
-    {
-        return ($params['minimum_payment'] ?? null) === null
-            && self::required($params, $balance) === null;
+        return round(max($planned, self::required($params, $balance) ?? 0.0), 2);
     }
 
     /**
      * One clause for the plan card, or null when there is nothing to add —
      * said only when the requirement actually bites, since a minimum below the
      * payment changes no figure and would be noise on every row.
+     *
+     * @param  float|null  $fallback  what a blank payment comes to, where the caller has one
      */
-    public static function notice(array $params, float $balance): ?string
+    public static function notice(array $params, float $balance, ?float $fallback = null): ?string
     {
         $required = self::required($params, $balance);
-        $planned = ($params['minimum_payment'] ?? null) === null
-            ? null
-            : (float) $params['minimum_payment'];
+        $typed = ($params['minimum_payment'] ?? null) !== null;
+        $planned = $typed ? (float) $params['minimum_payment'] : $fallback;
 
         if ($required === null || $planned === null || $required <= $planned) {
             return null;
         }
 
         return sprintf(
-            'The card requires %s a month, more than the %s planned — the plan pays the larger.',
+            'The card requires %s a month, more than the %s %s — the plan pays the larger.',
             Number::currency($required),
             Number::currency($planned),
+            $typed ? 'planned' : 'that moves to it',
         );
     }
 }

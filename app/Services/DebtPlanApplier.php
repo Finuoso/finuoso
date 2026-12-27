@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\DebtPlanning\TransferPayments;
 use App\Enactment\DebtPlanEnactment;
 use App\Enums\BalanceReadingKind;
 use App\Models\DebtAccount;
@@ -13,6 +14,7 @@ use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Number;
 
 /**
  * Turn a plan into the user's actual position: the transfer made, the lump sum
@@ -48,6 +50,7 @@ class DebtPlanApplier
         private DebtPlanProjector $projector,
         private DebtPlanEnactment $enactment,
         private EnactmentRecorder $recorder,
+        private DebtPayoffCalculator $calculator,
     ) {}
 
     /**
@@ -62,6 +65,7 @@ class DebtPlanApplier
      *     debts: list<array{name: string, kind: string, from: float, to: float, detail: string|null}>,
      *     created: list<array{name: string, balance: float, detail: string}>,
      *     settings: list<array{label: string, from: string, to: string}>,
+     *     payments: TransferPayments|null,
      *     empty: bool
      * }
      */
@@ -92,7 +96,7 @@ class DebtPlanApplier
                 continue;
             }
 
-            $changes = [...$changes, ...$this->diff($before, $after)];
+            $changes = [...$changes, ...$this->diff($before, $after, $today)];
         }
 
         $settingChanges = $this->settingsDiff($plan, $settings);
@@ -101,6 +105,7 @@ class DebtPlanApplier
             'debts' => $changes,
             'created' => $created,
             'settings' => $settingChanges,
+            'payments' => $this->payments($plan, $debts, $derived, $today),
             'empty' => $changes === [] && $created === [] && $settingChanges === [],
         ];
     }
@@ -176,11 +181,43 @@ class DebtPlanApplier
     }
 
     /**
+     * What the cards a partial transfer touches are paid, together, once the
+     * whole plan has run: read off the rows about to be written rather than off
+     * the action, so a later move on the same card cannot leave this step
+     * quoting a payment Apply does not write. Null when no balance is split.
+     *
+     * @param  Collection<int, DebtAccount>  $debts
+     * @param  Collection<int, DebtAccount>  $derived
+     */
+    private function payments(DebtPlan $plan, Collection $debts, Collection $derived, Carbon $today): ?TransferPayments
+    {
+        $split = collect($this->projector->narrate($plan, $debts, $today))->pluck('payments')->filter();
+        $paid = fn (int $id) => ($after = $derived->firstWhere('id', $id)) === null
+            ? 0.0
+            : $this->calculator->committedPayment($after, $today);
+
+        // A card one transfer opened and the next moved off is a new card here.
+        $sources = $split->flatMap(fn (TransferPayments $p) => $p->sources)->unique('id')
+            ->filter(fn (array $source) => $source['id'] > 0)
+            ->map(fn (array $source) => [
+                'from' => $this->calculator->committedPayment($debts->firstWhere('id', $source['id']), $today),
+                'to' => $paid($source['id']),
+            ] + $source);
+        $cards = $split->flatMap(fn (TransferPayments $p) => $p->cards)
+            ->map(fn (array $card) => ['payment' => $paid($card['id'])] + $card)
+            ->filter(fn (array $card) => $card['payment'] > 0);
+
+        return $sources->isEmpty() || $cards->isEmpty()
+            ? null
+            : new TransferPayments($sources->values()->all(), $cards->values()->all());
+    }
+
+    /**
      * One stored debt, before and after.
      *
      * @return list<array{name: string, kind: string, from: float, to: float, detail: string|null}>
      */
-    private function diff(DebtAccount $before, DebtAccount $after): array
+    private function diff(DebtAccount $before, DebtAccount $after, Carbon $today): array
     {
         $changes = [];
         $floor = (float) ($after->balance_target ?? 0);
@@ -213,11 +250,24 @@ class DebtPlanApplier
                 'kind' => 'minimum_payment',
                 'from' => (float) $before->minimum_payment,
                 'to' => (float) $after->minimum_payment,
-                'detail' => null,
+                'detail' => $this->minimumDetail($after, $today),
             ];
         }
 
         return $changes;
+    }
+
+    /**
+     * The issuer sets a minimum and Finuoso does not, so the figure about to
+     * replace the one off the reader's statement says where the real one is.
+     */
+    private function minimumDetail(DebtAccount $after, Carbon $today): string
+    {
+        $committed = $this->calculator->committedPayment($after, $today);
+
+        return ($committed > (float) $after->minimum_payment
+            ? sprintf('Its pay by date needs %s a month, so that is what the plan pays. ', Number::currency($committed))
+            : '').'Its next statement sets the real one.';
     }
 
     /** @return list<array{label: string, from: string, to: string}> */

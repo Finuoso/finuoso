@@ -132,6 +132,13 @@
                             @php($told = $narration[$plan->id][$action->id] ?? null)
                             <span>
                                 {{ $told['summary'] ?? 'Unknown action' }}
+                                @if ($told['payments'] ?? null)
+                                    <div class="small text-body-secondary">{{ $told['payments']->sentence() }}
+                                        @if ($plan->effectivePool($settings) !== null)
+                                            Anything above the minimums in the plan&rsquo;s <x-money :amount="$row['monthly_total']" /> a month follows its payoff order.
+                                        @endif
+                                    </div>
+                                @endif
                                 @foreach ($told['notices'] ?? [] as $notice)
                                     <div class="small text-warning-emphasis">{{ $notice }}</div>
                                 @endforeach

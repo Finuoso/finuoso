@@ -326,6 +326,8 @@ const offerMoney = new Intl.NumberFormat('en-US', {
     maximumFractionDigits: 0,
 });
 
+const exactMoney = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
 /**
  * Rows whose checkbox carries the debt id: an unchecked box submits nothing,
  * so its amount input has to be disabled alongside or the server sees an
@@ -338,6 +340,9 @@ function syncMultiRow(row) {
 
     amount.disabled = !check.checked;
     if (!check.checked) amount.value = '';
+
+    const stay = row.querySelector('[data-stay-payment]');
+    if (stay && !check.checked) stay.value = '';
 }
 
 /** Show only the fields the chosen minimum rule needs, and disable the rest. */
@@ -353,22 +358,116 @@ function syncMinimumRule(select) {
     });
 }
 
+/** A typed money field, or null while it is blank or not a number. */
+function typedMoney(field) {
+    const text = String(field?.value ?? '').replace(/[$,\s]/g, '');
+    const amount = Number(text);
+
+    return text === '' || !Number.isFinite(amount) ? null : amount;
+}
+
 /**
- * What a ticked balance hands the new card each month: its payment, or for a
- * partial move the share of it that matches the balance moved. The mirror of
- * BalanceTransfer::split(), which asks the engine again and so can differ by a
- * little for a debt on a deadline that also has a target or new charges; this
- * is only the hint beside the field.
+ * What a ticked balance costs each month and how a partial move divides it:
+ * `goes` to the new card, `share` left on the old one, by the balance moved.
+ * The mirror of BalanceTransfer::split(), which asks the engine again and so
+ * can differ by a little for a debt on a deadline that also has a target or new
+ * charges; this is only the hint beside the fields.
  */
-function paymentMoved(box) {
+function splitPayment(box) {
     const cost = Number(box.dataset.committed ?? 0) || 0;
     const balance = Number(box.dataset.balance ?? 0) || 0;
-    const typed = box.closest('[data-multi-row]')?.querySelector('[data-multi-amount]')?.value ?? '';
-    const amount = Number(String(typed).replace(/[$,\s]/g, ''));
+    const target = Number(box.dataset.target ?? 0) || 0;
+    const amount = typedMoney(box.closest('[data-multi-row]')?.querySelector('[data-multi-amount]'));
 
-    return String(typed).trim() === '' || !(balance > 0) || !(amount >= 0) || amount >= balance
-        ? cost
-        : cost * (amount / balance);
+    if (amount === null || !(balance > 0) || !(amount >= 0) || amount >= balance - target - 0.005) {
+        return { cost, share: 0, goes: cost, partial: false, needs: 0 };
+    }
+
+    const left = (balance - amount) / balance;
+    const share = Math.round(cost * left * 100) / 100;
+
+    return {
+        cost,
+        share,
+        goes: cost - share,
+        partial: amount > 0,
+        // What a pay-by date still asks of the part that stays.
+        needs: (Number(box.dataset.required ?? 0) || 0) * left,
+    };
+}
+
+const paymentMoved = (box) => splitPayment(box).goes;
+
+/** What the new card requires each month, MinimumRule::required()'s twin. */
+function requiredOnNewCard(form, moved) {
+    const value = (id) => typedMoney(form.querySelector(`#${id}`)) ?? 0;
+    const rule = form.querySelector('#btMinRule')?.value;
+
+    if (rule === 'fixed') return value('btMinFixed');
+    if (rule !== 'percent') return 0;
+
+    let fee = Math.max(moved * value('btFeePct') / 100, value('btFeeMin'));
+    const cap = typedMoney(form.querySelector('#btFeeMax'));
+    if (cap !== null) fee = Math.min(fee, cap);
+
+    return Math.max((moved + fee) * value('btMinPct') / 100, value('btMinFloor'));
+}
+
+/**
+ * The part of a transfer that stays: ask what the old card is still paid, and
+ * say what the two payments come to against today's. Only while part of a
+ * balance stays, since a whole move leaves one card and one payment.
+ *
+ * Each field answers for its own card. A blank one is that card's share, and
+ * typing in one never changes the other's placeholder.
+ */
+function syncTransferPayments(form) {
+    let today = 0;
+    let staying = 0;
+    let going = 0;
+    let moved = 0;
+    let partial = false;
+
+    form.querySelectorAll('[data-action-fields="balance_transfer"] [data-multi-check]').forEach((box) => {
+        const row = box.closest('[data-multi-row]');
+        const stayRow = row?.querySelector('[data-stay-row]');
+        const field = row?.querySelector('[data-stay-payment]');
+        const split = splitPayment(box);
+        const asks = box.checked && split.partial;
+
+        stayRow?.classList.toggle('d-none', !asks);
+        if (field) {
+            field.disabled = !asks;
+            field.placeholder = asks ? split.share.toFixed(2) : '';
+        }
+        if (!box.checked) return;
+
+        today += split.cost;
+        going += split.goes;
+        moved += typedMoney(row?.querySelector('[data-multi-amount]')) ?? (Number(box.dataset.balance ?? 0) || 0);
+        if (asks) {
+            partial = true;
+            staying += Math.max(typedMoney(field) ?? split.share, split.needs);
+        }
+    });
+
+    const total = form.querySelector('[data-transfer-total]');
+    if (!total) return;
+
+    if (!partial) {
+        total.textContent = '';
+        return;
+    }
+
+    const paid = Math.max(typedMoney(form.querySelector('#btMinimum')) ?? going, requiredOnNewCard(form, moved));
+    const together = staying + paid;
+    const change = Math.round((together - today) * 100) / 100;
+    const compared = Math.abs(change) < 0.01
+        ? 'the same as today'
+        : `${exactMoney.format(Math.abs(change))} ${change > 0 ? 'more' : 'less'} than today`;
+
+    // TransferPayments::sentence() ends the same way on the plan card.
+    total.textContent = `Together ${exactMoney.format(together)} a month, ${compared}.`;
 }
 
 /**
@@ -398,6 +497,7 @@ export function seedPlannedPayment(form) {
         .reduce((sum, box) => sum + paymentMoved(box), 0);
 
     field.placeholder = total > 0 ? total.toFixed(2) : '';
+    syncTransferPayments(form);
 }
 
 /**
@@ -477,7 +577,16 @@ function initActionModal() {
             seedPlannedPayment(form);
         }
 
-        if (e.target.matches('[data-minimum-rule]')) syncMinimumRule(e.target);
+        if (e.target.matches('[data-minimum-rule]')) {
+            syncMinimumRule(e.target);
+            seedPlannedPayment(form);
+        }
+    });
+
+    // The amounts and both payments feed one running total, so it follows the
+    // typing rather than waiting for the field to be left.
+    modal.addEventListener('input', (e) => {
+        if (e.target.closest('[data-action-fields="balance_transfer"]')) seedPlannedPayment(form);
     });
 
     modal.addEventListener('show.bs.modal', (e) => {
@@ -514,6 +623,15 @@ function initActionModal() {
     // A goal's balance is offered as a starting figure and copied on click.
     // Nothing is linked: the number lands in the field and the user owns it.
     modal.addEventListener('click', (e) => {
+        const keep = e.target.closest('[data-stay-keep]');
+        if (keep) {
+            const row = keep.closest('[data-multi-row]');
+            const field = row.querySelector('[data-stay-payment]');
+            field.value = splitPayment(row.querySelector('[data-multi-check]')).cost.toFixed(2);
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+            return;
+        }
+
         const seed = e.target.closest('[data-seed-amount]');
         if (!seed) return;
         const target = modal.querySelector(`${seed.dataset.seedTarget}:not([disabled])`)
@@ -555,6 +673,8 @@ export function fillActionFields(form, type, params) {
             syncMultiRow(row);
             const amount = row.querySelector('[data-multi-amount]');
             if (amount) amount.value = entry.amount ?? '';
+            const stay = row.querySelector('[data-stay-payment]');
+            if (stay) stay.value = entry.stay_payment ?? '';
         });
     };
 
@@ -652,8 +772,12 @@ function initOfferForm() {
 
         // A loan is its own contract, but the line has always described the
         // transfer, whose payment is the one nobody is asked for.
+        const kindField = form.querySelector('[name="offer_kind"]');
+        const later = kindField?.value === 'balance_transfer'
+            ? ' You can change that split once this is saved as a plan.'
+            : '';
         const paid = moved < total - 0.005
-            ? `; the new account would take ${offerMoney.format(moved)} of that, by the share that moves.`
+            ? `; the new account would take ${offerMoney.format(moved)} of that, by the share that moves.${later}`
             : `, which is what the new account would be paid.`;
 
         minimums.textContent = boxes.length === 0
@@ -683,7 +807,10 @@ function initOfferForm() {
     // and the savings buttons, but the kind is chosen on its intro and there
     // is no select to follow. A throw here would abandon every initialiser
     // after this one (the page-module rule).
-    kind?.addEventListener('change', sync);
+    kind?.addEventListener('change', () => {
+        sync();
+        syncMinimums();
+    });
 
     form.addEventListener('change', (e) => {
         if (!e.target.matches('[data-multi-check]')) return;

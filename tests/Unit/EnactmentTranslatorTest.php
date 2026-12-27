@@ -130,6 +130,25 @@ class EnactmentTranslatorTest extends TestCase
         $this->assertSame('Move $3,000.00 from Card A onto Slate.', $items[1]['title']);
         $this->assertStringContainsString('It is still $3,000.00', $items[1]['detail']);
         $this->assertSame('Move $2,000.00 from Card B onto Slate.', $items[2]['title']);
+        $this->assertStringNotContainsString('statement', $items[2]['detail'], 'nothing is left on it to pay');
+    }
+
+    /** The old payment is still due until the money moves, and the app has already lowered it. */
+    public function test_a_partial_transfer_says_to_keep_paying_the_old_card_until_it_lands(): void
+    {
+        $b = $this->debt(['name' => 'Card B', 'balance' => 2000, 'apr_pct' => 19, 'minimum_payment' => 80]);
+
+        $items = $this->forPlan($this->plan([], [
+            ['type' => 'balance_transfer', 'params' => [
+                'name' => 'Slate', 'sources' => [['debt_id' => $b->id, 'amount' => 1000]],
+                'fee_pct' => 3, 'goto_apr_pct' => 9.99,
+            ]],
+        ]));
+
+        $this->assertStringEndsWith(
+            "Keep making Card B's $80.00 payment until it does, then enter the minimum from its next statement.",
+            $items[1]['detail'],
+        );
     }
 
     /**

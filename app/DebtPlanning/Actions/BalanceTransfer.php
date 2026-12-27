@@ -5,6 +5,7 @@ namespace App\DebtPlanning\Actions;
 use App\DebtPlanning\MinimumRule;
 use App\DebtPlanning\PlanAction;
 use App\DebtPlanning\PlanContext;
+use App\DebtPlanning\TransferPayments;
 use App\Enactment\EnactmentAction;
 use App\Enactment\EnactmentKind;
 use App\Models\DebtAccount;
@@ -70,6 +71,8 @@ class BalanceTransfer extends PlanAction
             'sources' => ['sometimes', 'array', 'min:1', 'max:12'],
             'sources.*.debt_id' => ['required', 'integer'],
             'sources.*.amount' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            // What the old card is still paid when only part of it moves.
+            'sources.*.stay_payment' => ['nullable', 'numeric', 'gt:0', 'max:999999'],
             'name' => ['nullable', 'string', 'max:60'],
             'fee_pct' => ['required', 'numeric', 'min:0', 'max:100'],
             'fee_min' => ['nullable', 'numeric', 'min:0', 'max:999999'],
@@ -90,6 +93,7 @@ class BalanceTransfer extends PlanAction
         return [
             'from_debt_id.required_without' => 'Tick at least one balance to move.',
             'sources.min' => 'Tick at least one balance to move.',
+            'sources.*.stay_payment.gt' => 'Enter a payment above $0, or leave it blank for its share of today\'s.',
         ];
     }
 
@@ -106,18 +110,14 @@ class BalanceTransfer extends PlanAction
         $promo = $this->hasPromo($params);
         $balance = round($moved + $fee, 2);
 
-        // A payment or a minimum named for the new card is the reader's own
-        // answer, so the old card keeps the one it had. Only the blank field
-        // is worked out here, and only then is the old card's payment shared.
-        //
         // Read first, then move: a full move leaves a source at zero, and a
         // pay-by requirement solved on that is zero too.
-        $split = MinimumRule::fallsBack($params, $balance) ? $this->split($moves, $context) : [];
+        $split = $this->split($moves, $context);
 
         foreach ($moves as $i => $move) {
             $move['debt']->balance = round((float) $move['debt']->balance - $move['amount'], 2);
 
-            if (($split[$i]['minimum'] ?? null) !== null) {
+            if ($split[$i]['minimum'] !== null) {
                 $move['debt']->minimum_payment = $split[$i]['minimum'];
             }
         }
@@ -214,8 +214,16 @@ class BalanceTransfer extends PlanAction
             ),
         )];
 
-        foreach ($moves as $move) {
+        $split = $this->split($moves, $context);
+
+        foreach ($moves as $i => $move) {
             $debt = $move['debt'];
+            // Applying has already lowered the figure this payment is due at.
+            $meanwhile = $split[$i]['minimum'] === null ? '' : sprintf(
+                ' Keep making %s\'s %s payment until it does, then enter the minimum from its next statement.',
+                $debt->name,
+                Number::currency($debt->effectiveMinimumPayment()),
+            );
             $items[] = new EnactmentAction(
                 kind: EnactmentKind::MoveBalance,
                 subject: $debt->name,
@@ -225,7 +233,7 @@ class BalanceTransfer extends PlanAction
                     $debt->name,
                     Number::currency(round((float) $debt->balance - $move['amount'], 2)),
                     Number::currency((float) $debt->balance),
-                ),
+                ).$meanwhile,
             );
         }
 
@@ -260,25 +268,75 @@ class BalanceTransfer extends PlanAction
             }
         }
 
-        $moved = array_sum(array_column($this->moves($debts, $params), 'amount'));
+        $moves = $this->moves($debts, $params);
+        $moved = array_sum(array_column($moves, 'amount'));
 
-        if ($moved > 0) {
-            $balance = round($moved + $this->feeOn($moved, $params), 2);
-            $notices = array_values(array_filter([
-                ...$notices,
-                MinimumRule::notice($params, $balance),
-                ...(MinimumRule::fallsBack($params, $balance) ? $this->splitNotices($debts, $params, $context) : []),
-            ]));
+        if ($moved <= 0) {
+            return $notices;
         }
 
-        return $notices;
+        $split = $this->split($moves, $context);
+
+        foreach ($split as $i => $share) {
+            if ($share['raised_from'] !== null) {
+                $notices[] = sprintf(
+                    '%s needs %s a month to meet its pay by date, more than the %s you set — the plan pays the larger.',
+                    $moves[$i]['debt']->name,
+                    Number::currency($share['stays']),
+                    Number::currency($share['raised_from']),
+                );
+            }
+        }
+
+        return array_values(array_filter([
+            ...$notices,
+            MinimumRule::notice(
+                $params,
+                round($moved + $this->feeOn($moved, $params), 2),
+                round(array_sum(array_column($split, 'goes')), 2),
+            ),
+        ]));
+    }
+
+    /**
+     * Null unless part of a balance stays behind: with every balance moved
+     * whole there is one card, and its payment is on its own line already.
+     */
+    public function payments(Collection $debts, array $params, PlanContext $context): ?TransferPayments
+    {
+        $moves = $this->moves($debts, $params);
+        $split = $this->split($moves, $context);
+
+        if (array_filter($split, fn (array $s) => $s['minimum'] !== null) === []) {
+            return null;
+        }
+
+        $moved = array_sum(array_column($moves, 'amount'));
+
+        return new TransferPayments(
+            sources: array_map(fn (array $move, array $share) => [
+                'id' => (int) $move['debt']->id,
+                'name' => (string) $move['debt']->name,
+                'from' => $share['cost'],
+                'to' => $share['stays'],
+            ], $moves, $split),
+            cards: [[
+                'id' => $this->nextDerivedId($debts),
+                'name' => ($params['name'] ?? '') ?: 'Transferred balance',
+                'payment' => MinimumRule::resolve(
+                    $params,
+                    round($moved + $this->feeOn($moved, $params), 2),
+                    fallback: round(array_sum(array_column($split, 'goes')), 2),
+                ),
+            ]],
+        );
     }
 
     /**
      * What was asked for, in one shape. A missing `sources` list falls back to
      * the scalar pair; a `sources` list wins outright when both are present.
      *
-     * @return list<array{debt_id: int, amount: float|null}>
+     * @return list<array{debt_id: int, amount: float|null, stay_payment: float|null}>
      */
     private function requested(array $params): array
     {
@@ -289,6 +347,7 @@ class BalanceTransfer extends PlanAction
                 ? [[
                     'debt_id' => (int) $params['from_debt_id'],
                     'amount' => ($params['amount'] ?? null) === null ? null : (float) $params['amount'],
+                    'stay_payment' => null,
                 ]]
                 : [];
         }
@@ -296,6 +355,7 @@ class BalanceTransfer extends PlanAction
         return array_values(array_map(fn (array $s) => [
             'debt_id' => (int) ($s['debt_id'] ?? 0),
             'amount' => ($s['amount'] ?? null) === null ? null : (float) $s['amount'],
+            'stay_payment' => ($s['stay_payment'] ?? null) === null ? null : (float) $s['stay_payment'],
         ], array_filter($sources, 'is_array')));
     }
 
@@ -305,7 +365,7 @@ class BalanceTransfer extends PlanAction
      * — every caller wants the moves, and notices() reports the rest.
      *
      * @param  Collection<int, DebtAccount>  $debts
-     * @return list<array{debt: DebtAccount, amount: float}>
+     * @return list<array{debt: DebtAccount, amount: float, stay_payment: float|null}>
      */
     private function moves(Collection $debts, array $params): array
     {
@@ -324,7 +384,7 @@ class BalanceTransfer extends PlanAction
                 : max(0.0, min($source['amount'], $available));
 
             if ($amount > 0) {
-                $moves[] = ['debt' => $debt, 'amount' => round($amount, 2)];
+                $moves[] = ['debt' => $debt, 'amount' => round($amount, 2), 'stay_payment' => $source['stay_payment']];
             }
         }
 
@@ -343,8 +403,7 @@ class BalanceTransfer extends PlanAction
 
     /**
      * What each source costs a month today, and how a partial move divides it:
-     * `goes` to the new card, `stays` on the old one, which between them are
-     * exactly today's payment.
+     * `goes` to the new card and `stays` on the old one.
      *
      * The cost is asked of the payoff engine rather than read off
      * `minimum_payment`: a source on a pay-by deadline costs the payment that
@@ -355,14 +414,23 @@ class BalanceTransfer extends PlanAction
      * It used to hand the new card the whole of it while the old card kept its
      * own, so moving part of a $255/mo balance added $255 a month to the plan.
      * What stays is asked of the engine again, on the balance that is left, so
-     * a deadline is still met; the rest goes. `minimum` is the old card's new
-     * minimum, null when it keeps its own: a full move, or one that leaves the
-     * debt at its balance target, where the simulation has nothing left to pay.
+     * a deadline is still met; the rest goes.
+     *
+     * **A payment the reader named replaces its own card's share and no other.**
+     * `goes` is therefore worked out from the share whatever was typed for the
+     * old card, and nothing here reads what was typed for the new one. Letting
+     * either reach across made the grayed figure mean one thing left alone and
+     * another typed out.
+     *
+     * `minimum` is the old card's new minimum, null when it keeps its own: a
+     * full move, or one that leaves the debt at its balance target, where the
+     * simulation has nothing left to pay. `raised_from` is a typed payment its
+     * deadline overrules, the one case where `stays` is not what was asked for.
      *
      * Reads the debts and moves nothing.
      *
-     * @param  list<array{debt: DebtAccount, amount: float}>  $moves
-     * @return list<array{goes: float, stays: float, minimum: float|null}>
+     * @param  list<array{debt: DebtAccount, amount: float, stay_payment: float|null}>  $moves
+     * @return list<array{cost: float, goes: float, stays: float, minimum: float|null, raised_from: float|null}>
      */
     private function split(array $moves, PlanContext $context): array
     {
@@ -373,7 +441,7 @@ class BalanceTransfer extends PlanAction
             $left = round($balance - $move['amount'], 2);
 
             if ($left <= (float) ($debt->balance_target ?? 0) + 0.005) {
-                return ['goes' => $cost, 'stays' => 0.0, 'minimum' => null];
+                return ['cost' => $cost, 'goes' => $cost, 'stays' => 0.0, 'minimum' => null, 'raised_from' => null];
             }
 
             $after = clone $debt;
@@ -381,40 +449,22 @@ class BalanceTransfer extends PlanAction
             $after->minimum_payment = round(min((float) $debt->minimum_payment, $balance) * $left / $balance, 2);
 
             $stays = min($cost, $this->calculator->committedPayment($after, $context->today));
+            $goes = round($cost - $stays, 2);
+            $typed = $move['stay_payment'];
+
+            if ($typed !== null) {
+                $after->minimum_payment = $typed;
+                $stays = $this->calculator->committedPayment($after, $context->today);
+            }
 
             return [
-                'goes' => round($cost - $stays, 2),
+                'cost' => $cost,
+                'goes' => $goes,
                 'stays' => $stays,
                 'minimum' => (float) $after->minimum_payment,
+                'raised_from' => $typed !== null && $stays > $typed + 0.005 ? $typed : null,
             ];
         }, $moves);
-    }
-
-    /**
-     * The split, said on the plan card: applying the plan writes the old
-     * card's smaller minimum, and it is an estimate only its issuer can settle.
-     *
-     * @param  Collection<int, DebtAccount>  $debts
-     * @return list<string>
-     */
-    private function splitNotices(Collection $debts, array $params, PlanContext $context): array
-    {
-        $moves = $this->moves($debts, $params);
-        $notices = [];
-
-        foreach ($this->split($moves, $context) as $i => $share) {
-            if ($share['minimum'] !== null) {
-                $notices[] = sprintf(
-                    '%s keeps %s of its %s a month and the new card takes %s, by the share of the balance that moves.',
-                    $moves[$i]['debt']->name,
-                    Number::currency($share['stays']),
-                    Number::currency($share['stays'] + $share['goes']),
-                    Number::currency($share['goes']),
-                );
-            }
-        }
-
-        return $notices;
     }
 
     /** Percentage of the moved total, with the offer's floor and cap applied. */

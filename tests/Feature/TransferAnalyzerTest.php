@@ -693,7 +693,7 @@ class TransferAnalyzerTest extends TestCase
         $plan = DebtPlan::firstOrFail();
 
         $this->get('/debt-advisor/plans')->assertOk()
-            ->assertSee('Visa keeps $50.00 of its $150.00 a month and the new card takes $100.00');
+            ->assertSee('At least $50.00 a month stays on Visa and $100.00 goes to ');
 
         $this->post("/debt-plans/{$plan->id}/apply")->assertRedirect();
 

@@ -104,6 +104,18 @@ abstract class PlanAction
     }
 
     /**
+     * How this action divides a payment between an old debt and a new one, or
+     * null when it does not. Asked with the collection summary() gets.
+     *
+     * @param  Collection<int, DebtAccount>  $debts
+     * @param  array<string, mixed>  $params
+     */
+    public function payments(Collection $debts, array $params, PlanContext $context): ?TransferPayments
+    {
+        return null;
+    }
+
+    /**
      * What the reader has to go and do *in the world* for this action to be
      * true, once the plan has been applied and the writes have landed.
      *

@@ -91,6 +91,45 @@ class DebtPlanApplierTest extends TestCase
         $this->assertSame('6000.00', $visa->fresh()->balance);
     }
 
+    /** What the confirm step says of a partial move, and that Apply writes exactly that. */
+    public function test_a_partial_transfer_previews_both_payments_and_writes_them(): void
+    {
+        foreach ([[null, 75.0, 'the same as today'], [150, 150.0, '$75.00 more than today']] as [$stay, $old, $compared]) {
+            $visa = $this->debt(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);
+            $plan = $this->plan(['name' => $compared], [[
+                'type' => 'balance_transfer',
+                'params' => [
+                    'sources' => [['debt_id' => $visa->id, 'amount' => 3000, 'stay_payment' => $stay]],
+                    'name' => 'Slate', 'fee_pct' => 0, 'goto_apr_pct' => 20,
+                ],
+            ]]);
+
+            $preview = $this->applier->preview($plan, collect([$visa]), $this->settings(), $this->today);
+
+            $this->assertSame($compared, $preview['payments']->compared());
+            $this->assertStringContainsString(sprintf('$%.2f a month stays on Visa', $old), $preview['payments']->sentence());
+
+            $minimum = collect($preview['debts'])->firstWhere('kind', 'minimum_payment');
+            $this->assertSame($stay === null ? 'Its next statement sets the real one.' : null, $minimum['detail'] ?? null);
+
+            $this->applier->apply($plan, collect([$visa]), $this->settings(), $this->today);
+
+            $this->assertSame($old, (float) $visa->fresh()->minimum_payment);
+            $this->assertSame(75.0, (float) DebtAccount::where('name', 'Slate')->latest('id')->first()->minimum_payment);
+        }
+    }
+
+    public function test_a_transfer_of_whole_balances_previews_no_payment_split(): void
+    {
+        $visa = $this->debt(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);
+        $plan = $this->plan([], [[
+            'type' => 'balance_transfer',
+            'params' => ['from_debt_id' => $visa->id, 'fee_pct' => 0, 'goto_apr_pct' => 20],
+        ]]);
+
+        $this->assertNull($this->applier->preview($plan, collect([$visa]), $this->settings(), $this->today)['payments']);
+    }
+
     public function test_a_plan_that_changes_nothing_reports_itself_empty(): void
     {
         $visa = $this->debt(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);

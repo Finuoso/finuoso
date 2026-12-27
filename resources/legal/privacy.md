@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-23
+updated: 2026-12-26
 ---
 # Privacy policy
 
@@ -59,8 +59,8 @@ from your budget.
 
 **Request logs.** Like any web server, this one records each request it answers:
 the address it came from, the page asked for, the time, and the description your
-browser gives of itself. The operator reads them to keep the service running and to
-block attacks, and they are deleted on a rolling basis.
+browser gives of itself. The operator can read them, to keep the service running and to
+block attacks.
 
 **No analytics or tracking.** There are no analytics, no advertising and no
 tracking pixels, and the request logs are not used to measure which pages you visit. No
@@ -103,18 +103,19 @@ tab. None of it is sent anywhere.
 ## Who else can see it
 
 Finuoso does not sell, rent or share your data, and there is no advertising of any
-kind. Three services are involved in running it, and each sees only what it needs
-to do its job:
+kind. Running a server can involve other companies, and which ones is up to the
+operator:
 
-- **The hosting provider**, which runs the server the application and its database
-  sit on.
-- **The email provider**, which delivers invitations, password resets and
-  notifications. It sees the address a message is sent to and the message itself.
-- **The offsite backup store**, which holds nightly database backups. Those
-  backups are encrypted before they leave the server, so the storage provider
-  has no access to the data within.
+- **Whoever hosts the server**, if it is not the operator's own machine. The
+  application and its database sit on it.
+- **Whoever delivers its email**: invitations, password resets and notifications.
+  They see the address a message is sent to and the message itself.
+- **Whoever stores its backups**, if copies are kept somewhere else. What they could
+  read depends on whether the copies are encrypted first.
 
-If you connect a bank, a fourth is involved: **the bank connection service** this
+"How this server is run", below, is where the operator says more.
+
+If you connect a bank, one more is involved: **the bank connection service** this
 server uses — SimpleFIN Bridge or Plaid. It is what fetches your data from your bank,
 and it is how Finuoso receives that data. It learns that this site is reading it, and
 nothing you have entered into Finuoso.
@@ -157,6 +158,10 @@ credential. With SimpleFIN Bridge, also revoke Finuoso's access on the Bridge's 
 which cannot be done from here. With Plaid, Disconnect also asks Plaid to end the
 connection, so nothing more is needed there.
 
+## How this server is run
+
+{{hosting}}
+
 ## AI assistants, if you connect one
 
 Where this server offers it, you can connect an AI assistant to your account, so
@@ -196,9 +201,9 @@ bank deletes its access credential at once; the accounts and transactions it
 already sent are kept, like everything else you hold here, until you delete them or
 close your account. Disconnecting an AI assistant ends its access at once, and its
 tokens and registration are deleted automatically within a few days. Sign-in logs
-are kept for about 90 days, and request logs are deleted on a rolling basis.
-Encrypted backups are kept on a rolling schedule and
-age out; a deleted account's data disappears from backups as those rotate.
+are kept for about 90 days. How long request logs and backups are kept is the
+operator's choice, and a deleted account's data stays in a backup until that backup is
+deleted.
 
 ## Getting it back, or having it removed
 
@@ -222,15 +227,13 @@ you stopped. Your account comes off it, and so do the address and browser you ag
 
 ## Keeping it safe
 
-Traffic is encrypted in transit. Backups are encrypted at rest with a key held off
-the server. Sign-in attempts are rate-limited and repeated failures are blocked and
-alerted on. Two-factor authentication and passkeys are both available and are worth
-turning on.
+Traffic is encrypted in transit when this site's address starts with https. Sign-in
+attempts are rate-limited, and repeated failures are blocked. Two-factor authentication
+and passkeys are both available and are worth turning on.
 
-No service can promise it will never be breached. What this one can say is that a
-stolen backup is not a readable one, that it never asks for your bank password or
-an account number and stores neither as such, and that a bank connection can be
-ended from the Accounts page whenever you like.
+No service can promise it will never be breached. What this one can say is that it
+never asks for your bank password or an account number and stores neither as such, and
+that a bank connection can be ended from the Accounts page whenever you like.
 
 ## Getting in touch
 
@@ -239,5 +242,5 @@ ended from the Accounts page whenever you like.
 ## Changes
 
 If this policy changes in a way that affects what is kept or who can see it, the
-change will be described in the release notes rather than made quietly, and the date
-at the foot of this page will change with it.
+change will be announced, by the operator or in Finuoso's release notes, rather than
+made quietly, and the date at the foot of this page will change with it.

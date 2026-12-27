@@ -264,6 +264,13 @@ accept.
   so rather than leaving a gap (the `{{support}}` convention). The terms also carry `{{fees}}` and
   `{{governing_law}}`, whole sections rendered from `about.fees` and `about.governing_law` and absent
   while blank.
+- **They are the operator's agreement with their users, not Finuoso's.** The bundled text may say only
+  what is true of the software on any server, or what the reader should ask the operator. A price, a
+  backup schedule, a provider or an alert is one operator's promise, and it goes in their own `fees.md`
+  or `hosting.md`, in the directory `FINUOSO_LEGAL_PATH` names. **Not:** another `about.fees` preset,
+  which put one operator's commercial terms in everybody's copy and made changing them a release.
+  `fees.md` wins over a preset, a page is dated by the newest of its parts, and a configured directory
+  that is missing is refused, so a mount left out of a deploy cannot quietly drop a promise.
 - Each opens with an `updated:` front-matter date, which is what "Last updated" prints. **Change it with
   the wording.** Never use the file's mtime, which every build resets.
 - `config('finuoso.about.links')` defaults to these pages, so the footer and About link real documents

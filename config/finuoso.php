@@ -681,19 +681,30 @@ return [
         | governing_law: the jurisdiction, written to follow "the laws of", e.g.
         | "the State of Illinois".
         |
-        | fees: which fixed paragraph the Fees section carries. `free` says the
+        | fees: which preset paragraph the Fees section carries. `free` says the
         | instance costs nothing and nothing is charged without agreement;
         | `grandfathered` says it is free today, that paid plans may come, and
-        | that an account opened before they begin keeps a free plan;
-        | `early-access` says it is free for now, that every account will need a
-        | subscription later with 60 days' notice by email, and that a free plan
-        | `grandfathered` already promised is kept. A fixed choice rather than
-        | free text, because a promise about money is wording that should be read
-        | once and then not drift between installs. Any other value renders
-        | nothing.
+        | that an account opened before they begin keeps a free plan. Any other
+        | value renders nothing. There are no more of these to add: anything else
+        | an operator charges or promises is their own `fees.md`, below, which
+        | wins over a preset.
         */
         'governing_law' => env('FINUOSO_GOVERNING_LAW', ''),
         'fees' => env('FINUOSO_TERMS_FEES', ''),
+
+        /*
+        | A directory of the operator's own sections for the two documents, as
+        | this container sees it: `fees.md` is the terms' Fees section, and
+        | `hosting.md` is the privacy policy's account of how this server is run.
+        | Each is optional, holds the text below its heading, and opens with the
+        | same `updated:` block the bundled documents do. Blank reads none.
+        |
+        | They are files rather than settings because they are prose, and outside
+        | the image because they are one operator's agreement with their users: a
+        | price or a backup promise is not the software's to state, and changing
+        | one should not need a release.
+        */
+        'legal_path' => env('FINUOSO_LEGAL_PATH', ''),
 
         'changelog' => [
             [

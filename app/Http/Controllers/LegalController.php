@@ -24,12 +24,24 @@ use RuntimeException;
  * `config('finuoso.about.links')` points at these by default, so the About page
  * and the footer link them with no configuration — while still letting a
  * deployment point `FINUOSO_PRIVACY_URL` at its own document instead.
+ *
+ * **They are the operator's agreement with their users, not Finuoso's.** So the
+ * bundled text holds what is true of the software on any server, and what one
+ * operator promises (a price, their backups, the companies they use) comes from
+ * files of their own in `about.legal_path`. See the legal pages rule in
+ * docs/help-rules.md before adding a sentence to either document.
  */
 class LegalController extends Controller
 {
     private const DOCUMENTS = [
         'privacy' => 'Privacy policy',
         'terms' => 'Terms of service',
+    ];
+
+    /** The sections an operator may write, by the document each belongs to: `<name>.md` in `about.legal_path`. */
+    private const OPERATOR_SECTIONS = [
+        'privacy' => ['hosting'],
+        'terms' => ['fees'],
     ];
 
     public function show(string $document): View
@@ -40,15 +52,51 @@ class LegalController extends Controller
 
         abort_unless(is_file($path), 404);
 
-        [$updated, $markdown] = self::split($document, file_get_contents($path));
+        [$updated, $markdown] = self::split($path, file_get_contents($path));
+
+        // An operator's own section is part of the page, so the page is as new
+        // as the newest of them.
+        $own = [];
+        foreach (self::OPERATOR_SECTIONS[$document] as $name) {
+            if ($section = self::operatorSection($name)) {
+                [$stated, $own[$name]] = $section;
+                $updated = $updated->max($stated);
+            }
+        }
 
         return view('legal.show', [
             'title' => self::DOCUMENTS[$document],
             // The file's own `# Heading` is the page's heading, so the layout
             // must not print a second one above it.
-            'body' => Markdown::render($this->resolve($markdown)),
+            'body' => Markdown::render($this->resolve($markdown, $own)),
             'updated' => $updated,
         ]);
+    }
+
+    /**
+     * One section in the operator's own words, or null where they wrote none.
+     *
+     * A configured directory that is not there is refused rather than read as
+     * "nothing written": a mount left out of a deploy would otherwise drop the
+     * operator's promises from the page with nothing to say so.
+     *
+     * @return array{0: CarbonImmutable, 1: string}|null
+     */
+    private static function operatorSection(string $name): ?array
+    {
+        $directory = rtrim((string) config('finuoso.about.legal_path'), '/');
+
+        if ($directory === '') {
+            return null;
+        }
+
+        if (! is_dir($directory)) {
+            throw new RuntimeException("FINUOSO_LEGAL_PATH names {$directory}, which is not a directory this container can see.");
+        }
+
+        $path = "{$directory}/{$name}.md";
+
+        return is_file($path) ? self::split($path, (string) file_get_contents($path)) : null;
     }
 
     /**
@@ -63,11 +111,11 @@ class LegalController extends Controller
      *
      * @return array{0: CarbonImmutable, 1: string}
      */
-    public static function split(string $document, string $raw): array
+    public static function split(string $path, string $raw): array
     {
         if (! preg_match('/\A---\R(.*?)\R---\R/s', $raw, $block)
             || ! preg_match('/^updated:\s*(\d{4}-\d{2}-\d{2})\s*$/m', $block[1], $date)) {
-            throw new RuntimeException("resources/legal/{$document}.md must open with a --- block stating `updated: YYYY-MM-DD`.");
+            throw new RuntimeException("{$path} must open with a --- block stating `updated: YYYY-MM-DD`.");
         }
 
         return [CarbonImmutable::createFromFormat('!Y-m-d', $date[1]), substr($raw, strlen($block[0]))];
@@ -76,11 +124,15 @@ class LegalController extends Controller
     /**
      * Fill the placeholders these documents carry.
      *
-     * `{{fees}}` and `{{governing_law}}` are whole sections of the terms, each
-     * rendered from one per-instance setting (`about.fees`,
-     * `about.governing_law`) and absent while it is blank. They are the
-     * operator's commitments rather than the software's, so the public text
+     * `{{fees}}` and `{{governing_law}}` are whole sections of the terms, absent
+     * until the operator states them: the fees in their own `fees.md` or one of
+     * the presets in `about.fees`, the law in `about.governing_law`. They are
+     * the operator's commitments rather than the software's, so the public text
      * cannot make them on anybody's behalf.
+     *
+     * `{{hosting}}` is how this one server is run, from the operator's own
+     * `hosting.md`. Without it the policy says nobody has described that, for
+     * the `{{support}}` reason below.
      *
      * `{{operator}}` names who the reader's agreement is with. Both documents
      * say "the operator" throughout, which is right for a public tree that
@@ -97,8 +149,10 @@ class LegalController extends Controller
      * link or a silent gap. That is the honest answer and it is also a visible
      * one: a policy that reads "no support address has been configured" is a
      * policy whose operator will notice.
+     *
+     * @param  array<string, string>  $own  the operator's sections, by name
      */
-    private function resolve(string $markdown): string
+    private function resolve(string $markdown, array $own): string
     {
         $support = config('finuoso.about.support_contact');
 
@@ -119,11 +173,20 @@ class LegalController extends Controller
         return strtr($markdown, [
             '{{support}}' => $replacement,
             '{{operator}}' => $operatorLine,
-            '{{fees}}' => self::feesSection((string) config('finuoso.about.fees')),
+            '{{hosting}}' => trim($own['hosting'] ?? '_The operator has not described how this server is '
+                .'run: which companies host it, deliver its email or store its backups, and how long '
+                .'logs and backups are kept. Ask them if you want to know._'),
+            '{{fees}}' => isset($own['fees'])
+                ? "## Fees\n\n".trim($own['fees'])
+                : self::feesSection((string) config('finuoso.about.fees')),
             '{{governing_law}}' => self::governingLawSection((string) config('finuoso.about.governing_law')),
         ]);
     }
 
+    /**
+     * The presets. **Not** where a new one goes: an operator's own terms are
+     * their own file, and these two stay for the installs already using them.
+     */
     private static function feesSection(string $policy): string
     {
         $body = match ($policy) {
@@ -135,15 +198,6 @@ class LegalController extends Controller
                 .'opened before paid plans begin keeps a free plan**: you can stay on it, or choose '
                 .'to upgrade then or at any later time. Nothing will be charged without your '
                 .'agreement.',
-            // The last paragraph is what lets an instance move here from
-            // `grandfathered` without breaking its word, and with no date to keep.
-            'early-access' => 'Finuoso is free to use during early access. **A subscription will be '
-                .'required later, for every account, including one opened during early access.** You '
-                .'will be told by email at least 60 days before that begins, and nothing will be '
-                .'charged without your agreement. If you decide not to subscribe, you can export your '
-                ."data and close your account.\n\n"
-                .'If you opened your account while an earlier version of these terms promised it a '
-                .'free plan, you keep that free plan.',
             default => null,
         };
 

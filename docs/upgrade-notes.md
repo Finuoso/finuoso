@@ -94,9 +94,12 @@ without a command, and their old connections stop syncing.
 - The queue and scheduler now run as `www-data` instead of root. There is nothing to do: each start
   hands the files on their volumes to `www-data` first. If you replaced either service's `command:`
   with one that does not run `artisan queue:` or `artisan schedule:` directly, it still runs as root.
-- `FINUOSO_TERMS_FEES` has a third value, `early-access`, for an install that is free now and will
-  need a subscription later. Moving to it from `grandfathered` keeps the free plan that value promised
-  to the accounts opened under it. The other two values read as before.
+- The privacy policy and terms were revised, and they are your agreement with your users, so read
+  them. They no longer say that backups are nightly, encrypted and offsite or that failed sign-ins
+  alert you, since that depends on your server. If those are true of yours, say so in a `hosting.md`
+  of your own; until you do, the privacy policy says you have not described how the server is run. A
+  `fees.md` replaces the terms' Fees section the same way. `.env.selfhost.example` shows how, under
+  `FINUOSO_LEGAL_PATH`. `FINUOSO_TERMS_FEES` works as before.
 - A package of your own can make an account read-only through `App\Contracts\AccountAccess`
   (`docs/access-rules.md`). Without one, nothing changes.
 - Settings → Your data can now restore an empty account from its JSON export, and the image takes

@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\LegalController;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -206,7 +208,7 @@ class LegalDocumentTest extends TestCase
 
     public function test_a_document_without_its_date_is_refused(): void
     {
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(RuntimeException::class);
 
         LegalController::split('terms', "# Terms of service\n\nNo date here.\n");
     }
@@ -247,19 +249,92 @@ class LegalDocumentTest extends TestCase
             ->assertSee('Nothing will be charged without your agreement');
     }
 
-    public function test_early_access_ends_the_free_plan_for_new_accounts_and_keeps_it_for_old_ones(): void
+    /** A directory of the operator's own sections, as FINUOSO_LEGAL_PATH would name it. */
+    private function operatorWrites(array $files): void
     {
-        config()->set('finuoso.about.fees', 'early-access');
+        $directory = sys_get_temp_dir().'/finuoso-legal-'.bin2hex(random_bytes(6));
+        File::makeDirectory($directory);
+        $this->beforeApplicationDestroyed(fn () => File::deleteDirectory($directory));
+
+        foreach ($files as $name => $contents) {
+            File::put("{$directory}/{$name}.md", $contents);
+        }
+
+        config()->set('finuoso.about.legal_path', $directory);
+    }
+
+    public function test_an_operators_own_fees_replace_the_preset(): void
+    {
+        config()->set('finuoso.about.fees', 'grandfathered');
+        $this->operatorWrites(['fees' => "---\nupdated: 2031-02-03\n---\nIt costs **two coconuts** a month.\n"]);
 
         $this->get('/terms')
             ->assertOk()
             ->assertSee('<h2>Fees</h2>', false)
-            ->assertSee('free to use during early access')
-            ->assertSee('for every account, including one opened during early access')
-            ->assertSee('by email at least 60 days before')
-            ->assertSee('nothing will be charged without your agreement')
-            ->assertSee('you keep that free plan')
-            ->assertDontSee('opened before paid plans begin');
+            ->assertSee('It costs <strong>two coconuts</strong> a month.', false)
+            ->assertDontSee('keeps a free plan')
+            // Newer than the bundled text, so it is the date the page states.
+            ->assertSee('Last updated 3 February 2031.');
+
+        $this->get('/privacy')->assertOk()->assertDontSee('3 February 2031');
+    }
+
+    public function test_an_older_section_leaves_the_documents_own_date(): void
+    {
+        $this->operatorWrites(['fees' => "---\nupdated: 2020-01-01\n---\nFree.\n"]);
+        [$stated] = LegalController::split('terms', file_get_contents(resource_path('legal/terms.md')));
+
+        $this->get('/terms')->assertOk()->assertSee('Last updated '.$stated->format('j F Y').'.');
+    }
+
+    public function test_an_operator_says_how_the_server_is_run(): void
+    {
+        $this->get('/privacy')
+            ->assertOk()
+            ->assertSee('How this server is run')
+            ->assertSee('The operator has not described how this server is run')
+            ->assertDontSee('{{', false);
+
+        // The file it did not write leaves the preset in charge of the fees.
+        config()->set('finuoso.about.fees', 'free');
+        $this->operatorWrites(['hosting' => "---\nupdated: 2026-01-01\n---\nIt sits in a cupboard.\n"]);
+
+        $this->get('/privacy')
+            ->assertOk()
+            ->assertSee('It sits in a cupboard.')
+            ->assertDontSee('The operator has not described');
+        $this->get('/terms')->assertOk()->assertSee('Using this instance of Finuoso costs nothing');
+    }
+
+    public function test_a_missing_directory_or_an_undated_section_is_refused_rather_than_dropped(): void
+    {
+        // A mount left out of a deploy must not quietly take a promise with it.
+        $this->withoutExceptionHandling();
+        config()->set('finuoso.about.legal_path', '/nowhere/legal');
+
+        try {
+            $this->get('/terms');
+            $this->fail('A missing directory was read as nothing written.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('/nowhere/legal', $e->getMessage());
+        }
+
+        $this->operatorWrites(['fees' => 'No date here.']);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('/fees.md must open with');
+        $this->get('/terms');
+    }
+
+    #[DataProvider('documents')]
+    public function test_the_bundled_text_promises_nothing_about_one_operators_server(string $path, string $heading): void
+    {
+        // They ship to every self-hoster, whose agreement with their users this
+        // becomes. Each of these was in the text and true of one server only.
+        $text = preg_replace('/\s+/u', ' ', file_get_contents(resource_path('legal'.$path.'.md')));
+
+        foreach (['nightly', 'kept offsite', 'encrypted before they leave', 'alerted on', 'small service', 'a month', '$'] as $claim) {
+            $this->assertStringNotContainsString($claim, $text, "{$heading} makes one operator's promise: {$claim}");
+        }
     }
 
     public function test_a_free_instance_says_so(): void

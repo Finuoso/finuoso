@@ -3,7 +3,7 @@ updated: 2026-12-26
 ---
 # Terms of service
 
-We've tried to keep this as simple as possible. Read the second section especially:
+These terms are kept as simple as possible. Read the second section especially:
 Finuoso is a tool, not a financial advisor.
 
 {{operator}}
@@ -59,14 +59,14 @@ it at any time from **Settings → Your data**. What is kept and who can see it 
 
 ## Availability, and the honest version of it
 
-This is a small service. It may be unavailable while it is being updated, and it
-may be unavailable when something has broken. There is no uptime guarantee.
+This service may be unavailable while it is being updated, and it may be unavailable
+when something has broken. There is no uptime guarantee.
 
-**Keep your own copy of anything you cannot afford to lose.** Backups are taken
-nightly and kept offsite and encrypted. However, if you become locked out of your
-account due to lost password or two-factor device, we are not able to reach your
-account on your behalf or restore your data individually. Taking a backup of your
-account occasionally allows you to restore your data to a new account if needed.
+**Keep your own copy of anything you cannot afford to lose.** Any backups the operator
+takes are for recovering the whole server. Do not count on one to bring back a single
+account, or on the operator to let you back in if you lose your password or your
+two-factor device. Exporting your account from **Settings → Your data** now and then
+lets you restore your data to a new account if you need to.
 
 ## Liability
 
@@ -88,10 +88,10 @@ your data first where that is possible.
 ## Changes
 
 These terms may change. When they do, the date at the foot of this page changes with
-them, and any change to what you or the operator may do, or owe, is described in the
-release notes for the version that makes it, rather than made quietly.
+them, and any change to what you or the operator may do, or owe, is announced, by the
+operator or in Finuoso's release notes, rather than made quietly.
 
-A change applies from the moment that version is running. **If you keep using
+A change applies from the moment this page shows it. **If you keep using
 Finuoso after a change applies, you are agreeing to the revised terms.** If you do
 not agree, stop using it: you can export your data and close your account from
 **Settings → Your data** at any time.

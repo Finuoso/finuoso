@@ -76,6 +76,17 @@ describe('seedPlannedPayment', () => {
         expect(ctx.field.value).toBe('');
     });
 
+    test('a partial move counts only the share that moves', () => {
+        const box = document.getElementById('btSrc0');
+        box.dataset.balance = '6000';
+        box.insertAdjacentHTML('afterend', '<input data-multi-amount value="4,000">');
+        ctx.tick(0);
+        ctx.tick(1);
+        seedPlannedPayment(ctx.form);
+
+        expect(ctx.field.placeholder).toBe('160.00');
+    });
+
     // A stored figure is a real choice. Editing an action sets it as a value,
     // and re-seeding the placeholder around it must leave it alone — this is
     // what the old dataset.touched guard was protecting, now structural.
@@ -280,5 +291,11 @@ describe('a walk-through screen of the offer analyzer', () => {
 
         expect(document.querySelector('[data-source-minimums]').textContent).toContain('$150');
         expect(document.querySelector('[data-multi-amount]').disabled).toBe(false);
+
+        box.dataset.balance = '6000';
+        const amount = document.querySelector('[data-multi-amount]');
+        amount.value = '4000';
+        amount.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(document.querySelector('[data-source-minimums]').textContent).toContain('take $100');
     });
 });

@@ -406,10 +406,46 @@ class OfferAnalyzerTest extends TestCase
 
         $this->assertSame(150.0, $analysis['fee'], '5% of the $3,000 that actually moves');
         $this->assertSame(
-            $analysis['current_payment'] + 150.0,
+            $analysis['current_payment'],
             $analysis['curve']['series'][1]['available_from'],
-            'a partly transferred debt carries two minimums, and the course starts there',
+            'the old card and the new one share the payment, so the course starts at today\'s',
         );
+        $this->assertFalse($analysis['needs_more']);
+        $this->assertEqualsWithDelta(150.0, $analysis['transfer_now']['monthly_total'], 0.01);
+    }
+
+    /**
+     * The reported case, a loan whose contract is more than the card costs
+     * today: the headline subtracted a course paid at the loan's figure from
+     * one paid at today's, and called the difference a saving.
+     */
+    public function test_an_offer_needing_more_than_today_is_compared_at_what_it_needs(): void
+    {
+        $analysis = $this->analyze([
+            'offer_kind' => 'consolidation_loan', 'term_months' => 12, 'goto_apr_pct' => 8, 'fee_pct' => 0,
+        ]);
+        $least = $analysis['least_payment'];
+
+        $this->assertTrue($analysis['needs_more']);
+        $this->assertGreaterThan($analysis['current_payment'], $least);
+        $this->assertNull($analysis['transfer_now'], 'there is no such course at today\'s payment');
+        $this->assertEqualsWithDelta($least, $analysis['stay_least']['monthly_total'], 0.01);
+        $this->assertEqualsWithDelta($least, $analysis['transfer_least']['monthly_total'], 0.01);
+        $this->assertGreaterThanOrEqual($least, $analysis['higher_payment']);
+
+        $saving = round($analysis['stay_least']['total_cost'] - $analysis['transfer_least']['total_cost'], 2);
+        $this->assertStringContainsString('at $'.number_format($least, 2).'/mo', $analysis['verdict']->headline);
+        $this->assertStringContainsString('$'.number_format($saving, 2), $analysis['verdict']->headline);
+    }
+
+    public function test_a_debt_on_a_deadline_counts_at_what_the_deadline_needs(): void
+    {
+        $debt = $this->debt(['pay_by_date' => Carbon::create(2027, 7, 1)]);
+        $analysis = $this->analyze([], null, $debt);
+
+        $this->assertGreaterThan(500, $analysis['current_payment']);
+        $this->assertEqualsWithDelta($analysis['current_payment'], $analysis['stay_now']['monthly_total'], 0.01);
+        $this->assertFalse($analysis['needs_more']);
     }
 
     public function test_one_offer_charges_one_fee_across_every_ticked_balance(): void

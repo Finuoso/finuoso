@@ -153,7 +153,7 @@ class TransferAnalyzerController extends Controller
         [$input, $selected] = $this->checked($request, $debts, $analyzer);
 
         $kind = OfferKind::from($input['offer_kind']);
-        $payment = $input['payment'] ?? $this->committed($selected);
+        $payment = $input['payment'] ?? $analyzer->currentPayment($selected);
 
         $plan = DebtPlan::create([
             'name' => $request->input('plan_name') ?: $kind->label(),
@@ -221,12 +221,6 @@ class TransferAnalyzerController extends Controller
         abort_if($selected->isEmpty(), 404);
 
         return $selected;
-    }
-
-    /** @param  Collection<int, DebtAccount>  $selected */
-    private function committed(Collection $selected): float
-    {
-        return round((float) $selected->sum(fn (DebtAccount $d) => (float) $d->minimum_payment), 2);
     }
 
     /** @return array<string, mixed> */
@@ -341,7 +335,7 @@ class TransferAnalyzerController extends Controller
         // Below the minimums is not a payment level, it is a missed payment, and
         // nothing here models the consequences of one.
         if ($validated['payment'] !== null
-            && (float) $validated['payment'] < $this->committed($selected) - 0.005) {
+            && (float) $validated['payment'] < $analyzer->currentPayment($selected) - 0.005) {
             $errors['payment'] = $selected->count() === 1
                 ? 'That is below this debt\'s minimum payment.'
                 : 'That is below what these balances already require each month.';

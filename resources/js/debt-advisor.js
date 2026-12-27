@@ -354,6 +354,24 @@ function syncMinimumRule(select) {
 }
 
 /**
+ * What a ticked balance hands the new card each month: its payment, or for a
+ * partial move the share of it that matches the balance moved. The mirror of
+ * BalanceTransfer::split(), which asks the engine again and so can differ by a
+ * little for a debt on a deadline that also has a target or new charges; this
+ * is only the hint beside the field.
+ */
+function paymentMoved(box) {
+    const cost = Number(box.dataset.committed ?? 0) || 0;
+    const balance = Number(box.dataset.balance ?? 0) || 0;
+    const typed = box.closest('[data-multi-row]')?.querySelector('[data-multi-amount]')?.value ?? '';
+    const amount = Number(String(typed).replace(/[$,\s]/g, ''));
+
+    return String(typed).trim() === '' || !(balance > 0) || !(amount >= 0) || amount >= balance
+        ? cost
+        : cost * (amount / balance);
+}
+
+/**
  * Show what the ticked balances already cost each month as the planned
  * payment's *placeholder*.
  *
@@ -377,7 +395,7 @@ export function seedPlannedPayment(form) {
     if (!field) return;
 
     const total = [...form.querySelectorAll('[data-action-fields="balance_transfer"] [data-multi-check]:checked')]
-        .reduce((sum, box) => sum + Number(box.dataset.committed ?? 0), 0);
+        .reduce((sum, box) => sum + paymentMoved(box), 0);
 
     field.placeholder = total > 0 ? total.toFixed(2) : '';
 }
@@ -630,7 +648,13 @@ function initOfferForm() {
         const boxes = [...form.querySelectorAll('[data-multi-check]:checked')];
         const total = boxes.reduce((sum, box) => sum + Number(box.dataset.committed ?? 0), 0);
 
-        const paid = `, which is what the new account would be paid.`;
+        const moved = boxes.reduce((sum, box) => sum + paymentMoved(box), 0);
+
+        // A loan is its own contract, but the line has always described the
+        // transfer, whose payment is the one nobody is asked for.
+        const paid = moved < total - 0.005
+            ? `; the new account would take ${offerMoney.format(moved)} of that, by the share that moves.`
+            : `, which is what the new account would be paid.`;
 
         minimums.textContent = boxes.length === 0
             ? ''
@@ -665,6 +689,10 @@ function initOfferForm() {
         if (!e.target.matches('[data-multi-check]')) return;
         syncMultiRow(e.target.closest('[data-multi-row]'));
         syncMinimums();
+    });
+
+    form.addEventListener('input', (e) => {
+        if (e.target.matches('[data-multi-amount]')) syncMinimums();
     });
 
     syncMinimums();

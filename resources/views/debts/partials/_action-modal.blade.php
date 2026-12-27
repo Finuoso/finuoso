@@ -63,7 +63,8 @@
                                                id="btSrc{{ $debt->id }}"
                                                name="params[sources][{{ $loop->index }}][debt_id]"
                                                value="{{ $debt->id }}"
-                                               data-committed="{{ app(\App\Services\DebtPayoffCalculator::class)->committedPayment($debt) }}">
+                                               data-committed="{{ app(\App\Services\DebtPayoffCalculator::class)->committedPayment($debt) }}"
+                                               data-balance="{{ \App\Support\Money::plain($debt->balance) }}">
                                         <label class="form-check-label d-flex align-items-center"
                                                style="min-width: 0" for="btSrc{{ $debt->id }}">
                                             <span class="text-truncate" style="min-width: 0">{{ $debt->name }}</span>
@@ -175,7 +176,8 @@
                              a state the form would not let you reach. --}}
                         <div class="form-text">What you intend to pay, not what the card will demand. Leave it
                             blank to keep paying what the balances you tick already cost you each month &mdash;
-                            worked out afresh as those change.</div>
+                            worked out afresh as those change. When only part of a balance moves, its payment is
+                            shared between the two cards.</div>
                     </div>
                     @include('debts.partials._minimum-rule', ['prefix' => 'bt'])
                 </fieldset>

@@ -30,6 +30,11 @@ use Illuminate\Support\Number;
  * than the transfer advice it replaced. So it changes what the paying-more
  * branch *says* and nothing about when it fires.
  *
+ * **Both sides are always read at one payment.** Usually that is today's. An
+ * offer that needs more than today's payment is read at the least it takes
+ * ($leastPayment), and the copy names that figure, because "saves $1,982" is
+ * only true of somebody paying it.
+ *
  * A null or blind $affordability must produce byte-identical copy to what this
  * class produced before it existed. TransferOfferVerdictTest asserts that by
  * comparing the two results to each other rather than to a literal, so they
@@ -44,14 +49,16 @@ final readonly class TransferOfferVerdict
     ) {}
 
     /**
-     * @param  float  $stayCost  total cost of staying put at today's payment
-     * @param  float  $transferCost  total cost of transferring at today's payment
+     * @param  float  $stayCost  total cost of staying put at today's payment, or at $leastPayment
+     * @param  float  $transferCost  total cost of transferring at that same payment
      * @param  float  $stayMoreCost  total cost of staying put at the higher payment
      * @param  float  $transferMoreCost  total cost of transferring at the higher payment
      * @param  float  $fee  the one-time transfer fee
      * @param  float  $deferredAtRisk  retroactive interest exposed if not cleared
      * @param  PaymentAffordability|null  $affordability  what funds the higher payment, if known
      * @param  OfferKind  $kind  supplies the nouns, nothing else
+     * @param  float|null  $leastPayment  what the offer needs a month, when that is more than today's payment
+     * @param  float|null  $currentPayment  today's payment, to say how much more that is
      */
     public static function make(
         ?float $stayCost,
@@ -62,8 +69,16 @@ final readonly class TransferOfferVerdict
         float $deferredAtRisk,
         ?PaymentAffordability $affordability = null,
         OfferKind $kind = OfferKind::BalanceTransfer,
+        ?float $leastPayment = null,
+        ?float $currentPayment = null,
     ): self {
         $noun = $kind->noun();
+        // Two fragments, both empty in the ordinary case, so an offer today's
+        // payment covers reads exactly as it always did.
+        $at = $leastPayment === null ? '' : ' at '.Number::currency($leastPayment).'/mo';
+        $needs = $leastPayment === null ? '' : ' It needs at least '.Number::currency($leastPayment).'/mo'
+            .($currentPayment === null ? '' : ', '.Number::currency($leastPayment - $currentPayment)
+                .' more than you pay now').', so staying put is compared at that same payment.';
         // A never-paid-off side has no total to compare; say so rather than
         // treating null as zero and declaring a winner.
         if ($stayCost === null || $transferCost === null) {
@@ -71,7 +86,7 @@ final readonly class TransferOfferVerdict
                 'warning',
                 'One of these never gets paid off.',
                 'At this payment the balance outruns the interest, so there is no total to compare. '
-                .'Raise the payment and try again — that is the decision that matters here, not the offer.',
+                .'Raise the payment and try again — that is the decision that matters here, not the offer.'.$needs,
             );
         }
 
@@ -84,7 +99,7 @@ final readonly class TransferOfferVerdict
                 'At this payment, '.Number::currency($deferredAtRisk).' of interest would be charged '
                 .'retroactively the month the promotion ends, on top of everything after. Deferred interest '
                 .'is only a deal if the balance reaches zero before the deadline; otherwise it is the most '
-                .'expensive way to borrow on this page.',
+                .'expensive way to borrow on this page.'.$needs,
             );
         }
 
@@ -97,7 +112,7 @@ final readonly class TransferOfferVerdict
         // paragraph exists to prevent.
         if ($stayMoreCost !== null && $stayMoreCost < $transferCost) {
             $alsoLoses = $saving < 0
-                ? ' And at your current payment the '.$noun.' is not second-best but actively worse: it '
+                ? ' And at '.($leastPayment === null ? 'your current payment' : Number::currency($leastPayment).'/mo').' the '.$noun.' is not second-best but actively worse: it '
                     .'costs '.Number::currency(abs($saving)).' more than leaving the balance alone.'
                 : '';
 
@@ -125,7 +140,7 @@ final readonly class TransferOfferVerdict
                     .'That payment is about '.Number::currency($affordability->overBudget).'/mo beyond what '
                     .'your budget and income cover, though, so it is not a plan you could hold. The best '
                     .'move you can actually fund is below.'
-                    .$alsoLoses,
+                    .$alsoLoses.$needs,
                 );
             }
 
@@ -144,43 +159,43 @@ final readonly class TransferOfferVerdict
                 'Keeping the balance where it is and putting more against it each month costs '
                 .Number::currency($transferCost - $stayMoreCost).' less than transferring — and there is no '
                 .'fee, no deadline and no new account. The offer is not the lever here; the payment is.'
-                .$alsoLoses.$edgesBack.$fromSavings,
+                .$alsoLoses.$edgesBack.$fromSavings.$needs,
             );
         }
 
         if ($saving > 0) {
             return new self(
                 'success',
-                'This '.$noun.' is worth taking — it saves '.Number::currency($saving).'.',
+                'This '.$noun.' is worth taking'.$at.' — it saves '.Number::currency($saving).'.',
                 'That is after the '.Number::currency($fee).' fee. '.match ($kind) {
                     OfferKind::BalanceTransfer => 'It holds only if the rate after the promotion is what you '
                         .'entered: that number moves this answer further than the fee does.',
                     OfferKind::ConsolidationLoan => 'It holds only if you keep the balance cleared rather than '
                         .'borrowing on it again — a loan pays the card off, it does not close it.',
-                },
+                }.$needs,
             );
         }
 
         if ($saving < 0) {
             return new self(
                 'danger',
-                'This '.$noun.' costs you '.Number::currency(abs($saving)).'.',
+                'This '.$noun.' costs you '.Number::currency(abs($saving)).$at.'.',
                 'The '.Number::currency($fee).' fee and '.match ($kind) {
                     OfferKind::BalanceTransfer => 'the rate that applies once the promotion ends outweigh what '
                         .'the promotional period saves.',
                     OfferKind::ConsolidationLoan => "the loan's own rate over its term outweigh what it saves "
                         .'against your current rate.',
-                }.' Staying put is cheaper.',
+                }.' Staying put is cheaper.'.$needs,
             );
         }
 
         return new self(
             'warning',
-            'This '.$noun.' makes almost no difference.',
+            'This '.$noun.' makes almost no difference'.$at.'.',
             'The fee cancels out what the '.match ($kind) {
                 OfferKind::BalanceTransfer => 'promotional rate',
                 OfferKind::ConsolidationLoan => 'lower rate',
-            }.' saves. Neither choice is wrong; neither is worth the paperwork either.',
+            }.' saves. Neither choice is wrong; neither is worth the paperwork either.'.$needs,
         );
     }
 

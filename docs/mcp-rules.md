@@ -221,6 +221,9 @@ applies.
   `funding: null`, never a tier (why `PaymentAffordability::blind()` exists). Only the two income
   tiers are `paid_from_income`; a savings tier is described, never called affordable.
 
+- **`analyze_offer` names the least an offer takes** (`offer_minimum_payment`, `at_offer_minimum`)
+  when today's payment is not enough, and `take_offer.at_current_payment` is then null, since there
+  is no such course to cost.
 - **`analyze_offer` runs the analyzer page's whole sweep and returns none of it.** The best funded
   move is read off the sampled curve, so a cheaper sweep would be a second engine; the curve, series
   and bands are dropped from the answer. The call costs a page load, so it is held to the page's

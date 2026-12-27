@@ -600,7 +600,7 @@ class TransferAnalyzerTest extends TestCase
 
         $response->assertSee('Not everything fits under the', false)
             ->assertSee('$121.26 stays on Chase at 27.49%,')
-            ->assertSee('which keeps its')
+            ->assertSee('which keeps that share of its')
             // The field comes back filled, so a re-run keeps the limit.
             ->assertSee('name="credit_limit" value="10000"', false);
     }
@@ -664,6 +664,41 @@ class TransferAnalyzerTest extends TestCase
     {
         $this->post('/debt-advisor/transfer-analyzer', $this->offer(['fee_min' => 50, 'credit_limit' => 50]))
             ->assertSessionHasErrors(['credit_limit' => 'That limit would not even cover the fee, so nothing could move.']);
+    }
+
+    /**
+     * An offer that needs more than today's payment has no figure at today's
+     * payment. The engine ran it at its own and the page printed that under
+     * "what you pay now".
+     */
+    public function test_an_offer_needing_more_than_today_says_so_instead_of_a_figure(): void
+    {
+        $response = $this->post('/debt-advisor/transfer-analyzer', $this->offer([
+            'offer_kind' => 'consolidation_loan', 'term_months' => 12, 'fee_pct' => 0, 'goto_apr_pct' => 8,
+        ]))->assertOk();
+        $analysis = $response->viewData('analysis');
+
+        $this->assertTrue($analysis['needs_more']);
+        $this->assertNull($analysis['transfer_now']);
+        $response->assertSeeInOrder(['Needs at least', '$'.number_format($analysis['least_payment'], 2), '/mo'], false)
+            ->assertSee('at $'.number_format($analysis['least_payment'], 2).'/mo', false)
+            ->assertSee('so the rows compare', false);
+    }
+
+    public function test_applying_a_partial_transfer_lists_and_writes_the_old_cards_smaller_minimum(): void
+    {
+        $this->post('/debt-advisor/transfer-analyzer/save', $this->offer([
+            'sources' => [['debt_id' => $this->card->id, 'amount' => 4000]],
+        ]))->assertRedirect('/debt-advisor/plans');
+        $plan = DebtPlan::firstOrFail();
+
+        $this->get('/debt-advisor/plans')->assertOk()
+            ->assertSee('Visa keeps $50.00 of its $150.00 a month and the new card takes $100.00');
+
+        $this->post("/debt-plans/{$plan->id}/apply")->assertRedirect();
+
+        $this->assertSame(50.0, (float) $this->card->fresh()->minimum_payment);
+        $this->assertSame(150.0, (float) DebtAccount::forUser()->sum('minimum_payment'));
     }
 
     public function test_a_loan_ignores_a_credit_limit(): void

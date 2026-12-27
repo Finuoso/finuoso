@@ -29,6 +29,21 @@
     @php($best = $analysis['best_move'])
     @php($moving = $analysis['debts'])
     @php($movingBalance = (float) $moving->sum(fn ($d) => (float) $d->balance))
+    {{-- The payments the table is read at. The middle one appears only for an
+         offer that needs more than today's payment and less than the one it is
+         asking for; it holds the two figures the verdict compares. --}}
+    @php($levels = array_values(array_filter([
+        ['payment' => $analysis['current_payment'], 'label' => 'what you pay now',
+            'stay' => $analysis['stay_now'], 'offer' => $analysis['transfer_now']],
+        $analysis['needs_more'] && $analysis['least_payment'] < $analysis['higher_payment'] - 0.005
+            ? ['payment' => $analysis['least_payment'], 'label' => 'the least this offer takes',
+                'stay' => $analysis['stay_least'], 'offer' => $analysis['transfer_least']]
+            : null,
+        $analysis['payment_differs']
+            ? ['payment' => $analysis['higher_payment'], 'label' => $analysis['kind']->clearingLabel(),
+                'stay' => $analysis['stay_more'], 'offer' => $analysis['transfer_more']]
+            : null,
+    ])))
 
     <div id="analysis-results" class="alert alert-{{ $v->tone }}">
         <h5 class="alert-heading">{{ $v->headline }}</h5>
@@ -47,7 +62,7 @@
                 ->join(', ', ' and '))
             It holds <x-money :amount="$analysis['moved']" /> plus the
             <x-money :amount="$analysis['fee']" /> fee, so {{ $stays }},
-            {{ count($analysis['left_behind']) === 1 ? 'which keeps its' : 'each keeping its' }} minimum
+            {{ count($analysis['left_behind']) === 1 ? 'which keeps' : 'each keeping' }} that share of its
             payment. Every figure below moves only what fits.
         </div>
     @endif
@@ -121,16 +136,12 @@
                     <thead>
                         <tr>
                             <th></th>
-                            <th class="text-end">Paying <x-money :amount="$analysis['current_payment']" />/mo
-                                <div class="small fw-normal text-muted">what you pay now</div>
-                            </th>
-                            @if ($analysis['payment_differs'])
-                                <th class="text-end">Paying <x-money :amount="$analysis['higher_payment']" />/mo
-                                    <div class="small fw-normal text-muted">
-                                        {{ $analysis['kind']->clearingLabel() }}</div>
+                            @foreach ($levels as $level)
+                                <th class="text-end">Paying <x-money :amount="$level['payment']" />/mo
+                                    <div class="small fw-normal text-muted">{{ $level['label'] }}</div>
                                 </th>
-                            @endif
-                            {{-- The slider's column. The two above are the ones the verdict
+                            @endforeach
+                            {{-- The slider's column. The ones above are what the verdict
                                  paragraph talks about and must stay server-rendered. --}}
                             <th class="text-end" hidden>
                                 <span data-curve-head></span>
@@ -139,19 +150,19 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ([
-                            'Stay where you are' => ['stay_now', 'stay_more', 'stay'],
-                            $analysis['kind']->courseLabel() => ['transfer_now', 'transfer_more', 'offer'],
-                        ] as $label => $keys)
+                        @foreach (['Stay where you are' => 'stay', $analysis['kind']->courseLabel() => 'offer'] as $label => $course)
                             <tr>
                                 <th scope="row">{{ $label }}</th>
-                                @foreach (array_slice($keys, 0, 2) as $i => $key)
-                                    @if ($i === 1 && ! $analysis['payment_differs'])
-                                        @continue
-                                    @endif
-                                    @php($cell = $analysis[$key])
+                                @foreach ($levels as $level)
+                                    @php($cell = $level[$course])
                                     <td class="text-end">
-                                        @if ($cell['never_pays_off'])
+                                        @if ($cell === null)
+                                            {{-- No such course at this payment, which is not the
+                                                 same as one that never clears. The engine would run
+                                                 it at its own figure and say nothing. --}}
+                                            <span class="text-muted">Needs at least
+                                                <x-money :amount="$analysis['least_payment']" />/mo</span>
+                                        @elseif ($cell['never_pays_off'])
                                             <span class="text-danger">Never paid off</span>
                                         @else
                                             <div class="fs-5 fw-bold"><x-money :amount="$cell['total_cost']" /></div>
@@ -169,7 +180,7 @@
                                         @endif
                                     </td>
                                 @endforeach
-                                <td class="text-end" data-curve-cell="{{ $keys[2] }}" hidden></td>
+                                <td class="text-end" data-curve-cell="{{ $course }}" hidden></td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -177,8 +188,8 @@
             </div>
         </div>
         <div class="card-footer small text-muted">
-            Total cost is interest plus fees. Both courses are paid the same each month, so the columns compare
-            the offer and the rows compare the payment. Only the ticked balances are modeled — your other
+            Total cost is interest plus fees. Both courses are paid the same each month, so the rows compare
+            the offer and the columns compare the payment. Only the ticked balances are modeled — your other
             debts are left out so the offer is the only thing changing.
         </div>
     </div>
@@ -217,6 +228,10 @@
                                     <th scope="row" class="fw-normal">{{ $row['name'] }}
                                         <span class="text-muted small">at
                                             {{ rtrim(rtrim(number_format($row['apr_pct'], 2), '0'), '.') }}%</span>
+                                        @if ($row['needs_more'])
+                                            <div class="small text-muted">both at <x-money :amount="$row['least_payment']" />/mo,
+                                                the least this offer takes</div>
+                                        @endif
                                     </th>
                                     <td class="text-end"><x-money :amount="$row['balance']" />
                                         @if ($row['left_behind'] > 0)
@@ -261,8 +276,8 @@
                 </div>
             </div>
             <div class="card-footer small text-muted">
-                Each row is its own isolated analysis at that debt's current payment, so the rows do not add
-                up and none of them accounts for what you have already ticked. <strong>Add to this
+                Each row is its own isolated analysis at that debt's current payment, or at the least the
+                offer takes where that is more, so the rows do not add up and none of them accounts for what you have already ticked. <strong>Add to this
                 offer</strong> answers the joint question properly, by running the whole analysis again with
                 that balance included.
             </div>

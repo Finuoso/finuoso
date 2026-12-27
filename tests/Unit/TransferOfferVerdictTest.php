@@ -119,6 +119,20 @@ class TransferOfferVerdictTest extends TestCase
         $this->assertSame('One of these never gets paid off.', $verdict->headline);
     }
 
+    public function test_an_offer_needing_more_than_today_names_the_payment_it_was_read_at(): void
+    {
+        $verdict = TransferOfferVerdict::make(
+            2410.70, 429.17, null, null, 180.0, 0.0,
+            leastPayment: 565.0, currentPayment: 310.0,
+        );
+
+        $this->assertSame('This transfer is worth taking at $565.00/mo — it saves $1,981.53.', $verdict->headline);
+        $this->assertStringContainsString('at least $565.00/mo, $255.00 more than you pay now', $verdict->detail);
+
+        $worse = TransferOfferVerdict::make(429.17, 2410.70, null, null, 180.0, 0.0, leastPayment: 565.0);
+        $this->assertSame('This transfer costs you $1,981.53 at $565.00/mo.', $worse->headline);
+    }
+
     public function test_the_offer_kind_only_changes_the_nouns(): void
     {
         $transfer = TransferOfferVerdict::make(1399.35, 1034.05, null, null, 300.0, 0.0);

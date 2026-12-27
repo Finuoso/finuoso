@@ -123,6 +123,60 @@ class PlanActionMultiTargetTest extends TestCase
         $this->assertSame(90.0, (float) $result->last()->minimum_payment);
     }
 
+    /** Moving part of a balance used to add a second copy of its payment. */
+    public function test_a_partial_move_shares_the_payment_between_the_two_cards(): void
+    {
+        $visa = $this->debt(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);
+        $store = $this->debt(['name' => 'Store', 'balance' => 2000, 'apr_pct' => 27, 'minimum_payment' => 60]);
+        $params = $this->transferParams(['sources' => [
+            ['debt_id' => $visa->id, 'amount' => 4000],
+            ['debt_id' => $store->id, 'amount' => null],
+        ]]);
+        $action = $this->registry->get('balance_transfer');
+
+        $this->assertSame(
+            ['Visa keeps $50.00 of its $150.00 a month and the new card takes $100.00, by the share of the balance that moves.'],
+            $action->notices(collect([$visa, $store]), $params, $this->context()),
+        );
+        $this->assertSame(150.0, (float) $visa->minimum_payment, 'asking moves nothing');
+
+        $result = $action->apply(collect([$visa, $store]), $params, $this->context());
+
+        $this->assertSame(50.0, (float) $visa->minimum_payment);
+        $this->assertSame(160.0, (float) $result->last()->minimum_payment, '$100 of Visa\'s and all of Store\'s');
+    }
+
+    public function test_a_partial_move_with_a_payment_named_leaves_the_old_cards_alone(): void
+    {
+        foreach ([['minimum_payment' => 90], ['minimum_rule' => 'fixed', 'minimum_fixed' => 40]] as $named) {
+            $visa = $this->debt(['balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);
+            $params = $this->transferParams(['from_debt_id' => $visa->id, 'amount' => 3000] + $named);
+
+            $this->registry->get('balance_transfer')->apply(collect([$visa]), $params, $this->context());
+
+            $this->assertSame(150.0, (float) $visa->minimum_payment);
+        }
+    }
+
+    public function test_a_partial_move_off_a_deadline_still_costs_todays_payment(): void
+    {
+        $calculator = new DebtPayoffCalculator;
+        $visa = $this->debt([
+            'balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150,
+            'pay_by_date' => $this->today->copy()->addMonths(12),
+        ]);
+        $cost = $calculator->committedPayment($visa, $this->today);
+        $params = $this->transferParams(['from_debt_id' => $visa->id, 'amount' => 3000]);
+
+        $result = $this->registry->get('balance_transfer')->apply(collect([$visa]), $params, $this->context());
+
+        $this->assertEqualsWithDelta(
+            $cost,
+            $result->sum(fn (DebtAccount $d) => $calculator->committedPayment($d, $this->today)),
+            0.02,
+        );
+    }
+
     public function test_a_transfer_without_a_promo_charges_its_rate_from_the_start(): void
     {
         $visa = $this->debt(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);

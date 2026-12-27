@@ -150,8 +150,14 @@ Read this before changing anything on those screens or in that service layer.
   its deadline needs, clamped at the balance. `BalanceTransfer` reads it **before** moving money (a
   full move leaves a source at zero), and the modal and analyzer render the same figure as
   `data-committed` (`PlanActionMultiTargetTest::test_a_blank_payment_carries_a_sources_pay_by_requirement`).
-  A *partial* move still counts the whole source's cost. The percentage is evaluated **once, at
-  month 0**, against the opening balance: the calculator has no notion of a minimum that shrinks
+  **A partial move shares that cost between the two cards**, by the share of the balance moved
+  (`BalanceTransfer::split()`), so a plan's monthly total stays at today's payment. The old card's
+  part is asked of the engine again on what it still owes, so a pay-by deadline is still met, and
+  Apply writes its smaller minimum, listed in the confirm step first. **Not:** handing the new card
+  the whole cost while the old one kept its own, which added a second copy of the payment to the
+  plan and made every partial offer look better than it was. A payment or a required minimum named
+  for the new card is the reader's own answer, and then the old card keeps the one it had. The
+  percentage is evaluated **once, at month 0**, against the opening balance: the calculator has no notion of a minimum that shrinks
   with the balance, and giving it one belongs in its own hand-checked arithmetic or nowhere.
 
 - **Debt tabs rule**: three tabs over one subject. **Overview** (`/debt-advisor`): the current
@@ -239,8 +245,14 @@ Read this before changing anything on those screens or in that service layer.
   persona test found as $10,124.90 on a $10,000 card. A limit the fee alone fills is refused, as a
   lump sum that clears everything is.
   It prints a 2×2 — stay or transfer, at today's payment or at one high enough to clear the promo —
-  and both courses are paid the **same** each month, so the columns compare the offer and the rows
-  the payment. The new card's minimum is left to `MinimumRule`'s fallback (the planned-payment
+  and both courses are paid the **same** each month, so the rows compare the offer and the
+  columns the payment. **Same** is checked, not assumed: `simulate()` raises a pool below what a
+  course commits, so an offer needing more than today's payment (a loan's contract, usually) used to
+  run at its own figure under today's heading, and the verdict subtracted one level from the other.
+  `least_payment` is what the offer really takes; the verdict, its headline and the per-debt table
+  read **both** courses there, the cell at today's payment says "Needs at least $565/mo", and a
+  third column holds the two figures the verdict used. "Today's payment" is what the engine commits
+  (`OfferAnalyzer::currentPayment()`), so a debt on a pay-by deadline counts at what that needs. The new card's minimum is left to `MinimumRule`'s fallback (the planned-payment
   rule), the same answer the Plans tab's modal reaches.
   `App\Support\TransferOfferVerdict` owns the copy and is advisory only. Its ordering is
   load-bearing: **deferred interest outranks everything**, then **"paying more beats this offer"**,
@@ -361,7 +373,7 @@ Read this before changing anything on those screens or in that service layer.
   two debts. A course can be **unavailable without never paying off** (a loan has a contractual
   payment); `available_from` tells those apart. And the 2×2's server-rendered columns are the ones
   the verdict talks about (`TransferAnalyzerTest` pins the agreement), so the slider drives a
-  **third** column and never repaints those two.
+  column of its own and never repaints those.
 
 - **Affordability rule**: `App\Support\PaymentAffordability` **qualifies the copy inside a verdict
   branch and never reorders branches**; the order was tuned to stop the tool recommending transfers

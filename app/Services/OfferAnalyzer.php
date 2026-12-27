@@ -43,6 +43,14 @@ use Illuminate\Support\Collection;
  * a minimum would silently compare a $340/mo course against a $680/mo one. That
  * is the seam the selection widened rather than broke.
  *
+ * **The pool is a floor's hostage, so ask what was really paid.** simulate()
+ * raises a pool below what a course commits, without saying so. An offer that
+ * needs more than today's payment (a loan's contract, usually) was therefore
+ * run at its own figure and printed under today's, and the verdict subtracted
+ * one from the other: "saves $5,783" for an offer that saves $1,982 at any one
+ * payment. `least_payment` is what the offer really takes, and everything the
+ * verdict says is read there, on both sides.
+ *
  * **Every point on the curve is a real simulation.** The grid is sampled server
  * side and the slider is quantized to it, so nothing printed is interpolated
  * between two projections. The payments whose figures actually get printed —
@@ -62,7 +70,27 @@ class OfferAnalyzer
     /** As many balances as one offer may name, matching BalanceTransfer's own cap. */
     public const MAX_SOURCES = 12;
 
-    public function __construct(private PaymentAxis $axis) {}
+    public function __construct(
+        private PaymentAxis $axis,
+        private DebtPayoffCalculator $calculator = new DebtPayoffCalculator,
+    ) {}
+
+    /**
+     * What the ticked balances cost each month today, as the engine commits it:
+     * a debt on a pay-by deadline costs what the deadline needs, not its bare
+     * minimum. The figure "what you pay now" names, so the stay course is
+     * really run at it.
+     *
+     * @param  Collection<int, DebtAccount>  $selected
+     */
+    public function currentPayment(Collection $selected, ?Carbon $today = null): float
+    {
+        $today ??= UserClock::today();
+
+        return round((float) $selected->sum(
+            fn (DebtAccount $d) => $this->calculator->committedPayment($d, $today),
+        ), 2);
+    }
 
     /**
      * @param  Collection<int, DebtAccount>  $selected  the balances the offer would move
@@ -105,7 +133,7 @@ class OfferAnalyzer
 
         $curve['selected'] = $this->selectedIndex($curve, $selectedPayment, $bestMove);
 
-        $fee = round((float) $e['offer_now']['fees'], 2);
+        $fee = round((float) $e['offer_least']['fees'], 2);
 
         return [
             'debts' => $e['ordered'],
@@ -119,6 +147,14 @@ class OfferAnalyzer
             'current_payment' => $e['current_payment'],
             'higher_payment' => round($e['higher_payment'], 2),
             'payment_differs' => $e['higher_payment'] > $e['current_payment'] + 0.005,
+            // The least the offer can be paid, or today's payment where that
+            // covers it. When it is more, `transfer_now` is null: there is no
+            // such course at today's payment, and `stay_least`/`transfer_least`
+            // are the pair the verdict compares.
+            'least_payment' => $e['least_payment'],
+            'needs_more' => $e['needs_more'],
+            'stay_least' => $e['stay_least'],
+            'transfer_least' => $e['offer_least'],
             'stay_now' => $e['stay_now'],
             'stay_more' => $e['stay_more'],
             // The 2x2's own key names predate a second offer kind; they are the
@@ -134,16 +170,7 @@ class OfferAnalyzer
                 $this->weightedApr($e['ordered']),
                 $fee,
             ),
-            'verdict' => TransferOfferVerdict::make(
-                $e['stay_now']['total_cost'],
-                $e['offer_now']['total_cost'],
-                $e['stay_more']['total_cost'],
-                $e['offer_more']['total_cost'],
-                $fee,
-                $e['offer_now']['deferred_at_risk'],
-                $affordability,
-                $kind,
-            ),
+            'verdict' => $this->verdict($e, $fee, $affordability, $kind),
             'affordability' => $affordability,
             'capacity' => $capacity,
             'curve' => $curve,
@@ -193,18 +220,11 @@ class OfferAnalyzer
                 ] + $input;
 
                 $e = $this->evaluate(collect([$debt]), $scoped, $kind, $today);
-                $fee = round((float) $e['offer_now']['fees'], 2);
+                $fee = round((float) $e['offer_least']['fees'], 2);
+                $stayCost = $e['stay_least']['total_cost'];
+                $offerCost = $e['offer_least']['total_cost'];
 
-                $verdict = TransferOfferVerdict::make(
-                    $e['stay_now']['total_cost'],
-                    $e['offer_now']['total_cost'],
-                    $e['stay_more']['total_cost'],
-                    $e['offer_more']['total_cost'],
-                    $fee,
-                    $e['offer_now']['deferred_at_risk'],
-                    null,
-                    $kind,
-                );
+                $verdict = $this->verdict($e, $fee, null, $kind);
 
                 return [
                     'id' => $debt->id,
@@ -212,20 +232,49 @@ class OfferAnalyzer
                     'balance' => round((float) $debt->balance, 2),
                     'apr_pct' => (float) $debt->apr_pct,
                     'payment' => $e['current_payment'],
+                    // Both costs are read at this one payment.
+                    'least_payment' => $e['least_payment'],
+                    'needs_more' => $e['needs_more'],
                     'fee' => $fee,
                     'moved' => $e['moved'],
                     'left_behind' => round((float) array_sum(array_column($e['sources'], 'left_behind')), 2),
-                    'stay_cost' => $e['stay_now']['total_cost'],
-                    'offer_cost' => $e['offer_now']['total_cost'],
-                    'saving' => $e['stay_now']['total_cost'] === null || $e['offer_now']['total_cost'] === null
+                    'stay_cost' => $stayCost,
+                    'offer_cost' => $offerCost,
+                    'saving' => $stayCost === null || $offerCost === null
                         ? null
-                        : round($e['stay_now']['total_cost'] - $e['offer_now']['total_cost'], 2),
+                        : round($stayCost - $offerCost, 2),
                     'tone' => $verdict->tone,
                     'headline' => $verdict->headline,
                 ];
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * The verdict on an evaluated offer, both courses read at the one payment
+     * the offer can really be paid.
+     *
+     * @param  array<string, mixed>  $e  evaluate()'s answer
+     */
+    private function verdict(
+        array $e,
+        float $fee,
+        ?PaymentAffordability $affordability,
+        OfferKind $kind,
+    ): TransferOfferVerdict {
+        return TransferOfferVerdict::make(
+            $e['stay_least']['total_cost'],
+            $e['offer_least']['total_cost'],
+            $e['stay_more']['total_cost'],
+            $e['offer_more']['total_cost'],
+            $fee,
+            $e['offer_least']['deferred_at_risk'],
+            $affordability,
+            $kind,
+            $e['needs_more'] ? $e['least_payment'] : null,
+            $e['current_payment'],
+        );
     }
 
     /**
@@ -260,9 +309,18 @@ class OfferAnalyzer
         $fee = $this->feeOn($moved, $input);
         $courses = $this->courses($sources, $input, $kind, $moved, $fee);
 
-        $currentPayment = round((float) $ordered->sum(fn (DebtAccount $d) => (float) $d->minimum_payment), 2);
+        $currentPayment = $this->currentPayment($ordered, $today);
         $clearingPayment = $this->offerPayment($kind, $input, $sources, $moved, $fee);
-        $higherPayment = max($currentPayment, $clearingPayment);
+
+        // Asked for today's payment and read back: the engine raises a pool
+        // the course's own commitments do not fit in, so what comes back is
+        // the least this offer can be paid.
+        $offerLeast = $this->project($ordered, $courses[1]['actions'], $currentPayment, $today);
+        $needsMore = $offerLeast['monthly_total'] > $currentPayment + 0.005;
+        $leastPayment = $needsMore ? round($offerLeast['monthly_total'], 2) : $currentPayment;
+        $higherPayment = max($leastPayment, $clearingPayment);
+
+        $stayNow = $this->project($ordered, $courses[0]['actions'], $currentPayment, $today);
 
         return [
             'lump' => $lump,
@@ -275,6 +333,8 @@ class OfferAnalyzer
             'current_payment' => $currentPayment,
             'clearing_payment' => $clearingPayment,
             'higher_payment' => $higherPayment,
+            'least_payment' => $leastPayment,
+            'needs_more' => $needsMore,
             // Nothing above "clear the whole thing this month" is a payment
             // level worth plotting.
             'cap' => round((float) array_sum(array_column($sources, 'after_lump')) + $fee, 2),
@@ -283,9 +343,13 @@ class OfferAnalyzer
             // deliberately drop (never_pays_off), and the verdict paragraph is
             // pinned against this table — decoupling them is what keeps that
             // pin meaningful.
-            'stay_now' => $this->project($ordered, $courses[0]['actions'], $currentPayment, $today),
+            'stay_now' => $stayNow,
+            'offer_now' => $needsMore ? null : $offerLeast,
+            'stay_least' => $needsMore
+                ? $this->project($ordered, $courses[0]['actions'], $leastPayment, $today)
+                : $stayNow,
+            'offer_least' => $offerLeast,
             'stay_more' => $this->project($ordered, $courses[0]['actions'], $higherPayment, $today),
-            'offer_now' => $this->project($ordered, $courses[1]['actions'], $currentPayment, $today),
             'offer_more' => $this->project($ordered, $courses[1]['actions'], $higherPayment, $today),
         ];
     }
@@ -587,8 +651,8 @@ class OfferAnalyzer
      * stored before the selection landed.
      *
      * **No `minimum_payment` is posted.** The new card's payment is what the
-     * ticked balances already cost each month, and MinimumRule::resolve()
-     * already falls back to exactly that sum. Naming it here would be a second
+     * balances that move already cost each month, and BalanceTransfer::split()
+     * already falls back to exactly that. Naming it here would be a second
      * definition of the same figure, and across a selection it would be one
      * this class had to compute for itself.
      *
@@ -635,8 +699,10 @@ class OfferAnalyzer
     /**
      * The offer's own asking payment: enough to clear the moved balance inside
      * the promotional window, or the loan's contractual payment — plus whatever
-     * minimums a partly-transferred source still carries, since those have to
-     * be paid alongside.
+     * a partly-moved source still costs, since that has to be paid alongside.
+     * A transfer shares the old payment out by balance (BalanceTransfer::split());
+     * a loan is its own debt, so a source it only partly pays off keeps its
+     * whole minimum.
      *
      * @param  array<string, mixed>  $input
      * @param  array<int, array<string, mixed>>  $sources
@@ -651,8 +717,11 @@ class OfferAnalyzer
         $remainder = 0.0;
 
         foreach ($sources as $source) {
-            if ($source['after_lump'] - $source['moved'] > 0.005) {
-                $remainder += (float) $source['debt']->minimum_payment;
+            $left = $source['after_lump'] - $source['moved'];
+
+            if ($left > 0.005) {
+                $remainder += (float) $source['debt']->minimum_payment
+                    * ($kind === OfferKind::ConsolidationLoan ? 1 : $left / $source['after_lump']);
             }
         }
 

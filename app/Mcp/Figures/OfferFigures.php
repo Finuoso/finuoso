@@ -112,9 +112,20 @@ class OfferFigures
             'fee_in_months_of_interest' => $a['fee_in_months'] === null ? null : round($a['fee_in_months'], 1),
             'current_payment' => Money::plain($a['current_payment']),
             'offer_payment' => Money::plain($a['higher_payment']),
+            // Added after the tool shipped, with the cells below it: what the
+            // offer takes a month when today's payment is not enough. The
+            // verdict and the per-debt rows compare both courses at it.
+            'offer_minimum_payment' => $a['needs_more'] ? Money::plain($a['least_payment']) : null,
+            'at_offer_minimum' => $a['needs_more'] ? [
+                'stay' => $cell($a['stay_least']),
+                'take_offer' => $cell($a['transfer_least']),
+            ] : null,
             'verdict' => ['tone' => $a['verdict']->tone, 'headline' => $a['verdict']->headline, 'detail' => $a['verdict']->detail],
             'stay' => ['at_current_payment' => $cell($a['stay_now']), 'at_offer_payment' => $cell($a['stay_more'])],
-            'take_offer' => ['at_current_payment' => $cell($a['transfer_now']), 'at_offer_payment' => $cell($a['transfer_more'])],
+            'take_offer' => ['at_current_payment' => $a['transfer_now'] === null
+                // Not payable at today's payment, so there is no such course to cost.
+                ? ['total_cost' => null, 'months' => null, 'debt_free' => null, 'fees' => Money::plain($a['fee']), 'deferred_interest_at_risk' => '0.00']
+                : $cell($a['transfer_now']), 'at_offer_payment' => $cell($a['transfer_more'])],
             'offer_payment_funding' => $a['affordability']->blind ? null : [
                 'tier' => $a['affordability']->tier->value,
                 'tier_label' => $a['affordability']->tier->label(),
@@ -139,6 +150,7 @@ class OfferFigures
                 'offer_cost' => $money($row['offer_cost']),
                 'saving' => $money($row['saving']),
                 'headline' => $row['headline'],
+                'compared_at_payment' => Money::plain($row['least_payment']),
             ], $this->analyzer->againstEachDebt($debts, $selected, $terms)),
         ];
     }
@@ -188,7 +200,7 @@ class OfferFigures
     public static function schema(JsonSchema $schema): array
     {
         $cell = fn () => $schema->object([
-            'total_cost' => $schema->string()->nullable()->description('Interest plus fees; null when it never pays off.'),
+            'total_cost' => $schema->string()->nullable()->description('Interest plus fees; null when it never pays off, or when the offer cannot be paid this little (offer_minimum_payment is then set).'),
             'months' => $schema->integer()->nullable(),
             'debt_free' => $schema->string()->nullable(),
             'fees' => $schema->string(),
@@ -219,6 +231,8 @@ class OfferFigures
             'fee_in_months_of_interest' => $schema->number()->nullable(),
             'current_payment' => $schema->string()->description('What the named debts cost each month today.'),
             'offer_payment' => $schema->string()->description('What clears the offer in its promotional window or loan term, or today\'s payment if higher.'),
+            'offer_minimum_payment' => $schema->string()->nullable()->description('Set only when the offer needs more a month than current_payment: the least it takes. The verdict compares both courses at it.'),
+            'at_offer_minimum' => $schema->object(['stay' => $cell(), 'take_offer' => $cell()])->nullable()->description('Both courses at offer_minimum_payment.'),
             'verdict' => $schema->object([
                 'tone' => $schema->string(),
                 'headline' => $schema->string(),
@@ -250,6 +264,7 @@ class OfferFigures
                 'offer_cost' => $schema->string()->nullable(),
                 'saving' => $schema->string()->nullable(),
                 'headline' => $schema->string(),
+                'compared_at_payment' => $schema->string()->description('The one payment stay_cost and offer_cost are both read at.'),
             ])),
         ];
     }

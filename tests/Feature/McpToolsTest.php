@@ -407,6 +407,24 @@ class McpToolsTest extends TestCase
         $this->assertStringContainsString('term months', $this->toolError($user, 'analyze_offer', [...$terms, 'debts' => [['name' => 'Visa']], 'offer_kind' => 'consolidation_loan']));
     }
 
+    public function test_analyze_offer_names_the_least_an_offer_takes(): void
+    {
+        $user = User::factory()->create();
+        DebtAccount::factory()->for($user)->create(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 24, 'minimum_payment' => 180]);
+        $loan = ['debts' => [['name' => 'Visa']], 'offer_kind' => 'consolidation_loan', 'fee_pct' => 0, 'goto_apr_pct' => 8];
+
+        $analysis = $this->tool($user, 'analyze_offer', [...$loan, 'term_months' => 12])['analysis'];
+
+        $this->assertGreaterThan(180, (float) $analysis['offer_minimum_payment']);
+        $this->assertNull($analysis['take_offer']['at_current_payment']['total_cost'], 'no such course at $180');
+        $this->assertNotNull($analysis['at_offer_minimum']['stay']['total_cost']);
+        $this->assertNotNull($analysis['at_offer_minimum']['take_offer']['total_cost']);
+
+        $covered = $this->tool($user, 'analyze_offer', [...$loan, 'term_months' => 60])['analysis'];
+        $this->assertNull($covered['offer_minimum_payment']);
+        $this->assertNull($covered['at_offer_minimum']);
+    }
+
     /** The page's credit-limit cap: $5,000 holds $4,854.37 plus a $145.63 fee. */
     public function test_analyze_offer_caps_a_transfer_at_the_credit_limit_as_the_page_does(): void
     {

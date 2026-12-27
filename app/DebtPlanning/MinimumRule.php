@@ -90,6 +90,16 @@ class MinimumRule
     }
 
     /**
+     * Whether resolve() answers with $fallback: the reader named no payment
+     * and no minimum the card asks for.
+     */
+    public static function fallsBack(array $params, float $balance): bool
+    {
+        return ($params['minimum_payment'] ?? null) === null
+            && self::required($params, $balance) === null;
+    }
+
+    /**
      * One clause for the plan card, or null when there is nothing to add —
      * said only when the requirement actually bites, since a minimum below the
      * payment changes no figure and would be noise on every row.

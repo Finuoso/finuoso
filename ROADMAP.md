@@ -292,8 +292,6 @@ See `docs/debt-rules.md`.
 - **The monthly pool shared by debts and goals**, a budget-level allocation surface.
   `PaymentCapacityService` is its first piece; the Debts tab's *Use it as your monthly amount* and
   `DebtBudgetSurplusRule` are the next consumers.
-- **Pay-by residues:** a partial transfer still counts the whole source's cost, and
-  `OfferAnalyzer`'s current-payment figures sum `minimum_payment` rather than asking the engine.
 - **Read the issuer's minimum** for a linked card, rather than a typed figure.
 
 ## Offer analyzer

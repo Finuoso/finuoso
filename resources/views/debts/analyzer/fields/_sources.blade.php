@@ -13,7 +13,7 @@
 @endunless
 <div class="form-text mt-0 mb-2">One offer often clears several balances — a consolidation loan always
     does. Tick each one and leave its amount blank to move the lot; a partial move leaves you with two
-    balances and two minimums.</div>
+    balances to pay.</div>
 @foreach ($debts as $debt)
     @php($on = $ticked->has($debt->id))
     <div class="d-flex flex-wrap align-items-center gap-2 mb-1" data-multi-row>
@@ -23,6 +23,7 @@
                    name="sources[{{ $loop->index }}][debt_id]"
                    value="{{ $debt->id }}"
                    data-committed="{{ app(\App\Services\DebtPayoffCalculator::class)->committedPayment($debt) }}"
+                   data-balance="{{ \App\Support\Money::plain($debt->balance) }}"
                    @checked($on)>
             <label class="form-check-label" for="anSrc{{ $debt->id }}">
                 {{ $debt->name }} —

@@ -25,7 +25,8 @@ to answer, or **Don't ask** and the question stops.
   children decide what a [life insurance](/help/life-insurance) need includes and who a
   [health plan](/help/health-insurance) covers. Only the years children were born are kept.
 - **Work and income.** With no employer there is no employer match to ask about. Pay that goes up
-  and down calls for a bigger emergency fund.
+  and down calls for a bigger emergency fund, and working for yourself means a new one leaves out
+  the income tax you set aside.
 - **Taxes.** Your federal and state rates fill in a new health insurance comparison. How you file
   decides which charitable deduction limit applies.
 - **Retirement.** What the [retirement projection](/help/retirement) works from. The same facts can

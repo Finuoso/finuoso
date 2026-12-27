@@ -55,7 +55,10 @@
                                     <span>
                                         @if ($ok)
                                             <x-money :amount="$row['amount']" />
-                                            @if ((float) $row['growth_pct'] !== 0.0)
+                                            @if ($row['monthly_payment'])
+                                                <span class="small text-body-secondary">paid down by
+                                                    <x-money :amount="$row['monthly_payment']" /> a month</span>
+                                            @elseif ((float) $row['growth_pct'] !== 0.0 && $itemKind !== App\Enums\InsuranceLineItemKind::Liability)
                                                 <span class="small text-body-secondary">+{{ rtrim(rtrim(number_format((float) $row['growth_pct'], 2), '0'), '.') }}%/yr</span>
                                             @endif
                                         @else

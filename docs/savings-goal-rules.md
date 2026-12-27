@@ -173,6 +173,16 @@ A goal's target amount may be *worked out* from the user's own figures rather th
   out of one dataset is the failure `HighAprVersusSavingsRule`'s docblock warns about.
   `GoalTargetEstimatorTest` pins that the retirement worksheet and an emergency-fund goal quote the
   same figure.
+- **Income tax can be left out of a month of expenses** (`skip_income_tax` in the recipe), because it
+  stops when the pay does. Someone self-employed who sets $1,000 of a $3,426 month aside was told to
+  save six months of tax on income they would not have.
+  - `RetirementSpendEstimator::incomeTax()` reads it from the same tier and denominators as
+    `groupSpend()`, by category **name** against a strict list (`CategorySynonyms::isIncomeTax()`).
+    Property tax is not on it, since it is owed either way.
+  - **The reader's choice, with the amount and the categories shown beside it.** A category called Taxes
+    can hold property tax. The box is ticked for them only on a new goal by someone self-employed, and
+    is hidden and disabled when the figure holds no income tax. **Not:** leaving it out of
+    `groupSpend()`, which would move every saved target and the insurance need with it.
 - **`multiplied()` is true for `MonthsOfExpenses` alone**, and every other source's target *is* its
   basis, which `amount()`'s default arm rests on; `GoalTargetDerivationTest` must fail if a new source
   should not inherit that.

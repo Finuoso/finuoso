@@ -58,6 +58,7 @@ import { initLedgerSplits } from './ledger-splits';
 import { initTransactionRule } from './ledger-rules';
 import { initLedgerReview } from './ledger-review';
 import { initTrackingMonths } from './tracking-months';
+import { initNeedsWizard } from './needs-wizard';
 import { initMilestoneModal } from './retirement-milestones';
 import { initReturnCheck } from './return-check';
 import { apiFetch, isDemo } from './api';
@@ -222,6 +223,7 @@ if (document.readyState === 'loading') {
         initBankToken();
         initBalanceReview();
         initMilestoneModal();
+        initNeedsWizard();
         initReturnCheck();
         initLedgerExport();
         initLedgerBulk();
@@ -258,6 +260,7 @@ if (document.readyState === 'loading') {
     initBankToken();
     initBalanceReview();
     initMilestoneModal();
+    initNeedsWizard();
     initReturnCheck();
     initLedgerExport();
     initLedgerBulk();

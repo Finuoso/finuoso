@@ -243,6 +243,12 @@ calculator.
     climbing (`kneeSlack`), not its exact knee: a family maximum is approached forever by the member
     with the least care, and an exact knee drove the axis to the $250K cap. It opens on the bill driver
     when nobody expects covered care.
+    **A care line need not reach the table's worst case, and the table is right.** Only entered care is
+    walked, and one person's care stops at that person's embedded maximum, while the worst case is the
+    family's. So each choice's worst case is a diamond on the right edge (`HealthCostCurve::$worst`, the
+    table's own figure), and the caption says why a line stops short when one does. Drawn at full reach
+    only. **Not:** walking care for people who have none until the lines get there, which would draw a
+    household the reader did not describe.
   - **bill**: one extra bill **on top of a year** (no other care, or the Low, Medium or High year),
     charged as a chosen big-ticket service through that row of each plan's benefits or on headline
     terms (`HealthCareNeed::$onHeadlineTerms`, a plain property so it can never be saved); shared

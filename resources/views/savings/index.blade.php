@@ -97,6 +97,9 @@
                                         @if ($recipe->groups())
                                             across {{ implode(', ', $recipe->groups()) }}
                                         @endif
+                                        @if ($recipe->skipsIncomeTax())
+                                            without income tax
+                                        @endif
                                     @else
                                         {{-- The words come from the source, never a
                                              literal: "a year" is the sinking fund's
@@ -185,6 +188,7 @@
                                     data-scenario="{{ $recipe->params['scenario_id'] ?? '' }}"
                                     data-cushion="{{ $recipe->cushion() === null ? '' : \App\Support\Money::plain($recipe->cushion()) }}"
                                     data-hold-month="{{ $recipe->holdsMonth() ? '1' : '' }}"
+                                    data-skip-tax="{{ $recipe->skipsIncomeTax() ? '1' : '' }}"
                                 @endif
                                 @if ($arrival?->opens($goal->id, 'cushion'))
                                     data-guidance-arrival="cushion"
@@ -330,6 +334,18 @@
                         <div class="form-text">Select nothing to count every expense group — the usual answer.
                             Pick a few to size the fund on essentials alone.</div>
                     @endif
+                    {{-- Shown once the estimate says there is income tax in the
+                         figure. Ticked for a new goal only by someone who is
+                         self-employed, and never on a goal already saved. --}}
+                    <div class="form-check mt-3 d-none" id="goalSkipTaxRow" data-default="{{ $selfEmployed ? '1' : '' }}">
+                        <input class="form-check-input" type="checkbox" id="goalSkipTax"
+                               name="target_params[skip_income_tax]" value="1" disabled>
+                        <label class="form-check-label" for="goalSkipTax">
+                            Leave out income tax<span id="goalTaxFigure"></span>
+                        </label>
+                        <div class="form-text">You owe less of it when your pay stops. Untick this if the
+                            amount includes property tax.</div>
+                    </div>
                     {{-- The emergency-fund ladder (docs/savings-goal-rules.md): what
                          to keep back while a debt at 15% or more is paid down. Blank
                          is "not decided", never zero, and the app offers no figure
@@ -536,6 +552,9 @@ const monthsInput = document.getElementById('goalMonths');
 const groupsSelect = document.getElementById('goalGroups');
 const cushionInput = document.getElementById('goalCushion');
 const holdMonthInput = document.getElementById('goalHoldMonth');
+const skipTaxRow = document.getElementById('goalSkipTaxRow');
+const skipTaxInput = document.getElementById('goalSkipTax');
+const taxFigure = document.getElementById('goalTaxFigure');
 const monthFigure = document.getElementById('goalMonthFigure');
 const holdFactors = document.getElementById('goalHoldFactors');
 
@@ -563,6 +582,16 @@ function renderLadder(ladder) {
         holdFactors.classList.remove('d-none');
     }
 }
+
+// Disabled as well as hidden when the figure holds no income tax, so a choice
+// the reader was never shown is not saved for them.
+function renderIncomeTax(tax) {
+    skipTaxRow.classList.toggle('d-none', !tax);
+    skipTaxInput.disabled = !tax;
+    taxFigure.textContent = tax
+        ? ` (${tax.monthly.toLocaleString(undefined, { style: 'currency', currency: 'USD' })} a month, from ${tax.names.join(', ')})`
+        : '';
+}
 const debtsSelect = document.getElementById('goalDebts');
 const scenarioSelect = document.getElementById('goalScenario');
 
@@ -581,6 +610,10 @@ function syncGoalSourceFields(writeAmount = true) {
             field.disabled = !active;
         });
     });
+    // Asked again once the estimate answers. Until then only a choice already
+    // saved on this goal is posted, since it is the only one the reader made.
+    renderIncomeTax(null);
+    skipTaxInput.disabled = chosen !== 'months_of_expenses' || skipTaxRow.dataset.stored !== '1';
     const option = sourceSelect.selectedOptions[0];
     sourceHelp.textContent = chosen ? (option?.dataset.description || '') : '';
     if (chosen === 'annual_budget') syncBudgetLineFields();
@@ -663,6 +696,7 @@ async function refreshEstimate(writeAmount = true) {
         [...(groupsSelect?.selectedOptions || [])].forEach(
             (option, i) => params.set(`target_params[groups][${i}]`, option.value),
         );
+        if (skipTaxInput.checked) params.set('target_params[skip_income_tax]', '1');
     } else if (chosen === 'annual_budget') {
         if (budgetCategoryField.value) params.set('target_params[category_id]', budgetCategoryField.value);
         if (budgetGroupField.value) params.set('target_params[group_name]', budgetGroupField.value);
@@ -689,6 +723,7 @@ async function refreshEstimate(writeAmount = true) {
     }
     if (token !== estimateToken) return;
 
+    renderIncomeTax(result.income_tax);
     estimateBox.classList.remove('d-none');
     estimateBox.classList.toggle('alert-warning', !result.available);
     estimateBox.classList.toggle('alert-secondary', result.available);
@@ -719,6 +754,7 @@ async function refreshEstimate(writeAmount = true) {
 sourceSelect.addEventListener('change', syncGoalSourceFields);
 monthsInput.addEventListener('input', refreshEstimate);
 groupsSelect?.addEventListener('change', refreshEstimate);
+skipTaxInput.addEventListener('change', refreshEstimate);
 debtsSelect?.addEventListener('change', refreshEstimate);
 scenarioSelect?.addEventListener('change', refreshEstimate);
 budgetLineSelect.addEventListener('change', () => {
@@ -788,6 +824,10 @@ document.getElementById('goalModal').addEventListener('show.bs.modal', (e) => {
     monthsInput.value = isEdit ? (trigger.dataset.months || '6') : '6';
     cushionInput.value = isEdit ? (trigger.dataset.cushion || '') : '';
     holdMonthInput.checked = isEdit && trigger.dataset.holdMonth === '1';
+    skipTaxRow.dataset.stored = isEdit ? (trigger.dataset.skipTax || '') : '';
+    skipTaxInput.checked = isEdit
+        ? trigger.dataset.skipTax === '1' || (!trigger.dataset.source && skipTaxRow.dataset.default === '1')
+        : skipTaxRow.dataset.default === '1';
     if (groupsSelect) {
         const chosen = (isEdit ? trigger.dataset.groups || '' : '').split('|').filter(Boolean);
         [...groupsSelect.options].forEach((option) => {

@@ -5,8 +5,8 @@
     Wired for every .insured-select on the page, so a screen carrying more than
     one picker (the scenario modal, the policy modal) gets it from one place.
 --}}
-// The "Someone else…" option reveals a name box, which the controller resolves
-// with firstOrCreate.
+// "Someone else…" and the people from Your Situation reveal a name box, which the
+// controller resolves to a person. The latter bring a name to start from.
 document.querySelectorAll('.insured-select').forEach((select) => {
     const nameInput = select.parentElement.querySelector('.insured-new-name');
     const sync = () => {
@@ -16,7 +16,12 @@ document.querySelectorAll('.insured-select').forEach((select) => {
         if (!isNew) nameInput.value = '';
         if (isNew) nameInput.focus();
     };
-    select.addEventListener('change', sync);
+    select.addEventListener('change', () => {
+        sync();
+        if (select.value !== '__new') return;
+        nameInput.value = select.selectedOptions[0].dataset.name ?? '';
+        nameInput.select();
+    });
     // Re-opening a modal restores the stored value, so re-sync then too.
     select.closest('.modal')?.addEventListener('shown.bs.modal', sync);
 });

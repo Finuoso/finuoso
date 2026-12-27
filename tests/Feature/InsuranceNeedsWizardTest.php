@@ -290,4 +290,82 @@ class InsuranceNeedsWizardTest extends TestCase
         $this->post(route('insurance.wizard.step', $scenario->id), ['step' => 99])->assertOk();
         $this->post(route('insurance.wizard.step', $scenario->id), ['step' => -5])->assertOk();
     }
+
+    private function stepFor(InsuranceLineItemKind $kind): int
+    {
+        return array_search($kind, InsuranceLineItemKind::cases(), true) + 1;
+    }
+
+    public function test_the_liabilities_step_names_what_to_add_when_there_are_no_debts(): void
+    {
+        $scenario = $this->scenario($this->signIn());
+
+        $this->post(route('insurance.wizard.step', $scenario->id), ['step' => $this->stepFor(InsuranceLineItemKind::Liability)])
+            ->assertOk()
+            ->assertDontSee('Nothing to suggest here')
+            ->assertSee('value="Mortgage"', false)
+            ->assertSee('value="Other loan"', false)
+            ->assertSee('Interest rate')
+            ->assertSee('Monthly payment');
+    }
+
+    public function test_every_kind_step_can_add_a_row(): void
+    {
+        $scenario = $this->scenario($this->signIn());
+
+        foreach (InsuranceLineItemKind::cases() as $kind) {
+            $this->post(route('insurance.wizard.step', $scenario->id), ['step' => $this->stepFor($kind)])
+                ->assertOk()
+                ->assertSee('data-wizard-add-row', false)
+                ->assertSee('name="rows[__i__][kind]" value="'.$kind->value.'"', false);
+        }
+    }
+
+    public function test_a_liabilitys_terms_are_carried_and_stored(): void
+    {
+        $scenario = $this->scenario($this->signIn());
+        $rows = [[
+            'name' => 'Mortgage', 'kind' => 'liability', 'amount' => '210,000',
+            'apr_pct' => '6.25', 'monthly_payment' => '1,100', 'checked' => '1',
+        ]];
+
+        // Carried as hidden fields on a later step.
+        $this->post(route('insurance.wizard.step', $scenario->id), ['step' => $this->stepFor(InsuranceLineItemKind::Asset), 'rows' => $rows])
+            ->assertOk()
+            ->assertSee('name="rows[0][apr_pct]" value="6.25"', false)
+            ->assertSee('name="rows[0][monthly_payment]" value="1100"', false);
+
+        $this->post(route('insurance.wizard.save', $scenario->id), ['rows' => $rows])->assertRedirect();
+
+        $item = $scenario->lineItems()->sole();
+        $this->assertSame('6.2500', $item->apr_pct);
+        $this->assertSame('1100.00', $item->monthly_payment);
+    }
+
+    public function test_terms_outside_the_modals_bounds_are_dropped_and_the_row_kept(): void
+    {
+        $scenario = $this->scenario($this->signIn());
+
+        $this->post(route('insurance.wizard.save', $scenario->id), ['rows' => [[
+            'name' => 'Mortgage', 'kind' => 'liability', 'amount' => '210000',
+            'apr_pct' => '625', 'monthly_payment' => '-5', 'checked' => '1',
+        ]]])->assertRedirect();
+
+        $item = $scenario->lineItems()->sole();
+        $this->assertNull($item->apr_pct);
+        $this->assertNull($item->monthly_payment);
+    }
+
+    public function test_an_added_row_left_blank_is_not_listed_on_the_review(): void
+    {
+        $scenario = $this->scenario($this->signIn());
+
+        $this->post(route('insurance.wizard.step', $scenario->id), [
+            'step' => count(InsuranceLineItemKind::cases()) + 1,
+            'rows' => [
+                ['name' => '', 'kind' => 'liability', 'amount' => '', 'checked' => '1'],
+                ['name' => 'Car loan', 'kind' => 'liability', 'amount' => '9000', 'checked' => '1'],
+            ],
+        ])->assertOk()->assertSee('Car loan')->assertDontSee('Unnamed row');
+    }
 }

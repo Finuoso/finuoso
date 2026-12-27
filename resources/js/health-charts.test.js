@@ -49,6 +49,21 @@ describe('the break-even curve', () => {
             .toBe('PPO, your Medium estimate: $1,300 with $900 of covered care billed');
     });
 
+    test('marks each worst case on the right edge, and only at full reach', () => {
+        const el = document.createElement('div');
+        document.body.appendChild(el);
+        const spec = { ...curves.spread, worst: { 7: 6000, 8: 7000 } };
+        renderCostCurve(el, spec);
+
+        const marks = [...el.querySelectorAll('path.viz-worst')];
+        expect(marks.map((mark) => mark.textContent)).toEqual(['PPO, worst case: $6,000', 'HDHP, worst case: $7,000']);
+        const top = (mark) => Number(mark.getAttribute('d').match(/^M[\d.]+,([\d.-]+)/)[1]);
+        expect(top(marks[1])).toBeLessThan(top(marks[0]));
+
+        renderCostCurve(el, { ...spec, reach: 1000 });
+        expect(el.querySelectorAll('path.viz-worst')).toHaveLength(0);
+    });
+
     test('the y axis is titled at every width, and a phone gets smaller type rather than a smaller plot', () => {
         for (const [width, narrow, x] of [[640, false, 13], [390, true, 11]]) {
             const el = document.createElement('div');

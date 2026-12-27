@@ -352,6 +352,7 @@ class EmergencyLadderTest extends TestCase
 
         $this->mock(RetirementSpendEstimator::class, function ($mock) {
             $mock->shouldReceive('groupSpend')->andReturn(['groups' => ['Home' => 2000.0], 'source' => 'budget', 'year' => (int) date('Y')]);
+            $mock->shouldReceive('incomeTax')->andReturn([]);
         });
 
         $response = $this->getJson('/savings-goals/target-estimate?target_source=months_of_expenses&target_params[months]=6')

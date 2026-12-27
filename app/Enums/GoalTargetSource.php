@@ -164,6 +164,8 @@ enum GoalTargetSource: string
                 // decided", which the emergency-cushion nudge asks about.
                 'cushion' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
                 'hold_month' => ['nullable', 'boolean'],
+                // Leave tax on income out of the month: it stops with the pay.
+                'skip_income_tax' => ['nullable', 'boolean'],
             ],
             self::AnnualBudget => [
                 // Exactly one of the two, enforced by the controller: a category

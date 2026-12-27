@@ -45,7 +45,8 @@ class InsuranceScenarioController extends Controller
                     null, $pools['retirementPlan'],
                 )['summary'],
             ]),
-            'insuredPeople' => $this->insuredPeople(),
+            'insuredPeople' => $insuredPeople = $this->insuredPeople(),
+            'insuredSuggestions' => $this->insuredSuggestions($insuredPeople),
             'arrival' => Arrival::fromRequest($request, $evaluator, ['insured']),
         ]);
     }

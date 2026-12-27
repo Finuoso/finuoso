@@ -148,7 +148,14 @@ class GoalTargetEstimator
             $groups = array_intersect_key($groups, array_flip($chosen));
         }
 
-        $basis = round(array_sum($groups), 2);
+        // Tax on income stops when the income does, so a fund for those months
+        // need not hold it. The reader's choice, never the app's: a category
+        // called Taxes can hold property tax, which carries on.
+        $tax = filter_var($params['skip_income_tax'] ?? false, FILTER_VALIDATE_BOOLEAN)
+            ? $this->incomeTax($chosen, $today)['monthly']
+            : 0.0;
+
+        $basis = round(array_sum($groups) - $tax, 2);
 
         // Zero is not an answer here, it is the absence of one. groupSpend()
         // reports SOURCE_MANUAL when it found no figures anywhere and returns
@@ -158,9 +165,11 @@ class GoalTargetEstimator
             return GoalTargetRecommendation::unavailable(
                 GoalTargetSource::MonthsOfExpenses,
                 $params,
-                $chosen === []
+                $tax > 0
+                    ? 'There is no spending left to count once income tax is left out.'
+                    : ($chosen === []
                     ? 'Track a month or set a budget first — there is no spending here to work from yet.'
-                    : 'The groups you picked carry no tracked or budgeted spending yet.',
+                    : 'The groups you picked carry no tracked or budgeted spending yet.'),
             );
         }
 
@@ -171,12 +180,13 @@ class GoalTargetEstimator
             // a save) would silently forget the cushion the user set.
             params: ['months' => $months]
                 + ($chosen === [] ? [] : ['groups' => array_values($chosen)])
-                + array_intersect_key($params, array_flip(['cushion', 'hold_month'])),
+                + array_intersect_key($params, array_flip(['cushion', 'hold_month', 'skip_income_tax'])),
             amount: $basis * $months,
             basis: $basis,
-            basisNoun: $chosen === []
+            basisNoun: ($chosen === []
                 ? 'a month of expenses'
-                : 'a month across '.$this->list($chosen),
+                : 'a month across '.$this->list($chosen))
+                .($tax > 0 ? ', without income tax' : ''),
             sourceNote: match ($spend['source']) {
                 RetirementSpendDerivation::SOURCE_TRACKED => 'averaged over your tracked '.$spend['year'].' months',
                 RetirementSpendDerivation::SOURCE_BUDGET => 'from your '.$spend['year'].' budget',
@@ -184,6 +194,28 @@ class GoalTargetEstimator
             },
             sourceYear: $spend['year'],
         );
+    }
+
+    /**
+     * How much of a month's expenses is tax on income, across the groups the
+     * fund counts (none named means all), and which categories say so. The
+     * modal quotes it beside the choice to leave it out.
+     *
+     * @param  list<string>  $groups
+     * @return array{monthly: float, names: list<string>}
+     */
+    public function incomeTax(array $groups = [], ?Carbon $today = null): array
+    {
+        $tax = $this->spend->incomeTax($today ?? UserClock::today());
+
+        if ($groups !== []) {
+            $tax = array_intersect_key($tax, array_flip($groups));
+        }
+
+        return [
+            'monthly' => round(array_sum(array_column($tax, 'monthly')), 2),
+            'names' => array_merge(...array_values(array_column($tax, 'names'))),
+        ];
     }
 
     /**

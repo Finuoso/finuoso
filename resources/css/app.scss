@@ -1297,6 +1297,14 @@ h1, h2, h3, h4, h5, h6,
     }
 }
 
+// Rows of the guided needs analysis, ruled apart by position rather than by the
+// server, since "Add a row" appends to them in the browser.
+.wizard-row + .wizard-row {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: var(--bs-border-width) solid var(--bs-border-color);
+}
+
 // Frozen first column, shared by the grids wide enough to need one: the tracking
 // worksheet (a column per month), the life-insurance needs analysis (a column per
 // horizon year), the budget report (twelve months plus six summary columns) and the
@@ -2803,6 +2811,12 @@ td:focus-within > .memo-preview.memo-empty {
         stroke: var(--bs-secondary-color);
         stroke-width: 1;
         stroke-dasharray: 4 3;
+    }
+
+    // Each plan's worst case, a filled diamond on the chart's right edge.
+    .viz-worst {
+        stroke: var(--bs-card-bg, var(--bs-body-bg));
+        stroke-width: 1.5;
     }
 
     // The health simulation's ranges: a whisker, a translucent box over the

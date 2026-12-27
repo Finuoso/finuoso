@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\CashFlow;
+use App\Enums\Employment;
 use App\Enums\GoalTargetSource;
 use App\Guidance\Arrival;
 use App\Guidance\FollowThrough;
@@ -11,6 +12,7 @@ use App\Models\Category;
 use App\Models\DebtAccount;
 use App\Models\InsuranceScenario;
 use App\Models\SavingsGoal;
+use App\Models\Situation;
 use App\Services\GoalBudgetReconciler;
 use App\Services\GoalTargetEstimator;
 use App\Services\GuidanceEvaluator;
@@ -108,6 +110,9 @@ class SavingsGoalController extends Controller
             // Resolved here rather than named in Blade, the convention every
             // other enum-backed picker in this app follows.
             'targetSources' => GoalTargetSource::available(),
+            // Someone who sets tax aside from their own pay stops owing it when
+            // the pay stops, so a new fund of theirs opens with it left out.
+            'selfEmployed' => Situation::current()->employment === Employment::SelfEmployed,
             // The pickers a derived target needs. Money-out only for the budget
             // line, the same filter the debt and retirement funding links use:
             // an income line has an annual figure too, and saving up a year of
@@ -177,7 +182,11 @@ class SavingsGoalController extends Controller
         // A source whose tool is off does not exist for this user (docs/module-rules.md).
         abort_if($source === null || ! $source->isAvailable(), 404);
 
-        $result = $this->estimator->recommend($source, (array) $request->query('target_params', []));
+        $params = (array) $request->query('target_params', []);
+        $result = $this->estimator->recommend($source, $params);
+        $tax = $source === GoalTargetSource::MonthsOfExpenses
+            ? $this->estimator->incomeTax(array_map('strval', array_filter((array) ($params['groups'] ?? []), is_scalar(...))))
+            : null;
 
         return response()->json([
             'available' => $result->available(),
@@ -211,6 +220,9 @@ class SavingsGoalController extends Controller
                 'month' => round($result->basis, 2),
                 'factors' => EmergencyFundFactors::for($result->basis),
             ] : null,
+            // Tax on income inside those expenses, offered as something to leave
+            // out. Null when there is none, so the modal has nothing to ask.
+            'income_tax' => ($tax['monthly'] ?? 0) > 0 ? $tax : null,
         ]);
     }
 

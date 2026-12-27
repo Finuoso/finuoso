@@ -593,7 +593,10 @@ Three details that were wrong once each:
 inflation is the single `spend_growth_pct`, entered once at the top and applied to every row's
 "Then" preview. That box is a second door onto the plan's field, not a second field, so committing
 the worksheet writes it back. $0 says a category goes away; a bigger number says it grows beyond
-inflation. Two pre-fills rest on data rather than guesses: a group funding a debt that clears before
+inflation. Three pre-fills rest on data rather than guesses: income tax comes out of its group's figure
+when the plan takes a tax rate off withdrawals, since keeping it taxed the same money twice (which
+categories count is the income-tax rule in `docs/savings-goal-rules.md`, and the row's reason names
+them); a group funding a debt that clears before
 the retirement year pre-fills at $0, and a `Discretionary` group keeps today's figure with a reason
 to reconsider it.
 

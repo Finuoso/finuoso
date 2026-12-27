@@ -13,6 +13,7 @@ use App\Models\InsuranceYearOverride;
 use App\Models\InsuredPerson;
 use App\Models\RetirementAccount;
 use App\Models\RetirementPlan;
+use App\Models\Situation;
 use App\Models\User;
 use App\Services\InsuranceNeedsProjector;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -1291,5 +1292,34 @@ class LifeInsurancePageTest extends TestCase
 
         $this->assertFalse($row['link_broken']);
         $this->assertEqualsWithDelta($pot, $row['values'][$retireYear], 0.01);
+    }
+
+    public function test_the_insured_picker_offers_the_people_in_the_situation(): void
+    {
+        $this->user->forceFill(['name' => 'Linda'])->save();
+        Situation::factory()->for($this->user)->create(['has_partner' => true, 'child_birth_years' => [2015, 2015, 1990]]);
+
+        // Each is another way into the name box, with a name to start from.
+        $this->get('/life-insurance/scenarios')->assertOk()
+            ->assertSeeInOrder([
+                '<option value="__new" data-name="Linda">&plus; You</option>',
+                '<option value="__new" data-name="Partner">&plus; Your partner</option>',
+                '<option value="__new" data-name="Child born 1990">&plus; Your child, born 1990</option>',
+                '<option value="__new" data-name="Child born 2015">&plus; Your child, born 2015</option>',
+                '<option value="__new" data-name="Child born 2015 (2)">&plus; Your child, born 2015 (2)</option>',
+                '<option value="__new">&plus; Someone else&hellip;</option>',
+            ], false);
+
+        // Once on the list, a person is chosen from it rather than offered again.
+        InsuredPerson::factory()->for($this->user)->create(['name' => 'linda']);
+        $this->get('/life-insurance/scenarios')->assertOk()->assertDontSee('data-name="Linda"', false);
+    }
+
+    public function test_the_insured_picker_offers_nobody_the_situation_has_not_named(): void
+    {
+        $this->get('/life-insurance/scenarios')->assertOk()
+            ->assertSee('&plus; You</option>', false)
+            ->assertDontSee('Your partner')
+            ->assertDontSee('Your child,');
     }
 }

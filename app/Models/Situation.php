@@ -110,4 +110,22 @@ class Situation extends Model
 
         return $years;
     }
+
+    /**
+     * Those children as people a picker or a household can list: "Child born
+     * 2015", with a second one of the same year told apart. No names are kept
+     * here, so a tool that wants one lets the reader type over this.
+     *
+     * @return list<string>
+     */
+    public function childLabels(int $under = PHP_INT_MAX, ?int $year = null): array
+    {
+        $seen = [];
+
+        return array_map(function (int $born) use (&$seen) {
+            $seen[$born] = ($seen[$born] ?? 0) + 1;
+
+            return 'Child born '.$born.($seen[$born] > 1 ? ' ('.$seen[$born].')' : '');
+        }, $this->childrenUnder($under, $year));
+    }
 }

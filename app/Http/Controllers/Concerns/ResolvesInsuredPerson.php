@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Models\InsuredPerson;
+use App\Models\Situation;
 use App\Support\CurrentUser;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -59,5 +60,36 @@ trait ResolvesInsuredPerson
     protected function insuredPeople()
     {
         return InsuredPerson::forUser()->orderBy('name')->get();
+    }
+
+    /**
+     * The people the reader's situation names who are not on the list yet, as
+     * ways into the picker's name box. The situation keeps no names, so each
+     * carries a starting one to type over: the account's own name for the
+     * reader, and what health insurance calls the others.
+     *
+     * @param  Collection<int, InsuredPerson>  $people
+     * @return list<array{label: string, name: string}>
+     */
+    protected function insuredSuggestions(Collection $people): array
+    {
+        $situation = Situation::current();
+        $you = mb_substr(trim((string) CurrentUser::get()->name), 0, 60);
+        $suggestions = [['label' => 'You', 'name' => $you === '' ? 'You' : $you]];
+
+        if ($situation->hasPartner()) {
+            $suggestions[] = ['label' => 'Your partner', 'name' => 'Partner'];
+        }
+
+        foreach ($situation->childLabels() as $child) {
+            $suggestions[] = ['label' => 'Your child, '.lcfirst(mb_substr($child, 6)), 'name' => $child];
+        }
+
+        $known = $people->map(fn (InsuredPerson $person) => mb_strtolower($person->name))->all();
+
+        return array_values(array_filter(
+            $suggestions,
+            fn (array $suggestion) => ! in_array(mb_strtolower($suggestion['name']), $known, true),
+        ));
     }
 }

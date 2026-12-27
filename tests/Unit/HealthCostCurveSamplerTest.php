@@ -477,4 +477,34 @@ class HealthCostCurveSamplerTest extends TestCase
         $this->assertSame('Everyone else at Medium, none of your care', $curve->origin);
         $this->assertStringNotContainsString("You's", json_encode($curve, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR));
     }
+
+    public function test_one_persons_care_stops_below_the_worst_case_and_the_caption_says_why(): void
+    {
+        $you = $this->withNeeds($a = $this->member(0, 'You'), [$this->need($a, 1000, [1, 2, 4])]);
+        $partner = $this->withNeeds($this->member(1, 'Partner'));
+        $plan = $this->plan();
+
+        $curve = $this->sample([$plan], [$you, $partner], [], HealthCurveQuery::care());
+
+        // $3,000 is one person's maximum; the table's worst case is the family's $6,000.
+        $this->assertLessThanOrEqual(3000.0, $this->last($curve->series[$plan->id]));
+        $this->assertSame([$plan->id => 6000.0], $curve->worst);
+        $this->assertStringContainsString("one person's care stops at that person's maximum", $curve->caption);
+        $this->assertSame([$plan->id => 6000.0], $curve->toArray()['worst']);
+    }
+
+    public function test_a_line_that_reaches_its_worst_case_needs_no_explaining(): void
+    {
+        $member = $this->member();
+        $this->withNeeds($member, [$this->need($member, 1000, [1, 2, 4])]);
+        $plan = $this->plan();
+
+        $curve = $this->sample([$plan], [$member], [], HealthCurveQuery::care());
+
+        $this->assertSame([$plan->id => 3000.0], $curve->worst);
+        $this->assertStringContainsString('worst case from the table', $curve->caption);
+        $this->assertStringNotContainsString('level off below', $curve->caption);
+        // Only a care curve carries them: a bill is not the household's year.
+        $this->assertSame([], $this->sample([$plan], [$member])->worst);
+    }
 }

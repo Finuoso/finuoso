@@ -89,6 +89,9 @@ invariant.
   stands on).
 - A blank row is not written, since `base_amount` is required
   (`InsuranceNeedsWizardController::isWritable()`). An unanswered prompt is a legitimate outcome.
+- **Debts are asked about by name when none are entered**: Mortgage and Other loan, blank and unticked,
+  with optional rate and payment fields so the balance can fall. One debt in the advisor and they go,
+  since the real ones are listed.
 - Household expenses reuse **`RetirementSpendEstimator::groupSpend()`** (tracked, then budgeted, then
   the bare category groups at zero), not a second implementation. It answers monthly and this question
   is annual; the ×12 is pinned by a test, since a factor-of-twelve error is invisible on screen.
@@ -113,6 +116,9 @@ invariant.
   the shared engine (`docs/wizard-rules.md`). This flow's own part: `insurance/wizard/_carry` turns each
   row's enums and `checked` flag into scalars for `App\Wizards\Carry`, leaving out the kind on screen
   (`$skip`).
+- **Every step can add a row** (`resources/js/needs-wizard.js`), cloned from a `<template>` holding the
+  same `wizard/_row` partial the server draws, so the two cannot differ. A row left wholly blank is
+  dropped rather than listed as unnamed.
 - **Steps are derived from `InsuranceLineItemKind::cases()`** (`App\Insurance\NeedsWizard`), so a new
   kind grows a step with no other edit. Teaching copy is the enum's own `description()` and `effect()`,
   so the wizard, the line-item modal and the help topics say the same thing about a kind.

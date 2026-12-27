@@ -32,7 +32,8 @@ trait BuildsInsuranceContext
             'lineItems' => $lineItems,
             'policyPlans' => $pools['plans'],
             // The plans page's policy modal needs the insured picker's options.
-            'insuredPeople' => $this->insuredPeople(),
+            'insuredPeople' => $insuredPeople = $this->insuredPeople(),
+            'insuredSuggestions' => $this->insuredSuggestions($insuredPeople),
             'debts' => $pools['debts'],
             'accounts' => $pools['accounts'],
             // The needs modal offers the two retirement links only to a user who

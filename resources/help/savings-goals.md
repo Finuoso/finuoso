@@ -24,7 +24,8 @@ nothing nags you to put a date on it.
 
 The target can be **calculated from your own figures** rather than guessed:
 
-- **Months of expenses** — from what you actually spend, for an emergency fund.
+- **Months of expenses** — from what you actually spend, for an emergency fund. If you set money
+  aside for income tax, you can leave that out, since you owe less when your pay stops.
 - **A year of one budget line** — for a goal that mirrors a category.
 - **What is still owed on a debt** — for saving up to clear something.
 - **An insurance coverage gap** — the shortfall your needs analysis found.

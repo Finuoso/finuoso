@@ -94,13 +94,35 @@ class InsuranceNeedsStarter
      * its balance carried flat, which is the best available answer for something
      * with no schedule to follow.
      *
+     * With no debt in the advisor there is nothing to link, which is not the
+     * same as owing nothing, so the two debts a payout most often has to clear
+     * are named with no figure, as the costs at death are.
+     *
      * @return list<StarterLineItem>
      */
     private function liabilities(): array
     {
         $rows = [];
+        $debts = DebtAccount::forUser()->open()->orderBy('name')->get();
 
-        foreach (DebtAccount::forUser()->open()->orderBy('name')->get() as $debt) {
+        if ($debts->isEmpty()) {
+            $rows[] = new StarterLineItem(
+                name: 'Mortgage',
+                kind: InsuranceLineItemKind::Liability,
+                prompt: 'What is still owed on your home. Add the interest rate and the monthly principal and '
+                    .'interest, and the balance falls each year as you pay it down. Without them it stays the same.',
+                checked: false,
+            );
+            $rows[] = new StarterLineItem(
+                name: 'Other loan',
+                kind: InsuranceLineItemKind::Liability,
+                prompt: 'A car loan, a student loan or a personal loan the family would have to clear. Add a '
+                    .'row for each one.',
+                checked: false,
+            );
+        }
+
+        foreach ($debts as $debt) {
             $rows[] = new StarterLineItem(
                 name: mb_substr($debt->name, 0, 60),
                 kind: InsuranceLineItemKind::Liability,

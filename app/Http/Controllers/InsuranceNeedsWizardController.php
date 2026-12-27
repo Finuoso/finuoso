@@ -112,6 +112,8 @@ class InsuranceNeedsWizardController extends Controller
                     'kind' => $kind,
                     'base_amount' => $row['amount'],
                     'growth_pct' => $row['growth_pct'],
+                    'apr_pct' => $row['apr_pct'],
+                    'monthly_payment' => $row['monthly_payment'],
                     'linked_type' => $link,
                     'linked_id' => $row['link_id'],
                     'sort_order' => $position,
@@ -172,6 +174,8 @@ class InsuranceNeedsWizardController extends Controller
                     'kind' => $starter->kind,
                     'amount' => $starter->amount,
                     'growth_pct' => $starter->growthPct,
+                    'apr_pct' => null,
+                    'monthly_payment' => null,
                     'link' => $starter->link,
                     'link_id' => $starter->linkId,
                     'source' => $starter->source,
@@ -216,6 +220,13 @@ class InsuranceNeedsWizardController extends Controller
                 continue;
             }
 
+            // A row added with "Add a row" and never filled in is nobody's answer,
+            // so it goes rather than being listed as unnamed on the review.
+            $answers = array_filter([$row['name'] ?? null, $row['amount'] ?? null, $row['prompt'] ?? null, $row['link'] ?? null]);
+            if ($answers === []) {
+                continue;
+            }
+
             $link = InsuranceLineItemLink::tryFrom((string) ($row['link'] ?? ''));
 
             // A link the kind cannot serve is dropped rather than carried: the
@@ -249,6 +260,10 @@ class InsuranceNeedsWizardController extends Controller
                 // A liability's growth is zeroed by InsuranceLineItemInput on
                 // save, the same rule the modal's writes go through.
                 'growth_pct' => $this->number($row['growth_pct'] ?? null) ?? 0.0,
+                // A liability's own terms, held to the modal's bounds. One
+                // outside them is dropped, so the row is carried flat instead.
+                'apr_pct' => $this->number($row['apr_pct'] ?? null, 100),
+                'monthly_payment' => $this->number($row['monthly_payment'] ?? null, 999999999),
                 'link' => $link,
                 'link_id' => $linkId,
                 'source' => is_string($row['source'] ?? null) ? $row['source'] : null,
@@ -316,10 +331,17 @@ class InsuranceNeedsWizardController extends Controller
             && $row['amount'] >= 0;
     }
 
-    private function number(mixed $value): ?float
+    /** A typed figure, or null for a blank, a non-number or one outside 0 to $max where that is given. */
+    private function number(mixed $value, ?float $max = null): ?float
     {
         $value = NumericInput::sanitize(is_scalar($value) ? (string) $value : '');
 
-        return $value === '' || ! is_numeric($value) ? null : (float) $value;
+        if ($value === '' || ! is_numeric($value)) {
+            return null;
+        }
+
+        $number = (float) $value;
+
+        return $max !== null && ($number < 0 || $number > $max) ? null : $number;
     }
 }

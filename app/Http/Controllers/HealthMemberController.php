@@ -65,14 +65,8 @@ class HealthMemberController extends Controller
             $people[] = ['name' => 'Partner', 'role' => HealthMemberRole::Adult];
         }
 
-        $seen = [];
-
-        foreach ($situation->childrenUnder(27, $planYear) as $born) {
-            $seen[$born] = ($seen[$born] ?? 0) + 1;
-            $people[] = [
-                'name' => 'Child born '.$born.($seen[$born] > 1 ? ' ('.$seen[$born].')' : ''),
-                'role' => HealthMemberRole::Child,
-            ];
+        foreach ($situation->childLabels(27, $planYear) as $child) {
+            $people[] = ['name' => $child, 'role' => HealthMemberRole::Child];
         }
 
         return $people;

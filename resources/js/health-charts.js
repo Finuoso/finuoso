@@ -267,7 +267,8 @@ function geometry(width) {
  * spec: { xs: [x…], series: [{id, name, values: [cost per x]}],
  *         markers: {planId: {low|medium|high: {x, y}}},
  *         regions: [{plans, from, to}], unit?: 'money'|'count', noun?,
- *         origin?, marks?: [{x, label}], axisTitle?, legend? }
+ *         origin?, marks?: [{x, label}], axisTitle?, legend?,
+ *         worst?: {planId: cost}, each plan's worst case from the results table }
  */
 export function renderCostCurve(el, spec) {
     el.__vizSpec = spec;
@@ -305,8 +306,12 @@ function drawCostCurve(el, spec) {
     // which starts at everyone else's Medium year.
     const xMin = !counts && spec.xs[0] > 0 && spec.xs[0] < xMax ? spec.xs[0] : 0;
     const axis = xScale(counts ? 'linear' : spec.scale, xMax, width < 560 ? 3 : 5, xMin);
+    // Only at full reach: zoomed in on the first few thousand dollars, the
+    // worst case would squash the lines the reader zoomed in to see.
+    const worst = xMax >= spec.xs[spec.xs.length - 1] ? (spec.worst ?? {}) : {};
     const yValues = series.flatMap((s) => [
         ...s.values,
+        ...(worst[s.id] === undefined ? [] : [worst[s.id]]),
         ...Object.values(markers[s.id] ?? {}).filter((m) => m.x <= xMax).map((m) => m.y),
     ]);
     const { top: yMax, ticks } = niceScale(Math.max(1000, ...yValues));
@@ -397,6 +402,20 @@ function drawCostCurve(el, spec) {
     }
 
     buildHover(el, svg, { xs, series, x, y, margin, plotW, baseline, width, from: axis.from, xRead });
+
+    // Each plan's worst case, on the right edge because it belongs to no amount
+    // of care: a line need not reach it (HealthCostCurveSampler says when).
+    for (const s of series) {
+        if (worst[s.id] === undefined) continue;
+        const [cx, cy] = [margin.left + plotW, y(worst[s.id])];
+        const mark = svgEl('path', {
+            class: 'viz-worst', d: `M${cx},${cy - 6}L${cx + 6},${cy}L${cx},${cy + 6}L${cx - 6},${cy}Z`, fill: s.color,
+        });
+        const tip = svgEl('title');
+        tip.textContent = `${s.name}, worst case: ${fullMoney.format(worst[s.id])}`;
+        mark.appendChild(tip);
+        svg.appendChild(mark);
+    }
 
     // The household's own three years, as the results table prints them —
     // drawn above the hover layer so each dot's own title can be read.

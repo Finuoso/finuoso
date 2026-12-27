@@ -144,6 +144,14 @@ class HealthCostCurveSampler
 
         $onAxis = $this->onAxis($regions, $path);
 
+        // The table's worst case sits beside the lines, because a care curve
+        // need not reach it: it walks the care that was entered, and one
+        // person's care stops at one person's maximum.
+        $worst = $query->driver === HealthCurveQuery::CARE
+            ? $plans->map(fn (HealthCoverageChoice $choice, int $id) => $result->estimate($id, 'worst')->net())->all()
+            : [];
+        $short = collect($worst)->contains(fn (float $net, int $id) => $net - $cost($id, $path->end) >= 1);
+
         return HealthCostCurve::make(
             $query->driver,
             $xs->all(),
@@ -157,9 +165,36 @@ class HealthCostCurveSampler
             marks: $path->marks,
             axisTitle: $path->axisTitle,
             // The dashed rules are the one mark no view's own caption explains.
-            caption: $path->caption.(count($onAxis) > 1 ? ' Dashed lines mark where the cheapest plan changes.' : ''),
+            caption: $path->caption.(count($onAxis) > 1 ? ' Dashed lines mark where the cheapest plan changes.' : '')
+                .($worst === [] ? '' : $this->worstCaption($members, $needs, $query->memberId, $short)),
             intro: $path->intro,
+            worst: $worst,
         );
+    }
+
+    /**
+     * What the marks at the right edge are, and why a line can level off below
+     * its own. Said only when one does.
+     *
+     * @param  Collection<int, HealthMember>  $members
+     * @param  Collection<int, HealthCareNeed>  $needs
+     */
+    private function worstCaption(Collection $members, Collection $needs, ?int $memberId, bool $short): string
+    {
+        $caption = ' With everything shown, the diamonds on the right are each plan\'s worst case from the table.';
+        if (! $short) {
+            return $caption;
+        }
+
+        $carers = $needs
+            ->filter(fn (HealthCareNeed $need) => $need->service->coveredByMedicalPlan() && $need->high_count > 0 && (float) $need->unit_cost > 0)
+            ->pluck('member_id')->unique();
+
+        return $caption.match (true) {
+            $members->count() > 1 && ($memberId !== null || $carers->count() === 1) => ' A line can level off below its diamond: one person\'s care '
+                .'stops at that person\'s maximum, and reaching the family maximum takes care for someone else too.',
+            default => ' A line can level off below its diamond, because it counts only the care you entered.',
+        };
     }
 
     /**

@@ -243,8 +243,8 @@
                         </div>
                         <div class="form-text">
                             A share of whatever the contribution slider says, so it moves with the slider:
-                            0% to stop, 150% to put in half as much again. Absolute, not compounding. A cut
-                            reduces any employer match with it; a raise does not raise the match.
+                            0% to stop, 150% to put in half as much again. Absolute, not compounding. Any employer
+                            match falls with a cut and rises with a raise, up to its limit.
                         </div>
                     </div>
                 </fieldset>

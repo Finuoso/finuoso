@@ -11,8 +11,13 @@
     it — its name box gets its own required in _insured-picker-scripts. The server rule
     in ResolvesInsuredPerson stays the backstop, never the only check.
 
+    The people in the reader's situation are offered too, each as another way into
+    the name box: the same "__new" value, with a name to start from. A situation
+    holds no names (docs/situation-rules.md), so the box is where a real one goes.
+
     $id: element id prefix, so both modals can carry one without colliding.
     $label: field label.
+    $insuredSuggestions: list of {label, name}, from ResolvesInsuredPerson.
 --}}
 <div class="mb-3">
     <label class="form-label fw-bold" for="{{ $id }}">{{ $label }}</label>
@@ -20,6 +25,9 @@
         <option value="">Select who this is for</option>
         @foreach ($insuredPeople as $person)
             <option value="{{ $person->id }}">{{ $person->name }}</option>
+        @endforeach
+        @foreach ($insuredSuggestions as $suggestion)
+            <option value="__new" data-name="{{ $suggestion['name'] }}">&plus; {{ $suggestion['label'] }}</option>
         @endforeach
         <option value="__new">&plus; Someone else&hellip;</option>
     </select>

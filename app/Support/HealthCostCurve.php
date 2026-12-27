@@ -34,6 +34,7 @@ final readonly class HealthCostCurve
      * @param  string  $axisTitle  the x axis's title
      * @param  string  $caption  what the marks on the chart are, printed under it
      * @param  string  $intro  what this view holds fixed, printed above it; empty when nothing is
+     * @param  array<int, float>  $worst  each plan's worst case, as the results table prints it; empty on a view that has none
      */
     private function __construct(
         public string $driver,
@@ -49,6 +50,7 @@ final readonly class HealthCostCurve
         public string $axisTitle,
         public string $caption,
         public string $intro,
+        public array $worst,
     ) {}
 
     public static function make(
@@ -65,8 +67,9 @@ final readonly class HealthCostCurve
         string $axisTitle = 'Care billed in the year',
         string $caption = '',
         string $intro = '',
+        array $worst = [],
     ): self {
-        return new self($driver, $xs, $series, $regions, $markers, $planNames, $unit, $noun, $origin, $marks, $axisTitle, $caption, $intro);
+        return new self($driver, $xs, $series, $regions, $markers, $planNames, $unit, $noun, $origin, $marks, $axisTitle, $caption, $intro, $worst);
     }
 
     /**
@@ -108,7 +111,7 @@ final readonly class HealthCostCurve
     }
 
     /**
-     * @return array{driver: string, xs: list<float>, series: list<array{id: int, name: string, values: list<float>}>, regions: list<array{plans: list<int>, from: float, to: ?float}>, markers: array<int, array<string, array{x: float, y: float}>>, unit: string, noun: string, origin: ?string, marks: list<array{x: float, label: string}>, axisTitle: string, caption: string, intro: string, summary: string, reaches: list<float>}
+     * @return array{driver: string, xs: list<float>, series: list<array{id: int, name: string, values: list<float>}>, regions: list<array{plans: list<int>, from: float, to: ?float}>, markers: array<int, array<string, array{x: float, y: float}>>, unit: string, noun: string, origin: ?string, marks: list<array{x: float, label: string}>, axisTitle: string, caption: string, intro: string, worst: array<int, float>, summary: string, reaches: list<float>}
      */
     public function toArray(): array
     {
@@ -130,6 +133,7 @@ final readonly class HealthCostCurve
             'axisTitle' => $this->axisTitle,
             'caption' => $this->caption,
             'intro' => $this->intro,
+            'worst' => $this->worst,
             'summary' => $this->summary(),
             'reaches' => $this->reaches(),
         ];

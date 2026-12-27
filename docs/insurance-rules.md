@@ -69,6 +69,10 @@ needs setup is in `docs/help-rules.md`.
     names **case-insensitively** (MySQL's collation does, SQLite's does not, and "Sam"/"sam" as two people
     is how a scenario silently finds no coverage) and normalizes the picker's `__new` sentinel before the
     integer rule sees it.
+  - The picker also offers the people Your Situation knows of (you, a partner, each child), until their
+    name is on the list. Each is `__new` with a `data-name`: it opens the name box filled in, to be
+    changed or kept. **Not:** creating the `insured_people` rows from the situation, which would name
+    people the reader never chose to insure, and would store "Partner" as somebody's name.
 - **Active policy plan rule**: `insurance_scenarios.policy_plan_id` is the plan the user says they
   actually hold. The projector projects **every** plan (`plans[]`, one coverage/gap series each) so they
   can be compared, but `coverage`, `gap` and the whole `summary` speak for the active one, which keeps

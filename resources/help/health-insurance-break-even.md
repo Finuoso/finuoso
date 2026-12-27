@@ -42,6 +42,13 @@ ends on a round figure — far enough to show each plan levelling off, without s
 show the last few dollars a family maximum takes to fill. It never runs past $250,000 of billed
 care.
 
+### Why a line can stop short of the worst case
+
+The diamonds on the right edge are each plan's worst case, the same figure as the results table. A
+line can level off below its diamond. The chart walks only the care you entered, and one person's
+care stops at that person's own maximum. Reaching the family maximum takes a bad year for someone
+else as well, which is what the table's worst case assumes.
+
 ## The other two views
 
 - **An extra bill** grows one bill on top of a year, from nothing until every line has flattened,

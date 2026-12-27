@@ -30,7 +30,8 @@ follow.
 
 **Give it terms.** For a debt that is nowhere else in the app, enter the balance today along
 with its interest rate and monthly payment. Finuoso amortizes it and works out the balance for
-each year itself.
+each year itself. Leave those two blank and the balance stays where it is. The guided setup asks
+for a mortgage and any other loan this way when you have no debts entered.
 
 ## Growth does not apply
 

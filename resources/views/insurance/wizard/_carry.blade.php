@@ -15,6 +15,8 @@
         'kind' => $row['kind']->value,
         'amount' => $row['amount'],
         'growth_pct' => $row['growth_pct'],
+        'apr_pct' => $row['apr_pct'],
+        'monthly_payment' => $row['monthly_payment'],
         'link' => $row['link']?->value,
         'link_id' => $row['link_id'],
         'source' => $row['source'],

@@ -58,9 +58,9 @@ A tool that needs a fact asks for **that fact, on its own page**, and never send
 | Fact | Changes |
 |---|---|
 | Birth date | the retirement projection; whether a new health comparison starts with the age-55 HSA catch-up ticked |
-| Partner | whether the needs setup offers a surviving partner's income; who *Add your household* lists on a comparison |
-| Children | the same two, for childcare and children up to 26; the years on the childcare row; `life-insurance-dependents` |
-| Employment | `no-employer-match` goes quiet with no employer |
+| Partner | whether the needs setup offers a surviving partner's income; who *Add your household* lists on a comparison; who the insured picker offers |
+| Children | the same three, for childcare and children up to 26; the years on the childcare row; `life-insurance-dependents` |
+| Employment | `no-employer-match` goes quiet with no employer; a new months-of-expenses goal opens with income tax left out for the self-employed |
 | Income pattern | `emergency-fund-variable-income` |
 | Filing status | which deduction limit Giving shows |
 | Tax rates | what a new health comparison opens on, and an unanswered one's Settings |

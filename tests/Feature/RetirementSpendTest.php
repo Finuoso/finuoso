@@ -513,4 +513,22 @@ class RetirementSpendTest extends TestCase
         $this->assertStringStartsWith('You marked Restaurants discretionary, so that part', $rows['Food']['reason']);
         $this->assertStringStartsWith('You marked this discretionary', $rows['Fun']['reason']);
     }
+
+    public function test_income_tax_is_left_out_because_the_plan_already_takes_its_own(): void
+    {
+        foreach (['Taxes' => 900, 'Property Tax' => 250] as $name => $amount) {
+            $category = $this->category($name);
+            $category->update(['group_name' => 'Taxes']);
+            TrackingEntry::factory()->for($this->user)->for($category)->create(['year' => now()->year, 'month' => 1, 'amount' => $amount]);
+        }
+
+        $row = $this->getJson('/retirement/spend/estimate')->assertOk()->json('rows.0');
+        $this->assertEquals(1150, $row['today']);
+        $this->assertEquals(250, $row['planned']);
+        $this->assertStringContainsString('Taxes is left out, since your plan already takes 15% tax', $row['reason']);
+
+        // A plan that takes nothing off withdrawals leaves the row alone.
+        RetirementPlan::query()->update(['retirement_tax_rate_pct' => 0]);
+        $this->assertEquals(1150, $this->getJson('/retirement/spend/estimate')->json('rows.0.planned'));
+    }
 }

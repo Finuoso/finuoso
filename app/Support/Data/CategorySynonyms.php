@@ -257,6 +257,29 @@ final class CategorySynonyms
     ];
 
     /**
+     * Category names that mean tax on income, normalized as above. A narrower
+     * list than the `taxes` concept on purpose, and not a concept of its own:
+     * income tax stops when the income does and property tax does not, which is
+     * the one thing its readers ask (RetirementSpendEstimator::incomeTax()).
+     * Bare "Taxes" is here because it is what the starter categories call it;
+     * it can hold property tax too, so a reader is always told which
+     * categories were read and can say otherwise.
+     *
+     * @var list<string>
+     */
+    private const INCOME_TAX = [
+        'tax', 'taxes', 'incometax', 'incometaxes', 'federaltax', 'federaltaxes', 'federalincometax',
+        'statetax', 'statetaxes', 'stateincometax', 'estimatedtax', 'estimatedtaxes', 'quarterlytax',
+        'quarterlytaxes', 'selfemploymenttax', 'selfemploymenttaxes', 'taxsetaside', 'taxsavings', 'taxreserve',
+    ];
+
+    /** Whether a normalized category name means tax on income. */
+    public static function isIncomeTax(string $normalized): bool
+    {
+        return in_array($normalized, self::INCOME_TAX, true);
+    }
+
+    /**
      * The concept a normalized name belongs to, or null when we have no opinion.
      *
      * Takes an *already normalized* key: every caller has one to hand, and

@@ -27,6 +27,9 @@ You do not have to guess your retirement spending. A guided worksheet estimates 
 you already track, then from your budget, then from your bare category groups — whichever it
 has. It stages its answer onto the spend slider rather than saving over your other settings.
 
+Income tax you track is left out of the estimate, because the projection already takes tax off
+pre-tax money as you withdraw it. Property tax stays in.
+
 ## Accounts
 
 Each account carries a balance, a monthly contribution, and how it is invested — a

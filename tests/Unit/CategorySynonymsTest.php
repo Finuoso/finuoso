@@ -111,4 +111,14 @@ class CategorySynonymsTest extends TestCase
         $this->assertSame('pharmacy', CategorySynonyms::conceptFor('pharmacy'));
         $this->assertSame('healthcare', CategorySynonyms::conceptFor('medicalanddental'));
     }
+
+    public function test_income_tax_is_told_apart_from_the_taxes_that_outlast_a_paycheck(): void
+    {
+        foreach (['Taxes', 'Income Tax', 'Estimated taxes', 'Self-Employment Tax'] as $name) {
+            $this->assertTrue(CategorySynonyms::isIncomeTax(CategoryMatcher::normalize($name)), $name);
+        }
+        foreach (['Property Tax', 'Vehicle tax', 'Tax preparation', 'Groceries'] as $name) {
+            $this->assertFalse(CategorySynonyms::isIncomeTax(CategoryMatcher::normalize($name)), $name);
+        }
+    }
 }

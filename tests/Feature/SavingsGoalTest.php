@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\AccountType;
 use App\Enums\CashFlow;
+use App\Enums\Employment;
 use App\Enums\GoalTargetSource;
 use App\Enums\SavingsGoalStatus;
 use App\Models\Account;
@@ -12,6 +13,7 @@ use App\Models\Category;
 use App\Models\DebtAccount;
 use App\Models\InsuranceScenario;
 use App\Models\SavingsGoal;
+use App\Models\Situation;
 use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\User;
@@ -904,5 +906,35 @@ class SavingsGoalTest extends TestCase
             'target_date' => now()->addYear()->toDateString(),
         ])->assertSessionHasNoErrors();
         $this->assertFalse($says());
+    }
+
+    public function test_the_estimate_names_the_income_tax_it_could_leave_out(): void
+    {
+        foreach (['Rent' => 1800, 'Taxes' => 1000] as $name => $amount) {
+            $category = Category::factory()->for($this->user)->create(['name' => $name, 'group_name' => $name, 'cash_flow' => CashFlow::Expense]);
+            TrackingEntry::factory()->for($this->user)->for($category)->create(['year' => now()->year, 'month' => 1, 'amount' => $amount]);
+        }
+
+        $url = '/savings-goals/target-estimate?target_source=months_of_expenses&target_params[months]=2';
+        $this->getJson($url)->assertOk()->assertJsonPath('basis', 2800)
+            ->assertJsonPath('income_tax', ['monthly' => 1000, 'names' => ['Taxes']]);
+        $this->getJson($url.'&target_params[skip_income_tax]=1')->assertOk()->assertJsonPath('basis', 1800)
+            ->assertJsonPath('income_tax.monthly', 1000);
+        $this->getJson($url.'&target_params[groups][0]=Rent')->assertOk()->assertJsonPath('income_tax', null);
+
+        $this->post('/savings-goals', [
+            'name' => 'Emergency Fund', 'target_amount' => 3600, 'current_amount' => 0,
+            'target_source' => 'months_of_expenses', 'target_params' => ['months' => 2, 'skip_income_tax' => '1'],
+        ])->assertSessionHasNoErrors();
+        $this->assertTrue(SavingsGoal::firstOrFail()->targetDerivation()->skipsIncomeTax());
+        $this->get('/savings-goals')->assertOk()->assertSee('without income tax')->assertSee('data-skip-tax="1"', false);
+    }
+
+    public function test_leaving_out_income_tax_opens_ticked_only_for_the_self_employed(): void
+    {
+        $this->get('/savings-goals')->assertOk()->assertSee('id="goalSkipTaxRow" data-default=""', false);
+
+        Situation::factory()->for($this->user)->create(['employment' => Employment::SelfEmployed]);
+        $this->get('/savings-goals')->assertOk()->assertSee('id="goalSkipTaxRow" data-default="1"', false);
     }
 }

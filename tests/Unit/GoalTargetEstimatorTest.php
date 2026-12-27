@@ -502,4 +502,71 @@ class GoalTargetEstimatorTest extends TestCase
         // compare against — silence, not a nudge about a number nobody has.
         $this->assertNull($this->estimator->drift($goal, $this->today));
     }
+
+    // ---------------------------------------------------------------- income tax
+
+    /** Rafael: self-employed, about $1,000 of a $3,426 month set aside for tax. */
+    private function rafael(): void
+    {
+        $this->track($this->category('Rent', 'Housing'), 2026, 1800);
+        $this->track($this->category('Property Tax', 'Housing'), 2026, 126);
+        $this->track($this->category('Groceries', 'Food'), 2026, 500);
+        $this->track($this->category('Taxes', 'Taxes'), 2026, 1000);
+    }
+
+    public function test_income_tax_is_counted_until_the_reader_leaves_it_out(): void
+    {
+        $this->rafael();
+
+        $with = $this->estimator->recommend(GoalTargetSource::MonthsOfExpenses, ['months' => 6], $this->today);
+        $without = $this->estimator->recommend(GoalTargetSource::MonthsOfExpenses, ['months' => 6, 'skip_income_tax' => '1'], $this->today);
+
+        $this->assertSame(3426.0, $with->basis);
+        $this->assertSame('a month of expenses', $with->basisNoun);
+        // Property tax is still owed with no income, so it stays.
+        $this->assertSame(2426.0, $without->basis);
+        $this->assertSame(14556.0, $without->amount);
+        $this->assertSame('a month of expenses, without income tax', $without->basisNoun);
+        $this->assertSame(['monthly' => 1000.0, 'names' => ['Taxes']], $this->estimator->incomeTax([], $this->today));
+    }
+
+    public function test_the_choice_rides_in_the_recipe_so_a_retarget_keeps_it(): void
+    {
+        $this->rafael();
+        $recipe = $this->estimator
+            ->recommend(GoalTargetSource::MonthsOfExpenses, ['months' => 6, 'skip_income_tax' => '1'], $this->today)
+            ->derivation($this->today);
+
+        $this->assertTrue($recipe->skipsIncomeTax());
+        $again = $this->estimator->recommend(GoalTargetSource::MonthsOfExpenses, $recipe->params, $this->today);
+        $this->assertSame($recipe->basis, $again->basis);
+    }
+
+    public function test_income_tax_outside_the_chosen_groups_is_not_taken_off_them(): void
+    {
+        $this->rafael();
+
+        $result = $this->estimator->recommend(
+            GoalTargetSource::MonthsOfExpenses,
+            ['months' => 1, 'groups' => ['Food'], 'skip_income_tax' => '1'],
+            $this->today,
+        );
+
+        $this->assertSame(500.0, $result->basis);
+        $this->assertSame('a month across Food', $result->basisNoun);
+        $this->assertSame(['monthly' => 0.0, 'names' => []], $this->estimator->incomeTax(['Food'], $this->today));
+    }
+
+    public function test_income_tax_uses_its_groups_months_and_the_budget_when_nothing_is_tracked(): void
+    {
+        // Paid in one month of the three the group carries: a third of it a month.
+        $taxes = $this->category('Estimated Taxes', 'Taxes');
+        $this->track($taxes, 2026, 1500, months: 1);
+        $this->track($this->category('Property Tax', 'Taxes'), 2026, 200, months: 3);
+        $this->assertSame(500.0, $this->estimator->incomeTax([], $this->today)['monthly']);
+
+        TrackingEntry::query()->delete();
+        Budget::factory()->for($this->user)->for($taxes)->create(['year' => 2026, 'amount' => 6000]);
+        $this->assertSame(500.0, $this->estimator->incomeTax([], $this->today)['monthly']);
+    }
 }

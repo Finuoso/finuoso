@@ -34,80 +34,25 @@
         </div>
 
         <div class="card-body">
-            @if ($mine->isEmpty())
-                <p class="text-muted mb-0">Nothing to suggest here. You can add rows of this kind
-                    later from the grid.</p>
-            @else
+            <div data-wizard-rows data-next-row="{{ count($rows) }}">
+                @if ($mine->isEmpty())
+                    <p class="text-muted mb-0" data-wizard-empty>Nothing to suggest here. Add a row if you have
+                        something of this kind, or go on to the next step.</p>
+                @endif
                 @foreach ($mine as $i => $row)
-                    <div class="wizard-row {{ $loop->last ? '' : 'mb-4 pb-3 border-bottom' }}">
-                        <div class="form-check mb-2">
-                            {{-- The 0 before it is what makes an unticked box post
-                                 a value: a bare checkbox posts nothing when off,
-                                 and the row would then read as ticked from its
-                                 seed on the way back. --}}
-                            <input type="hidden" name="rows[{{ $i }}][checked]" value="0">
-                            <input class="form-check-input" type="checkbox" value="1"
-                                   name="rows[{{ $i }}][checked]" id="row{{ $i }}check"
-                                   @checked($row['checked'])>
-                            <label class="form-check-label fw-semibold" for="row{{ $i }}check">
-                                Include this
-                            </label>
-                        </div>
-
-                        <input type="hidden" name="rows[{{ $i }}][kind]" value="{{ $row['kind']->value }}">
-                        <input type="hidden" name="rows[{{ $i }}][link]" value="{{ $row['link']?->value }}">
-                        <input type="hidden" name="rows[{{ $i }}][link_id]" value="{{ $row['link_id'] }}">
-                        <input type="hidden" name="rows[{{ $i }}][source]" value="{{ $row['source'] }}">
-                        <input type="hidden" name="rows[{{ $i }}][prompt]" value="{{ $row['prompt'] }}">
-
-                        <div class="row g-2">
-                            <div class="col-12 col-md-5">
-                                <label class="form-label small" for="row{{ $i }}name">Name</label>
-                                <input type="text" class="form-control" id="row{{ $i }}name"
-                                       name="rows[{{ $i }}][name]" maxlength="60" value="{{ $row['name'] }}">
-                            </div>
-
-                            <div class="col-7 col-md-4">
-                                <label class="form-label small" for="row{{ $i }}amount">
-                                    {{ $kind === App\Enums\InsuranceLineItemKind::Liability ? 'Balance today' : 'Amount in the first year' }}
-                                </label>
-                                <div class="input-group">
-                                    <span class="input-group-text">$</span>
-                                    <input type="text" inputmode="decimal" class="form-control money-input"
-                                           id="row{{ $i }}amount" name="rows[{{ $i }}][amount]"
-                                           value="{{ $row['amount'] }}"
-                                           @if ($row['link']) readonly @endif>
-                                </div>
-                            </div>
-
-                            {{-- Growth is hidden for exactly the rows the writer
-                                 would discard it for — a liability, or anything
-                                 linked — rather than being shown and ignored.
-                                 Same rule the line-item modal follows. --}}
-                            @if ($kind !== App\Enums\InsuranceLineItemKind::Liability && ! $row['link'])
-                                <div class="col-5 col-md-3">
-                                    <label class="form-label small" for="row{{ $i }}growth">Growth</label>
-                                    <div class="input-group">
-                                        <input type="text" inputmode="decimal" class="form-control"
-                                               id="row{{ $i }}growth" name="rows[{{ $i }}][growth_pct]"
-                                               value="{{ $row['growth_pct'] }}">
-                                        <span class="input-group-text">%</span>
-                                    </div>
-                                </div>
-                            @else
-                                <input type="hidden" name="rows[{{ $i }}][growth_pct]" value="{{ $row['growth_pct'] }}">
-                            @endif
-                        </div>
-
-                        @if ($row['source'])
-                            <p class="small text-body-secondary mb-0 mt-2">{{ $row['source'] }}</p>
-                        @endif
-                        @if ($row['prompt'])
-                            <p class="small text-body-tertiary mb-0 mt-2">{{ $row['prompt'] }}</p>
-                        @endif
-                    </div>
+                    @include('insurance.wizard._row', ['i' => $i, 'row' => $row])
                 @endforeach
-            @endif
+            </div>
+            {{-- A row of the reader's own. Cloned in the browser with the next free
+                 key (resources/js/needs-wizard.js), and posted like any other. --}}
+            <template data-wizard-row-template>
+                @include('insurance.wizard._row', ['i' => '__i__', 'row' => [
+                    'name' => '', 'kind' => $kind, 'amount' => null, 'growth_pct' => App\Models\InsuranceLineItem::DEFAULT_GROWTH_PCT,
+                    'apr_pct' => null, 'monthly_payment' => null, 'link' => null, 'link_id' => null,
+                    'source' => null, 'prompt' => null, 'checked' => true,
+                ]])
+            </template>
+            <button type="button" class="btn btn-outline-primary btn-sm mt-3" data-wizard-add-row>&plus; Add a row</button>
         </div>
 
         <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">

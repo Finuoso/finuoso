@@ -314,12 +314,23 @@ See `docs/situation-rules.md`. A new fact needs a reader first.
   which scope covers personal facts before adding one.
 - **Retired and still projecting to a later age.** `employment` retired beside a retirement age still
   ahead is a contradiction worth a question; keep it apart from `retirement-age-reached`.
-- **A partner's birth date**, once something reads two horizons.
+- **A partner's birth date**, with *Couples* under Retirement planner.
 
 ## Retirement planner
 
 See `docs/retirement-rules.md`.
 
+- **Milestone money, and costs that end.** After 0.5.0, since projections move. An income milestone
+  with a blank rise is flat for life though it is documented as today's money: offer today's money
+  (the new default) or a fixed amount, and leave stored ones as they are behind a one-click change. A
+  *year* anchor should mean January. Add a "cost that ends", mirroring `IncomeStream`, for a debt that
+  clears after the retirement year and for health cover until 65 (a typed figure, never a suggested
+  one). `groupsFundingClearedDebt()` should drop the linked category's spending, not its whole group.
+- **Couples.** After the item above. A partner's birth date on `situations`; their retirement and
+  plan-until ages on `retirement_plans`; an owner on each account whose contributions and match stop at
+  the owner's date, in `simulate()` and `basis()` alike; a partner's-age milestone anchor. Withdrawals
+  start at the user's date, and nothing changes while these are blank. Leaves out survivor benefits,
+  spousal Social Security, joint brackets and withdrawal order.
 - **A glide path over the projection.** A preset resolves at today's distance from retiring and
   then runs one rate for forty years. Build it with the next item, as a mix series on
   `ProjectionState`.

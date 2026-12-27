@@ -48,8 +48,8 @@ use Illuminate\Support\Facades\DB;
  * the retirement year, so the only thing left for a row to say is its own
  * today's-dollars figure. It opens pre-filled at what the group costs today,
  * and the user edits it directly: type $0 to say a category goes away, type a
- * bigger number to say it grows beyond inflation. Two pre-fills are chosen for
- * the user rather than left at today's figure, and both rest on something
+ * bigger number to say it grows beyond inflation. Three pre-fills are chosen for
+ * the user rather than left at today's figure, and all rest on something
  * already in the database rather than on a guess about how people live:
  *
  * - A group whose categories fund a **debt that will be paid off before the
@@ -57,6 +57,8 @@ use Illuminate\Support\Facades\DB;
  *   budget-category link on debt_accounts already exists for the debt advisor's
  *   reconciliation card, and it means the app can say "your mortgage is gone by
  *   then" from the user's own figures rather than from an assumption.
+ * - **Tax on income** comes out of its group's figure, because the plan already
+ *   taxes pre-tax money on the way out. Counting both charged it twice.
  * - A **Discretionary** group keeps its today's figure, but carries a reason —
  *   `categories.show_as` is the user's own classification, and discretionary
  *   spending is precisely the kind that moves at retirement, usually up, on the
@@ -106,7 +108,7 @@ class RetirementSpendEstimator
             $answers[$row['group']] = $row;
         }
 
-        $suggestions = $this->suggestions($plan, $today);
+        $suggestions = $this->suggestions($plan, $today, $groups);
         $rows = [];
 
         foreach ($groups as $group => $monthly) {
@@ -244,52 +246,86 @@ class RetirementSpendEstimator
      */
     public function conceptSpend(Carbon $today, string $concept): float
     {
+        return round(array_sum(array_column($this->categorySpend(
+            $today,
+            fn (Category $c) => CategorySynonyms::conceptFor(CategoryMatcher::normalize((string) $c->name)) === $concept
+                || CategorySynonyms::conceptFor(CategoryMatcher::normalize((string) $c->group_name)) === $concept,
+        ), 'monthly')), 2);
+    }
+
+    /**
+     * The monthly share of each group in groupSpend() that is tax on income,
+     * and the categories it was read from. Two readers leave it out, because
+     * neither owes it: an emergency fund covers the months the income stopped,
+     * and a retirement projection already takes its own tax off withdrawals.
+     * By the category's own name only: a group called Taxes can hold property
+     * tax, which both of them do owe.
+     *
+     * @return array<string, array{monthly: float, names: list<string>}>
+     */
+    public function incomeTax(Carbon $today): array
+    {
+        return array_filter(
+            $this->categorySpend($today, fn (Category $c) => CategorySynonyms::isIncomeTax(CategoryMatcher::normalize((string) $c->name))),
+            fn (array $share) => $share['monthly'] > 0,
+        );
+    }
+
+    /**
+     * What the matching categories cost a month, per group, from the tier
+     * groupSpend() answered from and over the same denominators.
+     *
+     * @param  callable(Category): bool  $matches
+     * @return array<string, array{monthly: float, names: list<string>}>
+     */
+    private function categorySpend(Carbon $today, callable $matches): array
+    {
         ['source' => $source, 'year' => $year] = $this->groupSpend($today);
 
         if ($year === null) {
-            return 0.0;
+            return [];
         }
 
-        $ids = Category::forUser()
+        $categories = Category::forUser()
             ->where('cash_flow', CashFlow::Expense)
+            ->ordered()
             ->get(['id', 'name', 'group_name'])
-            ->filter(fn (Category $c) => CategorySynonyms::conceptFor(CategoryMatcher::normalize((string) $c->name)) === $concept
-                || CategorySynonyms::conceptFor(CategoryMatcher::normalize((string) $c->group_name)) === $concept)
-            ->pluck('id')
-            ->all();
+            ->filter($matches);
 
-        if ($ids === []) {
-            return 0.0;
+        if ($categories->isEmpty()) {
+            return [];
         }
 
-        if ($source === RetirementSpendDerivation::SOURCE_BUDGET) {
-            return round((float) Budget::forUser()->where('year', $year)->whereIn('category_id', $ids)->sum('amount') / 12, 2);
-        }
+        $budgeted = $source === RetirementSpendDerivation::SOURCE_BUDGET;
 
-        $totals = TrackingEntry::forUser()
-            ->join('categories', 'categories.id', '=', 'tracking_entries.category_id')
-            ->where('tracking_entries.year', $year)
-            ->whereIn('tracking_entries.category_id', $ids)
-            ->groupBy('categories.group_name')
-            ->selectRaw('categories.group_name as group_name, SUM(tracking_entries.amount) as total')
-            ->pluck('total', 'group_name');
+        $totals = ($budgeted ? Budget::forUser() : TrackingEntry::forUser())
+            ->where('year', $year)
+            ->whereIn('category_id', $categories->pluck('id'))
+            ->groupBy('category_id')
+            ->selectRaw('category_id, SUM(amount) as total')
+            ->pluck('total', 'category_id');
 
-        $months = TrackingEntry::forUser()
+        $months = $budgeted ? collect() : TrackingEntry::forUser()
             ->join('categories', 'categories.id', '=', 'tracking_entries.category_id')
             ->where('categories.cash_flow', CashFlow::Expense)
             ->where('tracking_entries.year', $year)
-            ->whereIn('categories.group_name', $totals->keys()->all())
+            ->whereIn('categories.group_name', $categories->pluck('group_name')->unique())
             ->groupBy('categories.group_name')
             ->selectRaw('categories.group_name as group_name, COUNT(DISTINCT tracking_entries.month) as months')
             ->pluck('months', 'group_name');
 
-        $monthly = 0.0;
-
-        foreach ($totals as $group => $total) {
-            $monthly += (float) $total / max(1, (int) ($months[$group] ?? 1));
-        }
-
-        return round($monthly, 2);
+        return $categories
+            ->filter(fn (Category $c) => $totals->has($c->id))
+            ->groupBy('group_name')
+            ->map(fn ($group, string $name) => [
+                'monthly' => round(
+                    $group->sum(fn (Category $c) => (float) $totals[$c->id])
+                        / ($budgeted ? 12 : max(1, (int) ($months[$name] ?? 1))),
+                    2,
+                ),
+                'names' => $group->pluck('name')->values()->all(),
+            ])
+            ->all();
     }
 
     /**
@@ -336,9 +372,10 @@ class RetirementSpendEstimator
      * The pre-fill override each group opens on (null means "today's own
      * figure"), and the reason to show beside it.
      *
+     * @param  array<string, float>  $groups
      * @return array<string, array{override: float|null, reason: string}>
      */
-    private function suggestions(?RetirementPlan $plan, Carbon $today): array
+    private function suggestions(?RetirementPlan $plan, Carbon $today, array $groups): array
     {
         $suggestions = [];
 
@@ -349,6 +386,20 @@ class RetirementSpendEstimator
                     ? 'You marked this discretionary, so it is the kind of spending most likely to change.'
                     : 'You marked '.Arr::join($names, ', ', ' and ').' discretionary, so that part is the kind of '
                         .'spending most likely to change.',
+            ];
+        }
+
+        // Tax on income is already in the projection, as the rate taken off
+        // pre-tax money when it comes out, so a row that kept it would be
+        // taxed twice. Only where the plan does take a rate.
+        $rate = (float) ($plan?->retirement_tax_rate_pct ?? 0);
+
+        foreach ($rate > 0 ? $this->incomeTax($today) : [] as $group => $tax) {
+            $suggestions[$group] = [
+                'override' => max(0.0, round(($groups[$group] ?? 0.0) - $tax['monthly'], 2)),
+                'reason' => Arr::join($tax['names'], ', ', ' and ').' is left out, since your plan already takes '
+                    .rtrim(rtrim(number_format($rate, 2), '0'), '.').'% tax off pre-tax money as you withdraw it. '
+                    .'If it includes property tax, add that back.',
             ];
         }
 

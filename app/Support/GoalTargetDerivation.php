@@ -172,6 +172,12 @@ final class GoalTargetDerivation
         return $this->source === GoalTargetSource::MonthsOfExpenses && ($this->params['hold_month'] ?? false) === true;
     }
 
+    /** Whether the user chose to leave tax on income out of a month of expenses. */
+    public function skipsIncomeTax(): bool
+    {
+        return $this->source === GoalTargetSource::MonthsOfExpenses && ($this->params['skip_income_tax'] ?? false) === true;
+    }
+
     public function isDerived(): bool
     {
         return $this->source !== null;
@@ -226,6 +232,7 @@ final class GoalTargetDerivation
                     ? round(min((float) $params['cushion'], 999999999.0), 2)
                     : null,
                 'hold_month' => filter_var($params['hold_month'] ?? false, FILTER_VALIDATE_BOOLEAN) ? true : null,
+                'skip_income_tax' => filter_var($params['skip_income_tax'] ?? false, FILTER_VALIDATE_BOOLEAN) ? true : null,
             ], fn ($value) => $value !== null && $value !== []),
             GoalTargetSource::AnnualBudget => array_filter([
                 'category_id' => is_numeric($params['category_id'] ?? null)

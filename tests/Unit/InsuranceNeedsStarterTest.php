@@ -333,4 +333,19 @@ class InsuranceNeedsStarterTest extends TestCase
             }
         }
     }
+
+    public function test_debts_are_asked_about_by_name_only_while_none_are_entered(): void
+    {
+        foreach (['Mortgage', 'Other loan'] as $name) {
+            $row = $this->named(InsuranceLineItemKind::Liability, $name);
+            $this->assertNull($row->amount);
+            $this->assertFalse($row->checked);
+            $this->assertNotNull($row->prompt);
+        }
+
+        DebtAccount::factory()->create(['user_id' => $this->user->id, 'name' => 'Car']);
+
+        $this->assertNull($this->named(InsuranceLineItemKind::Liability, 'Mortgage'));
+        $this->assertNull($this->named(InsuranceLineItemKind::Liability, 'Other loan'));
+    }
 }

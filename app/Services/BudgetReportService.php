@@ -139,7 +139,6 @@ class BudgetReportService
 
         $expense = $rows->where('cash_flow', CashFlow::Expense);
         $income = $rows->where('cash_flow', CashFlow::Income);
-        $expenseExpected = (float) $expense->sum('expected_ytd');
         $variance = config('finuoso.budget_variance');
 
         $expenseByMonth = $this->expenseTotalsByMonth($year, $monthsElapsed);
@@ -178,40 +177,27 @@ class BudgetReportService
             'alertPct' => (int) $variance['alert_pct'],
         ] : null;
 
-        // `views` weighs the plan by *elapsed* months, which sets three tracked
-        // months of a finished year against a plan for all twelve. The CSV export
-        // still reads it, so it stays; the page draws `trackedViews`, whose plan
-        // covers the months that hold an entry, like the dashboard's.
-        // Within each pair both sides divide by the same number, so the needle
-        // lands in the same place in either view and only its unit changes.
+        // The plan covers the months that hold an entry, like the dashboard's.
+        // Weighed by *elapsed* months, three tracked months of a finished year
+        // were set against a plan for all twelve. Both sides of each view divide
+        // by the same number, so the needle lands in the same place either way
+        // and only its unit changes.
         $netActual = (float) $income->sum('actual_ytd') - (float) $expense->sum('actual_ytd');
-        $netExpected = (float) $income->sum('expected_ytd') - $expenseExpected;
-
         $monthsTracked = count($this->summary->trackedMonths($year, $today));
         $trackedRows = $this->summary->overTrackedMonths($rows, $monthsTracked);
-        $netExpectedTracked = (float) $trackedRows->where('cash_flow', CashFlow::Income)->sum('expected_ytd')
+        $netExpected = (float) $trackedRows->where('cash_flow', CashFlow::Income)->sum('expected_ytd')
             - (float) $trackedRows->where('cash_flow', CashFlow::Expense)->sum('expected_ytd');
 
         $cashGauge = $usable ? [
-            'views' => [
+            // $usable means an entry exists, so $monthsTracked is never 0 here.
+            'trackedViews' => [
                 ReportCashGaugeView::YearToDate->value => [
                     'value' => round($netActual, 2),
                     'reference' => round($netExpected, 2),
                 ],
                 ReportCashGaugeView::MonthlyAverage->value => [
-                    'value' => round($netActual / $monthsElapsed, 2),
-                    'reference' => round($netExpected / $monthsElapsed, 2),
-                ],
-            ],
-            // $usable means an entry exists, so $monthsTracked is never 0 here.
-            'trackedViews' => [
-                ReportCashGaugeView::YearToDate->value => [
-                    'value' => round($netActual, 2),
-                    'reference' => round($netExpectedTracked, 2),
-                ],
-                ReportCashGaugeView::MonthlyAverage->value => [
                     'value' => round($netActual / $monthsTracked, 2),
-                    'reference' => round($netExpectedTracked / $monthsTracked, 2),
+                    'reference' => round($netExpected / $monthsTracked, 2),
                 ],
             ],
             'monthsTracked' => $monthsTracked,

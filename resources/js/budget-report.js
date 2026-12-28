@@ -187,8 +187,7 @@ export function cashGaugeCaption(reference, monthsTracked) {
 
 // Unlike the spend gauge, the two views here are one reading in two units — both
 // figures divide by the same tracked months — so nothing below branches on the
-// view beyond which pair it reads. `trackedViews`, not `views`: the latter holds
-// the plan for every elapsed month and is there for the CSV export.
+// view beyond which pair it reads.
 function drawCashGauge(el, cashGauge, viewKey) {
     const { value, reference } = cashGauge.trackedViews[viewKey] ?? cashGauge.trackedViews.year_to_date;
     const min = Math.min(0, value, reference) * 1.15 - Math.abs(reference || value || 1) * 0.1;

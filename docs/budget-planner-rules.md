@@ -263,12 +263,12 @@ gauge's two are one reading in two units: its net and its plan divide by the sam
 needle lands in the same place either way. One enum would put a label on one card that lies about
 its select.
 
-**The cash gauge measures over tracked months, before transfers, and says both.** The page draws
-`cashGauge.trackedViews`, whose plan is the tracked months' share (`trackedMonths()` and
-`overTrackedMonths()`, the dashboard's pair), and the caption and the page's intro name the count.
-**Not:** `cashGauge.views`, the plan for every elapsed month, which set three tracked months of
-+$2,322 against a year's +$6,168. The CSV export still reads `views`. The header says *before
-transfers* because the Year-End Forecast's left-over figure is after them. The intro's Per month
+**The cash gauge measures over tracked months, before transfers, and says both.** Its plan is the
+tracked months' share (`cashGauge.trackedViews`, from `trackedMonths()` and `overTrackedMonths()`, the
+dashboard's pair). The card's caption, the page's intro and the CSV's labels name the count, and
+`budget_summary` reads the CSV. **Not:** the plan for every elapsed month, which set three tracked
+months of +$2,322 against a year's +$6,168. The label says *before transfers* because the Year-End
+Forecast's left-over figure is after them. The intro's Per month
 wording keeps *elapsed*, since that is what those averages divide by, and adds how many are tracked.
 
 **The second spend view exists because the first cannot be made honest by prorating.** Prorating by

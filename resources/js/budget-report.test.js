@@ -121,13 +121,12 @@ describe('the cash gauge', () => {
         expect(cashGaugeCaption(0, 3)).toBe('for 3 tracked months; anything above zero is surplus');
     });
 
-    test('draws the plan for the tracked months, not for every elapsed one', () => {
+    test('draws the net against the plan for the tracked months', () => {
         document.body.innerHTML = '<div id="cashGauge"></div>';
         initBudgetReport({
             summary: {
                 year: 2026,
                 cashGauge: {
-                    views: { year_to_date: { value: 2322, reference: 6168 } },
                     trackedViews: { year_to_date: { value: 2322, reference: 1542 } },
                     monthsTracked: 3,
                 },

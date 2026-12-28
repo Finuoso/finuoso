@@ -586,18 +586,23 @@ class BudgetReportCsvService
             yield [$spendLabel, 'Not enough tracked months', '', ''];
         }
 
+        // Labeled as the card is: before transfers, since the Year-End Forecast's
+        // figure is after them, and for the tracked months its plan covers.
+        $cashLabel = 'Net Cash Flow before transfers';
+
         if ($summary['cashGauge'] !== null) {
+            $months = $summary['cashGauge']['monthsTracked'];
             foreach (ReportCashGaugeView::cases() as $view) {
-                $figures = $summary['cashGauge']['views'][$view->value];
+                $figures = $summary['cashGauge']['trackedViews'][$view->value];
                 yield [
-                    'Net Cash Flow',
-                    $view->label(),
+                    $cashLabel,
+                    $view->label()." ({$months} tracked ".Str::plural('month', $months).')',
                     Money::plain($figures['value']),
                     Money::plain($figures['reference']),
                 ];
             }
         } else {
-            yield ['Net Cash Flow', 'Not enough tracked months', '', ''];
+            yield [$cashLabel, 'Not enough tracked months', '', ''];
         }
     }
 

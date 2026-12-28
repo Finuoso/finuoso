@@ -343,12 +343,12 @@ class BudgetReportServiceTest extends TestCase
         $this->assertSame(2000.0, $summary['spendGauge']['views']['monthly_average']['value'], '4000 ÷ 2 tracked months');
         $this->assertSame(2000.0, $summary['spendGauge']['views']['monthly_average']['reference'], '24000 ÷ 12');
         $this->assertSame(2, $summary['spendGauge']['monthsWithData']);
-        // 10,000 income − 4,000 spent over two elapsed months. The plan it is
+        // 10,000 income − 4,000 spent over two tracked months. The plan it is
         // measured against prorates to the same window: (60,000 − 24,000) × 2/12.
-        $this->assertSame(6000.0, $summary['cashGauge']['views']['year_to_date']['value']);
-        $this->assertSame(6000.0, $summary['cashGauge']['views']['year_to_date']['reference']);
-        $this->assertSame(3000.0, $summary['cashGauge']['views']['monthly_average']['value'], '6000 ÷ 2 elapsed months');
-        $this->assertSame(3000.0, $summary['cashGauge']['views']['monthly_average']['reference']);
+        $this->assertSame(6000.0, $summary['cashGauge']['trackedViews']['year_to_date']['value']);
+        $this->assertSame(6000.0, $summary['cashGauge']['trackedViews']['year_to_date']['reference']);
+        $this->assertSame(3000.0, $summary['cashGauge']['trackedViews']['monthly_average']['value'], '6000 ÷ 2 tracked months');
+        $this->assertSame(3000.0, $summary['cashGauge']['trackedViews']['monthly_average']['reference']);
         $this->assertSame(2000.0, $summary['monthly']['budgetPerMonth']);
         $this->assertSame(1500.0, $summary['monthly']['actuals'][1]);
         $this->assertSame(2500.0, $summary['monthly']['actuals'][2]);
@@ -377,7 +377,7 @@ class BudgetReportServiceTest extends TestCase
         );
         $this->assertSame(
             ['year_to_date', 'monthly_average'],
-            array_keys($summary['cashGauge']['views']),
+            array_keys($summary['cashGauge']['trackedViews']),
         );
         $this->assertArrayNotHasKey('value', $summary['cashGauge'], 'the card picks a view; the payload names none');
     }
@@ -465,23 +465,6 @@ class BudgetReportServiceTest extends TestCase
             ['value' => 774.0, 'reference' => 514.0],
             $summary['cashGauge']['trackedViews']['monthly_average'],
         );
-        // The CSV export reads the elapsed-months pair, which has not moved.
-        $this->assertSame(
-            ['value' => 2322.0, 'reference' => 6168.0],
-            $summary['cashGauge']['views']['year_to_date'],
-        );
-    }
-
-    public function test_the_cash_gauge_pairs_agree_when_every_elapsed_month_is_tracked(): void
-    {
-        $income = Category::factory()->for($this->user)->income()->create();
-        Budget::factory()->for($this->user)->create(['category_id' => $income->id, 'year' => 2026, 'amount' => 60000]);
-        $this->track($income, 2026, 1, 5200);
-        $this->track($income, 2026, 2, 5200);
-
-        $gauge = $this->service->summary(2026, Carbon::create(2026, 2, 20))['cashGauge'];
-
-        $this->assertSame($gauge['views'], $gauge['trackedViews']);
     }
 
     public function test_a_completed_past_year_gauges_all_twelve_months(): void

@@ -525,6 +525,27 @@ class McpToolsTest extends TestCase
         $this->assertNull(session(YearParam::SESSION_KEY), 'an assistant does not move the year the pages open on');
     }
 
+    /** Three tracked months of a finished year: an assistant reads the plan for three, as the page does. */
+    public function test_budget_summary_compares_net_cash_flow_over_the_tracked_months(): void
+    {
+        $user = User::factory()->create();
+        $year = (int) now()->year - 1;
+        foreach ([[Category::factory()->income(), 46800, 4200], [Category::factory(), 40632, 3426]] as [$factory, $budget, $amount]) {
+            $category = $factory->create(['user_id' => $user->id]);
+            Budget::factory()->create(['user_id' => $user->id, 'category_id' => $category->id, 'year' => $year, 'amount' => $budget]);
+            foreach ([9, 10, 11] as $month) {
+                TrackingEntry::factory()->create(['user_id' => $user->id, 'category_id' => $category->id, 'year' => $year, 'month' => $month, 'amount' => $amount]);
+            }
+        }
+
+        $sections = collect($this->tool($user, 'budget_summary', ['year' => $year])['sections']);
+
+        $this->assertContains(
+            ['Net Cash Flow before transfers', 'Year to Date (3 tracked months)', '2322.00', '1542.00'],
+            $sections->firstWhere('heading', 'Summary')['rows'],
+        );
+    }
+
     public function test_category_detail_is_asked_for_by_name_and_hands_over_no_payees(): void
     {
         $user = $this->trackedUser();

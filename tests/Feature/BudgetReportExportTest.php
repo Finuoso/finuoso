@@ -166,8 +166,33 @@ class BudgetReportExportTest extends TestCase
         // months of budget and names them.
         $this->assertStringContainsString('"Cash Out vs. Budget","Annual total (2 tracked months)",2000.00,4000.00', $body);
         $this->assertStringContainsString('"Cash Out vs. Budget","Monthly average",1000.00,2000.00', $body);
-        $this->assertStringContainsString('"Net Cash Flow","Year to Date"', $body);
-        $this->assertStringContainsString('"Net Cash Flow","Monthly Average"', $body);
+        // 5,000 in and 2,000 out over two tracked months, against two twelfths
+        // of a plan that is all spending: the card's own figures and wording.
+        $this->assertStringContainsString('"Net Cash Flow before transfers","Year to Date (2 tracked months)",3000.00,-4000.00', $body);
+        $this->assertStringContainsString('"Net Cash Flow before transfers","Monthly Average (2 tracked months)",1500.00,-2000.00', $body);
+    }
+
+    /** The page moved to the tracked months' plan first, and the file still said twelve months of it. */
+    public function test_net_cash_flow_exports_the_figures_the_page_draws(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 20));
+
+        $income = Category::factory()->for($this->user)->income()->create();
+        $expense = Category::factory()->for($this->user)->create();
+        Budget::factory()->for($this->user)->create(['category_id' => $income->id, 'year' => 2026, 'amount' => 46800]);
+        Budget::factory()->for($this->user)->create(['category_id' => $expense->id, 'year' => 2026, 'amount' => 40632]);
+        foreach ([9, 10, 11] as $month) {
+            $this->track($income, 2026, $month, 4200);
+            $this->track($expense, 2026, $month, 3426);
+        }
+
+        $body = $this->get('/reports/budget/2026/export')->assertOk()->streamedContent();
+        $drawn = $this->get('/reports/budget/2026')->assertOk()->viewData('chartPayload')['summary']['cashGauge']['trackedViews'];
+
+        $this->assertStringContainsString('"Net Cash Flow before transfers","Year to Date (3 tracked months)",2322.00,1542.00', $body);
+        $this->assertStringContainsString('"Net Cash Flow before transfers","Monthly Average (3 tracked months)",774.00,514.00', $body);
+        $this->assertEquals(['value' => 2322, 'reference' => 1542], $drawn['year_to_date']);
+        $this->assertEquals(['value' => 774, 'reference' => 514], $drawn['monthly_average']);
     }
 
     public function test_the_detail_block_carries_headings_subtotals_and_net(): void

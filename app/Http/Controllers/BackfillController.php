@@ -140,6 +140,9 @@ class BackfillController extends Controller
             'flags' => $plausibility->check($year, $annual, $actuals, $this->currentBudgets()),
             'stored' => $stored,
             'categoryCount' => $categories->count(),
+            // Which sides of the savings rate the skipped rows leave short: they
+            // pull it opposite ways, and a transfer is on neither.
+            'skippedFlows' => $categories->whereNotIn('id', array_keys($annual))->pluck('cash_flow')->unique(),
             'hasConflicts' => $conflicts !== [],
             'conflictCount' => count($conflicts),
         ]);
@@ -169,8 +172,9 @@ class BackfillController extends Controller
         $months = $this->estimator->months($this->estimator->annualTotals($rows));
         $existingMonths = $this->existingMonths($year);
 
-        [$written, $skipped] = DB::transaction(function () use ($categories, $months, $existingMonths, $overwrite, $year) {
+        [$written, $writtenMonths, $skipped] = DB::transaction(function () use ($categories, $months, $existingMonths, $overwrite, $year) {
             $written = 0;
+            $writtenMonths = [];
             $skipped = 0;
 
             foreach ($months as $categoryId => $byMonth) {
@@ -195,10 +199,11 @@ class BackfillController extends Controller
                         ],
                     );
                     $written++;
+                    $writtenMonths[$month] = true;
                 }
             }
 
-            return [$written, $skipped];
+            return [$written, count($writtenMonths), $skipped];
         });
 
         // Guidance reads the worksheet (TrackingController::upsertCell() says why).
@@ -209,7 +214,9 @@ class BackfillController extends Controller
         return redirect()->route('tracking.index', ['year' => $year])->with(
             'status',
             "Estimated {$categoryCount} ".Str::plural('category', $categoryCount)." across {$year}"
-                .' ('.$written.' '.Str::plural('month', $written).' filled in'
+                .' ('.$written.' '.Str::plural('entry', $written)
+                .($written > 0 ? " across {$writtenMonths} ".Str::plural('month', $writtenMonths) : '')
+                .' filled in'
                 .($skipped > 0 ? ", {$skipped} left as already recorded" : '').').',
         );
     }

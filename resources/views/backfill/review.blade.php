@@ -21,11 +21,22 @@
             {{-- The larger silent distortion, and the reason this card exists: a
                  partly filled year still appears in every multi-year chart, and
                  nothing downstream says the total is short. --}}
+            @php($income = \App\Enums\CashFlow::Income)
+            @php($expense = \App\Enums\CashFlow::Expense)
             <p class="text-body-secondary small mb-0">
                 The {{ $categoryCount - $entered }} left on Skip will have nothing recorded, so
-                {{ $year }}'s totals, its savings rate and its share of the Totals by Year chart will
-                all be lower than the year really was. That is fine if those categories genuinely did
-                not apply — worth another pass if they did.
+                {{ $year }}'s totals and its share of the Totals by Year chart will be lower than the
+                year really was.
+                @if ($skippedFlows->contains($income) && $skippedFlows->contains($expense))
+                    With both {{ $income->label() }} and {{ $expense->label() }} categories missing, its
+                    savings rate could come out too high or too low.
+                @elseif ($skippedFlows->contains($expense))
+                    With {{ $expense->label() }} categories missing, its savings rate will come out too high.
+                @elseif ($skippedFlows->contains($income))
+                    With {{ $income->label() }} categories missing, its savings rate will come out too low,
+                    or blank if no {{ $income->label() }} is recorded at all.
+                @endif
+                That is fine if those categories genuinely did not apply — worth another pass if they did.
             </p>
         @else
             <p class="text-body-secondary small mb-0">Every category has a figure.</p>

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\CashFlow;
+use App\Enums\CashFlowTerms;
 use App\Enums\TrackingSource;
 use App\Models\Account;
 use App\Models\Category;
@@ -10,6 +11,7 @@ use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class BackfillTest extends TestCase
@@ -228,7 +230,52 @@ class BackfillTest extends TestCase
         ]);
 
         $response->assertSee('1 of 2');
-        $response->assertSee('lower than the year really was');
+        $response->assertSeeText('lower than the year really was');
+    }
+
+    public function test_skipping_only_expenses_says_the_savings_rate_will_be_too_high(): void
+    {
+        $this->category('Groceries');
+
+        $this->reviewSkippingTheRest($this->category('Paycheck', CashFlow::Income))
+            ->assertSeeText('With Cash Out categories missing, its savings rate will come out too high.')
+            ->assertDontSeeText('too low');
+    }
+
+    public function test_skipping_only_income_says_the_savings_rate_will_be_too_low(): void
+    {
+        $this->category('Paycheck', CashFlow::Income);
+
+        $this->reviewSkippingTheRest($this->category('Groceries'))
+            ->assertSeeText('With Cash In categories missing, its savings rate will come out too low, or blank if no Cash In is recorded at all.')
+            ->assertDontSeeText('too high');
+    }
+
+    public function test_skipping_both_says_the_savings_rate_could_go_either_way(): void
+    {
+        $this->category('Paycheck', CashFlow::Income);
+        $this->category('Groceries');
+
+        $this->reviewSkippingTheRest($this->category('Rent'))
+            ->assertSeeText('With both Cash In and Cash Out categories missing, its savings rate could come out too high or too low.');
+    }
+
+    public function test_skipping_only_transfers_says_nothing_about_the_savings_rate(): void
+    {
+        $this->category('To savings', CashFlow::Transfer);
+
+        $this->reviewSkippingTheRest($this->category('Groceries'))
+            ->assertSeeText('lower than the year really was')
+            ->assertDontSeeText('savings rate');
+    }
+
+    public function test_the_savings_rate_note_uses_the_readers_cash_flow_wording(): void
+    {
+        $this->user->settings()->updateOrCreate([], ['cash_flow_terms' => CashFlowTerms::IncomeExpense]);
+        $this->category('Groceries');
+
+        $this->reviewSkippingTheRest($this->category('Paycheck', CashFlow::Income))
+            ->assertSeeText('With Expense categories missing, its savings rate will come out too high.');
     }
 
     public function test_the_review_prompts_before_overwriting_existing_figures(): void
@@ -347,6 +394,55 @@ class BackfillTest extends TestCase
 
         $this->assertSame('100.00', $march->amount);
         $this->assertSame(TrackingSource::Estimate, $march->source);
+    }
+
+    public function test_the_saved_message_counts_entries_and_months(): void
+    {
+        $rows = collect(range(1, 11))->mapWithKeys(
+            fn (int $n) => [$this->category("Category {$n}")->id => ['mode' => 'monthly', 'amount' => '100']],
+        )->all();
+
+        $this->post(route('backfill.commit', $this->year), ['rows' => $rows])
+            ->assertSessionHas('status', "Estimated 11 categories across {$this->year} (132 entries across 12 months filled in).");
+    }
+
+    public function test_the_saved_message_is_singular_for_one_entry_in_one_month(): void
+    {
+        $category = $this->category('Groceries');
+        foreach (range(1, 11) as $month) {
+            $this->entry($category, $this->year, $month, 100);
+        }
+
+        $this->post(route('backfill.commit', $this->year), [
+            'rows' => [$category->id => ['mode' => 'monthly', 'amount' => '100']],
+        ])->assertSessionHas('status', "Estimated 1 category across {$this->year} (1 entry across 1 month filled in, 11 left as already recorded).");
+    }
+
+    public function test_the_saved_message_counts_several_entries_in_one_month(): void
+    {
+        $rows = [];
+        foreach (['Groceries', 'Rent'] as $name) {
+            $category = $this->category($name);
+            foreach (range(1, 11) as $month) {
+                $this->entry($category, $this->year, $month, 100);
+            }
+            $rows[$category->id] = ['mode' => 'monthly', 'amount' => '100'];
+        }
+
+        $this->post(route('backfill.commit', $this->year), ['rows' => $rows])
+            ->assertSessionHas('status', "Estimated 2 categories across {$this->year} (2 entries across 1 month filled in, 22 left as already recorded).");
+    }
+
+    public function test_the_saved_message_names_no_months_when_nothing_was_filled_in(): void
+    {
+        $category = $this->category('Groceries');
+        foreach (range(1, 12) as $month) {
+            $this->entry($category, $this->year, $month, 100);
+        }
+
+        $this->post(route('backfill.commit', $this->year), [
+            'rows' => [$category->id => ['mode' => 'monthly', 'amount' => '100']],
+        ])->assertSessionHas('status', "Estimated 1 category across {$this->year} (0 entries filled in, 12 left as already recorded).");
     }
 
     public function test_a_category_belonging_to_someone_else_is_ignored(): void
@@ -521,11 +617,19 @@ class BackfillTest extends TestCase
 
     // --- Helpers ---
 
-    private function category(string $name): Category
+    /** The review page with only $answered given a figure and every other category on Skip. */
+    private function reviewSkippingTheRest(Category $answered): TestResponse
+    {
+        return $this->post(route('backfill.review', $this->year), [
+            'rows' => [$answered->id => ['mode' => 'annual', 'amount' => '1200']],
+        ])->assertOk();
+    }
+
+    private function category(string $name, CashFlow $flow = CashFlow::Expense): Category
     {
         return Category::factory()->for($this->user)->create([
             'name' => $name,
-            'cash_flow' => CashFlow::Expense,
+            'cash_flow' => $flow,
             'group_name' => 'Everyday',
         ]);
     }

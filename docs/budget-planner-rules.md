@@ -202,6 +202,17 @@ before changing anything it covers.
 - Every write the mode makes (reorder, Sort, regroup, rename, add, edit, delete) reports through the
   page's one autosave toast (`amountCells.indicator`). *Done* is an exit, not a save. Creating an empty
   group writes nothing and toasts nothing.
+- **A category's name is on every control in its row** (the pencil, note, note preview, itemize and
+  amount labels), so a rename goes through `nameRowControls()`, which repaints them all. A new control
+  named after the category is added there and in `_category-row.blade.php`. A group rename rebuilds the
+  whole header, and nothing on the rows names their group.
+- **Income-wording rule**: the budget is a cash budget, so income is the money that lands in the
+  account, which is also what bank sync and imports record; payroll deductions never touch it. One
+  partial (`budget/partials/_income-hint.blade.php`) says so under the Cash In heading here and on the
+  first-run setup's budget screen, with a line for a reader who pays their own income tax. It names the
+  period the amounts are typed in, so the **Amounts** picker rewrites that word. **Not:** "take-home
+  pay", which is wrong for a self-employed reader, whose draws arrive before income tax. **Not:** a
+  fixed "each month", which would ask for a month's pay in a box holding a year's.
 - **Reset Budget**, the **Amounts** unit and the **View** dropdown act on the displayed year or its
   layout, so `setEditMode` hides all three and *Done* takes the toolbar row.
 - **View** carries the three `budget.*` view preferences:

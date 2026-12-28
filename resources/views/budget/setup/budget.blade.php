@@ -31,6 +31,9 @@
         @php $inFlow = collect($kept)->filter(fn ($category) => $category['cash_flow'] === $flow); @endphp
         @continue($inFlow->isEmpty())
         <h3 class="h6 mt-3">{{ $flow->sectionHeading() }}</h3>
+        @if ($flow === App\Enums\CashFlow::Income)
+            <p class="small text-body-secondary mb-2">@include('budget.partials._income-hint', ['period' => 'month'])</p>
+        @endif
         @foreach ($inFlow->groupBy('group_name', preserveKeys: true) as $group => $categories)
             <div class="card mb-3">
                 <div class="card-header fw-semibold">{{ $group }}</div>

@@ -191,6 +191,30 @@ class BudgetPageTest extends TestCase
             ->assertDontSee('value="1200.00"', false);
     }
 
+    /**
+     * The income-wording rule: one hint, under the income heading, asking for
+     * the period the amounts are typed in.
+     */
+    public function test_the_income_section_says_what_to_enter_in_the_users_chosen_unit(): void
+    {
+        Category::factory()->for($this->user)->income()->create(['name' => 'Paycheck']);
+
+        $hint = fn (string $period) => 'Enter your pay as it lands in your bank account, counting every paycheck in the '
+            .$period.'. If you pay your own income tax (self-employed or a side business), enter the full amount '
+            .'you receive and record the tax you set aside under Taxes.';
+        $text = fn () => Str::squish(strip_tags($this->get('/budget/2026')->assertOk()->getContent()));
+
+        $page = $text();
+        $this->assertSame(1, substr_count($page, $hint('year')));
+        $this->assertStringNotContainsStringIgnoringCase('take-home', $page);
+
+        $this->putJson('/settings/view-preference', [
+            'key' => 'budget.amount_display', 'value' => 'monthly',
+        ])->assertOk();
+
+        $this->assertStringContainsString($hint('month'), $text());
+    }
+
     // -------------------------------------------------------------- view preferences
 
     /**

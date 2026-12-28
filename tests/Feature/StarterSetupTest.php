@@ -15,6 +15,7 @@ use App\Models\UserSetting;
 use App\Support\ViewPreference;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -122,6 +123,25 @@ class StarterSetupTest extends TestCase
         // What is owed on a card is entered positive and stored negative-means-owed.
         $this->assertEquals(-310.50, (float) $accounts['Visa']->starting_balance);
         $this->assertTrue($accounts['Visa']->started_on->isToday());
+    }
+
+    /** The income-wording rule, on the screen where income is first entered. */
+    public function test_the_budget_screen_says_what_income_to_enter(): void
+    {
+        $screen = fn (array $keep) => Str::squish(strip_tags(
+            $this->post(route('budget.setup.step'), ['step' => 3, 'keep' => $keep])
+                ->assertOk()->assertSee('A first budget for 2026')->getContent(),
+        ));
+
+        $page = $screen($this->everyKept());
+        $this->assertSame(1, substr_count($page, 'Enter your pay as it lands in your bank account, counting every '
+            .'paycheck in the month. If you pay your own income tax (self-employed or a side business), enter the '
+            .'full amount you receive and record the tax you set aside under Taxes.'));
+        $this->assertStringNotContainsStringIgnoringCase('take-home', $page);
+
+        // With no income line kept there is nothing to explain.
+        $income = collect(config('finuoso.sample_categories'))->where('cash_flow', CashFlow::Income)->pluck('name')->all();
+        $this->assertStringNotContainsString('Enter your pay', $screen($this->everyKept(except: $income)));
     }
 
     public function test_the_review_shows_what_will_be_made_and_back_keeps_every_choice(): void

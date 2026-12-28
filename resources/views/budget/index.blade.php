@@ -159,6 +159,11 @@
                               title="Expand or collapse every group in {{ $flow->sectionHeading() }}"
                               aria-label="Expand or collapse every group in {{ $flow->sectionHeading() }}"
                         >{{ $flow->sectionHeading() }}</span></h3>
+                    @if ($flow === \App\Enums\CashFlow::Income)
+                        <p class="small text-body-secondary mb-2">@include('budget.partials._income-hint', [
+                            'period' => $amountDisplay === \App\Enums\BudgetAmountDisplay::Monthly ? 'month' : 'year',
+                        ])</p>
+                    @endif
                     <button type="button" class="btn btn-sm btn-outline-primary new-group-btn position-absolute top-0 end-0 mt-1 me-1"
                             title="New group in {{ $flow->sectionHeading() }}">+ Group</button>
                 </td>
@@ -808,6 +813,7 @@ amountDisplaySelect?.addEventListener('change', () => {
     // the new one against whatever's currently typed.
     const oldDivisor = UNIT_DIVISOR[amountUnit];
     amountUnit = amountDisplaySelect.value;
+    document.querySelector('[data-income-period]').textContent = amountUnit === 'monthly' ? 'month' : 'year';
 
     for (const row of document.querySelectorAll('.category-row')) {
         const input = row.querySelector('.budget-amount');
@@ -974,6 +980,25 @@ function recomputeBudgetRemaining() {
     }
 }
 
+// Every control in a row is named after its category, so a rename has to reach
+// all of them or a screen reader goes on announcing the old name. Reads
+// data-name and data-note off the row, so set those first. The wording mirrors
+// _category-row.blade.php's, and the two move together.
+function nameRowControls(row) {
+    const { name, note } = row.dataset;
+    const label = (selector, text) => row.querySelector(selector).setAttribute('aria-label', text);
+
+    label('.edit-btn', `Edit ${name}`);
+    row.querySelector('.edit-btn').title = `Edit ${name}`;
+    // aria-label and never title: the note popover reads its text off the row's
+    // data-note, and a `title` on the trigger would come back as the popover's
+    // header — see the note popover rule.
+    label('.note-btn', note ? `Show note for ${name}` : `Add a note to ${name}`);
+    label('.note-preview', `Note for ${name}`);
+    label('.itemize-btn', `Itemize ${name}`);
+    label('.budget-amount', `${name} budget amount`);
+}
+
 // The single repaint path: inline save, every item mutation, note save and
 // remove-itemization all land here, so the lock, the note pip and the two
 // totals can never drift apart from each other.
@@ -1004,14 +1029,8 @@ function applyBudgetResponse(data) {
             ? 'Calculated from items — click to edit them'
             : 'Break this amount into items';
 
-        // aria-label rather than title: the note popover reads its text off the
-        // row's data-note (set above) and a `title` on the trigger would come
-        // back as the popover's header — see the note popover rule.
-        const noteBtn = row.querySelector('.note-btn');
-        noteBtn.classList.toggle('has-note', Boolean(data.note));
-        noteBtn.setAttribute('aria-label', data.note
-            ? `Show note for ${row.dataset.name}`
-            : `Add a note to ${row.dataset.name}`);
+        row.querySelector('.note-btn').classList.toggle('has-note', Boolean(data.note));
+        nameRowControls(row); // the note button's name says whether there is a note
 
         // The preview column and the row's own has-note, which is what tells CSS
         // the note has taken the icon's place. textContent, not innerHTML — this
@@ -2251,6 +2270,7 @@ document.getElementById('editCategoryForm').addEventListener('submit', async (e)
         nameFlex.append(nameSpan);
         const badge = spendingStyleBadge(body.show_as);
         if (badge) nameFlex.append(badge);
+        nameRowControls(row);
         if (data.group_name !== previousGroup) {
             moveCategoryRow(row, data.group_name, data.group_header_html);
         }

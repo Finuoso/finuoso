@@ -173,6 +173,29 @@ class PlaidProviderTest extends TestCase
         $this->assertSame(['buy' => -500.0, 'pay' => 2078.5, 'refund' => 40.0], collect($rows)->mapWithKeys(fn ($t) => [$t->externalId => $t->amount])->all());
     }
 
+    public function test_a_merchant_cut_from_inside_a_word_is_not_the_payee(): void
+    {
+        $row = fn (string $id, string $name, ?string $merchant, string $confidence) => ['transaction_id' => $id, 'account_id' => 'acc-card',
+            'amount' => 1, 'date' => '2026-12-20', 'name' => $name, 'merchant_name' => $merchant, 'pending' => false,
+            'counterparties' => $merchant === null ? [] : [['name' => $merchant, 'type' => 'merchant', 'confidence_level' => $confidence]]];
+        $answer = $this->fixture();
+        $answer['transactions'] = [
+            // As the sandbox sent it, 2026-12-27.
+            $row('fragment', 'SparkFun', 'FUN', 'LOW'),
+            $row('sure', 'PAYPALNETFLIX', 'Netflix', 'VERY_HIGH'),
+            $row('start', 'NETFLIXCOM', 'Netflix', 'LOW'),
+            $row('word', 'Uber 072515 SF**POOL**', 'Uber', 'LOW'),
+            $row('elsewhere', 'Dd Doordash Burgerkin', 'Burger King', 'LOW'),
+        ];
+        $answer['total_transactions'] = 5;
+        Http::fake(['*/transactions/get' => Http::response($answer)]);
+
+        $rows = collect((new PlaidProvider)->fetch(self::SECRET, CarbonImmutable::parse('2026-12-01'), CarbonImmutable::now())->transactions)->keyBy('externalId');
+
+        $this->assertSame(['SparkFun', 'Netflix', 'Netflix', 'Uber', 'Burger King'], $rows->pluck('payee')->values()->all());
+        $this->assertNull($rows['fragment']->memo);
+    }
+
     public function test_dates_payee_memo_and_category_hint(): void
     {
         $this->fakeContractFetch();

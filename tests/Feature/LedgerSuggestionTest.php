@@ -206,6 +206,51 @@ class LedgerSuggestionTest extends TestCase
         $this->assertSame(1, CategoryRule::query()->count());
     }
 
+    /** The bank calls one merchant's rows by different categories, so only some are suggested. */
+    private function syncThreeVisitsOneSuggested(): Category
+    {
+        $shopping = Category::factory()->for($this->user)->create(['name' => 'Shopping']);
+        $this->fake->posted('D', 'ACT-1', '2026-03-15', -89.40, 'Zparkfun', 'Online marketplaces');
+        $this->fake->posted('N', 'ACT-1', '2026-03-10', -89.40, 'Zparkfun', 'Gifts and novelties');
+        $this->fake->posted('O', 'ACT-1', '2026-03-05', -89.40, 'ZPARKFUN ELECTRONICS', 'Gifts and novelties');
+        $this->fake->posted('X', 'ACT-1', '2026-03-05', -5.00, 'Zzyzx Unknowable Payee');
+        $this->post("/bank-connections/{$this->connection->id}/sync");
+        $this->put("/remote-accounts/{$this->remote->id}/link", ['account_id' => $this->ledger->id, 'sync_from' => '2026-03-01']);
+
+        return $shopping;
+    }
+
+    public function test_ticking_always_also_files_the_waiting_rows_the_rule_matches_and_says_how_many(): void
+    {
+        $shopping = $this->syncThreeVisitsOneSuggested();
+        $this->assertSame(1, app(SuggestionReview::class)->groups($this->ledger)->sole()->count);
+        $this->get($this->ledgerUrl())->assertSeeText('Also files 2 other uncategorized transactions it matches in this account.');
+
+        $this->post("/accounts/{$this->ledger->id}/suggestions", ['groups' => [$this->token() => ['action' => 'use', 'always' => '1']]])
+            ->assertSessionHas('status', 'Categorized 3 transactions · added 1 rule.');
+
+        $this->assertSame(3, $this->ledger->transactions()->where('category_id', $shopping->id)->count());
+        $this->assertNull($this->ledger->transactions()->where('external_id', 'X')->sole()->category_id);
+    }
+
+    public function test_without_the_tick_only_the_lines_own_rows_are_filed(): void
+    {
+        $this->syncThreeVisitsOneSuggested();
+
+        $this->post("/accounts/{$this->ledger->id}/suggestions", ['groups' => [$this->token() => ['action' => 'use']]])
+            ->assertSessionHas('status', 'Categorized 1 transaction.');
+
+        $this->assertSame(3, $this->ledger->transactions()->whereNull('category_id')->count());
+    }
+
+    public function test_a_waiting_row_one_of_the_users_rules_matches_is_left_to_that_rule(): void
+    {
+        $this->syncThreeVisitsOneSuggested();
+        CategoryRule::createAppended(['pattern' => 'electronics', 'match_field' => RuleMatchField::Payee, 'category_id' => $this->groceries->id]);
+
+        $this->assertCount(1, app(SuggestionReview::class)->groups($this->ledger)->sole()->waitingIds);
+    }
+
     public function test_punctuation_in_a_merchants_name_reaches_the_line_and_its_rule_whole(): void
     {
         // "trader joe s" is not a substring of "TRADER JOE'S", and a literal

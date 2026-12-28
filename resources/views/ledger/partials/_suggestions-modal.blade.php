@@ -109,6 +109,10 @@
                                         From now on, file any payee containing
                                         <span class="fw-semibold text-break">{{ $group->pattern }}</span>
                                         under <span data-suggestion-always-category>{{ $group->category->name }}</span>
+                                        @if ($group->waitingIds !== [])
+                                            <span class="d-block text-body-secondary">Also files {{ count($group->waitingIds) }}
+                                                other uncategorized {{ Str::plural('transaction', count($group->waitingIds)) }} it matches in this account.</span>
+                                        @endif
                                     </label>
                                 </div>
                             @endif

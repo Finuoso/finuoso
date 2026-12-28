@@ -108,7 +108,11 @@ final class SuggestionReview
             $buckets[$bucket]['rows'][] = $row;
         }
 
-        return collect($buckets)->map(function (array $bucket, string $name) use ($categories) {
+        $waiting = $this->waitingFor($account, array_merge(...array_map(
+            fn (array $bucket) => array_column($bucket['rows'], 'transaction_id'), array_values($buckets),
+        )));
+
+        return collect($buckets)->map(function (array $bucket, string $name) use ($categories, $waiting) {
             $rows = $bucket['rows'];
             $first = $rows[0];
             // A group one of the user's own rules already answers needs no
@@ -129,8 +133,38 @@ final class SuggestionReview
                 pattern: $pattern,
                 transactionIds: array_column($rows, 'transaction_id'),
                 remoteIds: array_values(array_filter(array_column($rows, 'remote_id'))),
+                waitingIds: $pattern === null ? [] : $waiting
+                    ->filter(fn (Transaction $row) => mb_stripos((string) $row->payee, $pattern) !== false)
+                    ->map(fn (Transaction $row) => (int) $row->id)->values()->all(),
             );
         })->values();
+    }
+
+    /**
+     * The ledger's uncategorized rows no line of this review speaks for and none
+     * of the user's rules already matches: what a rule ticked here could also
+     * file. A bank names one merchant's rows differently month to month, so a
+     * line can hold one of three SparkFun charges, and a rule for SparkFun that
+     * left the other two uncategorized read as a rule that had not worked. Read
+     * only when there is a line to tick.
+     *
+     * @param  list<int>  $spokenFor
+     * @return Collection<int, Transaction>
+     */
+    private function waitingFor(Account $account, array $spokenFor): Collection
+    {
+        if ($spokenFor === []) {
+            return collect();
+        }
+        $rules = new CategoryRuleMatcher(CategoryRule::query()->where('user_id', $account->user_id)->orderBy('sort_order')->get());
+        $spokenFor = array_flip($spokenFor);
+
+        return $account->transactions()->awaitingCategory()
+            ->orderByDesc('date')->orderByDesc('id')
+            ->limit(self::SCAN_LIMIT)
+            ->get(['id', 'payee', 'memo'])
+            ->reject(fn (Transaction $row) => isset($spokenFor[$row->id]) || $rules->match((string) $row->payee, $row->memo) !== null)
+            ->values();
     }
 
     /**
@@ -490,14 +524,16 @@ final class SuggestionReview
         // awaitingCategory() again, so a row filed by hand since the page was
         // drawn keeps the category it was given. Not needsCategory(): the
         // manual run offers imported and hand-entered rows too.
-        Transaction::query()
+        // With the rule ticked, the rows it matches that are still waiting go too,
+        // as the line says beside the tick.
+        $always = $always && $group->pattern !== null;
+        $done['categorized'] += Transaction::query()
             ->where('account_id', $account->id)
-            ->whereIn('id', $group->transactionIds)
+            ->whereIn('id', $always ? [...$group->transactionIds, ...$group->waitingIds] : $group->transactionIds)
             ->awaitingCategory()
             ->update(['category_id' => $categoryId]);
-        $done['categorized'] += $group->count;
 
-        if (! $always || $group->pattern === null) {
+        if (! $always) {
             return;
         }
 

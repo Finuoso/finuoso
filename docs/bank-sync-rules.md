@@ -333,6 +333,11 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     is kept. A card payment and a refund are documented as negative, so both land as inflows. **The
     sandbox is wrong about this**: it sends its card payment as +2078.50 (read 2026-12-27), and flipping
     a card's signs to suit it would turn every real payment into a charge. Not yet seen on a real card.
+  - **The payee is `merchant_name`, unless it is a fragment.** Plaid read "SparkFun" as the merchant "FUN", at
+    `LOW` confidence. A name that appears in the description only inside a longer word, and that no
+    `counterparties` entry holds at `HIGH` or better, is dropped for the bank's own description
+    (`PlaidProvider::merchant()`). **Not:** dropping every low-confidence name, since Plaid also sends good
+    ones at `LOW`.
   - **Errors are our words.** Each `error_code` maps onto the three exceptions with a sentence of our
     own, and Plaid's `error_message` is never shown or logged. A login the bank wants again is
     `ProviderAuthFailed`, and so is an item Plaid no longer has (`ITEM_NOT_FOUND`), whose fix is a new
@@ -676,6 +681,11 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     it syncs, and once a rule holds the merchant its rows never reach the review again. The tick **starts
     on only when the user's own history made the suggestion** (`SuggestionGroup::alwaysByDefault()`);
     a bundled-table match is a guess confirmed for the first time.
+  - **The ticked rule files the rows already waiting too**, and the line says how many
+    (`SuggestionGroup::$waitingIds`): uncategorized rows of this ledger its pattern matches, less any row
+    another line or an existing rule speaks for. **Why:** a bank gives one merchant's charges different
+    categories from month to month, so a line held one of three SparkFun charges, and saving it with the
+    rule ticked left the other two uncategorized. A row already filed is never touched.
   - **The pattern must be in every row of the group.** Every row's `RulePattern::candidates()` are
     pooled and checked against all rows, and the longest survivor wins (`SHELL OIL` for `SHELL OIL 5721`
     and `SHELL OIL 1180`); with no survivor the tick is not offered. The same string names the line.

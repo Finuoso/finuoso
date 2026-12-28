@@ -379,7 +379,7 @@ class PlaidProvider implements BankDataProvider
             // than reaching a ledger on no date.
             $pending = ! empty($row['pending']) || $date === null;
             $authorized = $this->day($row['authorized_date'] ?? null);
-            $merchant = is_string($row['merchant_name'] ?? null) && $row['merchant_name'] !== '' ? $row['merchant_name'] : null;
+            $merchant = $this->merchant($row);
 
             $transactions[] = new ProviderTransaction(
                 externalId: (string) ($row['transaction_id'] ?? ''),
@@ -396,6 +396,31 @@ class PlaidProvider implements BankDataProvider
         }
 
         return new FetchResult($mapped, array_values(array_filter($transactions, fn ($t) => $t->externalId !== '')), $warnings);
+    }
+
+    /**
+     * The merchant Plaid read out of the bank's description, or null to use the
+     * description itself. A low-confidence name cut from inside a longer word is
+     * not a merchant: "SparkFun" came back as "FUN", which made a payee nobody
+     * knows and a rule that would also have matched every REFUND.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function merchant(array $row): ?string
+    {
+        $merchant = $row['merchant_name'] ?? null;
+        if (! is_string($merchant) || $merchant === '') {
+            return null;
+        }
+        $name = is_string($row['name'] ?? null) ? $row['name'] : '';
+        $sure = collect((array) ($row['counterparties'] ?? []))->contains(fn ($party) => is_array($party)
+            && ($party['name'] ?? null) === $merchant
+            && in_array($party['confidence_level'] ?? null, ['HIGH', 'VERY_HIGH'], true));
+        $quoted = preg_quote($merchant, '/');
+        $fragment = preg_match('/[\p{L}\p{N}]'.$quoted.'/iu', $name) === 1
+            && preg_match('/(?<![\p{L}\p{N}])'.$quoted.'/iu', $name) !== 1;
+
+        return $fragment && ! $sure ? null : $merchant;
     }
 
     /**

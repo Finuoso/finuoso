@@ -21,6 +21,7 @@ final readonly class SuggestionGroup
      * @param  string|null  $pattern  a rule pattern every row in the group contains, null when there is none
      * @param  list<int>  $transactionIds
      * @param  list<int>  $remoteIds
+     * @param  list<int>  $waitingIds  the ledger's other uncategorized rows the ticked rule would match; filed with it
      */
     public function __construct(
         public string $token,
@@ -34,6 +35,7 @@ final readonly class SuggestionGroup
         public ?string $pattern,
         public array $transactionIds,
         public array $remoteIds,
+        public array $waitingIds = [],
     ) {}
 
     /** Why this is being offered, in the review's own words. */

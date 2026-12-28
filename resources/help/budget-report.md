@@ -66,13 +66,17 @@ gets there. *Left over* means money in, less money out, less transfers — what 
 with that no line has claimed.
 
 - The headline is a projection from the months you have tracked, with a range beside it.
+- Until the year is over, a line at the top gives the date the figures run through and names any
+  category with no entry in the latest month. Those count as $0, so a bill you have not entered yet
+  looks like money saved.
 - **If the rest of the year…** shows the same total under each assumption: the remaining months
   go to budget, continue at this year's pace, or repeat the same months of last year. Last
   year's months are the only one that knows December is expensive, so the headline uses them
   when last year was tracked.
 - **Furthest from plan** names the lines moving the total, and by how much.
 - **The same point in earlier years** sets this year beside each earlier one through the same
-  months, so a part year is never compared with a whole one.
+  months, so a part year is never compared with a whole one. An earlier year that did not track
+  all of those months is left out, and named below the table.
 - **Where it could go** lists debts, retirement and savings goals in alphabetical order. The
   report does not say which is the better use of spare money; each page works that out on its
   own terms.
@@ -110,6 +114,8 @@ year's figure, and a **suggested** amount for next year.
   where it is heading. A line that is rising is marked as rising and left for you to decide.
 - The **Why** column says which figure each suggestion is. If this year looks nothing like the
   years before it, the suggestion is their average instead, and says so.
+- An earlier year counts only when all twelve of its months are tracked. A shorter one is left out
+  and named at the top.
 - Lines over or under budget several years running, lines with no budget, and lines with a
   budget and nothing tracked are marked.
 - A line with a budget and nothing tracked, or an unusual year, also lists what it is made of:

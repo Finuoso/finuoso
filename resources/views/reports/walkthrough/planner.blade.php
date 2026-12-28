@@ -25,7 +25,7 @@
 @if (! $report['hasHistory'])
     <p>{{ $walk->year }} has too few tracked months to suggest anything for {{ $planYear }} yet. The planner
         starts suggesting once {{ \App\Services\BudgetPlannerReportService::MIN_MONTHS }} months are tracked,
-        or once an earlier year has been.</p>
+        or once an earlier year has all 12.</p>
 @else
     <p>
         Taken as they stand, the planner's suggestions for {{ $planYear }} leave

@@ -7,6 +7,7 @@ use App\Enums\TrackingSource;
 use App\Models\TrackingEntry;
 use App\Support\BudgetRemaining;
 use App\Support\UserClock;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -25,7 +26,9 @@ use Illuminate\Support\Collection;
  *
  * Year-end figures come from BudgetProjectionService and nowhere else. A year
  * with fewer than MIN_MONTHS tracked is too thin to plan from and is skipped
- * in favour of the year before.
+ * in favour of the year before. An earlier year is held to more, all of
+ * HISTORY_MONTHS: this year is projected out to twelve months, while an earlier
+ * one is only ever added up, so a short one reads as a cheap one.
  *
  * Amounts are annual throughout; the view prints the monthly figure beside a
  * suggestion, since that is how most budgets are typed.
@@ -35,7 +38,14 @@ class BudgetPlannerReportService
     /** Tracked months this year needs before its projection is trusted as a basis. */
     public const MIN_MONTHS = 3;
 
-    /** How many earlier tracked years the average looks back over. */
+    /**
+     * Tracked months an earlier year needs before its total stands for a year.
+     * Not MIN_MONTHS: three months of a flat bill beside one whole year still
+     * averages to 62% of it, which makes an ordinary year look unusually high.
+     */
+    public const HISTORY_MONTHS = 12;
+
+    /** How many earlier whole years the average looks back over. */
     public const HISTORY_YEARS = 3;
 
     /** The recent year is an outlier past this multiple of (or below its inverse of) the others' average… */
@@ -65,7 +75,6 @@ class BudgetPlannerReportService
         private BudgetSummaryService $summary,
         private BudgetReportService $report,
         private BudgetProjectionService $projection,
-        private YearNavigationService $years,
         private CategoryMakeup $makeup,
     ) {}
 
@@ -82,18 +91,14 @@ class BudgetPlannerReportService
 
         $actuals = $this->report->actualsByCategoryYear();
         $budgets = $this->report->budgetsByCategoryYear(0);
-        $pastYears = array_values(array_filter(
-            $this->years->yearsWithTracking(),
-            fn (int $past) => $past < $year && $past <= $today->year,
-        ));
-        $historyYears = array_slice(array_reverse($pastYears), 0, self::HISTORY_YEARS);
-        $lastYearTracked = in_array($year - 1, $pastYears, true);
+        [$historyYears, $partialYears] = $this->historyYears(min($year - 1, $today->year));
+        $lastYearTracked = in_array($year - 1, $historyYears, true);
         $hasNextBudget = collect($budgets)->contains(fn (array $byYear) => isset($byYear[$planYear]));
         $estimated = $this->estimatedYears();
 
         $rows = $this->summary->ytdComparison($year, $today)->map(function (object $row) use (
             $year, $planYear, $projection, $complete, $currentUsable, $actuals, $budgets,
-            $historyYears, $lastYearTracked, $hasNextBudget, $estimated,
+            $historyYears, $partialYears, $lastYearTracked, $hasNextBudget, $estimated,
         ) {
             $id = $row->category_id;
             $current = $projection['categories'][$id]->expected ?? null;
@@ -112,7 +117,10 @@ class BudgetPlannerReportService
             $history = array_intersect_key($points, array_flip($historyYears));
             $last = $lastYearTracked ? ($actuals[$id][$year - 1] ?? null) : null;
 
-            [$suggested, $reason, $outlier] = $this->suggest($points, $row->annual_budget, $year, $complete);
+            [$suggested, $reason, $outlier] = $this->suggest(
+                $points, $row->annual_budget, $year, $complete,
+                array_intersect_key($actuals[$id] ?? [], $partialYears) !== [],
+            );
 
             $flags = [];
             if ($run = $this->run($points, $budgets[$id] ?? [], $year, $row->annual_budget)) {
@@ -180,9 +188,11 @@ class BudgetPlannerReportService
             'planYear' => $planYear,
             'trackedMonths' => $tracked,
             'complete' => $complete,
+            'open' => $projection['open'],
             'currentUsable' => $currentUsable,
             'hasHistory' => $currentUsable || $historyYears !== [],
             'historyYears' => $historyYears,
+            'partialYears' => $partialYears,
             'lastYearTracked' => $lastYearTracked,
             'hasNextBudget' => $hasNextBudget,
             'sections' => $rows->groupBy(fn ($row) => $row->cash_flow->value)
@@ -233,14 +243,44 @@ class BudgetPlannerReportService
     }
 
     /**
+     * The earlier years whose totals can stand for a year, most recent first,
+     * and the ones passed over to reach them with the months each tracked.
+     *
+     * @return array{0: list<int>, 1: array<int, int>} the years, and year => tracked months
+     */
+    private function historyYears(int $through): array
+    {
+        $whole = [];
+        $partial = [];
+
+        $coverage = TrackingEntry::forUser()->where('year', '<=', $through)
+            ->distinct()->get(['year', 'month'])->countBy('year')->sortKeysDesc();
+
+        foreach ($coverage as $year => $months) {
+            if (count($whole) === self::HISTORY_YEARS) {
+                break;
+            }
+
+            if ($months >= self::HISTORY_MONTHS) {
+                $whole[] = $year;
+            } else {
+                $partial[$year] = $months;
+            }
+        }
+
+        return [$whole, $partial];
+    }
+
+    /**
      * @param  array<int, float>  $points  most recent first, year => figure
+     * @param  bool  $partial  the line has history, but only in years too short to use
      * @return array{0: ?float, 1: ?string, 2: bool} the figure, its sentence, and whether the recent year was set aside
      */
-    private function suggest(array $points, float $budget, int $year, bool $complete): array
+    private function suggest(array $points, float $budget, int $year, bool $complete, bool $partial): array
     {
         if ($points === []) {
             return $budget > 0
-                ? [round($budget), "No tracked history, so carried from the {$year} budget", false]
+                ? [round($budget), ($partial ? 'No full year of history' : 'No tracked history').", so carried from the {$year} budget", false]
                 : [null, null, false];
         }
 
@@ -262,7 +302,7 @@ class BudgetPlannerReportService
         }
 
         $reason = match (true) {
-            $recentYear !== $year => "{$recentYear} actual, the latest year tracked",
+            $recentYear !== $year => "{$recentYear} actual, the latest full year tracked",
             $complete => "{$year} actual",
             default => "{$year} projected year end",
         };
@@ -326,10 +366,19 @@ class BudgetPlannerReportService
         ];
     }
 
-    /** @param  list<int>  $years */
+    /**
+     * The years an average covers. A run reads as a range; with a year missing
+     * from the middle each is named, or the range would claim the one left out.
+     *
+     * @param  list<int>  $years
+     */
     private function span(array $years): string
     {
-        return min($years) === max($years) ? (string) min($years) : min($years).'–'.max($years);
+        sort($years);
+
+        return end($years) - $years[0] === count($years) - 1
+            ? $years[0].'–'.end($years)
+            : Arr::join($years, ', ', ' and ');
     }
 
     /** @return array<int, list<int>> categoryId => years holding estimated rows */

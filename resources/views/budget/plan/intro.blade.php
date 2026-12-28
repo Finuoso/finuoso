@@ -25,7 +25,8 @@
             suggestion, or type your own.</p>
 
         @if (! $report['hasHistory'])
-            <p>There is no tracked history to read yet, so there are no suggestions: each line
+            <p>There is {{ $report['partialYears'] === [] ? 'no tracked history' : 'no full year of tracked history' }}
+                to read yet, so there are no suggestions: each line
                 starts from its {{ $plan->basisYear() }} budget, and you can type over any of them.</p>
         @elseif ($report['complete'])
             <p>{{ $plan->basisYear() }} is finished, so its figures are what was actually spent and received.</p>

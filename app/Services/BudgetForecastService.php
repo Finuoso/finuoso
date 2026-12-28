@@ -125,6 +125,7 @@ class BudgetForecastService
             'year' => $year,
             'trackedMonths' => $tracked,
             'complete' => $complete,
+            'open' => $projection['open'],
             'budgeted' => BudgetRemaining::budgeted($planned),
             'sections' => $rows->groupBy(fn ($row) => $row->cash_flow->value)
                 ->map(fn ($byFlow) => $byFlow->groupBy('group_name')),
@@ -161,28 +162,51 @@ class BudgetForecastService
      * the months this year has tracked, not a calendar cut, so a year tracked
      * through October is never compared with a whole one.
      *
+     * An earlier year is listed only when it tracked every one of those months.
+     * Filtering its rows to them is not enough: a year begun in December has one
+     * month to give, and its total would sit beside twelve-month ones. The years
+     * passed over on the way to the ones listed come back as `leftOut`, so the
+     * page can say why a year the reader knows they have is not there.
+     *
      * @param  array<int, float>  $soFar
-     * @return array{months:int, years: list<array{year:int, flows: array<int, float>, left: float}>}|array{}
+     * @return array{months:int, years: list<array{year:int, flows: array<int, float>, left: float}>, leftOut: list<int>}|array{}
      */
     private function samePoint(int $year, int $elapsed, array $soFar): array
     {
         $months = TrackingEntry::forUser()->where('year', $year)->where('month', '<=', $elapsed)
             ->distinct()->pluck('month')->all();
 
+        $listed = [];
+        $leftOut = [];
+
+        $coverage = TrackingEntry::forUser()->where('year', '<', $year)->whereIn('month', $months)
+            ->distinct()->get(['year', 'month'])->countBy('year')->sortKeysDesc();
+
+        foreach ($coverage as $pastYear => $covered) {
+            if (count($listed) === self::COMPARE_YEARS) {
+                break;
+            }
+
+            if ($covered === count($months)) {
+                $listed[] = $pastYear;
+            } else {
+                $leftOut[] = $pastYear;
+            }
+        }
+
+        if ($listed === []) {
+            return [];
+        }
+
         $past = TrackingEntry::forUser()
             ->join('categories', 'categories.id', '=', 'tracking_entries.category_id')
-            ->where('tracking_entries.year', '<', $year)
+            ->whereIn('tracking_entries.year', $listed)
             ->whereIn('tracking_entries.month', $months)
             ->groupBy('tracking_entries.year', 'categories.cash_flow')
             ->selectRaw('tracking_entries.year, categories.cash_flow, SUM(tracking_entries.amount) as total')
             ->get()
             ->groupBy('year')
-            ->sortKeysDesc()
-            ->take(self::COMPARE_YEARS);
-
-        if ($past->isEmpty()) {
-            return [];
-        }
+            ->sortKeysDesc();
 
         $years = [['year' => $year, 'flows' => $soFar, 'left' => BudgetRemaining::of($soFar)]];
 
@@ -195,7 +219,7 @@ class BudgetForecastService
             $years[] = ['year' => (int) $pastYear, 'flows' => $flows, 'left' => BudgetRemaining::of($flows)];
         }
 
-        return ['months' => count($months), 'years' => $years];
+        return ['months' => count($months), 'years' => $years, 'leftOut' => $leftOut];
     }
 
     /**

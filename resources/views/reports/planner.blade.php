@@ -55,6 +55,8 @@
         What each line's own history suggests for {{ $planYear }}, read from {{ $year }}.
         @if ($plan['complete'] && $plan['trackedMonths'] > 0)
             {{ $year }} is complete, so its figures are what was tracked.
+        @elseif ($plan['trackedMonths'] === 12)
+            {{ $year }} is not over yet. All 12 months have entries, so its figures are what is tracked so far.
         @elseif ($plan['currentUsable'])
             {{ $year }} figures are projected to year end from {{ $plan['trackedMonths'] }} tracked
             {{ Str::plural('month', $plan['trackedMonths']) }}; the range under one is where the other
@@ -65,10 +67,21 @@
         A suggestion is where a line now stands, not a forecast of where it is going; the Why column
         says which figure it is.
     </p>
+    @include('reports.partials.open-year', ['open' => $plan['open']])
+    @if ($plan['partialYears'] !== [])
+        <p class="text-muted small">
+            An earlier year counts only when all {{ \App\Services\BudgetPlannerReportService::HISTORY_MONTHS }}
+            months are tracked, so these are left out:
+            @foreach ($plan['partialYears'] as $partialYear => $months)
+                {{ $partialYear }} ({{ $months }} {{ Str::plural('month', $months) }}){{ $loop->last ? '.' : ',' }}
+            @endforeach
+        </p>
+    @endif
 
     @unless ($plan['hasHistory'])
         <div class="alert alert-info">
-            Nothing is tracked yet, so every suggestion below is the {{ $year }} budget carried forward.
+            {{ $plan['partialYears'] === [] ? 'Nothing is tracked yet' : 'No full year is tracked yet' }},
+            so every suggestion below is the {{ $year }} budget carried forward.
             Suggestions get better with history —
             <a href="{{ route('backfill.index') }}" class="alert-link">add the years before you started</a>.
         </div>
@@ -284,7 +297,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
         <p class="text-muted small mb-0 planner-note">
             A suggestion is this year's {{ $plan['complete'] ? 'actual' : 'projected year end' }}, or the
-            latest tracked year where {{ $year }} has under
+            latest full year tracked where {{ $year }} has under
             {{ \App\Services\BudgetPlannerReportService::MIN_MONTHS }} months tracked. Where that year
             stands well apart from the others, it is their average instead. Nothing is written to your
             budget from this page.

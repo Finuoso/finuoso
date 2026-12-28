@@ -352,8 +352,16 @@ differently:
 | `budget` | tracked + remaining months at budget | the plan is not holding |
 
 `expected` is `seasonal` where it exists, else `pace`; before anything is tracked, last year's total,
-then the budget. A finished year needs no method. `low` and `high` are the spread of the methods for
-that line.
+then the budget. A finished year needs no method, and neither does one with all twelve months tracked.
+`low` and `high` are the spread of the methods for that line.
+
+**A year is `complete` once it has ended on the reader's clock** (`UserClock`), never because twelve
+months hold an entry. One entry in December makes twelve, and on December 27 the bills still to come
+read as money saved in a year called finished. While the year is open, `open` carries what the figures
+cover, and the Forecast and the Planner both print it (`reports/partials/open-year`, and the CSV): the
+date they run through (the end of the latest tracked month, or today inside it) and the names of the
+lines with no entry in that month. Only a line in use is named, one budgeted or tracked this year, and
+an entry of $0 is an entry. This is wording only: a blank in a tracked month still counts as $0.
 
 "Months tracked" counts **every cash flow**: a month is known once anything is entered for it, and a
 category with no entry in a known month spent nothing. So `seasonal` can put last year's November and
@@ -417,8 +425,13 @@ much is left over.
   is summed over *every* line (a line a method cannot speak for falls back to its expected figure),
   and low/high are the least and greatest totals. Summing each line's low and high assumes every line
   misses the same way at once. The per-line range stays in the detail table.
-- **Earlier years are compared through the same *tracked* months**, not a calendar cut or whole years.
-- **A finished year is how it ended**: no methods, no range, no "projected". A year not started, or
+- **Earlier years are compared through the same *tracked* months**, not a calendar cut or whole years,
+  and only years that tracked **every** one of them are listed. The rest are named under the table as
+  left out. **Not:** filtering an earlier year's rows to those months and listing whatever remains,
+  which set a year begun in December, one month, beside twelve-month ones.
+- **A finished year is how it ended**: no methods, no range, no "projected". Finished is the
+  projection rule's `complete`; an open year with all twelve months tracked has no methods either, but
+  is still "not over yet", with the date and the missing lines above it. A year not started, or
   with nothing tracked, is an empty state.
 - **"Where it could go" lists and never ranks.** Debts (count and total owed), retirement (a link)
   and unfunded savings goals (count and still to save), alphabetical. Which is *best* is the
@@ -487,15 +500,21 @@ plans `{year}+1`, so the report-vantage rule holds: selecting 2025 plans 2026 fr
   stands. Compounding a trend into next year's budget is a guess the reader should make on purpose.
   **Not:** an "apply last year's growth" option.
 - **Every suggestion carries the sentence saying which figure it is**: *2026 projected year end*,
-  *2025 actual, the latest year tracked*, *2026 was unusually high, so the 2024–2025 average*,
+  *2025 actual, the latest full year tracked*, *2026 was unusually high, so the 2024–2025 average*,
   *carried from the 2026 budget*. A bare number under "Suggested" would be the app inventing a figure.
-- **A thin year is skipped.** Under `MIN_MONTHS` (3) tracked months the latest tracked year stands in.
+- **A thin year is skipped.** Under `MIN_MONTHS` (3) tracked months the latest full year stands in.
+- **An earlier year counts only when all twelve months are tracked** (`HISTORY_MONTHS`), in the
+  average, the outlier test, the run flags, Last year and Change alike; the ones left out are named
+  above the table. This year is projected out to twelve months and an earlier one is only added up, so
+  a short one reads as a cheap one: a December-only 2024 averaged with 2025 made an ordinary 2026
+  "unusually high" and suggested half the rent. **Not:** `MIN_MONTHS` for both, since three months of a
+  flat bill beside one whole year still trips the outlier test.
 - **An unusual year gives way to the others' average**: past 1.5× (or under two-thirds of) the mean
   of at least two other years, and at least $100 apart. It is flagged either way; the low side may be
   a line genuinely cut, which the reader can overrule.
 - **Columns appear only when they have something in them.** Last year and Change need last year
-  tracked, Average needs two earlier years, and next year's budget column appears once any `{year}+1`
-  row exists (a line it has not reached reads `$0.00`, not a dash).
+  tracked in full, Average needs two earlier full years, and next year's budget column appears once
+  any `{year}+1` row exists (a line it has not reached reads `$0.00`, not a dash).
 - **Read-only.** While `{year}+1` has no budget, the toolbar's *Plan {year+1} step by step* opens the
   next-year wizard, which is where suggestions are taken. A questioned line also names what it is made
   of (the recurring-charge rule).

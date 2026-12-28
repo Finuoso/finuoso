@@ -298,6 +298,7 @@ class BudgetReportCsvService
 
         yield ["Finuoso — Year-End Forecast {$year}"];
         yield ['Months tracked', (string) $forecast['trackedMonths']];
+        yield from $this->openYear($forecast['open']);
 
         yield [];
         yield ['Left over (in, less out, less transfers)'];
@@ -362,6 +363,30 @@ class BudgetReportCsvService
                     Money::plain($point['left']),
                 ];
             }
+
+            if ($forecast['samePoint']['leftOut'] !== []) {
+                yield ['Left out, not tracked in all of those months', implode('; ', $forecast['samePoint']['leftOut'])];
+            }
+        }
+    }
+
+    /**
+     * What an open year's figures cover, as the page says it above them.
+     * Nothing for a year that is over.
+     *
+     * @param  ?array{through:Carbon, month:string, missing:list<string>}  $open
+     * @return Generator<int, list<string>>
+     */
+    private function openYear(?array $open): Generator
+    {
+        if ($open === null) {
+            return;
+        }
+
+        yield ['Figures run through', $open['through']->toDateString()];
+
+        if ($open['missing'] !== []) {
+            yield ['No entry in '.$open['month'].' (counted as 0)', implode('; ', $open['missing'])];
         }
     }
 
@@ -380,6 +405,10 @@ class BudgetReportCsvService
         yield ["Finuoso — Next-Year Planner, {$planYear} from {$year}"];
         yield ['Amounts', 'Per year'];
         yield ['Months tracked in '.$year, (string) $plan['trackedMonths']];
+        yield from $this->openYear($plan['open']);
+        if ($plan['partialYears'] !== []) {
+            yield ['Left out, not tracked in all '.BudgetPlannerReportService::HISTORY_MONTHS.' months', implode('; ', array_keys($plan['partialYears']))];
+        }
 
         // A year still in progress carries its projection's spread, as the page does.
         $spread = ! $plan['complete'];

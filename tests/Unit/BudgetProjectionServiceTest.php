@@ -119,6 +119,68 @@ class BudgetProjectionServiceTest extends TestCase
         $this->assertNull($figure->pace);
     }
 
+    /**
+     * December 27 with an entry in every month: the figures are the tracked
+     * ones, exactly as before, and the year is still open.
+     */
+    public function test_twelve_tracked_months_do_not_finish_a_year(): void
+    {
+        $rent = $this->line(24000, [2025 => array_fill(1, 12, 1900.0), 2026 => array_fill(1, 12, 2000.0)]);
+        $power = $this->line(1200, [2026 => array_fill(1, 11, 100.0)]);
+        $power->update(['name' => 'Power']);
+        $insurance = $this->line(900, []);
+        $insurance->update(['name' => 'Insurance', 'cash_flow' => $power->cash_flow, 'group_name' => $power->group_name]);
+        $zero = $this->line(600, [2026 => [12 => 0]]);
+        $dormant = $this->line(0, [2025 => [3 => 40]]);
+
+        $result = $this->service->yearEnd(2026, Carbon::create(2026, 12, 27));
+
+        $this->assertSame(12, $result['trackedMonths']);
+        $this->assertFalse($result['complete']);
+        $this->assertSame('2026-12-27', $result['open']['through']->toDateString());
+        $this->assertSame('December', $result['open']['month']);
+        // Budgeted or tracked this year, with nothing in December. An entry of
+        // $0 is an entry, and a line not in use this year is not waiting for one.
+        $this->assertEqualsCanonicalizing(['Power', 'Insurance'], $result['open']['missing']);
+
+        // The blank still counts as $0, and nothing is left to project.
+        $figure = $result['categories'][$power->id];
+        $this->assertSame(1100.0, $figure->expected);
+        $this->assertSame(1100.0, $figure->low);
+        $this->assertSame(1100.0, $figure->high);
+        $this->assertNull($figure->pace);
+        $this->assertSame(24000.0, $result['categories'][$rent->id]->expected);
+    }
+
+    public function test_the_year_ends_on_the_readers_clock(): void
+    {
+        $this->line(24000, [2026 => array_fill(1, 12, 2000.0)]);
+        $this->user->settings->fill(['timezone' => 'America/New_York'])->save();
+        $this->user->refresh();
+
+        // 10pm on December 31 in New York, already January 1 on the server.
+        $this->travelTo(Carbon::parse('2027-01-01 03:00:00', 'UTC'));
+        $result = $this->service->yearEnd(2026);
+        $this->assertFalse($result['complete']);
+        $this->assertSame('2026-12-31', $result['open']['through']->toDateString());
+
+        $this->travelTo(Carbon::parse('2027-01-01 06:00:00', 'UTC'));
+        $result = $this->service->yearEnd(2026);
+        $this->assertTrue($result['complete']);
+        $this->assertNull($result['open']);
+    }
+
+    public function test_figures_run_to_the_end_of_the_latest_tracked_month(): void
+    {
+        $this->line(1200, [2026 => array_fill(1, 6, 100.0)]);
+
+        $open = $this->service->yearEnd(2026, $this->today)['open'];
+
+        $this->assertSame('2026-06-30', $open['through']->toDateString());
+        $this->assertSame([], $open['missing']);
+        $this->assertNull($this->service->yearEnd(2027, $this->today)['open']);
+    }
+
     public function test_before_anything_is_tracked_it_falls_back_to_last_year_then_the_budget(): void
     {
         $withHistory = $this->line(1200, [2025 => [1 => 700, 6 => 800]]);

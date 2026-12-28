@@ -106,8 +106,36 @@ class BudgetForecastReportTest extends TestCase
         $this->get('/reports/budget/2025/forecast')
             ->assertOk()
             ->assertSee('2025 is complete')
+            ->assertDontSee('Figures run through')
             ->assertSee('Left over at year end')
             ->assertDontSee('If the rest of the year');
+    }
+
+    public function test_december_of_an_open_year_is_not_called_complete(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 27, 12));
+        $this->line('Pay', CashFlow::Income, 60000, [
+            2024 => [12 => 3500.0], 2025 => array_fill(1, 12, 4000.0), 2026 => array_fill(1, 12, 5000.0),
+        ]);
+        $this->line('Power', CashFlow::Expense, 1200, [2026 => array_fill(1, 11, 100.0)]);
+
+        $this->get('/reports/budget/2026/forecast')
+            ->assertOk()
+            ->assertDontSee('2026 is complete')
+            ->assertSee('2026 is not over yet')
+            ->assertSee('Figures run through December 27, 2026.')
+            ->assertSee('No entry in December for Power, counted as $0.')
+            ->assertSee('Projected left over at year end')
+            ->assertDontSee('If the rest of the year')
+            ->assertSeeInOrder(['The same point in earlier years', '$48,000.00', '2024', 'is left out for not'])
+            ->assertDontSee('$3,500.00');
+
+        $body = $this->get('/reports/budget/2026/export?report=forecast')->assertOk()->streamedContent();
+        $this->assertStringContainsString('"Figures run through",2026-12-27', $body);
+        $this->assertStringContainsString('"No entry in December (counted as 0)",Power', $body);
+        $this->assertStringContainsString('"Projected year end",58900.00', $body);
+        $this->assertStringContainsString('"Left out, not tracked in all of those months",2024', $body);
+        $this->assertStringNotContainsString('2024,3500.00', $body);
     }
 
     public function test_the_empty_states_keep_the_selector_and_drop_the_export(): void

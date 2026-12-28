@@ -39,7 +39,7 @@ class BudgetPlannerReportTest extends TestCase
         }
 
         foreach ($tracked as $year => $months) {
-            foreach (is_array($months) ? $months : [1 => $months] as $month => $amount) {
+            foreach (is_array($months) ? $months : [1 => $months] + array_fill(2, 11, 0.0) as $month => $amount) {
                 TrackingEntry::factory()->for($this->user)->create([
                     'category_id' => $category->id, 'year' => $year, 'month' => $month, 'amount' => $amount,
                 ]);
@@ -47,9 +47,20 @@ class BudgetPlannerReportTest extends TestCase
         }
     }
 
+    /**
+     * A whole year adding up to $total that closes at $pace a month, so the
+     * seasonal projection of a year at that pace agrees with its run rate.
+     *
+     * @return array<int, float>
+     */
+    private function yearEndingAt(float $pace, float $total): array
+    {
+        return [1 => $total - 2 * $pace, 11 => $pace, 12 => $pace] + array_fill(1, 12, 0.0);
+    }
+
     public function test_the_planner_suggests_next_year_from_this_one(): void
     {
-        $this->line('Groceries', [2026 => 7200], [2025 => 7000, 2026 => array_fill(1, 10, 650.0)]);
+        $this->line('Groceries', [2026 => 7200], [2025 => $this->yearEndingAt(650, 7000), 2026 => array_fill(1, 10, 650.0)]);
 
         $this->get('/reports/budget/2026/planner')
             ->assertOk()
@@ -97,6 +108,39 @@ class BudgetPlannerReportTest extends TestCase
             ->assertSee('Return to current year (2026)');
     }
 
+    public function test_december_of_an_open_year_is_not_called_complete(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 27, 12));
+        $this->line('Groceries', [2026 => 7200], [2024 => [12 => 600.0], 2026 => array_fill(1, 12, 600.0)]);
+        $this->line('Power', [2026 => 1200], [2026 => array_fill(1, 11, 100.0)]);
+
+        $this->get('/reports/budget/2026/planner')
+            ->assertOk()
+            ->assertDontSee('2026 is complete')
+            ->assertSee('2026 is not over yet')
+            ->assertSee('Figures run through December 27, 2026.')
+            ->assertSee('No entry in December for Power, counted as $0.')
+            ->assertSee('2026 Projected')
+            ->assertSeeInOrder(['so these are left out:', '2024 (1 month).']);
+
+        $body = $this->get('/reports/budget/2026/export?report=planner')->assertOk()->streamedContent();
+        $this->assertStringContainsString('"Figures run through",2026-12-27', $body);
+        $this->assertStringContainsString('"No entry in December (counted as 0)",Power', $body);
+        $this->assertStringContainsString('"Left out, not tracked in all 12 months",2024', $body);
+        $this->assertStringContainsString('"2026 Projected"', $body);
+    }
+
+    public function test_only_a_short_year_behind_it_says_so_rather_than_nothing_tracked(): void
+    {
+        $this->line('Groceries', [2026 => 7200], [2025 => [12 => 600.0]]);
+
+        $this->get('/reports/budget/2026/planner')
+            ->assertOk()
+            ->assertSee('No full year is tracked yet')
+            ->assertDontSee('Nothing is tracked yet')
+            ->assertDontSee('2025 Actual');
+    }
+
     public function test_no_categories_is_an_empty_state_that_keeps_the_selector(): void
     {
         $this->get('/reports/budget/2026/planner')
@@ -108,7 +152,7 @@ class BudgetPlannerReportTest extends TestCase
 
     public function test_the_csv_export_carries_the_planner(): void
     {
-        $this->line('Groceries', [2026 => 7200], [2025 => 7000, 2026 => array_fill(1, 10, 650.0)]);
+        $this->line('Groceries', [2026 => 7200], [2025 => $this->yearEndingAt(650, 7000), 2026 => array_fill(1, 10, 650.0)]);
 
         $response = $this->get('/reports/budget/2026/export?report=planner')->assertOk();
         $this->assertStringContainsString('finuoso-budget-planner-2026.csv', $response->headers->get('content-disposition'));

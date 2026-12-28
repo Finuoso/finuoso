@@ -36,7 +36,7 @@ class BudgetPlannerReportServiceTest extends TestCase
 
     /**
      * @param  array<int, float>  $budgets  year => amount
-     * @param  array<int, float|array<int, float>>  $tracked  year => a year total (put in January) or [month => amount]
+     * @param  array<int, float|array<int, float>>  $tracked  year => a whole year's total (January, with $0 in the rest) or [month => amount]
      */
     private function line(string $name, array $budgets, array $tracked, array $attributes = [], array $entry = []): Category
     {
@@ -47,7 +47,7 @@ class BudgetPlannerReportServiceTest extends TestCase
         }
 
         foreach ($tracked as $year => $months) {
-            foreach (is_array($months) ? $months : [1 => $months] as $month => $amount) {
+            foreach (is_array($months) ? $months : [1 => $months] + array_fill(2, 11, 0.0) as $month => $amount) {
                 TrackingEntry::factory()->for($this->user)->create([
                     'category_id' => $category->id, 'year' => $year, 'month' => $month, 'amount' => $amount,
                 ] + $entry);
@@ -55,6 +55,17 @@ class BudgetPlannerReportServiceTest extends TestCase
         }
 
         return $category;
+    }
+
+    /**
+     * A whole year adding up to $total that closes at $pace a month, so the
+     * seasonal projection of a year at that pace agrees with its run rate.
+     *
+     * @return array<int, float>
+     */
+    private function yearEndingAt(float $pace, float $total): array
+    {
+        return [1 => $total - 2 * $pace, 11 => $pace, 12 => $pace] + array_fill(1, 12, 0.0);
     }
 
     private function row(array $report, string $name): object
@@ -85,14 +96,14 @@ class BudgetPlannerReportServiceTest extends TestCase
 
         $this->assertFalse($report['currentUsable']);
         $this->assertSame(7000.0, $row->suggested);
-        $this->assertSame('2025 actual, the latest year tracked', $row->reason);
+        $this->assertSame('2025 actual, the latest full year tracked', $row->reason);
         $this->assertNull($row->trend);
     }
 
     public function test_an_unusual_year_gives_way_to_the_average_of_the_others(): void
     {
         $this->line('Car repair', [2026 => 600], [
-            2024 => 500, 2025 => 700, 2026 => array_fill(1, 10, 300.0),
+            2024 => 500, 2025 => $this->yearEndingAt(300, 700), 2026 => array_fill(1, 10, 300.0),
         ]);
 
         $row = $this->row($this->service->report(2026, $this->today), 'Car repair');
@@ -103,9 +114,68 @@ class BudgetPlannerReportServiceTest extends TestCase
         $this->assertContains('outlier', array_column($row->flags, 'key'));
     }
 
+    /**
+     * Tracking begun in December 2024. Averaged in as a year, that one month
+     * made 2026 look unusually high and suggested $13,780 and $5,070.
+     */
+    public function test_a_one_month_year_is_not_averaged_in_as_a_year(): void
+    {
+        $this->line('Rent', [2026 => 26340], [
+            2024 => [12 => 2120.0], 2025 => array_fill(1, 12, 2120.0), 2026 => array_fill(1, 12, 2195.0),
+        ]);
+        $this->line('Child support', [2026 => 9360], [
+            2024 => [12 => 780.0], 2025 => array_fill(1, 12, 780.0), 2026 => array_fill(1, 12, 780.0),
+        ]);
+
+        $report = $this->service->report(2026, Carbon::create(2026, 12, 27));
+
+        $this->assertSame([2025], $report['historyYears']);
+        $this->assertSame([2024 => 1], $report['partialYears']);
+
+        foreach (['Rent' => 26340.0, 'Child support' => 9360.0] as $name => $expected) {
+            $row = $this->row($report, $name);
+            $this->assertSame($expected, $row->suggested);
+            $this->assertSame('2026 projected year end', $row->reason);
+            $this->assertNull($row->average);
+            $this->assertNotContains('outlier', array_column($row->flags, 'key'));
+        }
+    }
+
+    /** Three months are enough to project this year from, and still not a year to average. */
+    public function test_an_earlier_year_needs_all_twelve_months(): void
+    {
+        $this->line('Rent', [], [
+            2022 => 24000, 2023 => 24600, 2024 => array_fill(1, 11, 2100.0), 2025 => array_fill(1, 12, 2120.0),
+            2026 => array_fill(1, 10, 6000.0),
+        ]);
+
+        $report = $this->service->report(2026, $this->today);
+        $row = $this->row($report, 'Rent');
+
+        $this->assertSame([2025, 2023, 2022], $report['historyYears']);
+        $this->assertSame([2024 => 11], $report['partialYears']);
+        $this->assertSame(24680.0, $row->average);
+        // The gap is named rather than covered by a range that would claim 2024.
+        $this->assertSame('2026 was unusually high, so the 2022, 2023 and 2025 average', $row->reason);
+    }
+
+    public function test_a_short_last_year_is_neither_a_comparison_nor_a_basis(): void
+    {
+        $this->line('Groceries', [2026 => 7200], [2025 => [11 => 600.0, 12 => 600.0], 2026 => [1 => 900.0]]);
+
+        $report = $this->service->report(2026, $this->today);
+        $row = $this->row($report, 'Groceries');
+
+        $this->assertFalse($report['lastYearTracked']);
+        $this->assertFalse($report['hasHistory']);
+        $this->assertNull($row->last);
+        $this->assertSame(7200.0, $row->suggested);
+        $this->assertSame('No full year of history, so carried from the 2026 budget', $row->reason);
+    }
+
     public function test_a_small_difference_is_never_called_unusual(): void
     {
-        $this->line('Stamps', [], [2024 => 20, 2025 => 20, 2026 => array_fill(1, 10, 5.0)]);
+        $this->line('Stamps', [], [2024 => 20, 2025 => $this->yearEndingAt(5, 20), 2026 => array_fill(1, 10, 5.0)]);
 
         $row = $this->row($this->service->report(2026, $this->today), 'Stamps');
 
@@ -188,7 +258,7 @@ class BudgetPlannerReportServiceTest extends TestCase
     public function test_trend_and_average_read_the_earlier_years(): void
     {
         $this->line('Groceries', [], [
-            2023 => 6000, 2024 => 6400, 2025 => 7000, 2026 => array_fill(1, 10, 650.0),
+            2023 => 6000, 2024 => 6400, 2025 => $this->yearEndingAt(650, 7000), 2026 => array_fill(1, 10, 650.0),
         ]);
 
         $report = $this->service->report(2026, $this->today);

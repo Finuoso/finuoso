@@ -137,6 +137,58 @@ class BudgetForecastServiceTest extends TestCase
         $this->assertSame(40000.0, $same['years'][1]['left']);
     }
 
+    /** Tracking begun in December 2024: one month, which sat beside twelve-month years. */
+    public function test_an_earlier_year_that_missed_some_of_those_months_is_left_out(): void
+    {
+        $this->line('Pay', CashFlow::Income, 0, [
+            2021 => array_fill(1, 12, 1000.0),
+            2022 => array_fill(1, 12, 2000.0),
+            2023 => array_fill(1, 12, 3000.0),
+            2024 => [12 => 3500.0],
+            2025 => array_fill(1, 12, 4000.0),
+            2026 => array_fill(1, 12, 5000.0),
+        ]);
+
+        $same = $this->service->report(2026, Carbon::create(2026, 12, 27))['samePoint'];
+
+        // The one left out does not use up a place.
+        $this->assertSame([2026, 2025, 2023, 2022], array_column($same['years'], 'year'));
+        $this->assertSame([2024], $same['leftOut']);
+    }
+
+    /** What counts is the months this year has tracked, not how many the earlier year has. */
+    public function test_a_part_year_covering_the_same_months_is_still_compared(): void
+    {
+        $this->line('Pay', CashFlow::Income, 0, [
+            2024 => array_fill(3, 10, 3000.0),
+            2025 => array_fill(1, 10, 4000.0),
+            2026 => array_fill(1, 10, 5000.0),
+        ]);
+
+        $same = $this->service->report(2026, $this->today)['samePoint'];
+
+        $this->assertSame([2026, 2025], array_column($same['years'], 'year'));
+        $this->assertSame([2024], $same['leftOut']);
+    }
+
+    public function test_only_short_earlier_years_mean_no_comparison(): void
+    {
+        $this->line('Pay', CashFlow::Income, 0, [2025 => [12 => 4000.0], 2026 => array_fill(1, 10, 5000.0)]);
+
+        $this->assertSame([], $this->service->report(2026, $this->today)['samePoint']);
+    }
+
+    public function test_an_open_year_with_every_month_tracked_offers_no_methods(): void
+    {
+        $this->line('Pay', CashFlow::Income, 60000, [2026 => array_fill(1, 12, 5000.0)]);
+
+        $report = $this->service->report(2026, Carbon::create(2026, 12, 27));
+
+        $this->assertFalse($report['complete']);
+        $this->assertSame([], $report['methods']);
+        $this->assertSame(60000.0, $report['left']['expected']);
+    }
+
     public function test_no_earlier_year_means_no_comparison(): void
     {
         $this->household();

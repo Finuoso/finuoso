@@ -14,8 +14,11 @@ class YearEndForecastTool extends BudgetReportTool
         Returns where the budget year is projected to land: each line's projected year
         end with a low-to-high range, the left-over amount (money in minus money out and
         transfers) against plan, the total under each whole-year assumption, the lines
-        furthest from plan, and earlier years compared over the same tracked months. A
-        finished year reads as how it ended.
+        furthest from plan, and earlier years compared over the same tracked months (a
+        year that did not track all of them is left out and named). A year reads as how
+        it ended only once it is over. While it is open, the result gives the date its
+        figures run through and names the lines with no entry in the latest tracked
+        month, which count as 0 and may be bills not entered yet.
     MARKDOWN;
 
     protected function rows(BudgetReportCsvService $csv, int $year, array $input): iterable

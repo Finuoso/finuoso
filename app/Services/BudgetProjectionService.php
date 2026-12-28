@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Support\UserClock;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Where each category's year is heading — the **one** place a year-end figure
@@ -27,11 +28,19 @@ use Illuminate\Support\Carbon;
  *
  * `expected` is seasonal where it exists and pace otherwise. Before anything
  * is tracked it is last year's total, then the budget. A year that is over
- * needs no method at all: every figure is simply what was tracked.
+ * needs no method at all, and neither does one with an entry in all twelve
+ * months: every figure is simply what was tracked.
  *
  * "Months tracked" is counted across the whole year, every cash flow — the
  * months the reader has entered anything for. A category with no entry in one
  * of those months spent nothing in it; a month nobody has entered is unknown.
+ *
+ * `complete` is the calendar's answer and never the count's: a year is over
+ * once it has ended on the reader's clock. One entry in December makes twelve
+ * tracked months, and with bills still to come that year is not how it ended.
+ * While it is open, `open` says what the figures cover: the day they run
+ * through, and the lines in use with no entry in the latest tracked month,
+ * which the arithmetic above reads as $0.
  */
 class BudgetProjectionService
 {
@@ -40,6 +49,7 @@ class BudgetProjectionService
     /**
      * @return array{
      *   trackedMonths:int, complete:bool,
+     *   open: ?array{through:Carbon, month:string, missing:list<string>},
      *   categories: array<int, object{actual:float, pace:?float, seasonal:?float,
      *     budget:?float, expected:?float, low:?float, high:?float, basis:?string}>
      * }
@@ -51,15 +61,17 @@ class BudgetProjectionService
 
         [$current, $months] = $this->byCategoryMonth($year, $elapsed);
         $tracked = count($months);
-        $complete = $year < $today->year || $tracked === 12;
+        $complete = $year < $today->year;
         $untracked = array_values(array_diff(range(1, 12), $months));
+        // Nothing left to project, whether or not the year is over yet.
+        $settled = $complete || $untracked === [];
 
         $budgets = Budget::forUser()->where('year', $year)->pluck('amount', 'category_id');
 
-        // Last year is only consulted for a year still in progress.
+        // Last year is only consulted while there are months to project.
         $last = [];
         $lastMonths = [];
-        if (! $complete && $elapsed > 0) {
+        if (! $settled && $elapsed > 0) {
             [$last, $lastMonths] = $this->byCategoryMonth($year - 1, 12);
         }
         $seasonalKnown = $lastMonths !== [] && array_diff($untracked, $lastMonths) === [];
@@ -70,7 +82,7 @@ class BudgetProjectionService
             $actual = round(array_sum($current[$id] ?? []), 2);
             $budget = (float) ($budgets[$id] ?? 0);
 
-            if ($complete) {
+            if ($settled) {
                 $categories[$id] = $this->figure($actual, null, null, null, $tracked > 0 ? $actual : null, 'actual');
 
                 continue;
@@ -106,7 +118,40 @@ class BudgetProjectionService
             );
         }
 
-        return ['trackedMonths' => $tracked, 'complete' => $complete, 'categories' => $categories];
+        return [
+            'trackedMonths' => $tracked,
+            'complete' => $complete,
+            'open' => $complete || $months === [] ? null : $this->coverage($year, max($months), $today, $current, $budgets),
+            'categories' => $categories,
+        ];
+    }
+
+    /**
+     * What an open year's figures cover. They run to the end of the latest
+     * tracked month, or to today inside it. A line in use (budgeted, or tracked
+     * earlier in the year) with no entry in that month is named, because a bill
+     * not entered yet and a month with no spending look the same in the totals.
+     * An entry of $0 is an entry.
+     *
+     * @param  array<int, array<int, float>>  $current  categoryId => [month => amount]
+     * @param  Collection<int, mixed>  $budgets  categoryId => annual amount
+     * @return array{through:Carbon, month:string, missing:list<string>}
+     */
+    private function coverage(int $year, int $month, Carbon $today, array $current, Collection $budgets): array
+    {
+        $monthEnd = Carbon::create($year, $month)->endOfMonth()->startOfDay();
+
+        return [
+            'through' => $monthEnd->lt($today) ? $monthEnd : $today->copy(),
+            'month' => $monthEnd->format('F'),
+            // The reports' own row order, as ytdComparison() lists them.
+            'missing' => Category::forUser()
+                ->orderBy('cash_flow')->orderBy('group_name')->orderBy('sort_order')->orderBy('name')
+                ->get(['id', 'name'])
+                ->filter(fn (Category $category) => ! isset($current[$category->id][$month])
+                    && (isset($current[$category->id]) || (float) ($budgets[$category->id] ?? 0) > 0))
+                ->pluck('name')->values()->all(),
+        ];
     }
 
     /**

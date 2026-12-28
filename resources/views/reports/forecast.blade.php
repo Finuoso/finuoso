@@ -57,12 +57,15 @@
     <p class="text-muted small">
         @if ($complete)
             {{ $year }} is complete, so this is how it ended rather than a forecast.
+        @elseif ($tracked === 12)
+            {{ $year }} is not over yet. All 12 months have entries, so these figures are what is tracked so far.
         @else
             Where {{ $year }} is heading, from {{ $tracked }} tracked {{ Str::plural('month', $tracked) }}.
         @endif
         <em>Left over</em> is money in, less money out, less transfers — what the year ends with that no
         line has claimed.
     </p>
+    @include('reports.partials.open-year', ['open' => $forecast['open']])
 
     <div class="row g-3 mb-4">
         <div class="col-md-4">
@@ -187,6 +190,11 @@
                 Each year through the same {{ $forecast['samePoint']['months'] }}
                 {{ Str::plural('month', $forecast['samePoint']['months']) }} {{ $year }} has tracked, so a part
                 year is never set beside a whole one.
+                @if ($forecast['samePoint']['leftOut'] !== [])
+                    {{ Arr::join($forecast['samePoint']['leftOut'], ', ', ' and ') }}
+                    {{ count($forecast['samePoint']['leftOut']) === 1 ? 'is' : 'are' }} left out for not
+                    tracking all of them.
+                @endif
             </div>
         </div>
     @endif

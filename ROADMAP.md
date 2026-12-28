@@ -334,13 +334,27 @@ See `docs/situation-rules.md`. A new fact needs a reader first.
 
 See `docs/retirement-rules.md`.
 
-- **Costs that end.** After 0.5.0. A milestone mirroring `IncomeStream`, for a debt that clears after
-  the retirement year and for health cover until 65 (a typed figure, never a suggested one).
+- **Costs that end.** After 0.5.0. A milestone mirroring `IncomeStream`, with a start, an end and its
+  own growth.
+  - Start from the reported case, not yet reproduced: a mortgage ending in January 2030 whose payment
+    stayed in retirement spending. The worksheet drops a debt only when it names a budget category and
+    clears by the retirement year, so find which condition it missed.
+  - For a debt that clears later, the worksheet offers to move the payment into a cost ending at payoff.
+  - For someone retiring before 65, it asks what health cover costs a month until then: typed, or copied
+    from a health comparison, never a suggested price. The copy says Medicare has premiums too.
 - **Couples.** After the item above. A partner's birth date on `situations`; their retirement and
   plan-until ages on `retirement_plans`; an owner on each account whose contributions and match stop at
   the owner's date, in `simulate()` and `basis()` alike; a partner's-age milestone anchor. Withdrawals
-  start at the user's date, and nothing changes while these are blank. Leaves out survivor benefits,
-  spousal Social Security, joint brackets and withdrawal order.
+  start at the user's date, and nothing changes while these are blank.
+  - The horizon covers the longer of the two lives, only once the partner's plan-until age is given.
+    Pay the partner earns after the user retires is an income milestone.
+  - Also reads these: the Monte Carlo cache key, strategies, life insurance's linked retirement totals
+    (`InsuranceNeedsProjector` passes contributing months to `valueAt()`, so leave `valueAt()` alone),
+    export and restore, the explainers, the MCP tools and the demo seeder.
+  - Leaves out survivor benefits, spousal Social Security, joint brackets and withdrawal order.
+- **Before either of those two ships:** `RetirementDrawdownTest` still matches to the cent with them in
+  play, a plan using neither projects as before, the suite passes on MySQL for couples, and the upgrade
+  notes warn that an older version cannot read what they store.
 - **The year on an age-anchored chart tick.** `RetirementAxis::ticks()` rounds months to a year, so
   late in the year an age reached in March 2033 is titled 2032. A calendar-year anchor already uses
   the year it names.

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyRuleResult, fanOutToLabel, insertCategoryOption, ruleStatusLine } from './import-preview';
+import {
+    applyRuleResult, fanOutToLabel, insertCategoryOption, openingCoverageLine, openingRowCounts, ruleStatusLine,
+} from './import-preview';
 
 // The server decides which rows a rule write moved and what each now resolves
 // to; this only paints that answer. jsdom needs no stubs here — nothing in the
@@ -158,6 +160,31 @@ describe('ruleStatusLine', () => {
     it('leaves the clause off when an edit released nothing', () => {
         expect(ruleStatusLine({ editing: true, using: 4, released: 0 }))
             .toBe('Rule updated — 4 rows on this page now use it.');
+    });
+});
+
+describe('the starting-balance note', () => {
+    const box = (i, attrs) => `<input type="checkbox" name="rows[${i}][import]" value="1" ${attrs}>`;
+
+    it('counts only the checked rows, and which of them the starting balance holds', () => {
+        document.body.innerHTML = [
+            box(0, 'checked data-in-opening'),
+            box(1, 'checked'),
+            box(2, 'data-in-opening'),
+            // The page's other checkboxes are not rows.
+            '<input type="checkbox" name="remember_layout" checked>',
+        ].join('');
+
+        expect(openingRowCounts(document.body)).toEqual({ covered: 1, checked: 2 });
+
+        document.querySelector('[name="rows[0][import]"]').checked = false;
+        expect(openingRowCounts(document.body)).toEqual({ covered: 0, checked: 1 });
+    });
+
+    it('says which checked rows it speaks for', () => {
+        expect(openingCoverageLine({ covered: 3, checked: 3 })).toBe('That covers every checked row.');
+        expect(openingCoverageLine({ covered: 3, checked: 5 }))
+            .toBe('That covers 3 of the 5 checked rows; the rest will change the balance.');
     });
 });
 

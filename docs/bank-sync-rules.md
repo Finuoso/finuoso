@@ -514,7 +514,7 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
   row's amount instead of moving the balance, and the opening date moves back to the day before the
   feed's first day (`sync_from`, or its oldest row if older). `App\BankSync\OpeningBalance::absorb()`,
   called in the same transaction as the write from both places a feed writes rows: the sync's promotion
-  and *Add* in the held review.
+  and *Add* in the held review. A ledger's CSV import calls it too (`docs/csv-import-rules.md`).
   - **Why:** `Account::currentBalance()` is the opening plus every row, and `started_on` bounded
     nothing. A ledger opened at today's balance (the first-run setup, the Accounts page) took the
     own-history rule's 90 days on top of a balance that already held them. So did *Create a new ledger*

@@ -456,6 +456,25 @@ the user's payee rules, then the merchant tier. The CSV preview and bank sync as
     row, because the reader judges this tier.
   - So in `LedgerExportTest`'s round trip, an imported row renamed before export lands in the
     near-match tier on re-import, not the exact one.
+- **The opening-balance rule applies to an imported file** (`docs/bank-sync-rules.md` owns it). A
+  ledger's starting balance already holds every row dated on or before `started_on`, so
+  `CsvImportService::commit()` hands the rows it writes to `App\BankSync\OpeningBalance::absorb()`, in
+  the write's own transaction: those rows lower the starting balance, `started_on` moves back to the
+  day before the oldest of them, and today's balance, Cleared and a linked goal's pace stay put. Rows
+  dated later move the balance as ever.
+  - **Why:** a ledger opened at today's balance and then given a year of history counted that history
+    twice, and a savings goal linked to it changed pace over money that had not moved.
+  - **The preview says so first.** A note above the rows names the date and counts the *checked* rows it
+    speaks for, following the ticks (`data-in-opening`, decided by `OpeningBalance::covers()`, which
+    `absorb()` uses too).
+  - **Rows typed by hand are left out**: a backdated entry still moves the balance. That is undecided
+    rather than an oversight.
+  - **Deleting one of those rows moves the balance by its amount**, as deleting a bank feed's row does:
+    neither has a rule that gives the amount back to the starting balance.
+  - **Limit: several files, oldest first.** The first file moves `started_on` back past its own oldest
+    row, so a second file of *later* history is dated after it and counts on top, as does a row left
+    unticked and imported afterwards. It is the feed rule's own limit, since nothing records the
+    original opening date. Newest file first, or one file, comes out right.
 - **A user with Accounts off is not a second-class importer.** They have no ledger, so their way in is
   the worksheet importer plus `/backfill`'s bulk adoption. Any new import front door serves both kinds
   of user.

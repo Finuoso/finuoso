@@ -140,6 +140,27 @@ function setRuleButtonMode(button, rule) {
     button.classList.toggle('btn-secondary', !rule);
 }
 
+/**
+ * How many of the ledger preview's checked rows are dated inside the ledger's
+ * starting balance (`data-in-opening`, which the server decides), out of how
+ * many are checked. Those rows leave today's balance alone; the rest move it.
+ */
+export function openingRowCounts(root) {
+    const checked = [...root.querySelectorAll('input[type="checkbox"][name^="rows["]:checked')];
+
+    return {
+        covered: checked.filter((box) => 'inOpening' in box.dataset).length,
+        checked: checked.length,
+    };
+}
+
+/** The live half of the starting-balance note: which of the checked rows it speaks for. */
+export function openingCoverageLine({ covered, checked }) {
+    return covered === checked
+        ? 'That covers every checked row.'
+        : `That covers ${covered} of the ${checked} checked rows; the rest will change the balance.`;
+}
+
 // A row's amount comes from either a single signed Amount column or a
 // Debit/Credit pair — never both. Picking one style blanks and disables the
 // other; blanking must happen before disabling because disabled selects don't
@@ -293,8 +314,12 @@ Alpine.data('importCategories', () => ({
     editingRule: null,
     savingRule: false,
     ruleStatus: null,
+    // The starting-balance note. The tracking preview has no such rows and no
+    // note, so both stay zero there.
+    openingRows: { covered: 0, checked: 0 },
     init() {
         this.config = JSON.parse(this.$el.dataset.config);
+        this.countOpeningRows();
 
         this.$refs.modal.addEventListener('show.bs.modal', (e) => {
             this.modalKey = e.relatedTarget.dataset.catKey;
@@ -361,6 +386,15 @@ Alpine.data('importCategories', () => ({
     },
     get saveRuleLabel() {
         return this.savingRule ? 'Saving…' : 'Save rule';
+    },
+    countOpeningRows() {
+        this.openingRows = openingRowCounts(this.$root);
+    },
+    get coversOpeningRows() {
+        return this.openingRows.covered > 0;
+    },
+    get openingCoverage() {
+        return openingCoverageLine(this.openingRows);
     },
     dismissRuleStatus() {
         this.ruleStatus = null;

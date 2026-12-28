@@ -241,12 +241,23 @@
     </div>
 
     {{-- Step 3: row review + commit --}}
-    <form method="post" action="{{ route('import.commit', $account) }}" id="commitForm">
+    <form method="post" action="{{ route('import.commit', $account) }}" id="commitForm" x-on:change="countOpeningRows">
         @csrf
         <input type="hidden" name="token" value="{{ $token }}">
         @foreach ($mapping as $field => $value)
             <input type="hidden" name="mapping[{{ $field }}]" value="{{ $field === 'flip' ? 1 : $value }}">
         @endforeach
+
+        {{-- The opening-balance rule, said before it is applied. Drawn when any row
+             is inside the starting balance; how many of the *checked* ones are, and
+             whether to show it at all, follows the ticks (import-preview.js). --}}
+        @if (collect($preview)->contains(fn ($row) => $row['error'] === null && App\BankSync\OpeningBalance::covers($account, $row['date'])))
+            <div class="alert alert-info" x-show="coversOpeningRows" data-opening-note>
+                Rows dated on or before {{ $account->started_on->format('M j, Y') }} are already counted in
+                this ledger's starting balance, so importing them leaves today's balance the same.
+                <span x-text="openingCoverage"></span>
+            </div>
+        @endif
 
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
@@ -279,6 +290,7 @@
                                                name="rows[{{ $row['row'] }}][import]" value="1"
                                                @checked($row['error'] === null && ! $row['duplicate'] && ! $row['possible_duplicate'])
                                                @disabled($row['error'] !== null)
+                                               @if ($row['error'] === null && App\BankSync\OpeningBalance::covers($account, $row['date'])) data-in-opening @endif
                                                aria-label="Import row {{ $row['row'] + 1 }}">
                                     </td>
                                     <td class="text-nowrap">{{ $row['date'] ?? '—' }}</td>

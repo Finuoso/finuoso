@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\BankSync\OpeningBalance;
 use App\Enums\TransactionSource;
 use App\Enums\TransactionStatus;
 use App\Import\DuplicateDetector;
@@ -13,6 +14,7 @@ use App\Models\Transaction;
 use App\Support\CategoryMatcher;
 use App\Support\Csv\CsvReader;
 use DateTimeImmutable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * CSV import for a ledger account: parse an uploaded bank export, map its
@@ -199,15 +201,23 @@ class CsvImportService
             ];
         }
 
-        return count($this->writer->write(
-            $account,
-            $chosen,
-            TransactionSource::Import,
-            TransactionStatus::Cleared,
-            fn (Transaction $written, int $row) => $this->rememberChoice(
-                $byRow[$row], $decisions[$row]['category_id'] ?? null, $account->user_id, $once,
-            ),
-        ));
+        // The opening-balance rule, in the same transaction as the write: rows
+        // dated inside the ledger's starting balance lower it rather than
+        // moving today's balance (docs/bank-sync-rules.md).
+        return DB::transaction(function () use ($account, $chosen, $byRow, $decisions, $once) {
+            $written = $this->writer->write(
+                $account,
+                $chosen,
+                TransactionSource::Import,
+                TransactionStatus::Cleared,
+                fn (Transaction $written, int $row) => $this->rememberChoice(
+                    $byRow[$row], $decisions[$row]['category_id'] ?? null, $account->user_id, $once,
+                ),
+            );
+            OpeningBalance::absorb($account, $chosen);
+
+            return count($written);
+        });
     }
 
     /**

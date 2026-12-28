@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
  * before that day is already inside it. Writing one lowers the opening by the
  * row's amount instead of moving the balance, and the opening date moves back
  * to the day before the feed's first day, after which nothing a feed writes is
- * inside it any more.
+ * inside it any more. The ledger's CSV import passes its rows through here too
+ * (docs/csv-import-rules.md); a row typed by hand does not.
  *
  * Why: `Account::currentBalance()` is the opening plus every row, and
  * `started_on` bounds nothing. A ledger opened at today's balance (the first-run
@@ -23,9 +24,15 @@ use Illuminate\Support\Facades\DB;
  */
 final class OpeningBalance
 {
+    /** Whether a row dated $date (Y-m-d) is already inside this ledger's starting balance. */
+    public static function covers(Account $account, string $date): bool
+    {
+        return $date <= CarbonImmutable::instance($account->started_on)->toDateString();
+    }
+
     /**
-     * @param  iterable<array{date: string, amount: float|string}>  $rows  rows a feed has just put into $account
-     * @param  ?CarbonImmutable  $feedFrom  the feed's own start (`sync_from`): the opening moves back past it, so a row the bank posts later is never mistaken for history
+     * @param  iterable<array{date: string, amount: float|string}>  $rows  rows a feed or a file has just put into $account
+     * @param  ?CarbonImmutable  $feedFrom  the feed's own start (`sync_from`): the opening moves back past it, so a row the bank posts later is never mistaken for history. A file has none.
      */
     public static function absorb(Account $account, iterable $rows, ?CarbonImmutable $feedFrom = null): void
     {
@@ -34,12 +41,11 @@ final class OpeningBalance
             if ($ledger === null) {
                 return;
             }
-            $opening = CarbonImmutable::instance($ledger->started_on)->toDateString();
 
             $sum = 0.0;
             $oldest = null;
             foreach ($rows as $row) {
-                if ($row['date'] > $opening) {
+                if (! self::covers($ledger, $row['date'])) {
                     continue;
                 }
                 $sum += (float) $row['amount'];

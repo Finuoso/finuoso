@@ -169,6 +169,12 @@ a reason not to try the planning half. Export (ledger CSV and QIF) and remembere
     (`MerchantNormalizer::isCardPayment()`) and suggests nothing. Pairing needs a match across two
     ledgers (amount, a few days' window, one candidate or none), a side that arrives days later or was
     never linked, and a way to undo a wrong pair. Offered and never applied, like a suggestion.
+    - **No schema change for the link itself:** `transactions.transfer_id` holds it, and rows synced under
+      0.5.0 can be paired later. A refused pair needs its own small table, since `dismissed_suggestions`
+      holds a payee and a category, not two transactions.
+    - **`TransferService` assumes both legs were made by hand.** Its edit gives both legs one date and
+      renames them "Transfer to/from", which would overwrite the bank's own; its delete removes both,
+      and here each is a real bank row. A pair whose legs are both `source = Sync` needs its own rules.
   - **A real card's signs.** Check one payment, one refund and one purchase on the test environment once
     Plaid grants production access, before the hosted instance offers it. The sandbox sends its card
     payment with the wrong sign (the Plaid adapter rule).

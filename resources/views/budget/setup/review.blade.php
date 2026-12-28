@@ -56,7 +56,7 @@
                                     {{ $account['name'] }} ({{ $account['type']->label() }})
                                     @if ($account['skipped'] !== null)
                                         — not created: {{ $account['skipped'] }}
-                                    @elseif ($account['type'] === App\Enums\AccountType::CreditCard)
+                                    @elseif ($account['type']->isLiability())
                                         owing <x-money :amount="$account['balance'] ?? 0" />
                                     @else
                                         holding <x-money :amount="$account['balance'] ?? 0" />

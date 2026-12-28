@@ -281,7 +281,7 @@ class StarterSetup
                 if ($row['skipped'] !== null) {
                     continue;
                 }
-                // A card's figure is what is owed, entered positive as the
+                // A card's or loan's figure is what is owed, entered positive as the
                 // Accounts page's modal takes it, and stored negative-means-owed
                 // like every other balance.
                 $balance = $row['balance'] ?? 0.0;
@@ -289,7 +289,7 @@ class StarterSetup
                 Account::query()->create([
                     'name' => $row['name'],
                     'type' => $row['type'],
-                    'starting_balance' => $row['type'] === AccountType::CreditCard ? -$balance : $balance,
+                    'starting_balance' => $row['type']->isLiability() ? -$balance : $balance,
                     'started_on' => UserClock::today(),
                     'active' => true,
                     'show_in_menu' => true,

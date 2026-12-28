@@ -790,7 +790,7 @@ components:
       properties:
         id: { $ref: "#/components/schemas/Id" }
         name: { type: string }
-        type: { type: string, enum: [checking, savings, credit_card, cash, investment, other], description: "Unknown values fall back to `type_label`." }
+        type: { type: string, enum: [checking, savings, credit_card, cash, investment, other, loan], description: "Unknown values fall back to `type_label`." }
         type_label: { type: string }
         institution: { type: [string, "null"] }
         active: { type: boolean }

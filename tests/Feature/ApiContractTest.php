@@ -86,7 +86,7 @@ class ApiContractTest extends TestCase
         $snake = fn (string $enum) => array_map(fn ($case) => Str::snake($case->name), $enum::cases());
         $values = fn (string $enum) => array_map(fn ($case) => $case->value, $enum::cases());
 
-        $this->assertSame(['checking', 'savings', 'credit_card', 'cash', 'investment', 'other'], $snake(AccountType::class));
+        $this->assertSame(['checking', 'savings', 'credit_card', 'cash', 'investment', 'other', 'loan'], $snake(AccountType::class));
         $this->assertSame(['manual', 'import', 'sync'], $snake(TransactionSource::class));
         $this->assertSame(['pending', 'uncleared', 'cleared'], $snake(TransactionStatus::class));
         $this->assertSame(['income', 'expense', 'transfer'], $snake(CashFlow::class));

@@ -241,7 +241,7 @@ class BankConnector
     /**
      * A new ledger for a bank account the user has no ledger for yet, ready to
      * be linked. Named for the bank account (made unique among the owner's
-     * ledgers), typed from its name, and opened at the bank's reported
+     * ledgers), typed as the provider says or else from its name, and opened at the bank's reported
      * balance on the day the bank read it, less $carrying, the written rows
      * moving in with the feed from the ledger it leaves. Not linked here —
      * link() does that, so the two share one rule about who may hold a ledger.
@@ -267,11 +267,7 @@ class BankConnector
 
         $account = new Account([
             'name' => $name,
-            'type' => match (true) {
-                (bool) preg_match('/saving/i', $remote->name) => AccountType::Savings,
-                (bool) preg_match('/credit/i', $remote->name) => AccountType::CreditCard,
-                default => AccountType::Checking,
-            },
+            'type' => $remote->account_type ?? AccountType::guessFromName($remote->name),
             'institution' => $remote->institution === null ? null : mb_substr($remote->institution, 0, 60),
             'starting_balance' => round(((float) $remote->balance) - $carrying, 2),
             'started_on' => $readOn->toDateString(),

@@ -9,6 +9,7 @@ use App\BankSync\Exceptions\ProviderCredentialGone;
 use App\BankSync\Exceptions\ProviderRateLimited;
 use App\BankSync\Exceptions\ProviderUnavailable;
 use App\BankSync\Providers\Plaid\PlaidProvider;
+use App\Enums\AccountType;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -113,6 +114,63 @@ class PlaidProviderTest extends TestCase
         $this->assertSame('First Platypus Bank', $accounts['acc-card']->institution);
         $this->assertSame('USD', $accounts['acc-card']->currency);
         $this->assertTrue($accounts['acc-card']->balanceAsOf->equalTo(CarbonImmutable::now()));
+    }
+
+    /** The pairs First Platypus Bank sent in the sandbox on 2026-12-27, and a few it does not. */
+    public function test_an_accounts_type_is_plaids_not_a_guess_at_its_name(): void
+    {
+        $expected = [
+            'depository/checking' => AccountType::Checking,
+            'depository/cash management' => AccountType::Checking,
+            'depository/savings' => AccountType::Savings,
+            'depository/cd' => AccountType::Savings,
+            'depository/money market' => AccountType::Savings,
+            'depository/hsa' => AccountType::Other,
+            'investment/hsa' => AccountType::Other,
+            'credit/credit card' => AccountType::CreditCard,
+            'investment/ira' => AccountType::Investment,
+            'investment/401k' => AccountType::Investment,
+            'loan/student' => AccountType::Loan,
+            'loan/mortgage' => AccountType::Loan,
+            'loan/auto' => AccountType::Loan,
+            'loan/home equity' => AccountType::Loan,
+            'something new/thing' => null,
+        ];
+        $answer = $this->fixture();
+        $answer['accounts'] = collect($expected)->keys()->map(function (string $pair) {
+            [$type, $subtype] = explode('/', $pair);
+
+            return ['account_id' => $pair, 'name' => 'Account', 'type' => $type, 'subtype' => $subtype,
+                'balances' => ['current' => 100, 'available' => null, 'iso_currency_code' => 'USD']];
+        })->all();
+        Http::fake(['*/transactions/get' => Http::response($answer)]);
+
+        $accounts = (new PlaidProvider)->fetch(self::SECRET, CarbonImmutable::parse('2026-12-01'), CarbonImmutable::now())->accounts;
+
+        $this->assertSame($expected, collect($accounts)->mapWithKeys(fn ($a) => [$a->externalId => $a->type])->all());
+        $owed = collect($accounts)->keyBy('externalId');
+        $this->assertSame(-100.0, $owed['loan/home equity']->balance);
+        $this->assertSame(100.0, $owed['depository/cd']->balance);
+    }
+
+    /**
+     * Plaid documents a card payment and a refund as negative. Its sandbox sends
+     * "AUTOMATIC PAYMENT - THANK" as +2078.50 (read 2026-12-27), which is the
+     * sandbox's data and not a reason to flip a card's signs: that would turn
+     * every real payment into a charge.
+     */
+    public function test_a_card_payment_and_a_refund_are_inflows_and_a_purchase_is_an_outflow(): void
+    {
+        $row = fn (string $id, float $amount, string $name) => ['transaction_id' => $id, 'account_id' => 'acc-card',
+            'amount' => $amount, 'date' => '2026-12-20', 'name' => $name, 'merchant_name' => null, 'pending' => false];
+        $answer = $this->fixture();
+        $answer['transactions'] = [$row('buy', 500, 'KFC'), $row('pay', -2078.5, 'AUTOMATIC PAYMENT - THANK'), $row('refund', -40, 'KFC')];
+        $answer['total_transactions'] = 3;
+        Http::fake(['*/transactions/get' => Http::response($answer)]);
+
+        $rows = (new PlaidProvider)->fetch(self::SECRET, CarbonImmutable::parse('2026-12-01'), CarbonImmutable::now())->transactions;
+
+        $this->assertSame(['buy' => -500.0, 'pay' => 2078.5, 'refund' => 40.0], collect($rows)->mapWithKeys(fn ($t) => [$t->externalId => $t->amount])->all());
     }
 
     public function test_dates_payee_memo_and_category_hint(): void

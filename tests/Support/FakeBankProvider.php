@@ -10,6 +10,7 @@ use App\BankSync\ProviderAccount;
 use App\BankSync\ProviderCapabilities;
 use App\BankSync\ProviderGrant;
 use App\BankSync\ProviderTransaction;
+use App\Enums\AccountType;
 use Carbon\CarbonImmutable;
 use Throwable;
 
@@ -177,9 +178,9 @@ class FakeBankProvider implements BankDataProvider
         return $this->capabilities->revocable;
     }
 
-    public function account(string $id, string $name = 'Checking', ?float $balance = 1000.0): ProviderAccount
+    public function account(string $id, string $name = 'Checking', ?float $balance = 1000.0, ?AccountType $type = null): ProviderAccount
     {
-        return $this->accounts[] = new ProviderAccount($id, $name, 'Fake Bank', 'USD', $balance, $balance, CarbonImmutable::now());
+        return $this->accounts[] = new ProviderAccount($id, $name, 'Fake Bank', 'USD', $balance, $balance, CarbonImmutable::now(), type: $type);
     }
 
     public function posted(string $id, string $account, string $date, float $amount, string $payee, ?string $hint = null): ProviderTransaction

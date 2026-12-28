@@ -330,7 +330,9 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     per call.
   - **Signs.** Plaid's amounts are positive for money out, so every one is negated, and a credit or
     loan balance is an amount owed, so it is negated too. Only a deposit account's available balance
-    is kept.
+    is kept. A card payment and a refund are documented as negative, so both land as inflows. **The
+    sandbox is wrong about this**: it sends its card payment as +2078.50 (read 2026-12-27), and flipping
+    a card's signs to suit it would turn every real payment into a charge. Not yet seen on a real card.
   - **Errors are our words.** Each `error_code` maps onto the three exceptions with a sentence of our
     own, and Plaid's `error_message` is never shown or logged. A login the bank wants again is
     `ProviderAuthFailed`, and so is an item Plaid no longer has (`ITEM_NOT_FOUND`), whose fix is a new
@@ -492,6 +494,16 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     opened at the bank's balance on the day the bank read it (`balance_as_of`, never later than today).
     The history written next lands inside that balance and the opening-balance rule takes it back out.
     Created and linked in one transaction; a refused link leaves no orphan.
+- **Account-type rule.** A new ledger takes the type the provider reports (`ProviderAccount::$type`, kept
+  on `remote_accounts.account_type`), and is typed from its name only when the provider does not say
+  (`AccountType::guessFromName()`, SimpleFIN always). Plaid's type and subtype decide: a loan of any kind,
+  a home equity line included, is `Loan`; a card is `CreditCard`; a 401(k) or IRA is `Investment`; a CD or
+  money market account is `Savings`; an HSA is `Other`, because it is not cash on hand.
+  - **Why:** the name guess knew only "saving" and "credit", so a household's 401(k), HSA, mortgage and
+    car loan all arrived as Checking and its home equity *line of credit* as a card. Every loan then
+    netted against cash on hand, which read $0.
+  - **An existing ledger is never retyped**: its type may be its owner's correction. They change it in Edit
+    Account.
 - **Opening-balance rule.** A ledger's starting balance is its balance at the **end** of `started_on`,
   so a feed row dated on or before that day is already inside it. Writing one lowers the opening by the
   row's amount instead of moving the balance, and the opening date moves back to the day before the

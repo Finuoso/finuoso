@@ -2,6 +2,7 @@
 
 namespace App\BankSync;
 
+use App\Enums\AccountType;
 use Carbon\CarbonImmutable;
 
 /**
@@ -25,5 +26,11 @@ final readonly class ProviderAccount
          * the feed so the card can say which account is affected.
          */
         public ?string $warning = null,
+        /**
+         * What kind of account the provider says this is, already in our terms;
+         * null when it does not say, and then a new ledger's type is read from
+         * the name (AccountType::guessFromName()).
+         */
+        public ?AccountType $type = null,
     ) {}
 }

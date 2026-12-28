@@ -10,6 +10,8 @@ enum AccountType: int
     case Cash = 3;
     case Investment = 4;
     case Other = 5;
+    /** Money borrowed and paid down: a mortgage, a car or student loan, a home equity line. */
+    case Loan = 6;
 
     public function label(): string
     {
@@ -20,6 +22,7 @@ enum AccountType: int
             self::Cash => 'Cash',
             self::Investment => 'Investment',
             self::Other => 'Other',
+            self::Loan => 'Loan',
         };
     }
 
@@ -27,17 +30,47 @@ enum AccountType: int
      * Can hold a positive balance worth counting as money on hand.
      *
      * Other answers yes to both this and canBeOwed(): a brokerage account and a
-     * HELOC are both typed Other, so the type cannot rule either out.
+     * home equity line from before the Loan type are both typed Other, so the
+     * type cannot rule either out.
      */
     public function canBeAsset(): bool
     {
-        return $this !== self::CreditCard;
+        return ! $this->isLiability();
+    }
+
+    /**
+     * Money owed and nothing else, so a balance is entered as the amount owed
+     * and stored negative, and never counts as cash or savings.
+     */
+    public function isLiability(): bool
+    {
+        return $this === self::CreditCard || $this === self::Loan;
+    }
+
+    /**
+     * The best reading of an account's name, for a feed whose provider does not
+     * say what the account is (SimpleFIN). A provider that does say is believed
+     * instead (ProviderAccount::$type). Loans are asked before cards because
+     * "Home Equity Line of Credit" is not a card, and a credit union is not one
+     * either.
+     */
+    public static function guessFromName(string $name): self
+    {
+        return match (true) {
+            (bool) preg_match('/\b(?:mortgage|heloc|loans?|home equity|line of credit)\b/i', $name) => self::Loan,
+            (bool) preg_match('/\bhsa\b|health savings/i', $name) => self::Other,
+            (bool) preg_match('/\b(?:401\s*\(?k\)?|403\s*\(?b\)?|457\s*\(?b\)?|(?:roth|sep|simple)?\s*ira|roth|brokerage|investments?)(?!\w)/i', $name) => self::Investment,
+            (bool) preg_match('/checking|cash management/i', $name) => self::Checking,
+            (bool) preg_match('/saving|money market|certificate of deposit|\bcd\b/i', $name) => self::Savings,
+            (bool) preg_match('/credit(?!\s+union)/i', $name) => self::CreditCard,
+            default => self::Checking,
+        };
     }
 
     /** Can carry a balance owed. */
     public function canBeOwed(): bool
     {
-        return $this === self::CreditCard || $this === self::Other;
+        return $this->isLiability() || $this === self::Other;
     }
 
     /**
@@ -48,7 +81,7 @@ enum AccountType: int
      */
     public function balanceColorClass(float $balance): string
     {
-        return $this === self::CreditCard
+        return $this->isLiability()
             ? ($balance > 0 ? 'text-warning-emphasis' : '')
             : ($balance < 0 ? 'text-danger' : '');
     }
@@ -67,6 +100,7 @@ enum AccountType: int
         return match ($this) {
             self::Checking, self::Savings => 'Bank',
             self::CreditCard => 'CCard',
+            self::Loan => 'Oth L',
             self::Cash => 'Cash',
             self::Investment, self::Other => 'Oth A',
         };
@@ -85,7 +119,7 @@ enum AccountType: int
     public function inflowLabel(): string
     {
         return match ($this) {
-            self::CreditCard => 'Pmt',
+            self::CreditCard, self::Loan => 'Pmt',
             default => '+',
         };
     }

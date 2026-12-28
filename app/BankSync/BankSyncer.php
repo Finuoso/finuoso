@@ -403,6 +403,7 @@ class BankSyncer
                     ? $account->balanceAsOf
                     : null,
                 warning: $account->warning,
+                type: $account->type,
             );
         }
 
@@ -466,6 +467,7 @@ class BankSyncer
                 'balance' => $account->balance,
                 'available_balance' => $account->availableBalance,
                 'balance_as_of' => $account->balanceAsOf,
+                'account_type' => $account->type,
                 // Replaced on every report, so a clean one clears it.
                 'last_warning' => $account->warning === null ? null : (self::clean($account->warning, 255) ?: null),
             ])->save();

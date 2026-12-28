@@ -199,7 +199,7 @@ final class UserDataManifest
                     'credentials' => 'platform: a live credential, re-established by reconnecting',
                 ]),
             new UserDataSection('bank-accounts', 'bank-account', $own(RemoteAccount::class),
-                keep: ['external_id', 'name', 'institution', 'currency', 'balance', 'available_balance', 'balance_as_of', 'sync_from', 'last_warning'],
+                keep: ['external_id', 'name', 'institution', 'currency', 'balance', 'available_balance', 'balance_as_of', 'account_type', 'sync_from', 'last_warning'],
                 refs: ['bank_connection_id' => 'bank-connections', 'account_id' => 'accounts']),
             new UserDataSection('bank-transactions', 'bank-transaction', $own(RemoteTransaction::class),
                 keep: ['external_id', 'posted_on', 'transacted_on', 'amount', 'payee', 'memo', 'category_hint', 'suggested_via', 'resolved_via', 'state', 'last_seen_at'],

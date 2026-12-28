@@ -15,6 +15,7 @@ use App\BankSync\ProviderAccount;
 use App\BankSync\ProviderCapabilities;
 use App\BankSync\ProviderGrant;
 use App\BankSync\ProviderTransaction;
+use App\Enums\AccountType;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
@@ -366,6 +367,7 @@ class PlaidProvider implements BankDataProvider
                 // Plaid dates a balance only for one card issuer; otherwise it
                 // is what Plaid held when we asked.
                 balanceAsOf: $asOf ?? CarbonImmutable::now(),
+                type: $this->accountType($account['type'] ?? null, $account['subtype'] ?? null),
             );
         }
 
@@ -394,6 +396,28 @@ class PlaidProvider implements BankDataProvider
         }
 
         return new FetchResult($mapped, array_values(array_filter($transactions, fn ($t) => $t->externalId !== '')), $warnings);
+    }
+
+    /**
+     * Plaid's type and subtype as one of ours. An HSA is money that is not
+     * ordinary cash, whichever type Plaid files it under, so it is Other and
+     * stays out of cash on hand. Null for a type Plaid has added since, which
+     * leaves the ledger's type to the account's name.
+     */
+    private function accountType(mixed $type, mixed $subtype): ?AccountType
+    {
+        return match (true) {
+            $subtype === 'hsa' => AccountType::Other,
+            $type === 'loan' => AccountType::Loan,
+            $type === 'credit' => AccountType::CreditCard,
+            $type === 'investment', $type === 'brokerage' => AccountType::Investment,
+            $type === 'depository' => match ($subtype) {
+                'savings', 'money market', 'cd' => AccountType::Savings,
+                default => AccountType::Checking,
+            },
+            $type === 'other', $type === 'payroll' => AccountType::Other,
+            default => null,
+        };
     }
 
     /**

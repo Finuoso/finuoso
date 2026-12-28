@@ -181,13 +181,13 @@
 
 @push('scripts')
 <script type="module" @cspNonce>
-// AccountType::CreditCard->value — the only type this app treats as unambiguously a
-// liability (see AccountType::canBeAsset()). Its starting balance is stored the same
-// negative-means-owed way as every other account, but people picture "how much I owe"
-// as a positive number, so this field displays and accepts the negated figure for that
-// one type and flips it back immediately before the form's submit reaches modal-form.js.
-const CREDIT_CARD_TYPE = '2';
-const isCreditCard = (typeValue) => typeValue === CREDIT_CARD_TYPE;
+// The types that are money owed and nothing else (AccountType::isLiability()): a card
+// and a loan. Their starting balance is stored the same negative-means-owed way as every
+// other account, but people picture "how much I owe" as a positive number, so this field
+// displays and accepts the negated figure for those types and flips it back immediately
+// before the form's submit reaches modal-form.js.
+const LIABILITY_TYPES = @json(collect(\App\Enums\AccountType::cases())->filter->isLiability()->map(fn ($type) => (string) $type->value)->values());
+const isLiability = (typeValue) => LIABILITY_TYPES.includes(typeValue);
 let startingBalanceIsFlipped = false;
 
 function negate(value) {
@@ -195,18 +195,18 @@ function negate(value) {
     return Number.isFinite(n) ? (-n).toFixed(2) : value;
 }
 
-function applyBalanceMode(creditCard) {
-    document.getElementById('accountStartingBalanceLabel').textContent = creditCard ? 'Amount owed' : 'Starting balance';
-    document.getElementById('accountStartingBalanceHint').textContent = creditCard
-        ? 'What you owed on that date; enter it as negative if you had a credit balance instead.'
+function applyBalanceMode(owed) {
+    document.getElementById('accountStartingBalanceLabel').textContent = owed ? 'Amount owed' : 'Starting balance';
+    document.getElementById('accountStartingBalanceHint').textContent = owed
+        ? 'What you owed on that date; enter it as negative if you were owed money instead.'
         : 'The balance on that date; the ledger builds from here.';
-    startingBalanceIsFlipped = creditCard;
+    startingBalanceIsFlipped = owed;
 }
 
 document.getElementById('accountModal').addEventListener('show.bs.modal', (e) => {
     const trigger = e.relatedTarget;
     const isEdit = trigger.dataset.mode === 'edit';
-    const creditCard = isEdit && isCreditCard(trigger.dataset.type);
+    const owed = isEdit && isLiability(trigger.dataset.type);
     document.getElementById('accountModalTitle').textContent = isEdit ? 'Edit Account' : 'Add Account';
     document.getElementById('accountMethod').value = isEdit ? 'PUT' : 'POST';
     document.getElementById('accountForm').action = isEdit ? `/accounts/${trigger.dataset.id}` : '{{ route('accounts.store') }}';
@@ -214,28 +214,28 @@ document.getElementById('accountModal').addEventListener('show.bs.modal', (e) =>
     document.getElementById('accountType').value = isEdit ? trigger.dataset.type : '0';
     document.getElementById('accountInstitution').value = isEdit ? (trigger.dataset.institution || '') : '';
     document.getElementById('accountStartingBalance').value = isEdit
-        ? (creditCard ? negate(trigger.dataset.startingBalance) : trigger.dataset.startingBalance)
+        ? (owed ? negate(trigger.dataset.startingBalance) : trigger.dataset.startingBalance)
         : '';
     document.getElementById('accountStartedOn').value = isEdit ? trigger.dataset.startedOn : new Date().toLocaleDateString('en-CA');
     document.getElementById('accountActive').checked = isEdit ? trigger.dataset.active === '1' : true;
     document.getElementById('accountShowInMenu').checked = isEdit ? trigger.dataset.showInMenu === '1' : true;
-    applyBalanceMode(creditCard);
+    applyBalanceMode(owed);
 });
 
 document.getElementById('accountType').addEventListener('change', (e) => {
-    const creditCard = isCreditCard(e.target.value);
-    if (creditCard !== startingBalanceIsFlipped) {
+    const owed = isLiability(e.target.value);
+    if (owed !== startingBalanceIsFlipped) {
         const field = document.getElementById('accountStartingBalance');
         if (field.value.trim() !== '') field.value = negate(field.value);
     }
-    applyBalanceMode(creditCard);
+    applyBalanceMode(owed);
 });
 
 // Bound directly on the form, not delegated from document like modal-form.js's own
 // listener — a listener on the target fires during the bubble phase before one on
 // document, so this runs first and modal-form.js reads the already-flipped-back value.
 document.getElementById('accountForm').addEventListener('submit', () => {
-    if (isCreditCard(document.getElementById('accountType').value)) {
+    if (isLiability(document.getElementById('accountType').value)) {
         const field = document.getElementById('accountStartingBalance');
         if (field.value.trim() !== '') field.value = negate(field.value);
     }

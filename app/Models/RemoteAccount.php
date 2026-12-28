@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\BankSync\BankSyncer;
+use App\Enums\AccountType;
 use App\Enums\RemoteTransactionState;
 use App\Models\Concerns\BelongsToUser;
 use Carbon\CarbonImmutable;
@@ -22,7 +23,7 @@ class RemoteAccount extends Model
 
     protected $fillable = [
         'bank_connection_id', 'external_id', 'name', 'institution', 'currency',
-        'balance', 'available_balance', 'balance_as_of', 'account_id', 'sync_from', 'last_warning',
+        'balance', 'available_balance', 'balance_as_of', 'account_type', 'account_id', 'sync_from', 'last_warning',
     ];
 
     protected function casts(): array
@@ -31,6 +32,7 @@ class RemoteAccount extends Model
             'balance' => 'decimal:2',
             'available_balance' => 'decimal:2',
             'balance_as_of' => 'datetime',
+            'account_type' => AccountType::class,
             'sync_from' => 'date',
         ];
     }

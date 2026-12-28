@@ -8,8 +8,9 @@ Read this before changing anything on those screens or in that service layer.
   A promotional APR steps up when the promo ends, and avalanche re-ranks every month. A balance
   target is the debt's plan endpoint, and its payment stays reserved unless the target is $0. A
   pay-by date commits `max(minimum, required)`. `$rollover` (on by default) cascades freed payments
-  in strategy order; off, they leave the plan. `$minCascadeApr` keeps extra and freed payments off
-  any debt whose current promo-aware rate is below it. Results carry a per-month `schedule`.
+  in strategy order; off, they leave the plan, including what a debt leaves unused in the month it
+  clears. `$minCascadeApr` keeps extra and freed payments off any debt whose current promo-aware
+  rate is below it. Results carry a per-month `schedule`.
   `promoPayByRelief()` reports how much a promo lowers a pay-by payment, and that drop shrinks the
   pool, which is why adding a promo can *raise* plan-wide interest. `yearStartBalances()`, a
   standalone Jan-1 series for one debt, feeds linked insurance rows and the retirement spend

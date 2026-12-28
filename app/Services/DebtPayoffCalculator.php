@@ -19,10 +19,11 @@ class DebtPayoffCalculator
      * amount required to reach the balance target by that date if larger.
      * Payments freed by fully paid-off debts stay in the pool and cascade in
      * strategy order (unless $rollover is off, in which case they leave the
-     * plan); a debt paid down to a balance target above zero keeps its payment
-     * reserved (the remaining balance still needs servicing). Discretionary
-     * money (extra + freed payments) only goes to debts whose current
-     * effective rate is at least $minCascadeApr.
+     * plan, starting with whatever the payoff month itself left unused); a
+     * debt paid down to a balance target above zero keeps its payment reserved
+     * (the remaining balance still needs servicing). Discretionary money
+     * (extra + freed payments) only goes to debts whose current effective rate
+     * is at least $minCascadeApr.
      *
      * $pool is the alternative to $extra and overrides it: an *absolute*
      * monthly figure ("I have $1,400 a month for debt") floored at the sum of
@@ -210,6 +211,7 @@ class DebtPayoffCalculator
 
             // Committed payments (minimum or pay-by requirement) first
             $monthPayments = [];
+            $unused = 0.0;
             foreach ($ordered as $debt) {
                 if ($debt->done) {
                     continue;
@@ -217,10 +219,19 @@ class DebtPayoffCalculator
                 $payment = min($debt->committed, $debt->balance - $debt->target, $available);
                 $debt->balance -= $payment;
                 $available -= $payment;
+                $unused += $debt->committed - $payment;
                 $monthPayments[$debt->id] = $payment;
                 if ($month === 1) {
                     $firstPayments[$debt->id] = $payment;
                 }
+            }
+
+            // Rollover off: a debt clearing this month needs less than its
+            // committed payment, and the rest leaves the plan now. $reserved
+            // only takes over next month, so without this the difference would
+            // cascade once, in the payoff month.
+            if (! $rollover) {
+                $available -= $unused;
             }
 
             // Remainder (extra + freed payments) cascades in strategy order,

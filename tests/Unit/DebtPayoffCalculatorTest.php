@@ -380,6 +380,86 @@ class DebtPayoffCalculatorTest extends TestCase
         $this->assertSame(10, $result['months']);
     }
 
+    /**
+     * The payoff month itself. The first debt needs only $50 of its $100 in
+     * month 2, and with rollover off the other $50 leaves the plan rather than
+     * spilling onto the second debt once before the reservation takes over.
+     */
+    public function test_rollover_off_withholds_what_the_payoff_month_leaves_unused(): void
+    {
+        $first = $this->debt(['balance' => 150, 'apr_pct' => 0, 'minimum_payment' => 100]);
+        $second = $this->debt(['balance' => 1000, 'apr_pct' => 0, 'minimum_payment' => 50]);
+        $debts = collect([$first, $second]);
+
+        foreach (['avalanche', 'snowball'] as $strategy) {
+            $off = $this->calculator->simulate($debts, $strategy, 0, $this->today, rollover: false);
+            $on = $this->calculator->simulate($debts, $strategy, 0, $this->today);
+
+            $this->assertSame(2, $off['payoffs'][0]['month'], $strategy);
+            $this->assertEquals([$first->id => 50.0, $second->id => 50.0], $off['schedule'][1]['payments'], $strategy);
+            $this->assertSame([50.0], collect($off['schedule'])->pluck('payments.'.$second->id)->unique()->values()->all(), $strategy);
+            $this->assertSame(20, $off['months'], $strategy);
+
+            // Rolling on: the unused $50 spills that month, then the whole $100.
+            $this->assertEquals([$first->id => 50.0, $second->id => 100.0], $on['schedule'][1]['payments'], $strategy);
+            $this->assertSame(150.0, $on['schedule'][2]['payments'][$second->id], $strategy);
+        }
+    }
+
+    public function test_rollover_off_still_moves_the_extra_on_in_the_payoff_month(): void
+    {
+        $first = $this->debt(['balance' => 170, 'apr_pct' => 0, 'minimum_payment' => 100]);
+        $second = $this->debt(['balance' => 1000, 'apr_pct' => 0, 'minimum_payment' => 50]);
+
+        $result = $this->calculator->simulate(collect([$first, $second]), 'snowball', 30, $this->today, rollover: false);
+
+        // Month 2: the first debt needs $40 of its $100. The $60 it leaves is
+        // gone, and the $30 extra, which was never its payment, moves on.
+        $this->assertSame(130.0, $result['schedule'][0]['payments'][$first->id]);
+        $this->assertEquals([$first->id => 40.0, $second->id => 80.0], $result['schedule'][1]['payments']);
+    }
+
+    public function test_rollover_off_withholds_the_unused_payment_of_a_debt_reaching_its_target(): void
+    {
+        $first = $this->debt(['balance' => 550, 'apr_pct' => 0, 'minimum_payment' => 100, 'balance_target' => 400]);
+        $second = $this->debt(['balance' => 1000, 'apr_pct' => 0, 'minimum_payment' => 50]);
+
+        $result = $this->calculator->simulate(collect([$first, $second]), 'snowball', 0, $this->today, rollover: false);
+
+        $this->assertEquals([$first->id => 50.0, $second->id => 50.0], $result['schedule'][1]['payments']);
+        $this->assertSame(20, $result['months']);
+    }
+
+    /**
+     * Found with a sample household: the minivan clears in Feb 2029 with
+     * $112.03 of its $498 unused, which used to reach the mortgage and
+     * understate the interest by $171.08.
+     */
+    public function test_rollover_off_keeps_a_cleared_car_loan_off_the_mortgage(): void
+    {
+        $today = Carbon::create(2026, 12, 28);
+        $mortgage = $this->debt(['name' => 'Mortgage', 'balance' => 306312.57, 'apr_pct' => 4.625, 'minimum_payment' => 1840]);
+        $minivan = $this->debt(['name' => 'Minivan', 'balance' => 11962.85, 'apr_pct' => 6.4, 'minimum_payment' => 498]);
+        $debts = collect([$mortgage, $minivan]);
+
+        $off = $this->calculator->compare($debts, today: $today, rollover: false, pool: 2338);
+
+        foreach (['avalanche', 'snowball'] as $strategy) {
+            $this->assertSame(185398.86, $off[$strategy]['total_interest'], $strategy);
+            $this->assertSame('Mar 2049', $off[$strategy]['debt_free_date'], $strategy);
+            $this->assertSame('Feb 2029', $off[$strategy]['payoffs'][0]['date'], $strategy);
+            $this->assertSame('Feb 2029', $off[$strategy]['schedule'][25]['date'], $strategy);
+            $this->assertSame(1840.0, $off[$strategy]['schedule'][25]['payments'][$mortgage->id], $strategy);
+            $this->assertSame(385.97, $off[$strategy]['schedule'][25]['payments'][$minivan->id], $strategy);
+        }
+
+        // Rolling on, the same month's spill is the point, and nothing moved.
+        $on = $this->calculator->simulate($debts, 'avalanche', 0, $today, pool: 2338);
+        $this->assertSame(134260.06, $on['total_interest']);
+        $this->assertSame(194, $on['months']);
+        $this->assertSame(1952.03, $on['schedule'][25]['payments'][$mortgage->id]);
+    }
+
     public function test_promo_pay_by_relief_reports_payment_drop(): void
     {
         // Pay $1,200 by Jan 1 (6 months). Promo covers all 6 → $200/mo flat;

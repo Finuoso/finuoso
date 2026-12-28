@@ -12,6 +12,7 @@ use App\Models\Transaction;
 use App\Support\CategoryRuleMatcher;
 use App\Support\CurrentUser;
 use App\Support\LedgerFilter;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\View\View;
@@ -113,12 +114,36 @@ class LedgerController extends Controller
             // dialog's "Your rule … files this payee" line and its Edit rule
             // button (the ledger-rule rule in docs/csv-import-rules.md).
             'rowRules' => $this->rowRules($transactions->items()),
+            'opening' => $filter->isActive() || $transactions->hasMorePages()
+                ? null
+                : $this->openingLine($account, $transactions->items()),
             'currentBalance' => $account->currentBalance(),
             'clearedBalance' => $account->clearedBalance(),
             'categories' => Category::forUser()->ordered()->get(),
             'accounts' => Account::forUser()->where('active', true)
                 ->orderBy('name')->get(),
         ]);
+    }
+
+    /**
+     * The balance the ledger starts from, for the line under its oldest row: the
+     * figure every running balance above it is built on, which nothing on the
+     * page used to say. Drawn, never written: a transaction would count as
+     * income in every report. The date is left off when rows older than it
+     * exist (history imported behind a later start), where it would read as out
+     * of order.
+     *
+     * @param  list<Transaction>  $pageItems  the last page, newest first
+     * @return array{amount: float, date: ?CarbonInterface}|null
+     */
+    private function openingLine(Account $account, array $pageItems): ?array
+    {
+        $oldest = end($pageItems);
+
+        return $oldest === false ? null : [
+            'amount' => (float) $account->starting_balance,
+            'date' => $account->started_on->lessThanOrEqualTo($oldest->date) ? $account->started_on : null,
+        ];
     }
 
     /**

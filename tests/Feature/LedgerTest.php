@@ -592,15 +592,16 @@ class LedgerTest extends TestCase
             $this->get("/accounts/{$this->account->id}/ledger")->assertOk()->getContent(),
         );
 
-        // tier => how many cells carry it (one <th> + one <td> per row, one row here).
+        // tier => how many cells carry it (one <th>, one <td> for the one row here, and
+        // one for the opening balance line beneath it, which must hold the same ladder).
         // Memo is no longer a restored-last text column (see the ledger columns
         // rule) — it's an icon at every tier, swapped for an inline preview at xl,
         // so it contributes to the xl tiers below rather than d-none d-lg-table-cell.
         $tiers = [
-            'd-none d-md-table-cell' => 2,   // Category
-            'd-none d-lg-table-cell' => 4,   // Debit, Credit
-            'd-lg-none' => 2,                // the merged signed Amount
-            'd-none d-sm-table-cell' => 6,   // Balance (unfiltered only), Cleared, Memo
+            'd-none d-md-table-cell' => 3,   // Category
+            'd-none d-lg-table-cell' => 6,   // Debit, Credit
+            'd-lg-none' => 3,                // the merged signed Amount
+            'd-none d-sm-table-cell' => 9,   // Balance (unfiltered only), Cleared, Memo
             'd-xl-none' => 1,                // Memo icon, hidden once the preview takes over
             'd-none d-xl-inline-block' => 1, // Memo inline preview
         ];
@@ -620,8 +621,33 @@ class LedgerTest extends TestCase
         // is what keeps a tenth column affordable here. The counts above are the
         // assertion that they stayed out of it; these two are the assertion that
         // they stayed matched, which nothing else would catch.
-        $this->assertSame(2, substr_count($html, 'bulk-col'));
-        $this->assertSame(2, substr_count($html, 'row-actions'));
+        $this->assertSame(3, substr_count($html, 'bulk-col'));
+        $this->assertSame(3, substr_count($html, 'row-actions'));
+    }
+
+    public function test_the_last_page_ends_on_the_opening_balance_the_running_balances_start_from(): void
+    {
+        $this->account->update(['starting_balance' => 1342.00, 'started_on' => '2026-01-09']);
+        Transaction::factory()->count(51)->for($this->user)->for($this->account)->create(['date' => '2026-03-01', 'amount' => -1]);
+        $url = "/accounts/{$this->account->id}/ledger";
+
+        $this->get($url)->assertOk()->assertDontSee('data-opening-balance', false);
+        $this->get("{$url}?page=2")->assertOk()
+            ->assertSeeInOrder(['data-opening-balance', 'Jan 9, 2026', 'Opening balance', '$1,342.00'], false);
+        // A filtered ledger draws no running balance, so it has nothing to start.
+        $this->get("{$url}?from=2026-01-01")->assertOk()->assertDontSee('data-opening-balance', false);
+        // A line on the page and nothing else: it is in no count and no total.
+        $this->assertSame(51, $this->account->transactions()->count());
+        $this->assertSame(1291.0, $this->account->currentBalance());
+    }
+
+    public function test_the_opening_balance_carries_no_date_when_older_rows_were_imported_behind_it(): void
+    {
+        $this->account->update(['starting_balance' => 10, 'started_on' => '2026-02-01']);
+        Transaction::factory()->for($this->user)->for($this->account)->create(['date' => '2025-12-01', 'amount' => -1]);
+
+        $this->get("/accounts/{$this->account->id}/ledger")->assertOk()
+            ->assertSee('data-opening-balance', false)->assertDontSee('Feb 1, 2026');
     }
 
     /** Everything between the ledger table's opening and closing tags. */

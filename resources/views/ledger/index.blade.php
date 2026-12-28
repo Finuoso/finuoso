@@ -475,6 +475,35 @@
                             </tr>
                         @endforeach
                     </tbody>
+                    {{-- Where the balances above start (LedgerController::openingLine()),
+                         on the last page of an unfiltered ledger. Not a transaction, so
+                         nothing here can be ticked, edited or counted. Its cells carry the
+                         same tier classes as the rows' (the ledger columns rule); below sm,
+                         where Balance has gone, the figure sits in Amount. --}}
+                    @if ($opening !== null)
+                        <tfoot>
+                            <tr data-opening-balance>
+                                <td class="bulk-col"></td>
+                                <td class="text-nowrap">
+                                    @if ($opening['date'])
+                                        <span class="d-none d-md-inline">{{ $opening['date']->format('M j, Y') }}</span>
+                                        <span class="d-md-none">{{ $opening['date']->format('n/j/y') }}</span>
+                                    @endif
+                                </td>
+                                <td class="payee-col">Opening balance</td>
+                                <td class="d-none d-md-table-cell"></td>
+                                <td class="d-none d-sm-table-cell"></td>
+                                <td class="text-end text-nowrap d-lg-none"><span class="d-sm-none"><x-money :amount="$opening['amount']" /></span></td>
+                                <td class="d-none d-lg-table-cell"></td>
+                                <td class="d-none d-lg-table-cell"></td>
+                                <td class="d-none d-sm-table-cell"></td>
+                                <td class="text-end text-nowrap d-none d-sm-table-cell {{ $account->type->balanceColorClass($opening['amount']) }}">
+                                    <x-money :amount="$opening['amount']" />
+                                </td>
+                                <td class="row-actions"></td>
+                            </tr>
+                        </tfoot>
+                    @endif
                 </table>
             </div>
         @endif

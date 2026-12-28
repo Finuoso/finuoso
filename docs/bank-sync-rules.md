@@ -515,6 +515,11 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     own-history rule's 90 days on top of a balance that already held them. So did *Create a new ledger*
     on a fresh connection, which subtracted the staged rows when there were none yet: a connection
     fetches its history only on its first link, after the ledger is made.
+  - **The ledger shows it.** The last page of an unfiltered ledger ends on an *Opening balance* line
+    (`LedgerController::openingLine()`), for every ledger, synced or not: without it a feed's running
+    balances started from a figure nothing on the page named. It is drawn and never written. **Not:** an
+    opening-balance *transaction*, which the worksheet, the reports, the category review and the duplicate
+    tiers would each have to be taught to leave out. Its date is left off when older rows exist.
   - **Not at link time.** Rebasing the opening when the feed is linked misses the same rows, for the
     same reason. Applying it as rows are written works however they arrive: inline, from a first sync
     that outlasted the request and finished as a job, or added from the held review.

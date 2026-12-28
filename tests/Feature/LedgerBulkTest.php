@@ -215,6 +215,20 @@ class LedgerBulkTest extends TestCase
         $this->assertSame(TransactionStatus::Uncleared, $rows->first()->fresh()->status);
     }
 
+    /** The module reloads after a batch, so the page that comes back is the header's new figure. */
+    public function test_the_header_cleared_balance_follows_a_bulk_clear(): void
+    {
+        $rows = $this->transactions(3, ['amount' => -20, 'status' => TransactionStatus::Uncleared]);
+
+        foreach ([[true, '$40.00'], [false, '$100.00']] as [$cleared, $figure]) {
+            $this->bulk(['action' => 'cleared', 'ids' => $rows->pluck('id')->all(), 'cleared' => $cleared])->assertOk();
+
+            $this->get("/accounts/{$this->account->id}/ledger")
+                ->assertOk()
+                ->assertSee('<span id="clearedBalance">'.$figure.'</span>', false);
+        }
+    }
+
     public function test_it_deletes_the_selection(): void
     {
         $rows = $this->transactions(3);

@@ -347,13 +347,16 @@ describe('initLedgerBulk', () => {
     test('marking cleared acts straight from the menu with no modal', async () => {
         mount();
         const request = vi.fn().mockResolvedValue({ message: 'Marked 1 transaction' });
-        initLedgerBulk(document, request, vi.fn());
+        const reload = vi.fn();
+        initLedgerBulk(document, request, reload);
 
         tick(1);
         document.querySelector('[data-bulk-cleared="1"]').click();
         await vi.waitFor(() => expect(request).toHaveBeenCalled());
 
         expect(request.mock.calls[0][1].body).toEqual({ action: 'cleared', cleared: true, ids: [1] });
+        // The reload is what brings the header's Cleared figure up to date.
+        await vi.waitFor(() => expect(reload).toHaveBeenCalled());
     });
 
     test('the action buttons are dead until something is selected', () => {

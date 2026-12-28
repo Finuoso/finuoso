@@ -219,6 +219,34 @@ class LedgerTest extends TestCase
     }
 
     /**
+     * The toggle repaints the header's Cleared line from this answer, so it has to
+     * carry exactly what a reload would draw: the figure and its color class.
+     */
+    public function test_cleared_toggle_answers_with_the_header_cleared_balance(): void
+    {
+        Transaction::factory()->for($this->user)->for($this->account)->create([
+            'amount' => 1500, 'status' => TransactionStatus::Uncleared,
+        ]);
+        $rent = Transaction::factory()->for($this->user)->for($this->account)->create([
+            'amount' => -1350.25, 'status' => TransactionStatus::Uncleared,
+        ]);
+
+        foreach ([[true, '-$1,250.25', 'text-danger'], [false, '$100.00', 'text-muted']] as [$cleared, $figure, $class]) {
+            $this->putJson("/transactions/{$rent->id}/status", ['cleared' => $cleared])
+                ->assertOk()
+                ->assertExactJson([
+                    'cleared' => $cleared,
+                    'cleared_balance' => $figure,
+                    'cleared_balance_class' => $class,
+                ]);
+
+            $this->get("/accounts/{$this->account->id}/ledger")
+                ->assertOk()
+                ->assertSee('<div class="small '.$class.'" id="clearedBalanceLine">Cleared: <span id="clearedBalance">'.$figure.'</span></div>', false);
+        }
+    }
+
+    /**
      * The badge used to repeat exactly what Payee already said (both are the same
      * `'Transfer to/from {account}'` TransferService writes); Payee is now the one
      * place that says it, as a link to the peer row.

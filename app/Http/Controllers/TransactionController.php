@@ -234,7 +234,16 @@ class TransactionController extends Controller
             'status' => $validated['cleared'] ? TransactionStatus::Cleared : TransactionStatus::Uncleared,
         ]);
 
-        return $this->answer($request, $transaction, ['cleared' => $transaction->status === TransactionStatus::Cleared]);
+        // The ledger header's own expression, so the page can repaint its Cleared
+        // figure without a reload and read the same as if it had taken one.
+        $account = $transaction->account;
+        $clearedBalance = $account->clearedBalance();
+
+        return $this->answer($request, $transaction, [
+            'cleared' => $transaction->status === TransactionStatus::Cleared,
+            'cleared_balance' => Number::currency($clearedBalance),
+            'cleared_balance_class' => $account->type->balanceColorClass($clearedBalance) ?: 'text-muted',
+        ]);
     }
 
     public function category(Request $request, Transaction $transaction): JsonResponse

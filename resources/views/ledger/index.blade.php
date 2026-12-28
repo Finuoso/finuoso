@@ -50,7 +50,7 @@
     </div>
     <div class="text-end">
         <div>Balance: <strong class="{{ $account->type->balanceColorClass($currentBalance) }}"><x-money :amount="$currentBalance" /></strong></div>
-        <div class="small {{ $account->type->balanceColorClass($clearedBalance) ?: 'text-muted' }}">Cleared: <x-money :amount="$clearedBalance" /></div>
+        <div class="small {{ $account->type->balanceColorClass($clearedBalance) ?: 'text-muted' }}" id="clearedBalanceLine">Cleared: <span id="clearedBalance"><x-money :amount="$clearedBalance" /></span></div>
     </div>
 </div>
 
@@ -966,8 +966,22 @@
 <script type="module" @cspNonce>
 const autosave = window.createAutosaveIndicator();
 
+// The header's Cleared figure moves only when a saved toggle's answer brings the new
+// one, so a failed save has nothing to put back there. Quick ticks can be answered
+// out of order, and an older answer must not paint over a newer one.
+let clearedAsked = 0;
+let clearedPainted = 0;
+
+function paintClearedBalance(data, turn) {
+    if (turn < clearedPainted) return;
+    clearedPainted = turn;
+    document.getElementById('clearedBalance').textContent = data.cleared_balance;
+    document.getElementById('clearedBalanceLine').className = `small ${data.cleared_balance_class}`;
+}
+
 document.querySelectorAll('.cleared-toggle').forEach((box) => {
     box.addEventListener('change', async () => {
+        const turn = ++clearedAsked;
         autosave.begin();
         // end() defaults failed to false, so omitting the flag toasts "All changes
         // saved" over a rejected toggle — the box silently springs back and nothing
@@ -979,6 +993,7 @@ document.querySelectorAll('.cleared-toggle').forEach((box) => {
                 body: { cleared: box.checked },
             });
             box.checked = data.cleared;
+            paintClearedBalance(data, turn);
         } catch (e) {
             failed = true;
             box.checked = !box.checked;

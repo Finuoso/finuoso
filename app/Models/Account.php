@@ -67,19 +67,34 @@ class Account extends Model
             ->orderBy('name');
     }
 
+    /**
+     * Ledgers that hold invested money, which is what a retirement account may
+     * draw its balance from. Investment alone: Other can be an HSA or an old
+     * home equity line, and a brokerage or 401(k) is typed Investment by name
+     * and by feed (AccountType::guessFromName()).
+     */
+    public function scopeInvestment(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('type'), AccountType::Investment);
+    }
+
     protected static function booted(): void
     {
         // Goals whose only linked account this is fall back to manual tracking at
         // its final balance (clamped at 0 — a negative "saved so far" is
         // meaningless); goals with other links just lose this one.
         static::deleting(function (self $account): void {
-            $balance = max(0, $account->currentBalance());
+            $balance = $account->heldBalance();
             foreach ($account->savingsGoals()->get() as $goal) {
                 if ($goal->accounts()->whereKeyNot($account->id)->doesntExist()) {
                     $goal->update(['current_amount' => $balance]);
                 }
             }
             $account->savingsGoals()->detach();
+
+            // A retirement account drawn from this ledger outlives it at the same
+            // final balance; the foreign key drops the link itself.
+            $account->retirementAccount()->first()?->update(['balance' => $balance]);
 
             // The ledger-deletion rule (docs/bank-sync-rules.md): a bank feed's rows
             // in this ledger go back to staging rather than staying Written. The
@@ -110,6 +125,12 @@ class Account extends Model
         return $this->hasOne(DebtAccount::class);
     }
 
+    /** The retirement account this ledger's balance feeds, if any: RetirementAccount::account(). */
+    public function retirementAccount(): HasOne
+    {
+        return $this->hasOne(RetirementAccount::class);
+    }
+
     public function currentBalance(): float
     {
         return round((float) $this->starting_balance + (float) $this->transactions()->sum('amount'), 2);
@@ -125,6 +146,16 @@ class Account extends Model
     public function owedBalance(): float
     {
         return round(max(0.0, -$this->currentBalance()), 2);
+    }
+
+    /**
+     * What this account holds, for a goal or a retirement account reading it as
+     * money saved: owedBalance()'s other side, floored at 0 because a negative
+     * "saved" means nothing.
+     */
+    public function heldBalance(): float
+    {
+        return round(max(0.0, $this->currentBalance()), 2);
     }
 
     public function clearedBalance(): float

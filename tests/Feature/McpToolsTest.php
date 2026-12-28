@@ -256,6 +256,7 @@ class McpToolsTest extends TestCase
         RetirementAccount::factory()->for($user)->create(['balance' => 100000, 'monthly_contribution' => 500, 'employer_match_monthly' => 0, 'expected_return_pct' => 6]);
 
         $outlook = $this->tool($user, 'retirement_outlook')['outlook'];
+        $this->assertSame([1, 0], [$outlook['accounts'], $outlook['accounts_linked_to_ledger']]);
 
         $this->actingAs($user);
         $expected = app(RetirementProjector::class)->outlook($plan->fresh(), RetirementAccount::forUser()->get(), collect());

@@ -5,7 +5,7 @@
 @section('content')
     <x-settings-layout title="General">
         @php
-            $hasLinks = $linkedGoals->isNotEmpty() || $linkedLineItems->isNotEmpty() || $linkedDebts->isNotEmpty();
+            $hasLinks = $linkedGoals->isNotEmpty() || $linkedLineItems->isNotEmpty() || $linkedDebts->isNotEmpty() || $linkedRetirementAccounts->isNotEmpty();
 
             // One phrase per non-zero count, shared by the note and the modal.
             $ledgerPhrases = collect([
@@ -187,7 +187,7 @@
                     </div>
 
                     @if ($hasLinks)
-                        @php $linkCount = $linkedGoals->count() + $linkedLineItems->count() + $linkedDebts->count(); @endphp
+                        @php $linkCount = $linkedGoals->count() + $linkedLineItems->count() + $linkedDebts->count() + $linkedRetirementAccounts->count(); @endphp
                         <p class="small text-body-secondary mt-3 mb-0">
                             {{ $linkCount }} {{ Str::plural('item', $linkCount) }} elsewhere in the app
                             {{ $linkCount === 1 ? 'currently takes its' : 'currently take their' }}
@@ -254,12 +254,26 @@
 
                         @if ($linkedDebts->isNotEmpty())
                             <h6 class="small text-uppercase text-body-secondary">Debts</h6>
-                            <ul class="list-group list-group-flush mb-0">
+                            <ul class="list-group list-group-flush mb-3">
                                 @foreach ($linkedDebts as $debt)
                                     <li class="list-group-item d-flex justify-content-between">
                                         <span>{{ $debt->name }}</span>
                                         <span class="text-body-secondary">
                                             freezes at <x-money :amount="$debt->account->owedBalance()" />
+                                        </span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+
+                        @if ($linkedRetirementAccounts->isNotEmpty())
+                            <h6 class="small text-uppercase text-body-secondary">Retirement accounts</h6>
+                            <ul class="list-group list-group-flush mb-0">
+                                @foreach ($linkedRetirementAccounts as $retirementAccount)
+                                    <li class="list-group-item d-flex justify-content-between">
+                                        <span>{{ $retirementAccount->name }}</span>
+                                        <span class="text-body-secondary">
+                                            freezes at <x-money :amount="$retirementAccount->account->heldBalance()" />
                                         </span>
                                     </li>
                                 @endforeach

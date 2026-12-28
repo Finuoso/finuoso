@@ -118,7 +118,7 @@ trait SeedsUserData
         }
 
         $strategy = RetirementStrategy::factory()->create($mine + ['id' => $id()]);
-        $fromAccount = RetirementAccount::factory()->create($mine + ['id' => $id(), 'name' => '401k', 'category_id' => $category->id]);
+        $fromAccount = RetirementAccount::factory()->create($mine + ['id' => $id(), 'name' => '401k', 'category_id' => $category->id, 'account_id' => $savings->id]);
         $toAccount = RetirementAccount::factory()->create($mine + ['id' => $id(), 'name' => 'Bonds']);
         RetirementMilestone::factory()->create($mine + [
             'id' => $id(), 'strategy_id' => $strategy->id, 'type' => 'allocation_shift',

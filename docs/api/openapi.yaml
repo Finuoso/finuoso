@@ -694,7 +694,9 @@ components:
               properties:
                 total: { $ref: "#/components/schemas/Money" }
                 accounts:
-                  description: Null while the ledger is turned off.
+                  description: >
+                    Null while the ledger is turned off. Leaves out a ledger the user has linked to a
+                    retirement account, whose balance is counted in `retirement` instead.
                   oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Money" }]
                 retirement: { $ref: "#/components/schemas/Money" }
                 assets:

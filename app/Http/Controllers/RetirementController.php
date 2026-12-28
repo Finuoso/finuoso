@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\BuildsRetirementContext;
+use App\Models\Account;
 use App\Models\Category;
 use App\Models\RetirementAccount;
 use App\Models\RetirementMilestone;
@@ -53,7 +54,11 @@ class RetirementController extends Controller
      */
     public function index(RetirementProjector $projector, RetirementAxis $axis): View
     {
-        return view('retirement.index', $this->retirementContext($projector, $axis));
+        return view('retirement.index', $this->retirementContext($projector, $axis) + [
+            // Only the "Nothing saved yet" note reads it: a reader who already
+            // tracks an investment account has saved something.
+            'investmentLedgers' => Account::visible()->investment()->where('active', true)->count(),
+        ]);
     }
 
     /**
@@ -64,7 +69,17 @@ class RetirementController extends Controller
      */
     public function accounts(RetirementProjector $projector, RetirementAxis $axis): View
     {
-        return view('retirement.accounts', $this->retirementContext($projector, $axis) + [
+        $context = $this->retirementContext($projector, $axis);
+        $context['accounts']->loadMissing('account');
+
+        return view('retirement.accounts', $context + [
+            // The modal's ledger picker. One modal serves every row, so a ledger
+            // that is already linked is rendered too and hidden by the script
+            // from every account but its own — including one retyped since, or
+            // editing that account would silently unlink it.
+            'ledgers' => Account::visible()->with('retirementAccount')->orderBy('name')
+                ->where(fn ($query) => $query->investment()->orHas('retirementAccount'))
+                ->get(),
             // Only the account modal's picker needs these, and only this tab
             // carries that modal — the same scope the controller validates
             // against, so the two cannot disagree about what is on offer.

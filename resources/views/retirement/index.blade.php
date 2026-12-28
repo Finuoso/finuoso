@@ -127,6 +127,11 @@
                     @if ($accounts->isEmpty())
                         Add what you have saved for retirement, or what you mean to put in each month, and
                         this page can say how long it lasts.
+                        @if ($investmentLedgers > 0)
+                            You already track {{ $investmentLedgers }} investment
+                            {{ Str::plural('account', $investmentLedgers) }} in Finuoso, and can add
+                            {{ $investmentLedgers === 1 ? 'it' : 'any of them' }} from there without retyping the balance.
+                        @endif
                     @else
                         Give your accounts a balance or a monthly contribution, and this page can say how
                         long it lasts.

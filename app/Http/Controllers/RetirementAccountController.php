@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\RetirementTaxTreatment;
 use App\Http\Controllers\Concerns\ValidatesAllocations;
+use App\Models\Account;
 use App\Models\Category;
 use App\Models\RetirementAccount;
 use App\Support\CurrentUser;
@@ -46,6 +47,8 @@ class RetirementAccountController extends Controller
             'balance', 'monthly_contribution', 'employer_match_monthly', 'employer_match_rate_pct', 'expected_return_pct',
         ]));
 
+        $ledger = $this->ledger($request, $account);
+
         $validator = Validator::make($request->all(), [
             'name' => [
                 'required', 'string', 'max:60',
@@ -53,7 +56,21 @@ class RetirementAccountController extends Controller
                     ->where('user_id', CurrentUser::id())
                     ->ignore($account?->id),
             ],
-            'balance' => ['required', 'numeric', 'min:0', 'max:99999999999'],
+            // The debt link's rule. Prohibited with Accounts off, so a posted id
+            // cannot link past a hidden picker; unique, because two retirement
+            // accounts on one ledger would count its money twice. The account's
+            // own current ledger stays acceptable if it has since been retyped,
+            // or saving anything else about the account would drop the link.
+            'account_id' => [
+                CurrentUser::accountsEnabled() ? 'nullable' : 'prohibited', 'integer',
+                Rule::unique('retirement_accounts', 'account_id')->ignore($account?->id),
+                Rule::in(Account::visible()->investment()->pluck('id')->push($account?->account_id)->filter()),
+            ],
+            // While linked the ledger states the balance, so a posted one is
+            // dropped unread rather than validated and then replaced.
+            'balance' => $ledger !== null
+                ? ['exclude']
+                : ['required', 'numeric', 'min:0', 'max:99999999999'],
             'monthly_contribution' => ['required', 'numeric', 'min:0', 'max:999999'],
             'employer_match_monthly' => ['required', 'numeric', 'min:0', 'max:999999'],
             // `sometimes`: a caller posting the older form keeps the stored
@@ -87,7 +104,10 @@ class RetirementAccountController extends Controller
                 Rule::exists('categories', 'id')->where('user_id', CurrentUser::id()),
                 Rule::in(Category::forUser()->moneyOut()->pluck('id')),
             ],
-        ] + $this->allocationRules('allocation'));
+        ] + $this->allocationRules('allocation'), [
+            'account_id.unique' => 'That ledger is already linked to another retirement account.',
+            'account_id.in' => 'Choose one of your investment accounts.',
+        ]);
 
         $validator->after(fn ($validator) => $this->checkAllocationSum(
             $validator,
@@ -96,7 +116,22 @@ class RetirementAccountController extends Controller
             'The stocks, bonds and cash shares must add up to 100%.',
         ));
 
-        return $this->normalized($validator->validate());
+        $data = $this->normalized($validator->validate());
+
+        return $ledger === null ? $data : ['balance' => $ledger->heldBalance()] + $data;
+    }
+
+    /**
+     * The ledger this save takes its balance from, or null when the balance is
+     * typed. A form that does not carry the field at all leaves the stored link
+     * standing, so it is the stored link that answers. An id that is not one of
+     * the user's own ledgers finds nothing here and is refused by the rules.
+     */
+    private function ledger(Request $request, ?RetirementAccount $account): ?Account
+    {
+        $id = $request->exists('account_id') ? $request->input('account_id') : $account?->account_id;
+
+        return is_numeric($id) ? Account::visible()->find((int) $id) : null;
     }
 
     /**

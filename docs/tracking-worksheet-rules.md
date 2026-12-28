@@ -21,6 +21,9 @@ Read this before changing anything it covers.
     `App\Services\BackfillEstimator` turns them into cells and holds the **seeds** that make it
     twenty-four figures to adjust rather than twenty-four blank boxes: stored figure → nearest tracked
     year (ties to the later) → this year's budget → no seed, and a row with no seed defaults to Skip.
+    **A seed is a yearly figure, so switching the row's grain converts it** (÷ 12 to a typical month, and
+    back) while the box still holds it (`resources/js/backfill-estimate.js`). Left alone, a year's income
+    read as a typical month came out twelve times too large. A figure the reader typed is never converted.
   - **Every figure is spread flat across twelve months**: an estimate carries no monthly shape, so that
     year's over/under chart reads level, a truthful picture of a guess. **December carries the rounding
     remainder**, since `$1,000 ÷ 12 × 12` is `$999.96` and the four cents would go missing from exactly

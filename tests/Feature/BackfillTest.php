@@ -135,6 +135,8 @@ class BackfillTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('value="500"', false);
+        // What lets the browser convert the figure when the row's grain changes.
+        $response->assertSee('data-estimate-seed="500"', false);
         $response->assertSee('came to');
     }
 

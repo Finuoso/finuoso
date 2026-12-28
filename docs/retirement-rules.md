@@ -1046,6 +1046,35 @@ figures, so an edit makes a stale entry *unfindable*; the hour-long TTL is not a
 A `MilestoneTimeline` fingerprints its **resolved months**, since two courses retiring at different
 ages put the same row in different places. The browser keeps its own memo in front of all of it.
 
+## The ledger link rule
+
+An investment account is often in Finuoso twice: as a ledger, and as a retirement account.
+`retirement_accounts.account_id` (nullable, unique, `nullOnDelete`) says they are the same account.
+It is the debt account link rule in `docs/debt-rules.md` on the asset side, and the reasoning there
+holds here:
+
+- **The reader links; the app never does.** The picker, and the list on an empty Accounts tab, offer
+  each unlinked Investment ledger with its name and balance. **Not:** linking automatically, or
+  matching by name or amount. Two accounts can hold the same figure, and a brokerage account may not
+  be retirement money at all.
+- **Investment ledgers only** (`Account::scopeInvestment()`), narrower than the debt side's
+  `canBeOwed()`. An account's own current ledger stays acceptable if it is retyped later, or saving
+  any other field would drop the link.
+- **While linked, a posted balance is ignored.** `RetirementAccountController` stores
+  `Account::heldBalance()`, floored at 0, on store and update, and the field is `readonly`. Every
+  projection keeps reading `retirement_accounts.balance`, so the engine is untouched, and the balance
+  is **as fresh as the last save, not continuously live**. Opening Edit shows the ledger's figure now.
+- **Net worth counts the pair once, under Retirement, at what the ledger reads now**
+  (`NetWorthWidget::data()`), and leaves it out of Accounts. **Not:** the retirement account's stored
+  balance, which would drop net worth by every contribution moved in from checking until the next
+  save. So the widget can be newer than the planner. `SuggestNetWorthWidgetRule` counts the pair as
+  one kind of thing.
+- **Losing the ledger keeps the account at its last balance.** Deleting the ledger writes its final
+  balance first (`Account::deleting`), and turning Accounts off does the same through
+  `AccountLinkReleaser`.
+- **`retirement-balances-stale` asks about a linked account only when its ledger has moved on** since
+  the last save, and then asks for a save rather than a statement.
+
 ## The shared-capacity rule
 
 `PaymentCapacityService` is a **budget-layer** service. The retirement axis is its second consumer,

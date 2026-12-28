@@ -122,7 +122,7 @@ reads it (run their tests too), and its test filter. The JavaScript tests run wi
 ### Tracking worksheet and backfill
 
 - **Owns:** `Tracking*`, `Backfill*`, `WorksheetFill`, `BudgetVarianceService`, views `tracking/`
-  and `backfill/`, `tracking-months.js`, `tracking-totals.js`, `cell-history.js`, the
+  and `backfill/`, `tracking-months.js`, `tracking-totals.js`, `backfill-estimate.js`, `cell-history.js`, the
   `tracking-avg` and `tracking-delta` components, help `tracking-worksheet.md` and
   `backfill-past-years.md`, `docs/tracking-worksheet-rules.md`.
 - **Reads:** the budget (`BudgetSummaryService`, `BudgetReportService`), the ledger

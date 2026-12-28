@@ -20,7 +20,7 @@ class RetirementAccount extends Model
     protected $attributes = ['tax_treatment' => 'pre_tax', 'employer_match_rate_pct' => '100.00'];
 
     protected $fillable = [
-        'category_id', 'name', 'balance', 'monthly_contribution',
+        'category_id', 'account_id', 'name', 'balance', 'monthly_contribution',
         'employer_match_monthly', 'employer_match_rate_pct', 'expected_return_pct', 'allocation', 'tax_treatment',
     ];
 
@@ -161,5 +161,15 @@ class RetirementAccount extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * The ledger account this one's balance is drawn from, when the user tracks
+     * the same account in both places. Optional, and read on save rather than
+     * live; see the ledger link rule in docs/retirement-rules.md.
+     */
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
     }
 }

@@ -35,7 +35,6 @@ class NetWorthWidget extends WidgetType
         $useAccounts = CurrentUser::accountsEnabled();
 
         $accounts = Account::visible()->get();
-        $retirementTotal = round((float) RetirementAccount::forUser()->sum('balance'), 2);
 
         // A card tracked in the ledger that is also a debt is one thing owed,
         // so it counts once, under Debts. Read from the card rather than the
@@ -45,7 +44,18 @@ class NetWorthWidget extends WidgetType
         $debts = DebtAccount::forUser()->open()->get(['id', 'account_id', 'balance']);
         $owed = $accounts->only($debts->pluck('account_id')->filter()->all())
             ->mapWithKeys(fn (Account $account) => [$account->id => $account->owedBalance()]);
-        $accountTotal = round($accounts->sum(fn (Account $account) => $account->currentBalance()) + $owed->sum(), 2);
+
+        // The same for a retirement account drawn from a ledger: one holding,
+        // counted under Retirement at what the ledger reads now, so moving money
+        // into it from checking does not move the total. Whatever the ledger
+        // reads below zero stays under Accounts. See the ledger link rule in
+        // docs/retirement-rules.md.
+        $retirement = RetirementAccount::forUser()->get(['id', 'account_id', 'balance']);
+        $held = $accounts->only($retirement->pluck('account_id')->filter()->all())
+            ->mapWithKeys(fn (Account $account) => [$account->id => $account->heldBalance()]);
+
+        $accountTotal = round($accounts->sum(fn (Account $account) => $account->currentBalance()) + $owed->sum() - $held->sum(), 2);
+        $retirementTotal = round($retirement->sum(fn (RetirementAccount $account) => $held[$account->account_id ?? 0] ?? (float) $account->balance), 2);
         $debtTotal = round($debts->sum(fn (DebtAccount $debt) => $owed[$debt->account_id ?? 0] ?? (float) $debt->balance), 2);
 
         // A home or a car, counted from its own row rather than from the loan
@@ -57,7 +67,7 @@ class NetWorthWidget extends WidgetType
 
         $hasData = $accounts->isNotEmpty()
             || $hasAssets
-            || RetirementAccount::forUser()->exists()
+            || $retirement->isNotEmpty()
             || DebtAccount::forUser()->open()->exists();
 
         return [

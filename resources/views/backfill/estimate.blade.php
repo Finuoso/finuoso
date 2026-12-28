@@ -56,7 +56,10 @@
                                          then what the review's Back button carried in, then the
                                          seed. The seed is only ever the starting point. --}}
                                     @php($old = old('rows.'.$category->id, $entered[$category->id] ?? null))
-                                    <tr>
+                                    {{-- data-estimate-seed is the yearly figure the box is prefilled
+                                         with, so switching what the figure is converts it
+                                         (resources/js/backfill-estimate.js). --}}
+                                    <tr @if ($seed && $seed['from'] !== 'stored') data-estimate-seed="{{ $seed['amount'] }}" @endif>
                                         <td class="ps-4">
                                             {{ $category->name }}
                                             @if ($seed)
@@ -84,7 +87,7 @@
                                         </td>
                                         <td>
                                             <select class="form-select form-select-sm"
-                                                    name="rows[{{ $category->id }}][mode]"
+                                                    name="rows[{{ $category->id }}][mode]" data-estimate-mode
                                                     aria-label="How to read the {{ $category->name }} figure">
                                                 {{-- A row already fully entered for every month needs no
                                                      estimate — it defaults to Skip rather than re-guessing
@@ -104,7 +107,7 @@
                                                 {{-- No min: a seed read off a year holding a credit
                                                      would otherwise be blocked by the browser before
                                                      the server was ever asked. --}}
-                                                <input type="number" step="0.01" class="form-control text-end"
+                                                <input type="number" step="0.01" class="form-control text-end" data-estimate-amount
                                                        name="rows[{{ $category->id }}][amount]"
                                                        aria-label="{{ $category->name }} amount"
                                                        value="{{ $old['amount'] ?? (($seed && $seed['from'] !== 'stored') ? $seed['amount'] : '') }}">

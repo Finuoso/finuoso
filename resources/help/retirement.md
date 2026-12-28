@@ -37,6 +37,10 @@ Each account carries a balance, a monthly contribution, and how it is invested �
 stocks/bonds/cash split. The expected return follows from that split rather than being typed,
 though you can override it.
 
+If you already track the same account in Finuoso, choose it under **Account you already track**. Its
+balance is filled in each time you save the retirement account, and your net worth counts the money
+once.
+
 Each account also says how it is taxed. Money in a **pre-tax** account — a traditional 401(k) or
 IRA — is taxed when you take it out, so the projection counts it after your **effective tax rate
 in retirement** (15% unless you change it in [your situation](/help/your-situation)). Roth and taxable accounts count

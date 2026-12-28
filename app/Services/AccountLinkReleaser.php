@@ -6,16 +6,17 @@ use App\Enums\InsuranceLineItemLink;
 use App\Models\Account;
 use App\Models\DebtAccount;
 use App\Models\InsuranceLineItem;
+use App\Models\RetirementAccount;
 use App\Models\SavingsGoal;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Turning the Accounts feature off hides the ledger, but three other features
+ * Turning the Accounts feature off hides the ledger, but four other features
  * read live values out of it: a savings goal linked to accounts reports their
  * combined balance as "saved so far", an insurance line item linked to an
- * account reports what is owed on it, and a debt linked to an account reports
- * its balance. Left in place, those keep computing from a ledger the
+ * account reports what is owed on it, and a debt or a retirement account linked
+ * to an account reports its balance. Left in place, those keep computing from a ledger the
  * user can no longer see or correct — a visible number with an invisible source.
  *
  * So the feature can only be turned off once those links are released: each one is
@@ -59,6 +60,12 @@ class AccountLinkReleaser
         return DebtAccount::forUser()->open()->whereNotNull('account_id')->with('account')->orderBy('name')->get();
     }
 
+    /** Retirement accounts whose balance currently comes from a linked account. */
+    public function linkedRetirementAccounts(): Collection
+    {
+        return RetirementAccount::forUser()->whereNotNull('account_id')->with('account')->orderBy('name')->get();
+    }
+
     /**
      * Freeze one goal at what its accounts read today, then drop the links.
      *
@@ -90,13 +97,14 @@ class AccountLinkReleaser
     {
         return SavingsGoal::forUser()->has('accounts')->exists()
             || InsuranceLineItem::forUser()->where('linked_type', InsuranceLineItemLink::Account)->exists()
-            || DebtAccount::forUser()->open()->whereNotNull('account_id')->exists();
+            || DebtAccount::forUser()->open()->whereNotNull('account_id')->exists()
+            || RetirementAccount::forUser()->whereNotNull('account_id')->exists();
     }
 
     /**
      * Freeze every account-derived value at what it reads today, then drop the link.
      *
-     * @return array{goals: int, line_items: int, debts: int} how many of each were released
+     * @return array{goals: int, line_items: int, debts: int, retirement_accounts: int} how many of each were released
      */
     public function release(): array
     {
@@ -149,7 +157,17 @@ class AccountLinkReleaser
                 ]);
             }
 
-            return ['goals' => $goals->count(), 'line_items' => $items->count(), 'debts' => $debts->count()];
+            $retirement = $this->linkedRetirementAccounts();
+            foreach ($retirement as $account) {
+                $account->update(['balance' => $account->account->heldBalance(), 'account_id' => null]);
+            }
+
+            return [
+                'goals' => $goals->count(),
+                'line_items' => $items->count(),
+                'debts' => $debts->count(),
+                'retirement_accounts' => $retirement->count(),
+            ];
         });
     }
 }

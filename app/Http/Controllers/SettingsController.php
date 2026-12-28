@@ -45,6 +45,7 @@ class SettingsController extends Controller
             'linkedGoals' => $links->linkedGoals(),
             'linkedLineItems' => $links->linkedLineItems(),
             'linkedDebts' => $links->linkedDebts(),
+            'linkedRetirementAccounts' => $links->linkedRetirementAccounts(),
             // The guidance off switch is a ViewPreference key rather than a
             // user_settings column, so it is read through the registry and saved
             // by view-prefs.js — not by this tab's own form.
@@ -102,8 +103,8 @@ class SettingsController extends Controller
         if (! $validated['accounts_enabled'] && $links->hasLinks()) {
             if (empty($validated['release_links'])) {
                 throw ValidationException::withMessages([
-                    'accounts_enabled' => 'Some savings goals or insurance items still take their values from '
-                        .'a ledger account. Release those links first.',
+                    'accounts_enabled' => 'Some savings goals, debts, insurance items or retirement accounts still take '
+                        .'their values from a ledger account. Release those links first.',
                 ]);
             }
 

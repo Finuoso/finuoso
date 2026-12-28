@@ -11,7 +11,8 @@ use App\Models\User;
 /**
  * Two kinds of thing the Net Worth widget adds up, and no widget. Two, because
  * with one the figure is already on that thing's own page. See
- * WidgetSuggestionRule.
+ * WidgetSuggestionRule. A ledger that a retirement account draws its balance from
+ * is that account, not a second kind of thing.
  */
 class SuggestNetWorthWidgetRule extends WidgetSuggestionRule
 {
@@ -22,7 +23,7 @@ class SuggestNetWorthWidgetRule extends WidgetSuggestionRule
 
     protected function missingEvidence(User $user): ?string
     {
-        $kinds = (int) Account::visible()->exists()
+        $kinds = (int) Account::visible()->whereDoesntHave('retirementAccount')->exists()
             + (int) RetirementAccount::forUser()->exists()
             + (int) Asset::forUser()->exists()
             + (int) DebtAccount::forUser()->open()->exists();

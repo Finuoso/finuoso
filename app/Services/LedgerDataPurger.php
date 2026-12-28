@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\Storage;
  *
  * - every account, and through the database's own cascades its transactions,
  *   their splits, its remembered import layouts and its savings-goal links
- *   (a debt's `account_id` nulls itself);
+ *   (a debt's or a retirement account's `account_id` nulls itself);
  * - the user's payee rules, which only the ledger importer reads;
  * - dashboard widget rows of an account-only type, which would otherwise come
  *   back as empty cards over a ledger that no longer exists;
@@ -42,8 +42,8 @@ use Illuminate\Support\Facades\Storage;
  * name that costs nothing to keep and is tedious to make again.
  *
  * Nothing needs releasing first. Turning Accounts off already froze every goal,
- * insurance item and debt that read from an account (AccountLinkReleaser), and
- * while the feature is off no new link can be made.
+ * insurance item, debt and retirement account that read from an account
+ * (AccountLinkReleaser), and while the feature is off no new link can be made.
  */
 class LedgerDataPurger
 {

@@ -61,6 +61,8 @@ import { initTrackingMonths } from './tracking-months';
 import { initNeedsWizard } from './needs-wizard';
 import { initMilestoneModal } from './retirement-milestones';
 import { initReturnCheck } from './return-check';
+import { initRetirementLedgerLink } from './retirement-ledger-link';
+import { initBackfillEstimate } from './backfill-estimate';
 import { apiFetch, isDemo } from './api';
 import { initDemoGuard, initDemoLock, demoSortable } from './demo';
 import { passkeysSupported, registerPasskey, loginWithPasskey } from './passkeys';
@@ -225,6 +227,8 @@ if (document.readyState === 'loading') {
         initMilestoneModal();
         initNeedsWizard();
         initReturnCheck();
+        initRetirementLedgerLink();
+        initBackfillEstimate();
         initLedgerExport();
         initLedgerBulk();
         initLedgerSplits();
@@ -262,6 +266,8 @@ if (document.readyState === 'loading') {
     initMilestoneModal();
     initNeedsWizard();
     initReturnCheck();
+    initRetirementLedgerLink();
+    initBackfillEstimate();
     initLedgerExport();
     initLedgerBulk();
     initLedgerSplits();

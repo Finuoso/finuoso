@@ -93,6 +93,9 @@ class RetirementFigures
             'retirement_age' => (int) $plan->target_retirement_age,
             'life_expectancy' => (int) $plan->life_expectancy,
             'accounts' => $accounts->count(),
+            // Added after the tool shipped: how many of them are also ledgers
+            // the assistant may see listed as accounts, so it adds neither twice.
+            'accounts_linked_to_ledger' => $accounts->whereNotNull('account_id')->count(),
             'monthly_contribution' => Money::plain($outlook->contribution),
             'retirement_spend_monthly' => $money($outlook->annualSpend === null ? null : $outlook->annualSpend / 12),
             'projected_pot' => Money::plain($outlook->projectedPot),
@@ -129,6 +132,7 @@ class RetirementFigures
             'retirement_age' => $schema->integer(),
             'life_expectancy' => $schema->integer(),
             'accounts' => $schema->integer(),
+            'accounts_linked_to_ledger' => $schema->integer()->description('How many of those retirement accounts take their balance from an account ledger the user also keeps. The same money, so never add the two; the balance is the ledger\'s as of the last save here.'),
             'monthly_contribution' => $schema->string(),
             'retirement_spend_monthly' => $schema->string()->nullable()->description('Null when the user has not said what retirement will cost.'),
             'projected_pot' => $schema->string()->description('The pot at retirement after the retirement tax rate on pre-tax accounts: what the accounts are worth once withdrawn.'),

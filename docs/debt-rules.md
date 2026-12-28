@@ -497,7 +497,8 @@ Read this before changing anything on those screens or in that service layer.
   **Net worth counts a linked card once, under Debts, at `owedBalance()`** (`NetWorthWidget::data()`).
   The card is in both lists, so adding accounts and taking off debts subtracted it twice. **Not:**
   leaving the account out and keeping the debt's stored balance, which would make net worth drop by
-  every card payment until the debt was next saved.
+  every card payment until the debt was next saved. A retirement account linked to its ledger is the
+  same shape on the other side (the ledger link rule in `docs/retirement-rules.md`).
   **Turning Accounts off releases the link** through `AccountLinkReleaser`: the debt's `balance` is
   reset to `owedBalance()` one last time and `account_id` nulled. Validation mirrors the savings-goal
   account-link rule: `account_id` is `prohibited` while Accounts is off, so a posted id cannot

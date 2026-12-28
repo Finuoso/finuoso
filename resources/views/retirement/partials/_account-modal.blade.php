@@ -10,6 +10,24 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
+                {{-- First, because choosing one fills in the two fields under it. --}}
+                @if ($ledgers->isNotEmpty())
+                    <div class="mb-3">
+                        <label class="form-label fw-bold" for="accountLedger">Account you already track
+                            <span class="text-muted fw-normal">(optional)</span></label>
+                        <select class="form-select" id="accountLedger" name="account_id" data-ledger-link>
+                            <option value="">— none —</option>
+                            @foreach ($ledgers as $ledger)
+                                <option value="{{ $ledger->id }}"
+                                        data-name="{{ mb_substr($ledger->name, 0, 60) }}"
+                                        data-balance="{{ \App\Support\Money::plain($ledger->heldBalance()) }}"
+                                        @if ($ledger->retirementAccount) data-linked-account="{{ $ledger->retirementAccount->id }}" @endif>{{ $ledger->name }}</option>
+                            @endforeach
+                        </select>
+                        <div class="form-text">If this is an investment account you already keep in Finuoso, choose it
+                            here. Its balance fills in on its own, and your net worth counts it once.</div>
+                    </div>
+                @endif
                 <div class="mb-3">
                     <label class="form-label fw-bold" for="accountName">Name</label>
                     <input type="text" class="form-control" id="accountName" name="name" maxlength="60" required>
@@ -18,6 +36,9 @@
                     <label class="form-label fw-bold" for="accountBalance">Current balance</label>
                     <div class="input-group"><span class="input-group-text">$</span>
                         <input type="text" inputmode="decimal" class="form-control money-input" id="accountBalance" name="balance" required></div>
+                    <div class="form-text d-none" id="accountBalanceHint">
+                        Set by the account chosen above, each time you save here. To type a figure, choose none.
+                    </div>
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-bold" for="accountContribution">Your monthly contribution</label>

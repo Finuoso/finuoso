@@ -26,6 +26,31 @@
                 No retirement accounts yet. Add the ones you pay into — a 401(k), an IRA, anything
                 invested for later — and the Overview can start projecting them forward.
             </p>
+            {{-- Offered, never linked on its own: an investment ledger may be a
+                 brokerage account the reader does not count as retirement money.
+                 See the ledger link rule in docs/retirement-rules.md. --}}
+            @php($offered = $ledgers->filter(fn ($ledger) => $ledger->active))
+            @if ($offered->isNotEmpty())
+                <div class="border-top px-3 pt-3">
+                    <p class="mb-2">
+                        You already track {{ $offered->count() === 1 ? 'this investment account' : 'these investment accounts' }}
+                        in Finuoso. Add the ones you are saving for retirement in. The balance comes from the
+                        account’s ledger, and your net worth counts it once.
+                    </p>
+                </div>
+                <ul class="list-group list-group-flush" data-ledger-offers>
+                    @foreach ($offered as $ledger)
+                        <li class="list-group-item d-flex justify-content-between align-items-center gap-3">
+                            <span>{{ $ledger->name }}
+                                <span class="d-block small text-body-secondary"><x-money :amount="$ledger->heldBalance()" /></span></span>
+                            <button type="button" class="btn btn-sm btn-outline-primary text-nowrap"
+                                    data-bs-toggle="modal" data-bs-target="#accountModal"
+                                    data-mode="new" data-ledger="{{ $ledger->id }}"
+                                    aria-label="Add {{ $ledger->name }} to the retirement planner">Add</button>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
         @else
             <div class="table-responsive">
                 <table class="table table-hover mb-0 table-stack-lg retirement-accounts-table" data-sortable>
@@ -45,7 +70,11 @@
                     <tbody>
                         @foreach ($accounts as $account)
                             <tr>
-                                <td data-sort-value="{{ $account->name }}">{{ $account->name }}</td>
+                                <td data-sort-value="{{ $account->name }}">{{ $account->name }}
+                                    @if ($account->account)
+                                        <span class="d-block small text-body-secondary">Balance from {{ $account->account->name }}</span>
+                                    @endif
+                                </td>
                                 <td data-label="Funded by" data-sort-value="{{ $account->category?->name }}">
                                     @if ($account->category)
                                         {{ $account->category->name }}
@@ -114,6 +143,7 @@
                                             data-tax="{{ $account->tax_treatment->value }}"
                                             data-return="{{ $account->expected_return_pct }}"
                                             data-mix="{{ $account->mix?->shorthand() }}"
+                                            data-ledger="{{ $account->account_id }}"
                                             data-category="{{ $account->category_id }}">Edit</button>
                                     <form class="d-inline" method="post" action="{{ route('retirement.accounts.destroy', $account) }}"
                                           data-confirm="Remove this account?">
@@ -170,6 +200,11 @@ document.getElementById('accountModal').addEventListener('show.bs.modal', (e) =>
     const category = document.getElementById('accountCategory');
     if (category) category.value = isEdit ? (trigger.dataset.category || '') : '';
     document.getElementById('accountForm').dispatchEvent(new CustomEvent('allocation:refresh'));
+    // After the fields above: a linked ledger states the balance, and a ledger
+    // being added names the account too. See resources/js/retirement-ledger-link.js.
+    document.getElementById('accountForm').dispatchEvent(new CustomEvent('ledger:open', {
+        detail: { ledger: trigger.dataset.ledger || '', accountId: isEdit ? trigger.dataset.id : '', isNew: !isEdit },
+    }));
 });
 </script>
 @endpush

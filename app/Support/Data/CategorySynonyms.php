@@ -230,9 +230,13 @@ final class CategorySynonyms
 
         'transfer' => 'transfer',
         'transfers' => 'transfer',
-        'tosavings' => 'transfer',
-        'savings' => 'transfer',
-        'transfertosavings' => 'transfer',
+
+        // Its own concept, not `transfer`: the merchant table's Transfer label
+        // covers a loan app, a card payment and money sent to a person, and none
+        // of those is money put into savings.
+        'savings' => 'savings',
+        'tosavings' => 'savings',
+        'transfertosavings' => 'savings',
 
         // No merchant label points at these; they are here for the importers,
         // where a file's own category column uses words the sample pool doesn't.
@@ -254,6 +258,75 @@ final class CategorySynonyms
         'taxes' => 'taxes',
         'incometax' => 'taxes',
         'propertytax' => 'taxes',
+    ];
+
+    /**
+     * What a bank feed calls a category, normalized as above, for names no
+     * person would give one of their own. Plaid's vocabulary (its detailed
+     * personal finance categories without their group), which is fixed, so every
+     * name worth reading can be listed rather than matched by spelling.
+     *
+     * **One-way, and not part of PHRASES for that reason.** PHRASES also reads
+     * the user's *own* category names, and "Coffee" or "Water" there would tie
+     * with their "Dining Out" or "Utilities" and take away an answer that works
+     * today. These are only ever looked up from the feed's side
+     * (CategoryMatcher::suggestByMeaning()).
+     *
+     * @var array<string, string>
+     */
+    private const FEED_NAMES = [
+        'coffee' => 'restaurants',
+
+        'taxisandrideshares' => 'transportation',
+        'bikesandscooters' => 'transportation',
+        'othertransportation' => 'transportation',
+
+        'rentalcars' => 'travel',
+        'othertravel' => 'travel',
+
+        'gasandelectricity' => 'utilities',
+        'water' => 'utilities',
+        'sewageandwastemanagement' => 'utilities',
+        'otherutilities' => 'utilities',
+        'internetandcable' => 'communication',
+        'telephone' => 'communication',
+        'mortgagepayment' => 'housing',
+
+        'primarycare' => 'healthcare',
+        'dentalcare' => 'healthcare',
+        'eyecare' => 'healthcare',
+        'nursingcare' => 'healthcare',
+        'othermedical' => 'healthcare',
+        'pharmaciesandsupplements' => 'pharmacy',
+        'veterinaryservices' => 'pets',
+        'petsupplies' => 'pets',
+
+        'clothingandaccessories' => 'clothing',
+        'departmentstores' => 'shopping',
+        'discountstores' => 'shopping',
+        'superstores' => 'shopping',
+        'onlinemarketplaces' => 'shopping',
+        'othergeneralmerchandise' => 'shopping',
+
+        'hairandbeauty' => 'personalcare',
+        'otherpersonalcare' => 'personalcare',
+
+        'musicandaudio' => 'entertainment',
+        'tvandmovies' => 'entertainment',
+        'videogames' => 'entertainment',
+        'sportingeventsamusementparksandmuseums' => 'entertainment',
+        'otherentertainment' => 'entertainment',
+
+        'personalloanpayment' => 'debt',
+        'studentloanpayment' => 'debt',
+        'atmfees' => 'fees',
+        'foreigntransactionfees' => 'fees',
+        'insufficientfunds' => 'fees',
+        'overdraftfees' => 'fees',
+        'otherbankfees' => 'fees',
+
+        'taxpayment' => 'taxes',
+        'accounttransfer' => 'transfer',
     ];
 
     /**
@@ -289,6 +362,18 @@ final class CategorySynonyms
     public static function conceptFor(string $normalized): ?string
     {
         return self::PHRASES[$normalized] ?? null;
+    }
+
+    /** conceptFor(), asked of a name a bank feed sent rather than one a person wrote. */
+    public static function conceptForFeedName(string $normalized): ?string
+    {
+        return self::PHRASES[$normalized] ?? self::FEED_NAMES[$normalized] ?? null;
+    }
+
+    /** @return array<string, string> */
+    public static function feedNames(): array
+    {
+        return self::FEED_NAMES;
     }
 
     /** @return array<string, string> */

@@ -330,6 +330,7 @@ final class HeldReview
             $categories = ImportCategoryResolver::forUser(
                 (int) $account->user_id,
                 $rows->contains(fn (RemoteTransaction $r) => $r->category_hint !== null),
+                feedNames: true,
             );
 
             $batch = [];

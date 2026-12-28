@@ -635,6 +635,7 @@ class BankSyncer
             $categories = ImportCategoryResolver::forUser(
                 $connection->user_id,
                 $candidates->contains(fn (RemoteTransaction $r) => $r->category_hint !== null),
+                feedNames: true,
             );
             $duplicates = new DuplicateDetector($account);
 

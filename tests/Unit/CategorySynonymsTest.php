@@ -22,7 +22,7 @@ class CategorySynonymsTest extends TestCase
      */
     public function test_every_key_is_already_normalized(): void
     {
-        foreach (array_keys(CategorySynonyms::all()) as $key) {
+        foreach (array_keys([...CategorySynonyms::all(), ...CategorySynonyms::feedNames()]) as $key) {
             $this->assertSame(
                 $key,
                 CategoryMatcher::normalize($key),
@@ -42,7 +42,7 @@ class CategorySynonymsTest extends TestCase
     {
         foreach (['gas', 'food'] as $word) {
             $this->assertNull(
-                CategorySynonyms::conceptFor($word),
+                CategorySynonyms::conceptForFeedName($word),
                 "\"{$word}\" means different things in different budgets and must stay unmapped."
             );
         }
@@ -97,6 +97,17 @@ class CategorySynonymsTest extends TestCase
                 "The {$label} label should read as the \"{$concept}\" concept."
             );
         }
+    }
+
+    /**
+     * A feed's name must stay out of the map that reads the user's own category
+     * names: a "Coffee" of theirs would tie with their "Dining Out" there.
+     */
+    public function test_a_feeds_names_are_read_one_way(): void
+    {
+        $this->assertSame([], array_intersect_key(CategorySynonyms::feedNames(), CategorySynonyms::all()));
+        $this->assertNull(CategorySynonyms::conceptFor('taxisandrideshares'));
+        $this->assertSame([], array_diff(CategorySynonyms::feedNames(), CategorySynonyms::all()), 'a concept nothing of the user\'s can hold');
     }
 
     /**

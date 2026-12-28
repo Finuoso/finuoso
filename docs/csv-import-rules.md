@@ -257,6 +257,13 @@ the user's payee rules, then the merchant tier. The CSV preview and bank sync as
     narrow it and the tiers below may still help. (`insurance` carries only the bare word, so the
     Insurance label falls to containment and picks `Car Insurance` over `Health Insurance` on length,
     an accident left standing rather than fixed by inventing a preference.)
+  - **A bank feed's category is matched by meaning alone** (`suggestByMeaning()`, asked for by
+    `ImportCategoryResolver::forUser(feedNames: true)`; bank sync only). Plaid's "Taxis and ride shares" is one
+    letter from "Taxes", and the spelling tiers filed Uber there. A file's column is typed by a person, whose
+    near spelling is evidence; a feed's vocabulary is fixed, so what it means can be listed
+    (`CategorySynonyms::FEED_NAMES`). That list is **one-way**: it never reads the user's own names, where a
+    "Coffee" category would tie with their "Dining Out". `SampleCategoryCoverageTest` runs every Plaid name
+    against the starter categories.
   - **Authoring rules.** An ambiguous word belongs to no concept (bare "gas", bare "food"). Two of one
     user's plausible categories must not share a concept a label points at (`pharmacy` is its own so
     Healthcare cannot tie between "Medical & Dental" and "Pharmacy" in the sample pool). The map is
@@ -332,6 +339,14 @@ the user's payee rules, then the merchant tier. The CSV preview and bank sync as
     answers, because the key keeps the recipient, **except** for a descriptor naming nobody, whose key
     is the app itself. `RulePattern::forPayee()` proposes the recipient before the merchant walk, which
     would stop at the app (`CASH APP*JANE DOE*` → `CASH APP`).
+  - **A payment to a credit card is not guessed at either.** `MerchantNormalizer::isCardPayment()` knows the
+    wording of both sides ("AUTOMATIC PAYMENT - THANK", "CREDIT CARD 3333 PAYMENT"), and only the user's
+    own history answers. **Why:** "payment -" was stripped as a lead-in, the merchant left was "thank", and
+    the table's Transfer label put a $2,078.50 card payment under Transfer to Savings, with a rule for any
+    payee containing THANK offered beside it. The words now stay in the key. Pairing the two sides as one
+    transfer is on the ROADMAP.
+  - **The Transfer label does not mean savings.** `savings` is its own concept: the label covers loan apps
+    and money sent to people, so it reaches a category called Transfers and never one called Savings.
   - **A structural limit**: the candidate walk only ever **shortens the descriptor**, so a table entry
     *more specific* than the descriptor is unreachable (`DELTA AIR` cannot find `delta air lines`). It
     costs coverage, not correctness.

@@ -8,6 +8,7 @@ use App\Models\CategoryRule;
 use App\Models\DismissedSuggestion;
 use App\Support\CategoryMatcher;
 use App\Support\CategoryRuleMatcher;
+use App\Support\MerchantNormalizer;
 use App\Support\TransactionClassifier;
 
 /**
@@ -25,20 +26,24 @@ final class ImportCategoryResolver
     /**
      * @param  CategoryMatcher|null  $names  null when the source carries no category name to match
      * @param  array<string, true>  $dismissed  DismissedSuggestion::pairsFor() — guesses the user has refused
+     * @param  bool  $feedNames  the names are a bank feed's fixed vocabulary, not a person's: suggested by meaning only
      */
     public function __construct(
         private readonly ?CategoryMatcher $names,
         private readonly CategoryRuleMatcher $rules,
         private readonly TransactionClassifier $classifier,
         private readonly array $dismissed = [],
+        private readonly bool $feedNames = false,
     ) {}
 
     /**
      * $hasCategoryNames is whether the source supplies a category name at all —
      * a mapped category column, a provider's category hint. Without one the
-     * name tiers are skipped entirely rather than asked about blanks.
+     * name tiers are skipped entirely rather than asked about blanks. $feedNames
+     * says those names are a bank feed's category hints (bank sync), which are
+     * never matched by spelling.
      */
-    public static function forUser(int $userId, bool $hasCategoryNames): self
+    public static function forUser(int $userId, bool $hasCategoryNames, bool $feedNames = false): self
     {
         // Bank category columns are the worst-named of any source we read, so the
         // same matcher the tracking importer uses earns its keep here: exact name,
@@ -63,6 +68,7 @@ final class ImportCategoryResolver
             // full category list whether or not the source names categories.
             TransactionClassifier::forUser($userId, $matcher),
             DismissedSuggestion::pairsFor($userId),
+            $feedNames,
         );
     }
 
@@ -99,7 +105,14 @@ final class ImportCategoryResolver
 
         if ($resolved === null) {
             if ($this->names !== null && $categoryName !== '') {
-                $suggestedId = $this->names->suggest($categoryName)?->id;
+                $suggestedId = match (true) {
+                    ! $this->feedNames => $this->names->suggest($categoryName)?->id,
+                    // "Credit card payment" means the debt categories, but on the
+                    // card's own ledger that counts one payment twice. Left to the
+                    // user's history, below.
+                    MerchantNormalizer::isCardPayment($payee, $memo) => null,
+                    default => $this->names->suggestByMeaning($categoryName)?->id,
+                };
                 $suggestedVia = $suggestedId === null ? null : 'name';
             }
 

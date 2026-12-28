@@ -135,6 +135,26 @@ class LedgerSuggestionTest extends TestCase
         $this->assertSame(3, $this->ledger->transactions()->needsCategory()->count());
     }
 
+    public function test_a_banks_category_is_matched_by_meaning_and_a_card_payment_is_left_alone(): void
+    {
+        foreach (['Taxes', 'Credit Cards', 'Transfer to Savings', 'Dining Out'] as $name) {
+            Category::factory()->for($this->user)->create(['name' => $name]);
+        }
+        $rides = Category::factory()->for($this->user)->create(['name' => 'Transportation']);
+        $this->fake->posted('U', 'ACT-1', '2026-03-12', -6.33, 'Zoomride', 'Taxis and ride shares');
+        $this->fake->posted('P', 'ACT-1', '2026-03-13', 2078.50, 'AUTOMATIC PAYMENT - THANK', 'Other payment');
+        $this->fake->posted('C', 'ACT-1', '2026-03-14', -25.00, 'CREDIT CARD 3333 PAYMENT *//', 'Credit card payment');
+        $this->post("/bank-connections/{$this->connection->id}/sync");
+        $this->put("/remote-accounts/{$this->remote->id}/link", ['account_id' => $this->ledger->id, 'sync_from' => '2026-03-01']);
+
+        // The stored half and the manual run agree: the ride, and nothing else.
+        foreach ([false, true] as $scan) {
+            $group = app(SuggestionReview::class)->groups($this->ledger, $scan)->sole();
+            $this->assertSame(['Zoomride', $rides->id], [$group->payee, $group->category->id]);
+            $this->assertSame('Matches the category your bank gave it', $group->reason());
+        }
+    }
+
     public function test_a_ledger_with_nothing_suggested_shows_no_banner(): void
     {
         $this->fake->posted('T3', 'ACT-1', '2026-03-15', -9.00, 'Zzyzx Unknowable Payee');

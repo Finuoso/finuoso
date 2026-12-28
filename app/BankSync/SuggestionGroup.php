@@ -42,7 +42,7 @@ final readonly class SuggestionGroup
         return match ($this->via) {
             MerchantSuggestion::VIA_HISTORY => 'You have filed this payee here before',
             MerchantSuggestion::VIA_MERCHANT, MerchantSuggestion::VIA_MERCHANT_CONCEPT => 'A merchant Finuoso recognizes',
-            'name' => 'Close to the category your bank gave it',
+            'name' => 'Matches the category your bank gave it',
             SuggestionReview::VIA_RULE => 'One of your payee rules matches it',
             default => 'Suggested when it synced',
         };

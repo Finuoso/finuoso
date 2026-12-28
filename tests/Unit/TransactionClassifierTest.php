@@ -257,6 +257,30 @@ class TransactionClassifierTest extends TestCase
         $this->assertNull($suggestion->label);
     }
 
+    public function test_a_card_payment_is_not_guessed_until_the_user_has_filed_one(): void
+    {
+        $classifier = $this->classifier(['Transfer to Savings', 'Credit Cards']);
+        foreach (['AUTOMATIC PAYMENT - THANK', 'Payment Thank You - Web', 'CREDIT CARD 3333 PAYMENT *//'] as $payee) {
+            $this->assertNull($classifier->suggest($payee, null, 2078.50), $payee);
+        }
+
+        $this->recordDecision('AUTOMATIC PAYMENT - THANK', 'Credit Cards');
+        $suggestion = $this->classifier([], withHistory: true)->suggest('AUTOMATIC PAYMENT - THANK', null, 2078.50);
+
+        $this->assertSame($this->categoryNamed('Credit Cards')->id, $suggestion?->categoryId);
+        $this->assertSame(MerchantSuggestion::VIA_HISTORY, $suggestion?->via);
+    }
+
+    public function test_the_transfer_label_does_not_mean_savings(): void
+    {
+        // A loan app is a Transfer in the bundled table, and not money saved.
+        $suggestion = $this->classifier(['Transfer to Savings'])->suggest('KLARNA PAYMENT', null, -40.00);
+        $this->assertSame(MerchantLabel::Transfer, $suggestion?->label);
+        $this->assertNull($suggestion->categoryId);
+
+        $this->assertNotNull($this->classifier(['Transfers'])->suggest('KLARNA PAYMENT', null, -40.00)?->categoryId);
+    }
+
     public function test_a_recipient_the_user_has_filed_before_is_still_suggested(): void
     {
         $this->classifier(['Rent', 'Gifts']);

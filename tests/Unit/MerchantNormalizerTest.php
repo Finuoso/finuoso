@@ -57,6 +57,40 @@ class MerchantNormalizerTest extends TestCase
         $this->assertSame($expected, MerchantNormalizer::key($raw));
     }
 
+    /** The descriptor's lead-in is the whole of it here, so stripping it left "thank". */
+    #[DataProvider('cardPayments')]
+    public function test_a_payment_to_a_card_is_one_and_keeps_its_words(string $raw, string $key): void
+    {
+        $this->assertTrue(MerchantNormalizer::isCardPayment($raw));
+        $this->assertSame($key, MerchantNormalizer::key($raw));
+        // Normalizing a key again changes nothing, so one payee has one key.
+        $this->assertSame($key, MerchantNormalizer::key($key));
+    }
+
+    /** @return list<array{string, string}> */
+    public static function cardPayments(): array
+    {
+        return [
+            ['AUTOMATIC PAYMENT - THANK', 'automatic payment thank'],
+            ['Payment Thank You-Mobile', 'payment thank you mobile'],
+            ['ONLINE PAYMENT, THANK YOU', 'online payment thank you'],
+            ['MOBILE PAYMENT - THANK YOU', 'mobile payment thank you'],
+            ['PAYMENT RECEIVED - THANK YOU', 'payment received thank you'],
+            ['CREDIT CARD 3333 PAYMENT *//', 'credit card payment'],
+            ['CHASE CREDIT CRD AUTOPAY PPD ID: 4760039224', 'chase credit crd autopay'],
+            ['CREDIT CARD BILL PAYMENT', 'credit card bill payment'],
+        ];
+    }
+
+    public function test_a_purchase_or_a_bill_that_mentions_a_payment_is_not_a_card_payment(): void
+    {
+        foreach (['AUTOMATIC PAYMENT - VERIZON', 'CREDIT CARD PURCHASE VERIZON AUTOPAY', 'CREDIT CARD PAYMENT TO CORNER GROCER',
+            'MORTGAGE PAYMENT', 'ZELLE PAYMENT TO JANE DOE', 'THANK YOU BAKERY', 'CREDIT ONE STADIUM', 'PAYMENT THANKSGIVING FARMS'] as $raw) {
+            $this->assertFalse(MerchantNormalizer::isCardPayment($raw), $raw);
+        }
+        $this->assertSame('verizon', MerchantNormalizer::key('AUTOMATIC PAYMENT - VERIZON'));
+    }
+
     public function test_it_tolerates_a_direction_prefix_already_present(): void
     {
         $this->assertSame('valero', MerchantNormalizer::key('[debit] VALERO'));

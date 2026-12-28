@@ -580,7 +580,9 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
   flags is **Held** and not written, because the dedupe rule promises neither tier decides, and the
   realistic case is a first sync overlapping months of CSV history (the held-review rule). The Bridge's
   `payee` is a cleaned name while a bank CSV's is the raw statement string (which the Bridge sends as
-  `memo`), so overlap mostly lands in the near-match tier. Resolved categories apply; a suggestion is
+  `memo`), so overlap mostly lands in the near-match tier. The one difference in the category tiers is
+  that a provider's hint is suggested by meaning and never by spelling (the concept rule in
+  `docs/csv-import-rules.md`). Resolved categories apply; a suggestion is
   stored on `suggested_category_id` and never applied, the import preview's line. `sync_from` defaults
   as the own-history and handover rules say, so linking re-fights only the near-match window.
 - **Pending stays out.** A pending row is staged and **never** enters the ledger: it updates in place

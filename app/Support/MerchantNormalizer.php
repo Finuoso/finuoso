@@ -125,6 +125,19 @@ final class MerchantNormalizer
         'debit', 'credit', 'withdrawal', 'web', 'id', 'conf', 'confirmation'];
 
     /**
+     * A payment made *to* a credit card, in the words its two sides use:
+     * "AUTOMATIC PAYMENT - THANK" on the card, "CREDIT CARD 3333 PAYMENT" or
+     * "CHASE CREDIT CRD AUTOPAY" on the account it came from. Only what a bank
+     * writes between the two words may sit there, so a purchase that mentions a
+     * card ("CREDIT CARD PURCHASE VERIZON AUTOPAY") is not one, and neither is
+     * "CREDIT CARD PAYMENT TO" somebody.
+     */
+    private const CARD_PAYMENT = '/\bpayment\b[^\p{L}\p{N}]*(?:received\b[^\p{L}\p{N}]*)?thank(?:s|\s*you)?\b'
+        .'|\bcredit\s*(?:card|crd)\b[\s\d*#x.\-]*(?:ending\s+in\s+\d+\s*)?(?:online|mobile|bill|auto(?:matic)?)?\s*'
+        .'(?:payment|pymt|pmt|autopay|pay|e-?pay(?:ment)?)\b(?!\s+to\b)'
+        .'|\bcrcardpmt\b/u';
+
+    /**
      * The merchant key: lowercase, noise stripped, single-spaced.
      *
      * Returns '' when nothing recognisable survives, which the callers read as
@@ -138,7 +151,13 @@ final class MerchantNormalizer
         // A direction prefix is ours to add, but tolerate one already present.
         $value = (string) preg_replace('/^\[(?:debit|credit)\]\s*/u', '', $value);
 
-        $value = (string) preg_replace(self::LEAD_IN, '', $value);
+        // "AUTOMATIC PAYMENT -" is a lead-in before a merchant and the whole of
+        // the descriptor before "THANK": stripped there, every card payment was
+        // the merchant "thank", with a payee rule for THANK offered beside it.
+        $cardPayment = self::isCardPayment($value);
+        if (! $cardPayment) {
+            $value = (string) preg_replace(self::LEAD_IN, '', $value);
+        }
         $value = (string) preg_replace(self::PROCESSOR, '', $value);
         $value = (string) preg_replace(self::PROCESSOR_WORD, '', $value);
         $value = (string) preg_replace(self::REFERENCE, '', $value);
@@ -167,9 +186,23 @@ final class MerchantNormalizer
 
         // Second lead-in pass — see LEAD_IN_CLEAN. Only now are the words of an
         // interrupted marker next to each other.
-        $value = (string) preg_replace(self::LEAD_IN_CLEAN, '', $value);
+        if (! $cardPayment) {
+            $value = (string) preg_replace(self::LEAD_IN_CLEAN, '', $value);
+        }
 
         return trim((string) preg_replace('/\s+/u', ' ', $value));
+    }
+
+    /**
+     * Whether this is a payment to a credit card. It moves money between two of
+     * the user's own accounts and pays for nothing itself, so no merchant names
+     * its category. See TransactionClassifier::suggest().
+     */
+    public static function isCardPayment(string $payee, ?string $memo = null): bool
+    {
+        $value = mb_strtolower(trim(trim($payee) !== '' ? $payee : (string) $memo));
+
+        return preg_match(self::CARD_PAYMENT, $value) === 1;
     }
 
     /**

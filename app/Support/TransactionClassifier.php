@@ -140,6 +140,13 @@ class TransactionClassifier
             return new MerchantSuggestion(null, null, MerchantSuggestion::VIA_PEER);
         }
 
+        // A payment to a credit card is a move between the user's own accounts.
+        // The bundled table calls it a Transfer, which used to land on "Transfer
+        // to Savings"; only their own filing says where they want it.
+        if (MerchantNormalizer::isCardPayment($payee, $memo)) {
+            return null;
+        }
+
         $label = $this->lookUpLabel($payee, $memo);
         if ($label === null) {
             return null;

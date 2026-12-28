@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Enums\MerchantLabel;
 use App\Models\Category;
 use App\Support\CategoryMatcher;
+use App\Support\Data\CategorySynonyms;
 use Illuminate\Support\Collection;
 use PHPUnit\Framework\TestCase;
 
@@ -69,6 +70,51 @@ class SampleCategoryCoverageTest extends TestCase
         foreach ($rows as $row) {
             $this->assertLessThanOrEqual(40, mb_strlen($row['name']), "Name too long: {$row['name']}");
             $this->assertLessThanOrEqual(40, mb_strlen($row['group_name']), "Group too long: {$row['group_name']}");
+        }
+    }
+
+    /**
+     * Every detailed category Plaid can send (its v2 taxonomy, without the group),
+     * against the starter categories. "Taxis and ride shares" is one letter from
+     * "Taxes" and filed Uber there, so a feed's name may match by meaning alone.
+     */
+    public function test_no_bank_category_reaches_a_starter_category_by_spelling(): void
+    {
+        $matcher = $this->matcherForSamplePool();
+        $names = ['Dividends', 'Interest earned', 'Retirement pension', 'Tax refund', 'Unemployment', 'Wages', 'Other income',
+            'Cash advances and loans', 'Deposit', 'Investment and retirement funds', 'Savings', 'Account transfer', 'Other transfer in',
+            'Withdrawal', 'Other transfer out', 'Car payment', 'Credit card payment', 'Personal loan payment', 'Mortgage payment',
+            'Student loan payment', 'Other payment', 'Atm fees', 'Foreign transaction fees', 'Insufficient funds', 'Interest charge',
+            'Overdraft fees', 'Other bank fees', 'Casinos and gambling', 'Music and audio', 'Sporting events amusement parks and museums',
+            'Tv and movies', 'Video games', 'Other entertainment', 'Beer wine and liquor', 'Coffee', 'Fast food', 'Groceries',
+            'Restaurant', 'Vending machines', 'Other food and drink', 'Bookstores and newsstands', 'Clothing and accessories',
+            'Convenience stores', 'Department stores', 'Discount stores', 'Electronics', 'Gifts and novelties', 'Office supplies',
+            'Online marketplaces', 'Pet supplies', 'Sporting goods', 'Superstores', 'Tobacco and vape', 'Other general merchandise',
+            'Furniture', 'Hardware', 'Repair and maintenance', 'Security', 'Other home improvement', 'Dental care', 'Eye care',
+            'Nursing care', 'Pharmacies and supplements', 'Primary care', 'Veterinary services', 'Other medical',
+            'Gyms and fitness centers', 'Hair and beauty', 'Laundry and dry cleaning', 'Other personal care',
+            'Accounting and financial planning', 'Automotive', 'Childcare', 'Consulting and legal', 'Education', 'Insurance',
+            'Postage and shipping', 'Storage', 'Other general services', 'Donations', 'Government departments and agencies',
+            'Tax payment', 'Other government and non profit', 'Bikes and scooters', 'Gas', 'Parking', 'Public transit',
+            'Taxis and ride shares', 'Tolls', 'Other transportation', 'Flights', 'Lodging', 'Rental cars', 'Other travel',
+            'Gas and electricity', 'Internet and cable', 'Rent', 'Sewage and waste management', 'Telephone', 'Water', 'Other utilities', 'Other'];
+
+        foreach ($names as $name) {
+            $hit = $matcher->suggestByMeaning($name);
+            if ($hit !== null) {
+                $this->assertSame(
+                    CategorySynonyms::conceptForFeedName(CategoryMatcher::normalize($name)),
+                    CategorySynonyms::conceptFor(CategoryMatcher::normalize($hit->name)),
+                    "\"{$name}\" reached \"{$hit->name}\"",
+                );
+            }
+        }
+
+        $expected = ['Taxis and ride shares' => 'Public Transportation', 'Fast food' => 'Restaurants', 'Flights' => 'Travel',
+            'Dental care' => 'Medical & Dental', 'Tax payment' => 'Taxes', 'Savings' => 'Transfer to Savings', 'Account transfer' => null,
+            'Gifts and novelties' => null, 'Gas' => null];
+        foreach ($expected as $name => $category) {
+            $this->assertSame($category, $matcher->suggestByMeaning($name)?->name, $name);
         }
     }
 

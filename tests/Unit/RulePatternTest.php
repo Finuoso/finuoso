@@ -88,6 +88,13 @@ class RulePatternTest extends TestCase
         $this->assertNotSame('7', RulePattern::forPayee('7-ELEVEN 33812'));
     }
 
+    public function test_a_card_payment_never_proposes_the_word_thank(): void
+    {
+        $this->assertSame('AUTOMATIC PAYMENT - THANK', RulePattern::forPayee('AUTOMATIC PAYMENT - THANK'));
+        $this->assertSame('AUTOMATIC PAYMENT - THANK', RulePattern::shared(['AUTOMATIC PAYMENT - THANK']));
+        $this->assertNotContains('THANK', RulePattern::candidates('AUTOMATIC PAYMENT - THANK'));
+    }
+
     public function test_an_empty_payee_yields_an_empty_pattern(): void
     {
         $this->assertSame('', RulePattern::forPayee('   '));

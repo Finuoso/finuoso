@@ -164,9 +164,17 @@ a reason not to try the planning half. Export (ledger CSV and QIF) and remembere
   - **MCC as a category hint** beside `category_hint` in `ImportCategoryResolver`.
   - **A queue worker of its own** (`queue:work --queue=bank-sync`, `onQueue()` on
     `SyncBankConnection`) once volume makes syncs delay mail.
+  - **Pairing a card payment (0.5.1).** The checking outflow and the card's inflow are one transfer, and
+    synced as two uncategorized rows. 0.5.0 recognizes the wording
+    (`MerchantNormalizer::isCardPayment()`) and suggests nothing. Pairing needs a match across two
+    ledgers (amount, a few days' window, one candidate or none), a side that arrives days later or was
+    never linked, and a way to undo a wrong pair. Offered and never applied, like a suggestion.
+  - **A real card's signs.** Check one payment, one refund and one purchase on the test environment once
+    Plaid grants production access, before the hosted instance offers it. The sandbox sends its card
+    payment with the wrong sign (the Plaid adapter rule).
   - **Readiness-review leftovers:** posted dates are read as UTC dates, which is probably right (see
     "Bank sync's dates on the reader's clock" before changing it); synced transfers are never paired;
-    a new ledger's type is guessed from its name; staging is one SELECT per row.
+    staging is one SELECT per row.
 - **The worksheet's view of pending rows.** Bank sync keeps pending rows in staging, so nothing
   feeds the worksheet. If that changes, decide it once for the ghosts, the clear-impact count,
   `adoptLedger()` and `MonthlyCashFlowWidget`.

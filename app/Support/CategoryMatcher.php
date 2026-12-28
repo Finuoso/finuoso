@@ -169,6 +169,24 @@ class CategoryMatcher
     }
 
     /**
+     * suggest() for a name out of a feed's fixed vocabulary: by meaning, never by
+     * spelling. A person's spreadsheet may well write "Grocery" for Groceries, so
+     * a near spelling there is evidence. A bank's "Taxis and ride shares" is not
+     * a misspelling of anything, and reading it as one filed Uber under Taxes.
+     * The merchant tier refuses a spelling match for the same reason.
+     */
+    public function suggestByMeaning(string $name): ?Category
+    {
+        if ($this->resolve($name) !== null) {
+            return null;
+        }
+        $concept = CategorySynonyms::conceptForFeedName(self::normalize($name));
+        $candidates = $concept === null ? [] : ($this->byConcept[$concept] ?? []);
+
+        return count($candidates) === 1 ? $candidates[0] : null;
+    }
+
+    /**
      * Which tier produced suggest()'s answer — 'concept', 'fuzzy', or null when
      * there was none. The mirror of tierFor() for the guessing half, and what
      * lets the import preview badge a match by *meaning* differently from a

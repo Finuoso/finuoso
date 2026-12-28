@@ -249,6 +249,75 @@ class ReportTest extends TestCase
             ->assertSee('value="monthly_average" selected', false);
     }
 
+    /** The Year-End Forecast's figure is after transfers, so this one says it is before them. */
+    public function test_the_net_cash_flow_card_says_it_is_before_transfers(): void
+    {
+        $income = Category::factory()->for($this->user)->income()->create();
+        $transfer = Category::factory()->for($this->user)->transfer()->create();
+        $this->track($income, 2026, 1, 5000);
+        $this->track($transfer, 2026, 1, 400);
+
+        $response = $this->get('/reports/budget/2026')
+            ->assertOk()
+            ->assertSeeText('Net Cash Flow before transfers');
+
+        $this->assertEquals(
+            5000,
+            $response->viewData('chartPayload')['summary']['cashGauge']['trackedViews']['year_to_date']['value'],
+            'the transfer is not taken off',
+        );
+    }
+
+    /** Three tracked months in December: the intro and the card both speak for three, never twelve. */
+    public function test_the_intro_and_net_cash_flow_cover_the_tracked_months(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 20));
+
+        $income = Category::factory()->for($this->user)->income()->create();
+        $expense = Category::factory()->for($this->user)->create();
+        Budget::factory()->for($this->user)->create(['category_id' => $income->id, 'year' => 2026, 'amount' => 46800]);
+        Budget::factory()->for($this->user)->create(['category_id' => $expense->id, 'year' => 2026, 'amount' => 40632]);
+        foreach ([9, 10, 11] as $month) {
+            $this->track($income, 2026, $month, 4200);
+            $this->track($expense, 2026, $month, 3426);
+        }
+
+        $response = $this->get('/reports/budget/2026')
+            ->assertOk()
+            ->assertSeeText('Year-to-date figures cover 3 tracked months, and Net Cash Flow is measured against the plan for those same months.')
+            ->assertDontSeeText('elapsed months');
+
+        $gauge = $response->viewData('chartPayload')['summary']['cashGauge'];
+        $this->assertSame(3, $gauge['monthsTracked']);
+        $this->assertEquals(['value' => 2322, 'reference' => 1542], $gauge['trackedViews']['year_to_date']);
+    }
+
+    public function test_the_intro_claims_no_months_when_nothing_is_tracked(): void
+    {
+        $expense = Category::factory()->for($this->user)->create();
+        Budget::factory()->for($this->user)->create(['category_id' => $expense->id, 'year' => 2026, 'amount' => 6000]);
+
+        $this->get('/reports/budget/2026')
+            ->assertOk()
+            ->assertDontSeeText('Year-to-date figures cover');
+    }
+
+    /** Per month still divides by the elapsed months, so its intro names both counts. */
+    public function test_the_per_month_intro_says_how_many_elapsed_months_are_tracked(): void
+    {
+        UserSetting::query()->forceCreate([
+            'user_id' => $this->user->id,
+            'view_preferences' => ['report.amount_display' => 'monthly'],
+        ]);
+
+        $expense = Category::factory()->for($this->user)->create();
+        $this->track($expense, 2026, 1, 800);
+
+        $this->get('/reports/budget/2026')
+            ->assertOk()
+            ->assertSeeText('monthly averages over 8 elapsed months, 1 of them tracked.');
+    }
+
     /** The summary block is the one thing the year selector scopes. */
     public function test_summary_cards_show_empty_copy_for_an_untracked_year(): void
     {

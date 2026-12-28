@@ -9,6 +9,8 @@ import {
     MAX_CATEGORIES_PER_CARD,
     MAX_CATEGORY_CARDS,
     buildSlots,
+    cashGaugeCaption,
+    initBudgetReport,
     initCategoryChart,
     initCategoryReport,
     mergeRequested,
@@ -106,6 +108,35 @@ describe('spendGaugeText', () => {
 
         expect(`${readout.amount} ${readout.tail}`).toBe('$120 over budget for 3 tracked months');
         expect(caption).toBe('$10,278 of $10,158, from $40,632 budgeted for the year');
+    });
+});
+
+describe('the cash gauge', () => {
+    test('names the plan and the tracked months it covers', () => {
+        expect(cashGaugeCaption(1542, 3)).toBe('planned: +$1,542 for 3 tracked months');
+        expect(cashGaugeCaption(514, 1)).toBe('planned: +$514 for 1 tracked month');
+    });
+
+    test('with no surplus planned, still says which months it covers', () => {
+        expect(cashGaugeCaption(0, 3)).toBe('for 3 tracked months; anything above zero is surplus');
+    });
+
+    test('draws the plan for the tracked months, not for every elapsed one', () => {
+        document.body.innerHTML = '<div id="cashGauge"></div>';
+        initBudgetReport({
+            summary: {
+                year: 2026,
+                cashGauge: {
+                    views: { year_to_date: { value: 2322, reference: 6168 } },
+                    trackedViews: { year_to_date: { value: 2322, reference: 1542 } },
+                    monthsTracked: 3,
+                },
+            },
+        });
+
+        const gauge = document.getElementById('cashGauge');
+        expect(gauge.querySelector('.viz-gauge-value').textContent).toBe('+$2,322');
+        expect(gauge.querySelector('.viz-gauge-caption').textContent).toBe('planned: +$1,542 for 3 tracked months');
     });
 });
 

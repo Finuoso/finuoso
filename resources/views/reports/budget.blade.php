@@ -107,15 +107,15 @@
     {{-- ============ Summary — the selected year ============ --}}
     <h2 class="h4">Summary — {{ $year }}</h2>
     <p class="text-muted small">
-        {{-- Both branches describe the *elapsed* window the View menu's unit
-             scales by, and both are about the category figures below. Neither
-             gauge is in it: each carries its own select and its own caption, and
-             the spend gauge divides by the months that carry data instead — the
-             whole point of the report's card-select rule. --}}
+        {{-- Year-to-date figures come only from months that hold an entry, so
+             that is the count named. The monthly averages still divide by the
+             *elapsed* months, so that branch names both counts when they differ
+             rather than claiming a divisor it does not use. Each gauge's own
+             caption says what it covers (the report's card-select rule). --}}
         @if ($display === \App\Enums\BudgetAmountDisplay::Monthly && $hasActuals)
-            Category amounts below are monthly averages over {{ $summary['monthsElapsed'] }} elapsed {{ Str::plural('month', $summary['monthsElapsed']) }}.
-        @elseif ($isCurrentYear)
-            Year-to-date figures cover {{ $summary['monthsElapsed'] }} elapsed {{ Str::plural('month', $summary['monthsElapsed']) }}; budget amounts are prorated to match.
+            Category amounts below are monthly averages over {{ $summary['monthsElapsed'] }} elapsed {{ Str::plural('month', $summary['monthsElapsed']) }}{{ $summary['monthsTracked'] < $summary['monthsElapsed'] ? ', '.($summary['monthsTracked'] ?: 'none').' of them tracked' : '' }}.
+        @elseif ($isCurrentYear && $summary['monthsTracked'] > 0)
+            Year-to-date figures cover {{ $summary['monthsTracked'] }} tracked {{ Str::plural('month', $summary['monthsTracked']) }}, and Net Cash Flow is measured against the plan for {{ $summary['monthsTracked'] === 1 ? 'that same month' : 'those same months' }}.
         @endif
         Comparisons below read from {{ $year }}: earlier years, {{ $year }} against its budget, and
         {{ $year }} against {{ $year - 1 }}. Totals by Year and Savings Rate by Year cover every
@@ -175,7 +175,9 @@
                      two units (see App\Enums\ReportCashGaugeView), so the needle and
                      the caption wording are untouched by the choice. --}}
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <span>Net Cash Flow</span>
+                    {{-- The Year-End Forecast's figure is after transfers, so each
+                         has to say which it is or the two look like a mistake. --}}
+                    <span>Net Cash Flow <span class="text-muted small fw-normal">before transfers</span></span>
                     @if ($summary['cashGauge'])
                         <select id="cashGaugeView" class="form-select form-select-sm w-auto"
                                 aria-label="Cash flow gauge view" data-view-pref="report.cash_gauge_view">

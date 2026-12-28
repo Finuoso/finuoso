@@ -178,13 +178,19 @@ class BudgetReportService
             'alertPct' => (int) $variance['alert_pct'],
         ] : null;
 
-        // Both views divide by *elapsed* months, unlike the spend gauge above,
-        // and both sides of the comparison divide by the same number — so the
-        // needle lands in the same place either way and only its unit changes.
-        // That is what makes it safe to keep the denominator the plan's own
-        // `expected_ytd` proration already uses: the two figures stay commensurate.
+        // `views` weighs the plan by *elapsed* months, which sets three tracked
+        // months of a finished year against a plan for all twelve. The CSV export
+        // still reads it, so it stays; the page draws `trackedViews`, whose plan
+        // covers the months that hold an entry, like the dashboard's.
+        // Within each pair both sides divide by the same number, so the needle
+        // lands in the same place in either view and only its unit changes.
         $netActual = (float) $income->sum('actual_ytd') - (float) $expense->sum('actual_ytd');
         $netExpected = (float) $income->sum('expected_ytd') - $expenseExpected;
+
+        $monthsTracked = count($this->summary->trackedMonths($year, $today));
+        $trackedRows = $this->summary->overTrackedMonths($rows, $monthsTracked);
+        $netExpectedTracked = (float) $trackedRows->where('cash_flow', CashFlow::Income)->sum('expected_ytd')
+            - (float) $trackedRows->where('cash_flow', CashFlow::Expense)->sum('expected_ytd');
 
         $cashGauge = $usable ? [
             'views' => [
@@ -197,11 +203,24 @@ class BudgetReportService
                     'reference' => round($netExpected / $monthsElapsed, 2),
                 ],
             ],
+            // $usable means an entry exists, so $monthsTracked is never 0 here.
+            'trackedViews' => [
+                ReportCashGaugeView::YearToDate->value => [
+                    'value' => round($netActual, 2),
+                    'reference' => round($netExpectedTracked, 2),
+                ],
+                ReportCashGaugeView::MonthlyAverage->value => [
+                    'value' => round($netActual / $monthsTracked, 2),
+                    'reference' => round($netExpectedTracked / $monthsTracked, 2),
+                ],
+            ],
+            'monthsTracked' => $monthsTracked,
         ] : null;
 
         return [
             'year' => $year,
             'monthsElapsed' => $monthsElapsed,
+            'monthsTracked' => $monthsTracked,
             'spendGauge' => $spendGauge,
             'cashGauge' => $cashGauge,
             'monthly' => $this->monthlyDeltas($expenseByMonth, $monthsElapsed, $expenseBudget),

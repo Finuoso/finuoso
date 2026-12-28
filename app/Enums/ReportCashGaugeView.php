@@ -10,7 +10,7 @@ namespace App\Enums;
  * do different things with the choice. The spend gauge's two views are two
  * different readings — a whole-year progress dial and a per-tracked-month pace
  * dial — while these two are one reading in two units: both the net and the plan
- * it is measured against divide by the same elapsed months, so the needle sits in
+ * it is measured against divide by the same tracked months, so the needle sits in
  * exactly the same place either way and only the figures under it change. Sharing
  * one enum would mean one of the two cards wearing a label that lies about what
  * its select does, which is the thing the labels exist to prevent.

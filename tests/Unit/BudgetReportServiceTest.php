@@ -436,6 +436,54 @@ class BudgetReportServiceTest extends TestCase
         $this->assertNotNull($summary['cashGauge'], 'the cash gauge still has something to say');
     }
 
+    /** Three tracked months of a year were read against a plan for all twelve. */
+    public function test_the_cash_gauge_measures_tracked_months_against_the_plan_for_those_months(): void
+    {
+        $income = Category::factory()->for($this->user)->income()->create();
+        $expense = Category::factory()->for($this->user)->create();
+        $transfer = Category::factory()->for($this->user)->transfer()->create();
+        Budget::factory()->for($this->user)->create(['category_id' => $income->id, 'year' => 2026, 'amount' => 46800]);
+        Budget::factory()->for($this->user)->create(['category_id' => $expense->id, 'year' => 2026, 'amount' => 40632]);
+        Budget::factory()->for($this->user)->create(['category_id' => $transfer->id, 'year' => 2026, 'amount' => 1200]);
+        foreach ([9, 10, 11] as $month) {
+            $this->track($income, 2026, $month, 4200);
+            $this->track($expense, 2026, $month, 3426);
+            $this->track($transfer, 2026, $month, 100);
+        }
+
+        $summary = $this->service->summary(2026, Carbon::create(2026, 12, 20));
+
+        $this->assertSame(3, $summary['monthsTracked']);
+        $this->assertSame(12, $summary['monthsElapsed']);
+        $this->assertSame(3, $summary['cashGauge']['monthsTracked']);
+        // (46,800 − 40,632) × 3/12, with the transfers in neither figure.
+        $this->assertSame(
+            ['value' => 2322.0, 'reference' => 1542.0],
+            $summary['cashGauge']['trackedViews']['year_to_date'],
+        );
+        $this->assertSame(
+            ['value' => 774.0, 'reference' => 514.0],
+            $summary['cashGauge']['trackedViews']['monthly_average'],
+        );
+        // The CSV export reads the elapsed-months pair, which has not moved.
+        $this->assertSame(
+            ['value' => 2322.0, 'reference' => 6168.0],
+            $summary['cashGauge']['views']['year_to_date'],
+        );
+    }
+
+    public function test_the_cash_gauge_pairs_agree_when_every_elapsed_month_is_tracked(): void
+    {
+        $income = Category::factory()->for($this->user)->income()->create();
+        Budget::factory()->for($this->user)->create(['category_id' => $income->id, 'year' => 2026, 'amount' => 60000]);
+        $this->track($income, 2026, 1, 5200);
+        $this->track($income, 2026, 2, 5200);
+
+        $gauge = $this->service->summary(2026, Carbon::create(2026, 2, 20))['cashGauge'];
+
+        $this->assertSame($gauge['views'], $gauge['trackedViews']);
+    }
+
     public function test_a_completed_past_year_gauges_all_twelve_months(): void
     {
         $expense = Category::factory()->for($this->user)->create();

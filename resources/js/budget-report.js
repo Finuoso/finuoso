@@ -175,11 +175,22 @@ function initGauges(summary) {
     }
 }
 
+// The line under the cash gauge. It names the tracked months because the plan is
+// for those months alone, not for every month the calendar has passed.
+export function cashGaugeCaption(reference, monthsTracked) {
+    const months = `${monthsTracked} tracked ${monthsTracked === 1 ? 'month' : 'months'}`;
+
+    return reference > 0
+        ? `planned: ${signedMoney(reference)} for ${months}`
+        : `for ${months}; anything above zero is surplus`;
+}
+
 // Unlike the spend gauge, the two views here are one reading in two units — both
-// figures divide by the same elapsed months — so nothing below branches on the
-// view beyond which pair it reads.
+// figures divide by the same tracked months — so nothing below branches on the
+// view beyond which pair it reads. `trackedViews`, not `views`: the latter holds
+// the plan for every elapsed month and is there for the CSV export.
 function drawCashGauge(el, cashGauge, viewKey) {
-    const { value, reference } = cashGauge.views[viewKey] ?? cashGauge.views.year_to_date;
+    const { value, reference } = cashGauge.trackedViews[viewKey] ?? cashGauge.trackedViews.year_to_date;
     const min = Math.min(0, value, reference) * 1.15 - Math.abs(reference || value || 1) * 0.1;
     const max = Math.max(value, reference, 0) * 1.15 + Math.abs(reference || value || 1) * 0.1;
     const bands = reference > 0
@@ -200,8 +211,8 @@ function drawCashGauge(el, cashGauge, viewKey) {
         reference: reference > 0 ? reference : undefined,
         bands,
         format: signedMoney,
-        caption: reference > 0 ? `planned: ${signedMoney(reference)}` : 'anything above zero is surplus',
-        label: 'Net cash flow',
+        caption: cashGaugeCaption(reference, cashGauge.monthsTracked),
+        label: 'Net cash flow before transfers',
     });
 }
 

@@ -53,7 +53,22 @@ deploy a changed host file anyway, add `--allow-local-changes`.
 
 **Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile
 changed since 0.4.5, and no new `.env` key is required. The migrations add three tables
-and a few columns that 0.4.x never reads, so rolling back to 0.4.5 needs no restore.
+and a few columns that 0.4.x never reads.
+
+**Rolling back to 0.4.x takes one command, and no restore.** 0.5 can save two choices that 0.4.x
+does not know: a retirement strategy that keeps your current mix, which new strategies start as, and
+the Loan account type. On 0.4.x one of either stops its owner's pages from opening, the dashboard
+included. So as soon as the older release is running, run this:
+
+```bash
+docker compose exec -T app php artisan tinker --execute='
+DB::table("retirement_strategies")->where("risk_profile", "current")->update(["risk_profile" => "custom"]);
+DB::table("accounts")->where("type", 6)->update(["type" => 5]);'
+```
+
+Those strategies become Custom and go on using the accounts' own rates, and Loan accounts become
+Other, which is what a loan was before. It is safe to run twice, and does nothing where neither was
+used. Both stay that way when you return to 0.5, until their owner changes them.
 
 **If you run bank sync and switch it to another provider**, such as from SimpleFIN to Plaid, do it
 in this order. An install that never switches needs none of this: everyone stays on SimpleFIN.

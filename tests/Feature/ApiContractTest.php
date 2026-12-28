@@ -90,7 +90,7 @@ class ApiContractTest extends TestCase
         $this->assertSame(['manual', 'import', 'sync'], $snake(TransactionSource::class));
         $this->assertSame(['pending', 'uncleared', 'cleared'], $snake(TransactionStatus::class));
         $this->assertSame(['income', 'expense', 'transfer'], $snake(CashFlow::class));
-        $this->assertSame(['fully_funded', 'on_track', 'behind'], $values(SavingsGoalStatus::class));
+        $this->assertSame(['fully_funded', 'on_track', 'behind', 'not_fully_funded'], $values(SavingsGoalStatus::class));
         $this->assertSame(['info', 'warning'], $values(Severity::class));
         // Inputs a client sends.
         $this->assertSame(['all', 'cleared', 'uncleared'], $values(LedgerStatusFilter::class));

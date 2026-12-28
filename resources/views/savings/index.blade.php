@@ -62,6 +62,9 @@
                         </p>
                         <x-goal-progress :goal="$goal" class="mb-1" />
                         @if ($goal->isOngoing())
+                            @if ($goal->remainingAmount() > 0)
+                                <div class="small"><strong><x-money :amount="$goal->remainingAmount()" /></strong> still needed</div>
+                            @endif
                             <small class="text-muted">Ongoing — no target date</small>
                         @else
                             {{-- expectedProgress() is null for an ongoing goal, and
@@ -438,7 +441,7 @@
                     <input class="form-check-input" type="checkbox" id="goalOngoing">
                     <label class="form-check-label" for="goalOngoing">Ongoing — no target date</label>
                     <div class="form-text">An ongoing goal is measured against its amount alone: it is
-                        funded or it is not, with no deadline to be ahead of or behind.</div>
+                        fully funded or not fully funded, with no deadline to be ahead of or behind.</div>
                 </div>
                 <div class="row" id="goalDateFields">
                     <div class="col-sm-6 mb-3">

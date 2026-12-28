@@ -64,7 +64,7 @@ class GoalBehindRuleTest extends TestCase
         // $10,000 left over the 12 months to December 2027.
         $this->assertSame('Saving for Roof Fund now needs about $833 a month', $nudge->title);
         $this->assertStringStartsWith('Roof Fund has $2,000.00 of $12,000.00 saved', $nudge->body);
-        $this->assertStringContainsString('$10,000.00 still to go, over the 12 months left, comes to $833.33 a month', $nudge->body);
+        $this->assertStringContainsString('$10,000.00 still to go, over the 12 months left, comes to $833.34 a month', $nudge->body);
         $this->assertSame(route('savings-goals.index'), $nudge->ctaUrl);
     }
 

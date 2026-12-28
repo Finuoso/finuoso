@@ -17,8 +17,8 @@ A goal with a **target date** carries a time trend: Finuoso can say whether the 
 saving at gets you there, and what it would take if not.
 
 A goal with **no target date** is *ongoing* — an emergency fund you top up when you can. It is
-simply funded or not. This is a legitimate kind of goal rather than an unfinished one, so
-nothing nags you to put a date on it.
+simply fully funded or not, and Finuoso shows what is still needed. This is a legitimate kind of
+goal rather than an unfinished one, so nothing nags you to put a date on it.
 
 ## Working out the target instead of typing it
 

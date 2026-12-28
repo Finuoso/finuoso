@@ -205,6 +205,18 @@ class McpToolsTest extends TestCase
         $this->assertSame([], $data['finished']);
     }
 
+    public function test_an_ongoing_goal_is_not_fully_funded_rather_than_behind(): void
+    {
+        $user = User::factory()->create();
+        SavingsGoal::factory()->for($user)->ongoing()->create(['target_amount' => 1000, 'current_amount' => 650]);
+
+        foreach (['savings_goals' => 'goals', 'financial_snapshot' => 'savings_goals'] as $tool => $key) {
+            $goal = $this->tool($user, $tool)[$key][0];
+            $this->assertSame('not_fully_funded', $goal['status'], $tool);
+            $this->assertSame('Not fully funded', $goal['status_label'], $tool);
+        }
+    }
+
     /**
      * The savings page's funding line, restated: the line's monthly budget
      * against what the goal needs, in the GoalFunding sentence the card prints.

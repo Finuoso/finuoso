@@ -92,6 +92,28 @@ class SavingsGoalTest extends TestCase
         $this->assertSame(600.0, $soon->monthly);
     }
 
+    /** Paying the pace every month must reach the target, so it rounds up. */
+    public function test_goal_pace_rounds_up_to_the_next_cent(): void
+    {
+        $today = Carbon::create(2026, 1, 15);
+        $pace = fn (float $target, int $months) => GoalPace::for(SavingsGoal::factory()->for($this->user)->create([
+            'target_amount' => $target, 'current_amount' => 0, 'started_on' => '2026-01-01',
+            'target_date' => $today->copy()->addMonths($months)->toDateString(),
+        ]), $today);
+
+        foreach ([[4985.76, 7, 712.26], [10000, 13, 769.24]] as [$target, $months, $monthly]) {
+            $answer = $pace($target, $months);
+            $this->assertSame($months, $answer->monthsLeft);
+            $this->assertSame($monthly, $answer->monthly);
+            $this->assertGreaterThanOrEqual($target, round($answer->monthly * $months, 2));
+        }
+
+        // Exact divisions stay put, including ones float division would nudge.
+        $this->assertSame(100.0, $pace(1200, 12)->monthly);
+        $this->assertSame(712.25, $pace(4985.75, 7)->monthly);
+        $this->assertSame(0.07, $pace(0.21, 3)->monthly);
+    }
+
     public function test_a_goal_name_must_be_unique_per_user(): void
     {
         SavingsGoal::factory()->for($this->user)->create(['name' => 'Emergency Fund']);
@@ -181,7 +203,7 @@ class SavingsGoalTest extends TestCase
         $this->assertSame(SavingsGoalStatus::FullyFunded, $goal->status());
     }
 
-    public function test_an_ongoing_goal_has_no_expected_progress_and_is_never_on_track(): void
+    public function test_an_ongoing_goal_has_no_expected_progress_and_is_never_on_track_or_behind(): void
     {
         $goal = SavingsGoal::factory()->for($this->user)->ongoing()->create([
             'target_amount' => 1000, 'current_amount' => 650,
@@ -189,10 +211,29 @@ class SavingsGoalTest extends TestCase
 
         $this->assertTrue($goal->isOngoing());
         $this->assertNull($goal->expectedProgress());
-        $this->assertSame(SavingsGoalStatus::Behind, $goal->status());
+        $this->assertSame(SavingsGoalStatus::NotFullyFunded, $goal->status());
 
         $goal->current_amount = 1000;
         $this->assertSame(SavingsGoalStatus::FullyFunded, $goal->status());
+    }
+
+    public function test_an_ongoing_goal_card_says_what_is_still_needed_not_behind(): void
+    {
+        $goal = SavingsGoal::factory()->for($this->user)->ongoing()->create([
+            'target_amount' => 15000, 'current_amount' => 9800.50,
+        ]);
+
+        $this->get('/savings-goals')->assertOk()
+            ->assertSee('<span class="badge text-bg-warning">Not fully funded</span>', false)
+            ->assertSee('1 not fully funded')
+            ->assertSee('<strong>$5,199.50</strong> still needed', false)
+            ->assertDontSee('Behind');
+
+        $goal->update(['current_amount' => 15000]);
+
+        $this->get('/savings-goals')->assertOk()
+            ->assertSee('<span class="badge text-bg-success">Fully funded</span>', false)
+            ->assertDontSee('still needed');
     }
 
     public function test_a_goal_can_be_created_and_edited_as_ongoing(): void

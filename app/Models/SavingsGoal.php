@@ -257,6 +257,12 @@ class SavingsGoal extends Model
         return round(max(0.0, $this->currentAmount() - $target), 2);
     }
 
+    /** What is still to save, in cents-exact dollars; 0.0 once funded. */
+    public function remainingAmount(): float
+    {
+        return max(0.0, round((float) $this->target_amount - $this->currentAmount(), 2));
+    }
+
     /** What is saved here toward the target and still doing its job. */
     public function committedAmount(): float
     {
@@ -266,8 +272,8 @@ class SavingsGoal extends Model
     /**
      * The one definition of what a goal is doing. Fully funded outranks
      * everything — a finished goal is not "behind" because its deadline is
-     * close — and an ongoing goal that is not funded is Behind, because with no
-     * window there is no trend to be on the right side of.
+     * close — and an ongoing goal that is not funded is NotFullyFunded, never
+     * Behind, because with no window there is no trend to be behind.
      */
     public function status(?Carbon $today = null): SavingsGoalStatus
     {
@@ -278,7 +284,7 @@ class SavingsGoal extends Model
         $expected = $this->expectedProgress($today);
 
         if ($expected === null) {
-            return SavingsGoalStatus::Behind;
+            return SavingsGoalStatus::NotFullyFunded;
         }
 
         return $this->actualProgress() >= $expected - self::TOLERANCE

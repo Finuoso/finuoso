@@ -79,9 +79,6 @@ class SavingsGoalSpotlightWidget extends WidgetType
             return ['missing' => true, 'finished' => true, 'goal' => $goal];
         }
 
-        $current = $goal->currentAmount();
-        $remaining = max(0, round((float) $goal->target_amount - $current, 2));
-
         // Null for an ongoing goal, a funded one and one whose date has passed —
         // the same answer the goal card on the savings page gives, from the
         // same object.
@@ -91,8 +88,8 @@ class SavingsGoalSpotlightWidget extends WidgetType
             'missing' => false,
             'finished' => false,
             'goal' => $goal,
-            'current' => $current,
-            'remaining' => $remaining,
+            'current' => $goal->currentAmount(),
+            'remaining' => $goal->remainingAmount(),
             'monthly_needed' => $pace?->monthly,
             'months_left' => $pace?->monthsLeft,
             // The goal card's funding sentence, drawn here only when the line

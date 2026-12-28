@@ -772,7 +772,7 @@ components:
               target_date:
                 description: Null for an ongoing goal.
                 oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Date" }]
-              status: { type: string, enum: [fully_funded, on_track, behind], description: "Unknown values fall back to `status_label`." }
+              status: { type: string, enum: [fully_funded, on_track, behind, not_fully_funded], description: "`on_track` and `behind` are for a goal with a `target_date`; `not_fully_funded` is an ongoing goal still short of its target. Unknown values fall back to `status_label`." }
               status_label: { type: string }
 
     GlanceOverBudget:

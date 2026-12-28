@@ -1,7 +1,7 @@
 {{-- The one sentence that rolls a set of goals up by status. Written once
      because the savings page and the Savings Planner widget carried copies of
      "N of M goals on track", which stopped meaning anything the moment "on
-     track" became one of three states rather than the true half of a boolean —
+     track" became one of several states rather than the true half of a boolean —
      a page of three finished goals read "0 of 3 goals on track".
 
      Only the statuses that actually occur are named, so nothing ever trails two

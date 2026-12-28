@@ -186,6 +186,18 @@ class ApiTest extends TestCase
             ->assertJsonMissingPath('data.savings_goals.0.current_amount');
     }
 
+    /** Its own value, not `behind` under a new label: a client switches on `status`. */
+    public function test_the_glance_calls_an_ongoing_goal_not_fully_funded(): void
+    {
+        SavingsGoal::factory()->ongoing()->create(['user_id' => $this->user->id, 'target_amount' => 1000, 'current_amount' => 650]);
+
+        $this->api('GET', '/glance')
+            ->assertOk()
+            ->assertJsonPath('data.savings_goals.0.target_date', null)
+            ->assertJsonPath('data.savings_goals.0.status', 'not_fully_funded')
+            ->assertJsonPath('data.savings_goals.0.status_label', 'Not fully funded');
+    }
+
     /**
      * The dashboard widget moved to tracked months, but v1's budget fields keep
      * the calendar meaning they shipped with: the compatibility rule forbids a

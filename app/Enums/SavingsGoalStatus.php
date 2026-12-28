@@ -4,16 +4,18 @@ namespace App\Enums;
 
 /**
  * What a savings goal is doing, in the one place the savings page and the two
- * dashboard widgets read it from. Three states, and the third is what makes the
- * other two honest:
+ * dashboard widgets read it from. A dated goal has three states, and the third is
+ * what makes the other two honest:
  *
  * FullyFunded replaces the old "On track forever past 100%" — a finished goal is
  * not a goal still going well. OnTrack is the time comparison: funded share
  * against elapsed share of the savings window. Behind is everything else.
  *
- * An **ongoing** goal (no target date) is never OnTrack. It has no window, so
- * there is no trend to be on the right side of: it is FullyFunded or it is
- * Behind, and Behind there means "not there yet" rather than "falling short".
+ * An **ongoing** goal (no target date) has no window, so there is no trend to be
+ * on either side of: it is FullyFunded or NotFullyFunded, and never OnTrack or
+ * Behind. Its own case rather than a second label for Behind, because the wire
+ * value travels too (the client API, MCP) and "behind" there would say what the
+ * label no longer does.
  *
  * The four class methods exist so no Blade holds a copy of the mapping — the
  * `isOnTrack() ? 'On track' : 'Behind'` ternary was pasted across four surfaces
@@ -25,6 +27,7 @@ enum SavingsGoalStatus: string
     case FullyFunded = 'fully_funded';
     case OnTrack = 'on_track';
     case Behind = 'behind';
+    case NotFullyFunded = 'not_fully_funded';
 
     public function label(): string
     {
@@ -32,7 +35,14 @@ enum SavingsGoalStatus: string
             self::FullyFunded => 'Fully funded',
             self::OnTrack => 'On track',
             self::Behind => 'Behind',
+            self::NotFullyFunded => 'Not fully funded',
         };
+    }
+
+    /** Short of where it should be: the amber states, as against the green ones. */
+    private function isShort(): bool
+    {
+        return $this === self::Behind || $this === self::NotFullyFunded;
     }
 
     /**
@@ -47,7 +57,7 @@ enum SavingsGoalStatus: string
      */
     public function badgeClass(): string
     {
-        return $this === self::Behind ? 'text-bg-warning' : 'text-bg-success';
+        return $this->isShort() ? 'text-bg-warning' : 'text-bg-success';
     }
 
     /**
@@ -58,7 +68,7 @@ enum SavingsGoalStatus: string
      */
     public function textClass(): string
     {
-        return $this === self::Behind ? 'text-warning-emphasis' : 'text-success';
+        return $this->isShort() ? 'text-warning-emphasis' : 'text-success';
     }
 
     /**
@@ -67,6 +77,6 @@ enum SavingsGoalStatus: string
      */
     public function barClass(): string
     {
-        return $this === self::Behind ? 'bg-warning' : 'bg-success';
+        return $this->isShort() ? 'bg-warning' : 'bg-success';
     }
 }

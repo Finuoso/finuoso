@@ -12,8 +12,8 @@ stored a second time (`GoalTargetDerivation::amount()`, `closedLeftover()`, and 
 ## Status and the bar
 
 - **Savings-goal status rule**: `App\Enums\SavingsGoalStatus` is the one definition of what a goal is
-  doing (`FullyFunded`, `OnTrack`, `Behind`), and it carries `label()`, `badgeClass()`, `textClass()`
-  and `barClass()` so **no Blade holds a copy of the mapping**. **Not:** an `isOnTrack()` boolean,
+  doing (`FullyFunded`, `OnTrack`, `Behind`, `NotFullyFunded`), and it carries `label()`,
+  `badgeClass()`, `textClass()` and `barClass()` so **no Blade holds a copy of the mapping**. **Not:** an `isOnTrack()` boolean,
   which was pasted as a ternary across four surfaces, cannot express the third state, and returned
   true for ever past 100%. It is gone rather than kept as a wrapper.
 - **Dated and ongoing goals.** A goal is a target amount plus a `started_on` and **optionally** a
@@ -22,7 +22,12 @@ stored a second time (`GoalTargetDerivation::amount()`, `closedLeftover()`, and 
   and the mode is `target_date IS NULL` (the `insurance_policies.end_year` shape), never an
   `is_ongoing` boolean that could disagree with it. An ongoing goal has no trend, so
   `expectedProgress()` answers **null** (not 0.0 or 1.0, both real answers a dated goal gives), and it
-  is `FullyFunded` or `Behind`, never `On track`.
+  is `FullyFunded` or `NotFullyFunded`, never `OnTrack` or `Behind`. The second reads *Not fully
+  funded* with the amount still needed (`remainingAmount()`) beside it, on the goal card and both
+  dashboard widgets. **Not:** `Behind`, which it once was, beside help text saying an ongoing goal has
+  no deadline to be behind; and **not** a second label on `Behind`, since the client API and MCP send
+  the value as well as the label. `not_fully_funded` was added to `/api/v1` as a new enum
+  value, which the compatibility rule in `docs/api-rules.md` allows.
   - `started_on` stays NOT NULL and is **preserved while a goal is ongoing**, so flipping back to a
     dated goal restores its anchor.
   - The modal's ongoing checkbox carries **no `name`** and **disables** both date inputs rather than
@@ -36,8 +41,8 @@ stored a second time (`GoalTargetDerivation::amount()`, `closedLeftover()`, and 
   balances and `target_amount` arrives from a `decimal:2` cast, so a goal saved to exactly its target
   lands a hair under and printed *Behind* over a bar reading 100% (the live-totals rule's
   round-both-sides reasoning).
-- **Colors.** `textClass()` takes the `-emphasis` token for Behind, for the Budget Remaining rule's
-  reason (`#ffc107` is unreadable as type on a light surface); badges stay on plain `text-bg-*`, which
+- **Colors.** `textClass()` takes the `-emphasis` token for Behind and NotFullyFunded, for the Budget
+  Remaining rule's reason (`#ffc107` is unreadable as type on a light surface); badges stay on plain `text-bg-*`, which
   computes its own foreground. FullyFunded and OnTrack **share green** and the label carries the
   difference, because teal means "past the target" in the bar and one color keeps one meaning.
 - **Past the target the bar fills and splits.** `SavingsGoal::progressSegments()` returns two widths
@@ -49,7 +54,7 @@ stored a second time (`GoalTargetDerivation::amount()`, `closedLeftover()`, and 
   a **class**, not an inline height: Bootstrap redeclares `--bs-progress-height` on each inner
   `.progress`, so an inherited value never reaches the segments.
 - **The roll-up sentence** is `goal-status-summary.blade.php`, written once, because "N of M goals on
-  track" stopped being sayable once *on track* was one of three states (three finished goals read "0
+  track" stopped being sayable once *on track* was one of several states (three finished goals read "0
   of 3 goals on track").
 - **Ordering** is `SavingsGoal::scopeOrdered()`. **Not:** `orderBy('target_date')`, which sorts NULLs
   *first* in both SQLite and MySQL and floats every ongoing goal above the dated ones.
@@ -71,7 +76,8 @@ stored a second time (`GoalTargetDerivation::amount()`, `closedLeftover()`, and 
   what the target should be, this answers what it costs. It answers **null** for an ongoing goal
   (nothing to divide by), a funded one, and one whose date has passed. **Not:** dividing an overdue
   remainder by one month, which is arithmetic rather than advice; the Behind badge speaks for that
-  goal.
+  goal. The monthly figure is **rounded up to the next cent**, in integer cents. **Not:** to the
+  nearest, which left $10,000 over 13 months a cent short after thirteen payments of $769.23.
 - **A goal links only to accounts that can hold money** (`AccountType::canBeAsset()`), so never a credit
   card, whose balance is what is owed. `SavingsGoalController::linkableAccounts()` serves the picker and
   the validation. An account some goal already reads stays offered, or editing that goal would unlink it.
@@ -260,7 +266,7 @@ ever. `savings_goals.closed_at` is the flag: `App\Services\CloseoutService` writ
 `scopeOpen()`/`scopeClosed()` read it, and a closed goal renders in a collapsed **Finished** section
 at the foot of `/savings-goals` with what it spent, what it left over and a **Reopen**.
 
-- **`closed_at`, not a fourth `SavingsGoalStatus` case.** That enum is derived arithmetic; this is a
+- **`closed_at`, not another `SavingsGoalStatus` case.** That enum is derived arithmetic; this is a
   stored fact about the world, a `Finished` case would be a value `status()` can never produce, and
   `barClass()` would have to answer for a goal that draws no bar. **Not** a boolean either
   (`enactment_items.completed_at`'s reasoning): the date is most of what the Finished row says.

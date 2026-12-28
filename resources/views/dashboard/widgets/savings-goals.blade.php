@@ -6,7 +6,12 @@
             @php($status = $goal->status())
             <div class="d-flex justify-content-between gap-2 small">
                 <span class="text-truncate" title="{{ $goal->name }}">{{ $goal->name }}</span>
-                <span class="text-nowrap {{ $status->textClass() }}">{{ $status->label() }}</span>
+                {{-- An ongoing goal has no trend to report, so its row says what is left. --}}
+                @if ($status === \App\Enums\SavingsGoalStatus::NotFullyFunded)
+                    <span class="text-nowrap {{ $status->textClass() }}"><x-fit>{{ $status->label() }} &middot; <x-money :amount="$goal->remainingAmount()" :precision="0" /> to go<x-slot:compact><x-money :amount="$goal->remainingAmount()" :precision="0" /> to go</x-slot:compact></x-fit></span>
+                @else
+                    <span class="text-nowrap {{ $status->textClass() }}">{{ $status->label() }}</span>
+                @endif
             </div>
             <x-goal-progress :goal="$goal" slim class="mb-2" />
         @endforeach

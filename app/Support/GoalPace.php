@@ -17,6 +17,11 @@ use Carbon\CarbonInterface;
  *
  * Months are counted from today to the target date and rounded up, so a goal
  * due in three weeks is one month away rather than zero.
+ *
+ * The monthly figure is rounded up to the next cent, never to the nearest:
+ * $10,000 over 13 months is $769.2308, and thirteen payments of $769.23 leave
+ * the goal a cent short on the day. Divided as integer cents, so a pace that
+ * comes out exact is not pushed up a cent by float error.
  */
 final class GoalPace
 {
@@ -32,7 +37,7 @@ final class GoalPace
             return null;
         }
 
-        $remaining = max(0, round((float) $goal->target_amount - $goal->currentAmount(), 2));
+        $remaining = $goal->remainingAmount();
         $months = ($today ?? UserClock::today())->copy()->startOfDay()->diffInMonths($goal->target_date, false);
 
         if ($remaining <= 0 || $months <= 0) {
@@ -41,6 +46,8 @@ final class GoalPace
 
         $monthsLeft = (int) ceil($months);
 
-        return new self($remaining, $monthsLeft, round($remaining / $monthsLeft, 2));
+        $cents = (int) round($remaining * 100);
+
+        return new self($remaining, $monthsLeft, intdiv($cents + $monthsLeft - 1, $monthsLeft) / 100);
     }
 }

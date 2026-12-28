@@ -100,7 +100,7 @@ class FinancialSnapshot extends Tool
                 'target' => $schema->string(),
                 'saved' => $schema->string(),
                 'target_date' => $schema->string()->nullable(),
-                'status' => $schema->string(),
+                'status' => $schema->string()->description('fully_funded, on_track or behind for a goal with a date; fully_funded or not_fully_funded for an ongoing one, which has no date to be behind.'),
                 'status_label' => $schema->string(),
             ]))->required(),
         ];

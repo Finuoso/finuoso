@@ -503,10 +503,25 @@ class DashboardWidgetTest extends TestCase
 
         $this->get('/dashboard')->assertOk()
             ->assertSee('Goal: Emergency Fund')
+            ->assertSee('Not fully funded')
+            ->assertDontSee('Behind')
             ->assertSee('$5,200')            // still names what is left
             ->assertSee('No target date')
             ->assertDontSee('to go by')
             ->assertDontSee('/mo');
+    }
+
+    public function test_savings_goals_widget_says_what_an_ongoing_goal_still_needs(): void
+    {
+        SavingsGoal::factory()->for($this->user)->ongoing()->create([
+            'name' => 'Emergency Fund', 'target_amount' => 15000, 'current_amount' => 9800,
+        ]);
+        DashboardWidget::factory()->for($this->user)->create(['type' => 'savings-goals', 'settings' => []]);
+
+        $this->get('/dashboard')->assertOk()
+            ->assertSee('1 not fully funded')
+            ->assertSee('Not fully funded &middot; $5,200 to go', false)
+            ->assertDontSee('Behind');
     }
 
     public function test_savings_goal_spotlight_reports_a_funded_goal_as_funded(): void

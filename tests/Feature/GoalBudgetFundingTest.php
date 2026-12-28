@@ -42,7 +42,7 @@ class GoalBudgetFundingTest extends TestCase
         ]);
     }
 
-    /** $4,500 to go over 13 months: $346.15 a month. */
+    /** $4,500 to go over 13 months: $346.16 a month. */
     private function emergencyFund(array $attributes = []): SavingsGoal
     {
         return SavingsGoal::factory()->for($this->user)->create($attributes + [
@@ -57,7 +57,7 @@ class GoalBudgetFundingTest extends TestCase
         $this->emergencyFund();
 
         $html = $this->get('/savings-goals')->assertOk()
-            ->assertSee('Your 2026 budget puts $300.00 a month into Transfer to Savings, $46.15 a month short of the $346.15 this goal needs.')
+            ->assertSee('Your 2026 budget puts $300.00 a month into Transfer to Savings, $46.16 a month short of the $346.16 this goal needs.')
             ->getContent();
         $this->assertMatchesRegularExpression('/class="small mt-1 text-warning-emphasis"\s+data-goal-funding/', $html);
     }
@@ -68,7 +68,7 @@ class GoalBudgetFundingTest extends TestCase
         $this->emergencyFund();
 
         $html = $this->get('/savings-goals')->assertOk()
-            ->assertSee('Your 2026 budget puts $350.00 a month into Transfer to Savings, which covers the $346.15 this goal needs.')
+            ->assertSee('Your 2026 budget puts $350.00 a month into Transfer to Savings, which covers the $346.16 this goal needs.')
             ->getContent();
         $this->assertMatchesRegularExpression('/class="small mt-1 text-muted"\s+data-goal-funding/', $html);
     }
@@ -79,7 +79,7 @@ class GoalBudgetFundingTest extends TestCase
         $this->emergencyFund();
 
         $funding = app(GoalBudgetReconciler::class)->forGoal(SavingsGoal::firstOrFail());
-        $this->assertSame(0.15, $funding->shortfall());
+        $this->assertSame(0.16, $funding->shortfall());
         $this->assertFalse($funding->isShort());
     }
 
@@ -93,14 +93,14 @@ class GoalBudgetFundingTest extends TestCase
             'started_on' => '2026-01-01', 'target_date' => '2027-03-02', 'category_id' => $this->line->id,
         ]);
 
-        // $446.15 between them against $500: each card says the line covers both.
+        // $446.16 between them against $500: each card says the line covers both.
         $this->get('/savings-goals')->assertOk()
-            ->assertSee('which covers the $446.15 this goal and Vacation need between them.')
-            ->assertSee('which covers the $446.15 this goal and Emergency Fund need between them.');
+            ->assertSee('which covers the $446.16 this goal and Vacation need between them.')
+            ->assertSee('which covers the $446.16 this goal and Emergency Fund need between them.');
 
         Budget::where('category_id', $this->line->id)->update(['amount' => 3600]);
         $this->get('/savings-goals')->assertOk()
-            ->assertSee('$146.15 a month short of the $446.15 this goal and Vacation need between them.');
+            ->assertSee('$146.16 a month short of the $446.16 this goal and Vacation need between them.');
     }
 
     public function test_a_goal_with_no_monthly_figure_on_the_line_makes_the_gap_a_floor(): void
@@ -112,7 +112,7 @@ class GoalBudgetFundingTest extends TestCase
         ]);
 
         $this->get('/savings-goals')->assertOk()
-            ->assertSee('at least $46.15 a month short of the $346.15 this goal needs. It also pays into Rainy Day, which has no monthly figure to count.')
+            ->assertSee('at least $46.16 a month short of the $346.16 this goal needs. It also pays into Rainy Day, which has no monthly figure to count.')
             // The ongoing goal itself has no pace to be short of: just the line.
             ->assertSee('Your 2026 budget puts $300.00 a month into Transfer to Savings.');
     }
@@ -123,7 +123,7 @@ class GoalBudgetFundingTest extends TestCase
         $this->emergencyFund(['category_id' => $empty->id]);
 
         $this->get('/savings-goals')->assertOk()
-            ->assertSee('House Fund has nothing budgeted in 2026, $346.15 a month short of the $346.15 this goal needs.');
+            ->assertSee('House Fund has nothing budgeted in 2026, $346.16 a month short of the $346.16 this goal needs.');
     }
 
     public function test_an_unlinked_goal_says_nothing_about_the_budget(): void

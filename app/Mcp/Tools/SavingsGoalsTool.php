@@ -49,7 +49,7 @@ class SavingsGoalsTool extends ReadTool
                 'saved' => $schema->string(),
                 'progress_pct' => $schema->number(),
                 'expected_progress_pct' => $schema->number()->nullable()->description('Null for an ongoing goal, which has no date.'),
-                'status' => $schema->string(),
+                'status' => $schema->string()->description('fully_funded, on_track or behind for a goal with a date; fully_funded or not_fully_funded for an ongoing one, which has no date to be behind.'),
                 'status_label' => $schema->string(),
                 'started_on' => $schema->string()->nullable(),
                 'target_date' => $schema->string()->nullable(),

@@ -51,6 +51,7 @@
     <div class="text-end">
         <div>Balance: <strong class="{{ $account->type->balanceColorClass($currentBalance) }}"><x-money :amount="$currentBalance" /></strong></div>
         <div class="small {{ $account->type->balanceColorClass($clearedBalance) ?: 'text-muted' }}" id="clearedBalanceLine">Cleared: <span id="clearedBalance"><x-money :amount="$clearedBalance" /></span></div>
+        <button type="button" class="btn btn-link btn-sm link-secondary p-0" data-bs-toggle="modal" data-bs-target="#bankBalanceModal">{{ $account->type === \App\Enums\AccountType::Cash ? 'Doesn’t match your cash?' : 'Doesn’t match your bank?' }}</button>
     </div>
 </div>
 
@@ -557,6 +558,8 @@
     </div>
 </div>
 
+
+@include('ledger.partials._bank-balance-modal')
 
 {{-- Transaction create/edit modal --}}
 <div class="modal fade" id="transactionModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">

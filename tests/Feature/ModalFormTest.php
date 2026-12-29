@@ -129,7 +129,7 @@ class ModalFormTest extends TestCase
         $pages = [
             '/accounts' => ['accountForm', 'bankConnectForm'],
             '/settings/import-mappings' => ['aliasEditForm', 'ruleForm'],
-            "/accounts/{$account->id}/ledger" => ['transactionForm'],
+            "/accounts/{$account->id}/ledger" => ['transactionForm', 'bankBalanceForm'],
             // The debt advisor's modals left the Overview when it became three
             // tabs: debts are edited on their own tab, plans and their actions
             // on theirs, and the Overview is read-only.

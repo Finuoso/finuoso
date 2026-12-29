@@ -58,6 +58,7 @@ use App\Http\Controllers\InsurancePolicyController;
 use App\Http\Controllers\InsurancePolicyPlanController;
 use App\Http\Controllers\InsuranceScenarioController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\LedgerBalanceController;
 use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\LedgerExportController;
 use App\Http\Controllers\LedgerRuleController;
@@ -605,6 +606,10 @@ Route::middleware('auth')->group(function () {
         Route::put('/accounts/{account}/close', [AccountController::class, 'close'])->name('accounts.close');
         Route::delete('/accounts/{account}', [AccountController::class, 'destroy'])->name('accounts.destroy');
         Route::get('/accounts/{account}/ledger', [LedgerController::class, 'index'])->name('ledger.index');
+        // The ledger's "Doesn't match your bank?" dialog (the set-from-bank rule
+        // in docs/bank-sync-rules.md).
+        Route::get('/accounts/{account}/bank-balance', [LedgerBalanceController::class, 'show'])->name('ledger.balance.show');
+        Route::put('/accounts/{account}/bank-balance', [LedgerBalanceController::class, 'update'])->name('ledger.balance.update');
         Route::post('/accounts/{account}/transactions', [TransactionController::class, 'store'])->name('transactions.store');
         // One action over a selection, rather than a selection of single-row
         // calls — see TransactionBulkController for why it is its own class.

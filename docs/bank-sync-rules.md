@@ -566,7 +566,28 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     top, since by then it looks like a late one; this needs a ledger with rows of
     its own overlapping the feed. The rows moving in with a feed (*Move*) are not passed through it:
     *Create new* subtracts them, and an existing ledger takes them as it always did. Ledgers already off
-    before this rule are not repaired; their owner corrects the starting balance.
+    before this rule are not repaired; their owner sets the balance from the bank (below).
+- **Set-from-bank rule.** *Doesn't match your bank?* under the ledger's Cleared balance is the repair for
+  a balance that is off: the owner types the bank's figure and the starting balance moves by the
+  difference (`LedgerBalanceController`, `OpeningBalance::stateFromBank()`). No transaction changes,
+  `started_on` stays, and `balance_as_of` becomes the day the figure is true at.
+  - **Not:** a field in Edit Account, where it was first built. A wrong balance is noticed on the ledger,
+    and beside the starting balance it explained that figure's change instead of the one being asked about.
+    The dialog names the Cleared balance before and after, and never the starting balance.
+  - **It is compared with Cleared, not Balance**: a bank has not seen an uncleared row. The dialog counts
+    those, since one the bank already shows should be marked cleared first. It fetches its figures as it
+    opens, because that tick moves them without a reload.
+  - **Every cleared row inside the figure is marked `in_opening`, and every other row is unmarked.** So
+    deleting a doubled row afterwards, or importing a missing one, leaves the figure right.
+  - **On a ledger a feed writes into, the day is the feed's last reading, not today**
+    (`App\BankSync\BankBalance`), and the dialog offers the balance it reported. **Why:** a purchase the
+    bank shows today arrives with the next sync, which counts it as news, so today's figure would hold it
+    twice. A feed that is paused, or has not read a balance in `STALE_AFTER_DAYS`, is asked to sync first.
+  - **The server holds the dialog to what it said.** The cleared balance its sentence was worked out from
+    is posted with the figure, and a ledger that has changed since is refused.
+  - **Limits.** It corrects the balance, not a missing or doubled transaction, so reports may stay off. A
+    held row added afterwards counts on top although the bank's figure had it, so the dialog links to the
+    review page first.
 - **Feed-change rule.** Pointing a linked bank account elsewhere, moving its start date, unlinking it,
   or taking a ledger another live feed keeps must be **confirmed**, and the confirm says what it does.
   The form asks `GET /remote-accounts/{id}/link/preview` (`BankConnector::previewLink()` → `LinkImpact`)

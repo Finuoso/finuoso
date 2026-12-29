@@ -4,6 +4,7 @@ namespace App\BankSync;
 
 use App\Enums\RemoteTransactionState;
 use App\Enums\TransactionSource;
+use App\Enums\TransactionStatus;
 use App\Models\Account;
 use App\Models\RemoteAccount;
 use App\Models\Transaction;
@@ -139,6 +140,34 @@ final class OpeningBalance
     public static function restate(Account $account): void
     {
         $account->transactions()->where('in_opening', true)->update(['in_opening' => false]);
+    }
+
+    /**
+     * The owner has said what the bank shows at the end of $day. The starting
+     * balance becomes whatever makes the cleared rows add up to it, and
+     * `started_on` stays, since the history has not moved. Those rows are then
+     * inside the figure, so they are marked and the rest are not: deleting a
+     * doubled one later, or importing a missing one, leaves the figure alone.
+     */
+    public static function stateFromBank(Account $account, float $balance, CarbonImmutable $day): void
+    {
+        DB::transaction(function () use ($account, $balance, $day) {
+            $ledger = Account::query()->lockForUpdate()->findOrFail($account->id);
+            $inside = fn () => $ledger->transactions()
+                ->where('status', TransactionStatus::Cleared)
+                ->whereDate('date', '<=', $day->toDateString());
+
+            self::restate($ledger);
+            $sum = (float) $inside()->sum('amount');
+            $inside()->update(['in_opening' => true]);
+
+            $ledger->update([
+                'starting_balance' => round($balance - $sum, 2),
+                'started_on' => CarbonImmutable::instance($ledger->started_on)->min($day)->toDateString(),
+                'balance_as_of' => $day->toDateString(),
+            ]);
+            $account->setRawAttributes($ledger->getAttributes(), true);
+        });
     }
 
     /**

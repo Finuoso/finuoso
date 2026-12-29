@@ -475,7 +475,7 @@ the user's payee rules, then the merchant tier. The CSV preview and bank sync as
     `started_on` moves back, `balance_as_of` does not, and only the second is compared.
   - **Limit: a ledger whose start had moved before `balance_as_of` existed** keeps the moved date, because
     the original was not recorded, so later history imported into it still counts on top. Its owner
-    corrects the starting balance in Edit Account.
+    sets the balance from the bank on the ledger (the set-from-bank rule in `docs/bank-sync-rules.md`).
 - **A user with Accounts off is not a second-class importer.** They have no ledger, so their way in is
   the worksheet importer plus `/backfill`'s bulk adoption. Any new import front door serves both kinds
   of user.

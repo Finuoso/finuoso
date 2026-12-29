@@ -412,6 +412,14 @@ cancelled gym, and the data cannot tell them apart. That is why the Planner's "b
 tracked" flag reads the tracked figure, not the projection, and why the recurring-charge rule puts
 the difference in front of the reader.
 
+**Estimated lines are named beside the figures.** `App\Support\EstimatedLines` lists the lines with
+an `Estimate` row in the months a report reads, and the Year-End Forecast and Where to Focus print it
+(`reports/partials/estimated-lines`, and an "Includes estimated months" row in each CSV, which is what
+the connector's tools return). The estimates are still added up, as everywhere outside Plan Accuracy,
+since they are how a year is compared before it is known; what may not happen is a reader taking one
+for measured spending. **Not:** a per-row badge on every report, which the planner's estimated-history
+flag already is for the one report that suggests a figure from a past year.
+
 ### The recurring-charge rule
 
 `App\Services\RecurringChargeObserver` reads a budget line's **ledger** and lists what repeats in it:

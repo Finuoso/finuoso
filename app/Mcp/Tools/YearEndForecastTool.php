@@ -18,7 +18,10 @@ class YearEndForecastTool extends BudgetReportTool
         year that did not track all of them is left out and named). A year reads as how
         it ended only once it is over. While it is open, the result gives the date its
         figures run through and names the lines with no entry in the latest tracked
-        month, which count as 0 and may be bills not entered yet.
+        month, which count as 0 and may be bills not entered yet, or says the latest
+        month is still under way. Lines whose figures include estimated months (filled
+        from the budget or copied, not measured) are named under "Includes estimated
+        months".
     MARKDOWN;
 
     protected function rows(BudgetReportCsvService $csv, int $year, array $input): iterable

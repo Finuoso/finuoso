@@ -23,6 +23,9 @@ class UpdateCategoryRequest extends FormRequest
             // cash_flow is intentionally immutable after creation (matches legacy UI):
             // flipping income/expense would silently invert historical totals
             'show_as' => ['required', new Enum(SpendingStyle::class)],
+            // Paid a few times a year: the year-end projection runs no pace on
+            // it. `sometimes`, since only the planner's edit modal sends it.
+            'irregular' => ['sometimes', 'boolean'],
         ];
     }
 

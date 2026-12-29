@@ -139,7 +139,7 @@ final class UserDataManifest
                 ]]),
 
             new UserDataSection('categories', 'category', $own(Category::class),
-                keep: ['name', 'group_name', 'cash_flow', 'show_as', 'sort_order']),
+                keep: ['name', 'group_name', 'cash_flow', 'show_as', 'irregular', 'sort_order']),
             new UserDataSection('category-import-aliases', 'alias', $own(CategoryAlias::class),
                 keep: ['alias', 'source'],
                 refs: ['category_id' => 'categories'],

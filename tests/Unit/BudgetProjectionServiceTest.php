@@ -85,6 +85,31 @@ class BudgetProjectionServiceTest extends TestCase
         $this->assertSame('seasonal', $figure->basis);
     }
 
+    /**
+     * A $3,000 premium paid in March, tracked through July, ran at pace as
+     * $3,000 ÷ 7 × 12, a year of $5,142.86 for one bill, and the budget's way
+     * added five more monthly shares to a bill already paid. Marked irregular,
+     * the line runs no pace and its budget is a year of payments: the year
+     * comes to the budget, or to what is paid where it has none.
+     */
+    public function test_an_irregular_line_runs_no_pace(): void
+    {
+        $premium = $this->line(3000, [2026 => [3 => 3000.0]]);
+        $this->line(0, [2026 => array_fill(1, 7, 100.0)]);
+        $taxes = $this->line(0, [2026 => [4 => 1800.0]]);
+        $premium->update(['irregular' => true]);
+        $taxes->update(['irregular' => true]);
+
+        $figures = $this->service->yearEnd(2026, $this->today)['categories'];
+
+        $this->assertNull($figures[$premium->id]->pace);
+        $this->assertSame(3000.0, $figures[$premium->id]->expected);
+        $this->assertSame(3000.0, $figures[$premium->id]->high);
+        $this->assertSame('budget', $figures[$premium->id]->basis);
+        $this->assertSame(1800.0, $figures[$taxes->id]->expected);
+        $this->assertSame('actual', $figures[$taxes->id]->basis);
+    }
+
     public function test_seasonal_needs_last_year_to_cover_every_remaining_month(): void
     {
         $category = $this->line(0, [2025 => [1 => 100, 2 => 100], 2026 => [1 => 100]]);

@@ -436,7 +436,8 @@ class StarterSetupTest extends TestCase
             $this->travelTo($day);
             $this->user = $this->signIn();
 
-            $this->createInDecember()->assertRedirect(route('budget.index', 2026));
+            // November lands on this year; December on the year being planned.
+            $this->createInDecember()->assertRedirect(route('budget.index', $day->month === 12 ? 2027 : 2026));
 
             $byYear = Budget::forUser()->with('category')->get()->groupBy('year')
                 ->map(fn ($rows) => $rows->mapWithKeys(fn (Budget $budget) => [$budget->category->name => (float) $budget->amount])->sortKeys()->all());
@@ -449,9 +450,9 @@ class StarterSetupTest extends TestCase
         }
     }
 
-    public function test_the_budget_step_and_the_review_name_both_years_from_november(): void
+    public function test_the_budget_step_and_the_review_name_both_years_in_november(): void
     {
-        $this->travelTo(Carbon::create(2026, 12, 4));
+        $this->travelTo(Carbon::create(2026, 11, 20));
 
         $this->post(route('budget.setup.step'), ['step' => 3])
             ->assertOk()
@@ -464,9 +465,37 @@ class StarterSetupTest extends TestCase
             ->assertSee('A 2026 and a 2027 budget for each');
     }
 
-    public function test_from_november_it_lands_on_this_years_planner_and_says_next_year_is_ready(): void
+    public function test_in_december_the_budget_step_and_the_review_name_next_year_first(): void
     {
         $this->travelTo(Carbon::create(2026, 12, 4));
+
+        $this->post(route('budget.setup.step'), ['step' => 3])
+            ->assertOk()
+            ->assertSee('A first budget for 2027')
+            ->assertSee('twelve times that for 2027, and the rest of 2026 gets the same figures')
+            ->assertDontSee('A first budget for the rest of 2026');
+
+        $this->post(route('budget.setup.step'), ['keep' => $this->everyKept(), 'step' => 4])
+            ->assertOk()
+            ->assertSee('A 2027 budget for each, and the same for the rest of 2026');
+    }
+
+    public function test_in_december_it_lands_on_next_years_planner(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 4));
+
+        $this->createInDecember()
+            ->assertRedirect(route('budget.index', 2027))
+            ->assertSessionHas(StarterSetupController::ARRIVAL, "You're set up. These are your categories and your 2027 budget; change anything here. The rest of 2026 has the same figures.");
+
+        // Next year already has a budget, so the rule that would ask for one
+        // two minutes into the account stays quiet.
+        $this->assertNull(app(PlanNextYearRule::class)->evaluate($this->user));
+    }
+
+    public function test_in_november_it_lands_on_this_years_planner_and_says_next_year_is_ready(): void
+    {
+        $this->travelTo(Carbon::create(2026, 11, 20));
 
         $this->createInDecember()
             ->assertRedirect(route('budget.index', 2026))
@@ -509,23 +538,34 @@ class StarterSetupTest extends TestCase
     }
 
     /**
-     * The arrival's worksheet link names last month, and `?month=` only picks
-     * the month in single-month mode, so the setup turns that mode on: the
-     * link then opens February alone (the clock is March 2), not the year.
+     * The arrival no longer opens one month, so the setup leaves the
+     * worksheet's view as it was: a year of history comes in on the full grid.
      */
-    public function test_the_setup_opens_the_worksheet_one_month_at_a_time(): void
+    public function test_the_setup_leaves_the_worksheets_view_alone(): void
     {
-        $other = User::factory()->create();
-        $this->arrive()->assertSee('href="'.route('tracking.index', ['year' => 2026, 'month' => 2]).'"', false);
+        $this->arrive();
 
-        $this->assertTrue($this->viewPreference($this->user, 'tracking.month_mode'));
-        $this->assertFalse($this->viewPreference($other, 'tracking.month_mode'));
+        $this->assertFalse($this->viewPreference($this->user, 'tracking.month_mode'));
+    }
 
-        $this->get(route('tracking.index', ['year' => 2026, 'month' => 2]))
-            ->assertOk()
-            ->assertSee('February')
-            ->assertDontSee('>Jan<', false)
-            ->assertDontSee('>Mar<', false);
+    /** The placeholder rule: setup's figures are guesses until the reader changes one. */
+    public function test_every_row_the_setup_writes_is_a_placeholder_until_its_figure_changes(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 4));
+        $this->createInDecember();
+
+        $this->assertSame(0, Budget::forUser()->where('placeholder', false)->count());
+        $this->assertTrue(Budget::isPlaceholderYear(2027));
+
+        $groceries = Budget::forUser()->where('year', 2027)
+            ->whereHas('category', fn ($query) => $query->where('name', 'Groceries'))->firstOrFail();
+        $groceries->update(['note' => 'Costco run']);
+        $this->assertTrue($groceries->fresh()->placeholder, 'a note leaves the figure a guess');
+
+        $groceries->update(['amount' => 8400]);
+        $this->assertFalse($groceries->fresh()->placeholder);
+        $this->assertFalse(Budget::isPlaceholderYear(2027));
+        $this->assertTrue(Budget::isPlaceholderYear(2026), 'each year is judged on its own rows');
     }
 
     private function viewPreference(User $user, string $key): mixed
@@ -537,17 +577,33 @@ class StarterSetupTest extends TestCase
         return $value;
     }
 
-    public function test_the_arrival_is_a_banner_naming_what_was_made_and_last_months_worksheet(): void
+    public function test_the_arrival_is_a_banner_naming_what_was_made_and_last_years_spending(): void
     {
         config()->set('finuoso.bank_sync.enabled', false);
 
+        // March: the year planned is this one, so last year is over and Add
+        // Past Years is where it comes in.
         $this->arrive()
             ->assertSee('id="setupArrival"', false)
             ->assertSee('data-bs-dismiss="alert"', false)
             ->assertSee("You're set up. These are your categories and your 2026 budget; change anything here.")
-            ->assertSee('<a href="'.route('tracking.index', ['year' => 2026, 'month' => 2]).'"', false)
-            ->assertSee('Record what you spent last month')
+            ->assertSee('<a href="'.route('backfill.index').'"', false)
+            ->assertSee('Bring in your 2025 spending')
+            ->assertDontSee('Record what you spent last month')
             ->assertDontSee('Connect a bank');
+    }
+
+    public function test_a_december_arrival_brings_in_this_years_spending_on_its_worksheet(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 4));
+        $this->createInDecember()->assertRedirect(route('budget.index', 2027));
+
+        // The year planned is next year, so the history it reads is this one,
+        // which Add Past Years does not list: its worksheet is the way in.
+        $this->get(route('budget.index', 2027))
+            ->assertOk()
+            ->assertSee('<a href="'.route('tracking.index', ['year' => 2026]).'"', false)
+            ->assertSee('Bring in your 2026 spending');
     }
 
     public function test_the_arrival_offers_a_bank_only_with_bank_sync_and_accounts_both_on(): void

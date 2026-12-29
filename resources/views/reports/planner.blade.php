@@ -33,8 +33,9 @@
 <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mt-3 mb-2">
     {{-- The report is read-only by rule; this is the door to the one place that
          writes from it — the guided form of Manage Budgets' Add — offered only
-         while the year it plans has no budget, the one case the wizard takes. --}}
-    @if ($ready && ! $showNext && $planYear <= $maxYear)
+         while the year it plans has no budget, or holds only the first-run setup's
+         placeholders (the placeholder rule), the cases the wizard takes. --}}
+    @if ($ready && $plan['canPlanNext'] && $planYear <= $maxYear)
         <a class="btn btn-sm btn-primary d-print-none" href="{{ route('budget.plan.start', $planYear) }}">Plan {{ $planYear }} step by step</a>
     @endif
     @if ($ready)
@@ -53,7 +54,10 @@
     <h2 class="h4">Next-Year Planner — {{ $planYear }}</h2>
     <p class="text-muted small">
         What each line's own history suggests for {{ $planYear }}, read from {{ $year }}.
-        @if ($plan['complete'] && $plan['trackedMonths'] > 0)
+        @if ($plan['missingMonths'] !== [])
+            {{ $year }} is complete, but its figures cover only the {{ $plan['trackedMonths'] }} tracked
+            {{ Str::plural('month', $plan['trackedMonths']) }}.
+        @elseif ($plan['complete'] && $plan['trackedMonths'] > 0)
             {{ $year }} is complete, so its figures are what was tracked.
         @elseif ($plan['trackedMonths'] === 12)
             {{ $year }} is not over yet. All 12 months have entries, so its figures are what is tracked so far.
@@ -68,6 +72,9 @@
         says which figure it is.
     </p>
     @include('reports.partials.open-year', ['open' => $plan['open']])
+    @if ($plan['missingMonths'] !== [])
+        @include('reports.partials.missing-months', ['year' => $year, 'missing' => $plan['missingMonths']])
+    @endif
     @if ($plan['partialYears'] !== [])
         <p class="text-muted small">
             An earlier year counts only when all {{ \App\Services\BudgetPlannerReportService::HISTORY_MONTHS }}
@@ -78,7 +85,7 @@
         </p>
     @endif
 
-    @unless ($plan['hasHistory'])
+    @unless ($plan['hasHistory'] || $plan['missingMonths'] !== [])
         <div class="alert alert-info">
             {{ $plan['partialYears'] === [] ? 'Nothing is tracked yet' : 'No full year is tracked yet' }},
             so every suggestion below is the {{ $year }} budget carried forward.

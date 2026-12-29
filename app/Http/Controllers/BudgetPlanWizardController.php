@@ -22,7 +22,9 @@ use Illuminate\View\View;
  * which is how the Manage Budgets rule still holds — a year is created from
  * /budget/manage and its guided planner, nowhere else — and why it refuses a
  * year that already exists rather than offering to overwrite one. Rewriting a
- * year stays Reset Budget, on the planner.
+ * year stays Reset Budget, on the planner. The one exception is a year made only
+ * of the first-run setup's untouched placeholders, which it replaces (the
+ * placeholder rule in docs/budget-planner-rules.md).
  *
  * The needs wizard's shape (docs/wizard-rules.md): outside every tab strip,
  * state in posted hidden fields, Back and Next one action, nothing written
@@ -69,7 +71,7 @@ class BudgetPlanWizardController extends Controller
 
         // Into the new year, the way Manage Budgets' own Add opens it.
         return redirect()->route('budget.index', $year)
-            ->with('status', "{$year} budget created from your plan.");
+            ->with('status', $plan->replacing ? "{$year} budget saved from your plan." : "{$year} budget created from your plan.");
     }
 
     /** Why this year cannot be planned here, as the response to send, or null. */
@@ -84,7 +86,9 @@ class BudgetPlanWizardController extends Controller
             return redirect()->route('budget.index');
         }
 
-        return Budget::forUser()->where('year', $year)->exists() ? $this->alreadyExists($year) : null;
+        // A year of the first-run setup's untouched placeholders is planned
+        // as if it had none (the placeholder rule).
+        return Budget::canBePlanned($year) ? null : $this->alreadyExists($year);
     }
 
     private function alreadyExists(int $year): RedirectResponse

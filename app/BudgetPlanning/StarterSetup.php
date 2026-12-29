@@ -46,7 +46,11 @@ use Illuminate\Support\Facades\DB;
  * is out of the sequence when there is nothing to offer.
  *
  * From November the budget is written into next year as well (years()), with
- * no question asked: see NEXT_YEAR_FROM_MONTH.
+ * no question asked: see NEXT_YEAR_FROM_MONTH. From December next year is the
+ * one the setup names and lands on (planYear()): see PLAN_NEXT_YEAR_FROM_MONTH.
+ * Every row it writes is a placeholder until the reader changes it, so the
+ * next-year wizard can still plan the year from real history (the placeholder
+ * rule in docs/budget-planner-rules.md).
  */
 class StarterSetup
 {
@@ -76,6 +80,15 @@ class StarterSetup
      */
     public const NEXT_YEAR_FROM_MONTH = 11;
 
+    /**
+     * From this month on, next year is the one the setup asks about and lands
+     * on, and this year's remaining weeks ride along with the same figures. A
+     * December newcomer is planning the year about to start, not the one with a
+     * few weeks left. November still names this year first: it has two months
+     * to run.
+     */
+    public const PLAN_NEXT_YEAR_FROM_MONTH = 12;
+
     /** The largest monthly figure whose twelve-fold budgets.amount (DECIMAL(12,2)) holds. */
     private const MAX_MONTHLY = 833333333.33;
 
@@ -89,6 +102,9 @@ class StarterSetup
 
     /** @var list<int> */
     private readonly array $years;
+
+    /** The year the setup asks about, names first and lands on (PLAN_NEXT_YEAR_FROM_MONTH). */
+    public readonly int $planYear;
 
     /**
      * The optional tools the Tools step offers: what this instance offers, less
@@ -106,6 +122,7 @@ class StarterSetup
     ) {
         $this->year = $today->year;
         $this->years = $today->month >= self::NEXT_YEAR_FROM_MONTH ? [$this->year, $this->year + 1] : [$this->year];
+        $this->planYear = self::planYearOn($today);
         $this->categories = config('finuoso.sample_categories');
         $this->modules = array_diff_key($registry->offered(), $registry->enabledFor(CurrentUser::get()));
         $this->steps = WizardSequence::of(array_values(array_map(
@@ -127,6 +144,22 @@ class StarterSetup
     public function years(): array
     {
         return $this->years;
+    }
+
+    /**
+     * The year a setup on {today} plans: next year from December, otherwise
+     * this one. Static so the arrival banner, drawn after the setup is gone,
+     * reads the same answer.
+     */
+    public static function planYearOn(CarbonInterface $today): int
+    {
+        return $today->month >= self::PLAN_NEXT_YEAR_FROM_MONTH ? $today->year + 1 : $today->year;
+    }
+
+    /** Whether the setup names next year first (December). */
+    public function startsOnNextYear(): bool
+    {
+        return $this->planYear !== $this->year;
     }
 
     /** Next year, when the setup budgets it too; null before November. */
@@ -273,6 +306,7 @@ class StarterSetup
                         'category_id' => $model->id,
                         'year' => $year,
                         'amount' => round($this->monthly($state['amounts'][$index]) * 12, 2),
+                        'placeholder' => true,
                     ]);
                 }
             }
@@ -299,12 +333,6 @@ class StarterSetup
             // Every figure was typed per month, so the planner opens per month;
             // the Amounts picker switches it back. Nobody else's default moves.
             ViewPreference::put($user, 'budget.amount_display', BudgetAmountDisplay::Monthly);
-
-            // And the worksheet opens one month at a time, which is what the
-            // arrival's "Record what you spent last month" means: `?month=`
-            // only picks the month once this mode is on, so without it the
-            // link opened the whole year at January. The View menu turns it off.
-            ViewPreference::put($user, 'tracking.month_mode', true);
 
             // The ModuleController write, once per ticked tool. Its callers
             // also drop the guidance snapshot, since that filters on modules.

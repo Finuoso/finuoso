@@ -27,9 +27,9 @@ use Illuminate\View\View;
  * category exists — from then on the planner is where categories and budgets
  * are changed, and a second pass here could only duplicate them.
  *
- * From November it budgets next year as well (StarterSetup::years()), and still
- * lands on this year's planner, since the worksheet and dashboard read this
- * year until January.
+ * From November it budgets next year as well (StarterSetup::years()). In
+ * December it lands on next year's planner (StarterSetup::$planYear), the year
+ * the newcomer is planning; in November it still lands on this one.
  */
 class StarterSetupController extends Controller
 {
@@ -87,15 +87,17 @@ class StarterSetupController extends Controller
             $prompts->answer($request->user(), 'welcome', 'acted');
         }
 
-        $status = "You're set up. These are your categories and your {$setup->year} budget; change anything here.";
-        if ($next = $setup->nextYear()) {
+        $status = "You're set up. These are your categories and your {$setup->planYear} budget; change anything here.";
+        if ($setup->startsOnNextYear()) {
+            $status .= " The rest of {$setup->year} has the same figures.";
+        } elseif ($next = $setup->nextYear()) {
             $status .= " Your {$next} budget is ready too, with the same figures.";
         }
 
         // An arrival, not a toast: the planner reads it once to open every group
         // and to show a banner that stays until dismissed (the first-run setup
         // rule). Flashed, so a later visit is an ordinary one.
-        return redirect()->route('budget.index', $setup->year)->with(self::ARRIVAL, $status);
+        return redirect()->route('budget.index', $setup->planYear)->with(self::ARRIVAL, $status);
     }
 
     private function guard(): ?RedirectResponse

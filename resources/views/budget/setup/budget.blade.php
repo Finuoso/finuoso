@@ -13,15 +13,18 @@
     @include('wizards._next-step')
     @include('wizards._carry', ['fields' => $carry])
 
-    {{-- From November it budgets next year too (StarterSetup::NEXT_YEAR_FROM_MONTH). --}}
-    @if ($next = $setup->nextYear())
+    {{-- From November it budgets next year too (StarterSetup::NEXT_YEAR_FROM_MONTH),
+         and from December names next year first (PLAN_NEXT_YEAR_FROM_MONTH). --}}
+    @if ($setup->startsOnNextYear())
+        <h2 class="h5">A first budget for {{ $setup->planYear }}</h2>
+    @elseif ($next = $setup->nextYear())
         <h2 class="h5">A first budget for the rest of {{ $setup->year }} and for {{ $next }}</h2>
     @else
         <h2 class="h5">A first budget for {{ $setup->year }}</h2>
     @endif
     <p class="text-body-secondary">What does a typical month look like? Enter what you expect each category to
-        bring in or cost in a month; it is saved as twelve times that for {{ $setup->nextYear() ? 'each year' : 'the year' }}. Leave any you are unsure of
-        blank. Once a few months are tracked, the reports show how close the guesses were.</p>
+        bring in or cost in a month; it is saved as twelve times that for {{ $setup->startsOnNextYear() ? $setup->planYear.', and the rest of '.$setup->year.' gets the same figures' : ($setup->nextYear() ? 'each year' : 'the year') }}. Leave any you are unsure of
+        blank. These are a starting point: once last year's spending is in, Finuoso can suggest a figure for each line.</p>
 
     @if ($kept === [])
         <div class="alert alert-warning">No categories are ticked. Go back and keep at least one.</div>

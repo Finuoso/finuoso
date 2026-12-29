@@ -47,14 +47,17 @@
 {{-- The setup's arrival (the first-run setup rule): what was made, in B1's
      words, and the next move. A dismissible banner rather than the toast, so it
      waits while the reader looks over the categories; a flash, so it is gone
-     once they leave. Last month's worksheet is single-month mode. --}}
+     once they leave. Its next move is last year's spending, the history the
+     next-year wizard plans from (the placeholder rule): Add Past Years when that
+     year is over, or its worksheet when it is this year (a December setup). --}}
 @if ($arrival !== null)
-    @php($lastMonth = App\Support\UserClock::today()->subMonthNoOverflow())
+    @php($arrivalToday = App\Support\UserClock::today())
+    @php($basisYear = App\BudgetPlanning\StarterSetup::planYearOn($arrivalToday) - 1)
     <div class="alert alert-success alert-dismissible fade show mt-4 mb-0" role="status" id="setupArrival">
         <p class="mb-2">{{ $arrival }}</p>
         <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('tracking.index', ['year' => $lastMonth->year, 'month' => $lastMonth->month]) }}"
-               class="btn btn-sm btn-success">Record what you spent last month</a>
+            <a href="{{ $basisYear < $arrivalToday->year ? route('backfill.index') : route('tracking.index', ['year' => $basisYear]) }}"
+               class="btn btn-sm btn-success">Bring in your {{ $basisYear }} spending</a>
             @if (\App\Support\CurrentUser::canConnectBank())
                 <a href="{{ route('accounts.index') }}" class="btn btn-sm btn-outline-success">Connect a bank</a>
             @endif

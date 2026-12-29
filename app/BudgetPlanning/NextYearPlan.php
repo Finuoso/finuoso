@@ -46,12 +46,22 @@ class NextYearPlan
 
     public readonly WizardSequence $steps;
 
+    /**
+     * Whether {year} already holds the first-run setup's untouched placeholders,
+     * which this plan replaces (the placeholder rule). Each line then starts on
+     * its placeholder rather than the basis year's budget, so Next all the way
+     * through leaves the year as setup wrote it: a January newcomer's basis year
+     * has no budget at all, and starting on it would write $0 everywhere.
+     */
+    public readonly bool $replacing;
+
     public function __construct(
         private BudgetPlannerReportService $planner,
         public readonly int $year,
         ?Carbon $today = null,
     ) {
         $this->report = $planner->report($year - 1, $today);
+        $this->replacing = Budget::isPlaceholderYear($year);
         $this->lines = $this->linesFrom($this->report);
         $this->steps = WizardSequence::of(array_values(array_map(
             fn (CashFlow $flow) => ['payload' => $flow, 'label' => mb_strtolower($flow->sectionHeading())],
@@ -62,6 +72,12 @@ class NextYearPlan
     public function basisYear(): int
     {
         return $this->year - 1;
+    }
+
+    /** What each line's starting figure is called on every screen. */
+    public function startingLabel(): string
+    {
+        return $this->replacing ? 'starting budget' : $this->basisYear().' budget';
     }
 
     /** @return array<int, array<string, mixed>> */
@@ -175,15 +191,20 @@ class NextYearPlan
      * Returns false and writes nothing when the year already has a budget — the
      * Manage Budgets rule's "a year that exists is not created again", checked
      * inside the transaction because a second tab may have made it meanwhile.
+     * A year of untouched setup placeholders is replaced (the placeholder rule).
      *
      * @param  array<int, array{choice: PlanChoice, amount: ?float}>  $choices
      */
     public function write(array $choices): bool
     {
         return DB::transaction(function () use ($choices) {
-            if (Budget::forUser()->where('year', $this->year)->exists()) {
+            if (! Budget::canBePlanned($this->year)) {
                 return false;
             }
+
+            // Placeholders only (checked just above, inside the transaction):
+            // the year is written again in full, as if it had no budget.
+            Budget::forUser()->where('year', $this->year)->delete();
 
             $basis = Budget::forUser()->where('year', $this->basisYear())->with('items')->get()->keyBy('category_id');
 
@@ -220,6 +241,12 @@ class NextYearPlan
         // drop withCount()'s subquery and read every count as missing.
         $itemCounts = Budget::forUser()->where('year', $this->basisYear())->withCount('items')
             ->get()->pluck('items_count', 'category_id');
+        // Replacing setup placeholders: each line starts on its placeholder, and
+        // the basis year's items are not carried, since the placeholder is the
+        // figure the line would keep.
+        $placeholders = $this->replacing
+            ? Budget::forUser()->where('year', $this->year)->pluck('amount', 'category_id')
+            : collect();
         $lines = [];
 
         foreach ($report['state'] === 'ready' ? $report['sections'] : [] as $groups) {
@@ -230,12 +257,12 @@ class NextYearPlan
                         'name' => $row->name,
                         'group' => (string) $group,
                         'flow' => $row->cash_flow,
-                        'budget' => (float) $row->annual_budget,
+                        'budget' => (float) ($this->replacing ? ($placeholders[$row->category_id] ?? 0) : $row->annual_budget),
                         'current' => $row->current,
                         'suggested' => $row->suggested === null ? null : (float) $row->suggested,
                         'reason' => (string) $row->reason,
                         'flags' => $row->flags,
-                        'items' => (int) ($itemCounts[$row->category_id] ?? 0),
+                        'items' => $this->replacing ? 0 : (int) ($itemCounts[$row->category_id] ?? 0),
                     ];
                 }
             }

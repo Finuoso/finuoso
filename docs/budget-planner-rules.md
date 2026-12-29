@@ -67,7 +67,8 @@ before changing anything it covers.
 - **Manage Budgets rule**: creating and deleting a budget year live on `/budget/manage`
   (`BudgetYearController@manage`, `budget/manage.blade.php`) and nowhere else.
   - The **next-year wizard** is not an exception: it is the Add modal's fourth option made into a
-    flow, lives under this page and takes only a year that does not exist yet. The **first-run
+    flow, lives under this page and takes only a year that does not exist yet, or one made only of
+    the first-run setup's untouched placeholders (the placeholder rule). The **first-run
     setup** writes the current year's rows for the categories it creates (and from November next
     year's), which is no more than typing into the planner does (`BudgetEntryController` creates a row
     on the first figure).
@@ -530,6 +531,17 @@ plans `{year}+1`, so the report-vantage rule holds: selecting 2025 plans 2026 fr
   *2025 actual, the latest full year tracked*, *2026 was unusually high, so the 2024–2025 average*,
   *carried from the 2026 budget*. A bare number under "Suggested" would be the app inventing a figure.
 - **A thin year is skipped.** Under `MIN_MONTHS` (3) tracked months the latest full year stands in.
+- **The partial-year rule: an ended year with months never entered is set aside, never scaled.**
+  `BudgetProjectionService` calls a year complete by the calendar, and a complete year's figure is
+  what was tracked, so 90 days from a new bank connection read on January 10 as "2026 actual" at a
+  quarter of the year. When `{year}` has ended with fewer than `HISTORY_MONTHS` tracked, the report
+  carries `missingMonths`, the year is not usable, and a line falls back to an earlier full year or
+  its budget with the sentence *Only 3 of 2026's 12 months are tracked, so carried from the 2026
+  budget* (no budget: no suggestion). The planner and the wizard's intro name the missing months and
+  link the year's worksheet and Add Past Years (`reports/partials/missing-months.blade.php`), and the
+  wizard calls the figure *tracked in 3 months*, not *actual*. **Not:** projecting it at pace, which
+  for October to December would annualize holiday spending; the reader is asked for the months
+  instead. An open year is unchanged: it is projected, and says so.
 - **An earlier year counts only when all twelve months are tracked** (`HISTORY_MONTHS`), in the
   average, the outlier test, the run flags, Last year and Change alike; the ones left out are named
   above the table. This year is projected out to twelve months and an earlier one is only added up, so
@@ -763,26 +775,35 @@ the Set up categories modal's first option (the category-onboarding rule).
   rows.
 - **It writes the current year, and from November next year too**, which the Manage Budgets rule
   allows. From `StarterSetup::NEXT_YEAR_FROM_MONTH` on, `years()` holds both, each written with the
-  same typical month twelve times over, and nobody is asked which. The budget step and the review name
-  both ("for the rest of 2026 and for 2027"). Create still lands on the current year's planner, since
-  the worksheet and dashboard read December until January, and its flash says next year is ready.
-  **Why:** the launch wave joins in December and January. **Not:** the current year alone, which
-  strands a December newcomer on January 1 in a year with no budget. **Not:** next year alone, which
-  leaves December's tracking with no budget to compare against. **Not:** a year picker, a question the
-  newcomer cannot yet answer well. The cutoff is `PlanNextYearRule`'s month, so that nudge never asks
-  a new account to plan a year the setup could have written. A December newcomer is never offered the
-  next-year wizard for that year either, since it refuses a year that has a budget (the next-year
-  wizard rule). That is accepted: there is no history yet for its suggestions to read.
+  same typical month twelve times over, and nobody is asked which. **Why:** the launch wave joins in
+  December and January. **Not:** the current year alone, which strands a December newcomer on January
+  1 in a year with no budget. **Not:** next year alone, which leaves December's tracking with no budget
+  to compare against. **Not:** a year picker, a question the newcomer cannot yet answer well. The cutoff
+  is `PlanNextYearRule`'s month, so that nudge never asks a new account to plan a year the setup could
+  have written.
+- **From December it names and lands on next year** (`StarterSetup::PLAN_NEXT_YEAR_FROM_MONTH`,
+  `$planYear`, `planYearOn()`). A December newcomer is planning the year about to start, so the budget
+  step asks for "a first budget for 2027", says the rest of 2026 gets the same figures, and Create
+  lands on the 2027 planner with a flash naming 2027 first. In November the year still has two months
+  to run, so the screens name both ("for the rest of 2026 and for 2027") and Create lands on this year,
+  saying next year is ready. From January the setup writes and lands on the current year, which is the
+  year being planned. Landing on 2027 remembers it as the session's year (the year-memory rule), so a
+  link that means December's worksheet names 2026 itself.
+- **Every row it writes is a placeholder** (`budgets.placeholder`), so the next-year wizard can still
+  plan the year from real history once there is some (the placeholder rule).
 - **The arrival: expanded, per month, a banner that stays.** Create redirects with a one-time flash
   (`StarterSetupController::ARRIVAL`, B1's "You're set up…" sentence as its value) rather than the
   toast. On that one render the planner draws every category row `show`, so the categories just
-  chosen are visible, and a dismissible `#setupArrival` banner says what was made and offers **Record
-  what you spent last month** (the worksheet at last month, single-month mode) and, while
-  `CurrentUser::canConnectBank()`, **Connect a bank**. `write()` also saves `budget.amount_display =
+  chosen are visible, and a dismissible `#setupArrival` banner says what was made and offers **Bring
+  in your {year} spending**, the year before the one planned, and, while
+  `CurrentUser::canConnectBank()`, **Connect a bank**. That year's history is what the next-year
+  wizard plans from, so it is the next move rather than one month: Add Past Years when that year is
+  over, or its worksheet when it is this year (a December setup), since Add Past Years lists only
+  earlier years. **Not:** *Record what you spent last month*, which put one month in and left the
+  typed guess standing as the plan. `write()` also saves `budget.amount_display =
   Monthly` through `ViewPreference::put()`, since every figure was typed per month; the Amounts
-  picker switches it back. It saves `tracking.month_mode = true` the same way, because `?month=`
-  only picks the month once that mode is on: without it the banner's link opened the whole year at
-  January, with last month off the screen. The worksheet's View menu switches it back. **Not:** a stored "just set up" state, or making expanded groups a
+  picker switches it back. It no longer turns the worksheet's single-month mode on: that was for the
+  old banner's `?month=` link, and a year of history comes in on the full grid. **Not:** a stored "just set up" state, or making expanded groups a
   preference: groups load collapsed as the page's default, and a later visit is an ordinary one.
   **Not:** the toast, which vanished while the reader was still looking for what it described, over
   collapsed groups and annual figures the review had shown per month.
@@ -820,11 +841,27 @@ plans `{year}` from `{year}−1`, one cash-flow section per screen. Each line sh
 projected or actual year, and the Next-Year Planner's suggestion with its sentence; the reader keeps
 the budget, takes the suggestion or types a figure, and one transaction writes the year.
 
-- **It creates a year and never rewrites one.** It is Manage Budgets' Add made into a flow, so a year
-  that already has a budget is refused with a pointer to Reset Budget, at the start and again inside
-  the save transaction (a second tab may have made it). Revising a year is the planner's job. So an
-  account set up from November, which the first-run setup budgets for next year too, is never offered
-  it for that year, and that is accepted: it has no history for the suggestions to read.
+- **It creates a year and never rewrites one**, with one exception below. It is Manage Budgets' Add
+  made into a flow, so a year that already has a budget is refused with a pointer to Reset Budget, at
+  the start and again inside the save transaction (a second tab may have made it). Revising a year is
+  the planner's job.
+- **The placeholder rule.** A year made only of the first-run setup's untouched figures
+  (`Budget::isPlaceholderYear()`: at least one row, every row `placeholder`, none itemized) is planned
+  as if it had no budget (`Budget::canBePlanned()`), and the save replaces those rows in the same
+  transaction. **Why:** setup always writes the year a newcomer would plan (2027 in December and in
+  January), so before this the wizard was never offered to a new account, and its typed guesses
+  stood in for the history it had just brought in. While replacing (`NextYearPlan::$replacing`) each
+  line starts on its placeholder, not the basis year's budget, and the screens call it the *starting
+  budget*: a January newcomer's basis year has no budget, and starting on it would write $0
+  everywhere. The basis year's items are not carried, since the placeholder is the figure kept.
+  - **A row stops being a placeholder the moment its amount changes, by any writer** (`Budget::saving`):
+    the planner, an item, a copy, giving. A note does not count, since it says nothing about whether
+    the figure is still a guess. One changed row makes the year an ordinary budget again, refused as
+    before, so a figure the reader typed is never overwritten. **Not:** comparing `created_at` with
+    `updated_at`, which a note edit moves and a same-figure save does not.
+  - The doors follow: the Next-Year Planner's toolbar and the walk-through's wrap-up read the report's
+    `canPlanNext`. `PlanNextYearRule` is unchanged: a placeholder year is a budget to it, so it never
+    asks a new account to plan a year the setup wrote.
 - **It reads the Next-Year Planner and never re-derives it.** Suggestions and sentences come from
   `BudgetPlannerReportService::report({year}−1)`, so the two cannot disagree. Every figure on offer is
   the user's budget, their own history with its reason, or one they typed (seed-never-invent,

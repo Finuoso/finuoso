@@ -53,11 +53,16 @@
 
     <li class="list-group-item">
         <span class="fw-semibold">Next year.</span>
-        @if ($planReport['hasNextBudget'])
+        @if ($planReport['hasNextBudget'] && ! $planReport['canPlanNext'])
             {{ $planYear }} already has a budget.
             <a href="{{ route('reports.budget.planner', $walk->year) }}">The planner</a> puts it beside each suggestion.
         @elseif ($planYear <= \App\Support\YearParam::max())
-            {{ $planYear }} has no budget yet. Planning it step by step puts each suggestion beside its line,
+            @if ($planReport['hasNextBudget'])
+                {{ $planYear }} still holds the starting figures from setup.
+            @else
+                {{ $planYear }} has no budget yet.
+            @endif
+            Planning it step by step puts each suggestion beside its line,
             and nothing is saved until its own review.
             <div class="mt-2">
                 <a class="btn btn-sm btn-primary" href="{{ route('budget.plan.start', $planYear) }}">Plan {{ $planYear }} step by step</a>

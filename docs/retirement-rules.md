@@ -589,8 +589,10 @@ failure state** — the groups still carry the shape of a life's spending.
 Three details that were wrong once each:
 
 - **A partial year is scaled, not summed.** Three months read as a year understates the need
-  fourfold. It is scaled by the months that carry a figure, per group, since a group tracked for three
-  months and one tracked for twelve are different rates.
+  fourfold. It is scaled by the months the **year** has tracked, any cash flow, the year-end
+  projection's count, so a group with no entry in a tracked month spent nothing in it. **Not:** each
+  group's own months, which read three $3,000 trips as $3,000 a month and planned retirement at four
+  times what Travel costs (`RetirementSpendTest::test_a_group_that_spends_in_a_few_months_is_spread_over_the_tracked_year`).
 - **A source has to carry money, not merely be non-empty.** `BudgetSummaryService` `COALESCE`s a
   missing budget to zero and answers with *every* group, so an untouched budget year was briefly the
   source of an estimate of nothing. A group losing that fight is dropped from `rows` rather than shown

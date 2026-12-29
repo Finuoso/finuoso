@@ -39,9 +39,11 @@ use Illuminate\Support\Number;
  * **A partial year is scaled, not summed.** Three months of tracking is a
  * quarter of a year, and reading it as an annual figure would understate the
  * need by a factor of four — the direction of error a retirement plan can least
- * afford. It is scaled by the months that actually carry a figure rather than by
- * the months elapsed, because a category tracked in January and skipped since is
- * a category the user stopped recording, not one that stopped costing.
+ * afford. It is scaled by the months the year has tracked, counted across every
+ * cash flow, which is the year-end projection's "months tracked": a group with
+ * no entry in a tracked month spent nothing in it. **Not:** the months each group
+ * carries a figure in, which read a Travel group with three trip months as three
+ * months of a twelve-month habit and planned retirement at four times its cost.
  *
  * **Every row is one number: what to plan for, in today's dollars.** There is
  * no per-row treatment — inflation is not a per-category decision, it is the
@@ -306,24 +308,13 @@ class RetirementSpendEstimator
             ->selectRaw('category_id, SUM(amount) as total')
             ->pluck('total', 'category_id');
 
-        $months = $budgeted ? collect() : TrackingEntry::forUser()
-            ->join('categories', 'categories.id', '=', 'tracking_entries.category_id')
-            ->where('categories.cash_flow', CashFlow::Expense)
-            ->where('tracking_entries.year', $year)
-            ->whereIn('categories.group_name', $categories->pluck('group_name')->unique())
-            ->groupBy('categories.group_name')
-            ->selectRaw('categories.group_name as group_name, COUNT(DISTINCT tracking_entries.month) as months')
-            ->pluck('months', 'group_name');
+        $months = $budgeted ? 12 : $this->trackedMonths($year);
 
         return $categories
             ->filter(fn (Category $c) => $totals->has($c->id))
             ->groupBy('group_name')
-            ->map(fn ($group, string $name) => [
-                'monthly' => round(
-                    $group->sum(fn (Category $c) => (float) $totals[$c->id])
-                        / ($budgeted ? 12 : max(1, (int) ($months[$name] ?? 1))),
-                    2,
-                ),
+            ->map(fn ($group) => [
+                'monthly' => round($group->sum(fn (Category $c) => (float) $totals[$c->id]) / $months, 2),
                 'names' => $group->pluck('name')->values()->all(),
             ])
             ->all();
@@ -345,28 +336,41 @@ class RetirementSpendEstimator
     /**
      * Tracked expense for one year, per group, as a monthly figure.
      *
-     * Scaled by the number of *distinct months that carry a figure* rather than
-     * divided by twelve, so a year still in progress reads as a rate rather
-     * than as a year that cost a quarter of what it did. Per group, not per
-     * year, because a group tracked for three months and one tracked for all
-     * twelve are two different rates and averaging them over one denominator
-     * would flatten both.
+     * Divided by the months the year has tracked rather than by twelve, so a
+     * year still in progress reads as a rate rather than as a year that cost a
+     * quarter of what it did. One denominator for every group, the year's, as
+     * the year-end projection counts it: a group with no entry in a month the
+     * year tracked spent nothing that month. **Not:** each group's own months,
+     * which divided a once-a-year bill by the one month it was paid in and
+     * planned for it every month.
      *
      * @return array<string, float>
      */
     private function trackedByGroup(int $year): array
     {
+        $months = $this->trackedMonths($year);
+
         return TrackingEntry::forUser()
             ->join('categories', 'categories.id', '=', 'tracking_entries.category_id')
             ->where('categories.cash_flow', CashFlow::Expense)
             ->where('tracking_entries.year', $year)
             ->groupBy('categories.group_name')
-            ->selectRaw('categories.group_name as group_name, SUM(tracking_entries.amount) as total, COUNT(DISTINCT tracking_entries.month) as months')
+            ->selectRaw('categories.group_name as group_name, SUM(tracking_entries.amount) as total')
             ->get()
             ->mapWithKeys(fn ($row) => [
-                $row->group_name => round((float) $row->total / max(1, (int) $row->months), 2),
+                $row->group_name => round((float) $row->total / $months, 2),
             ])
             ->all();
+    }
+
+    /**
+     * The months a year has tracked: those holding an entry of any cash flow,
+     * BudgetProjectionService's count. At least one, since it is a divisor and
+     * is only asked of a year that holds an expense entry.
+     */
+    private function trackedMonths(int $year): int
+    {
+        return max(1, (int) TrackingEntry::forUser()->where('year', $year)->distinct()->count('month'));
     }
 
     /**

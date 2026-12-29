@@ -41,6 +41,10 @@ If you already track the same account in Finuoso, choose it under **Account you 
 balance is filled in each time you save the retirement account, and your net worth counts the money
 once.
 
+If you entered an account in both places before linking it, your net worth counts it twice until you
+do. The **Accounts** tab lists the investment accounts that are not linked yet, and you choose which
+retirement account each one is. Leave out any that are not retirement money.
+
 Each account also says how it is taxed. Money in a **pre-tax** account — a traditional 401(k) or
 IRA — is taxed when you take it out, so the projection counts it after your **effective tax rate
 in retirement** (15% unless you change it in [your situation](/help/your-situation)). Roth and taxable accounts count

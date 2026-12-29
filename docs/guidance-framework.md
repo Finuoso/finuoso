@@ -148,7 +148,12 @@ which is the one that matters as the registry grows.
      (`DebtUnplannedRuleTest::test_adding_or_linking_the_debt_clears_the_cached_nudge`,
      `SavingsGoalTest::test_creating_a_goal_clears_the_cached_suggestion_to_create_one`.)
 
-  View a ninth with suspicion. The test is not "does this write change a rule's answer" (most do) but "is
+  9. `RetirementAccountController`, `store()`, `update()` and `link()`: linking a ledger is the answer to
+     `retirement-ledger-unlinked` (the ledger link rule in `docs/retirement-rules.md`), and adding the
+     account to `retirement-unplanned`.
+     (`RetirementLedgerLinkTest::test_linking_clears_the_cached_nudge`.)
+
+  View a tenth with suspicion. The test is not "does this write change a rule's answer" (most do) but "is
   this write *for* the rule".
 - **`recordShown()` runs on a cold compute only**, so `shown_count`/`last_shown_at` count evaluation
   windows rather than views. Nothing reads either, and the cadence rollover is unaffected because the TTL

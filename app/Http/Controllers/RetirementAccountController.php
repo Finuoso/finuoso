@@ -7,8 +7,10 @@ use App\Http\Controllers\Concerns\ValidatesAllocations;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\RetirementAccount;
+use App\Services\GuidanceEvaluator;
 use App\Support\CurrentUser;
 use App\Support\NumericInput;
+use App\Support\UnlinkedInvestments;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -18,19 +20,53 @@ class RetirementAccountController extends Controller
 {
     use ValidatesAllocations;
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, GuidanceEvaluator $guidance): RedirectResponse
     {
         RetirementAccount::query()->create($this->validated($request));
+
+        // Linking is the answer to retirement-ledger-unlinked, here and in the
+        // two writes below, so each drops the cached guidance. See the guidance
+        // cache rule in docs/guidance-framework.md.
+        $guidance->forget($request->user());
 
         return redirect()->route('retirement.accounts')->with('status', 'Account added.');
     }
 
-    public function update(Request $request, RetirementAccount $account): RedirectResponse
+    public function update(Request $request, RetirementAccount $account, GuidanceEvaluator $guidance): RedirectResponse
     {
         $this->authorizeAccount($account);
         $account->update($this->validated($request, $account));
+        $guidance->forget($request->user());
 
         return redirect()->route('retirement.accounts')->with('status', 'Account updated.');
+    }
+
+    /**
+     * Link an investment ledger to a retirement account already here, both chosen
+     * by the reader from the Accounts tab's list. It writes what saving the
+     * account's own form with that ledger picked would: the link, and the
+     * balance the ledger reads now.
+     */
+    public function link(Request $request, GuidanceEvaluator $guidance): RedirectResponse
+    {
+        $ledgers = UnlinkedInvestments::ledgers();
+        $accounts = UnlinkedInvestments::retirementAccounts();
+
+        $validated = $request->validate([
+            'account_id' => ['required', 'integer', Rule::in($ledgers->modelKeys())],
+            'retirement_account_id' => ['required', 'integer', Rule::in($accounts->modelKeys())],
+        ], [
+            'account_id.*' => 'Choose an investment account that is not linked yet.',
+            'retirement_account_id.*' => 'Choose a retirement account that is not linked yet.',
+        ]);
+
+        $ledger = $ledgers->find((int) $validated['account_id']);
+        $account = $accounts->find((int) $validated['retirement_account_id']);
+        $account->update(['account_id' => $ledger->id, 'balance' => $ledger->heldBalance()]);
+        $guidance->forget($request->user());
+
+        return redirect()->route('retirement.accounts')
+            ->with('status', "{$ledger->name} is linked to {$account->name}. Net worth counts it once.");
     }
 
     public function destroy(RetirementAccount $account): RedirectResponse

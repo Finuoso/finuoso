@@ -97,6 +97,10 @@ class GuidanceRegistry
         // wrong, then the things only a drawdown model can notice.
         'retirement-no-plan' => Rules\RetirementNoPlanRule::class,
         'retirement-no-accounts' => Rules\RetirementNoAccountsRule::class,
+        // An investment ledger and a retirement account with no link between
+        // them, which net worth counts twice if they are one account. Needs a
+        // retirement account, so never beside retirement-unplanned.
+        'retirement-ledger-unlinked' => Rules\RetirementLedgerUnlinkedRule::class,
         'retirement-return-unset' => Rules\RetirementReturnUnsetRule::class,
         'retirement-return-optimistic' => Rules\RetirementReturnOptimisticRule::class,
         'no-employer-match' => Rules\NoEmployerMatchRule::class,

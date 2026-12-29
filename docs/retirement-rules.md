@@ -1072,6 +1072,13 @@ holds here:
 - **Losing the ledger keeps the account at its last balance.** Deleting the ledger writes its final
   balance first (`Account::deleting`), and turning Accounts off does the same through
   `AccountLinkReleaser`.
+- **A reader who entered both before linking is told so.** While a retirement account and an Investment
+  ledger both stand unlinked, `retirement-ledger-unlinked` says that an account entered in both places
+  counts twice, and the Accounts tab lists those ledgers, each with a picker of the unlinked retirement
+  accounts (`POST /retirement-accounts/link`). The nudge, the list and the write all read
+  `App\Support\UnlinkedInvestments`. Every picker opens on its placeholder: **not** a likely match
+  preselected, sorted first or marked, which is matching by another name. Dismissing the nudge leaves
+  the list, since the reader may still want it.
 - **`retirement-balances-stale` asks about a linked account only when its ledger has moved on** since
   the last save, and then asks for a save rather than a statement.
 

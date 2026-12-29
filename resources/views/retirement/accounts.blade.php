@@ -169,6 +169,10 @@
     @endif
 </div>
 
+@if ($unlinkedLedgers->isNotEmpty() && $unlinkedRetirement->isNotEmpty())
+    @include('retirement.partials._unlinked-investments')
+@endif
+
 @include('retirement.partials._account-modal')
 @endsection
 

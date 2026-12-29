@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Dashboard\WidgetRegistry;
 use App\Enums\AccountType;
+use App\Guidance\Nudge;
 use App\Guidance\Rules\RetirementBalancesStaleRule;
+use App\Guidance\Rules\RetirementLedgerUnlinkedRule;
 use App\Guidance\Rules\SuggestNetWorthWidgetRule;
 use App\Models\Account;
 use App\Models\Asset;
@@ -13,6 +15,7 @@ use App\Models\RetirementAccount;
 use App\Models\RetirementPlan;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\GuidanceEvaluator;
 use App\Services\TransferService;
 use App\Services\UserDataExportService;
 use App\Services\UserDataRestorer;
@@ -284,6 +287,185 @@ class RetirementLedgerLinkTest extends TestCase
         $typed = RetirementAccount::factory()->for($this->user)->create(['name' => 'Pension']);
         $typed->forceFill(['updated_at' => now()->subMonths(14)])->saveQuietly();
         $this->assertStringContainsString('latest statements', $rule->evaluate($this->user)->body);
+    }
+
+    // ---- Entered in both places, and never linked --------------------------
+
+    /** The Patel household: both investments typed into the planner as well. */
+    private function patels(): array
+    {
+        $vanguard = $this->ledger('Vanguard Retirement', 691782.77);
+        $schwab = $this->ledger('Schwab Brokerage', 299678.00);
+        $this->ledger('Checking', 104687.31, AccountType::Checking);
+        Asset::factory()->for($this->user)->create(['value' => 800000]);
+
+        return [
+            $vanguard, $schwab,
+            RetirementAccount::factory()->for($this->user)->create(['name' => 'My 401(k)', 'balance' => 691782.77]),
+            RetirementAccount::factory()->for($this->user)->create(['name' => 'Joint investments', 'balance' => 299678.00]),
+        ];
+    }
+
+    private function unlinkedNudge(): ?Nudge
+    {
+        $evaluator = app(GuidanceEvaluator::class);
+        $evaluator->forget($this->user);
+
+        return $evaluator->for($this->user)->firstWhere('key', 'retirement-ledger-unlinked');
+    }
+
+    private function link(Account $ledger, RetirementAccount $account)
+    {
+        return $this->from('/retirement/accounts')->post('/retirement-accounts/link', [
+            'account_id' => $ledger->id, 'retirement_account_id' => $account->id,
+        ]);
+    }
+
+    public function test_accounts_entered_in_both_places_are_said_to_count_twice_until_linked(): void
+    {
+        [$vanguard, $schwab, $k401, $joint] = $this->patels();
+        $this->assertSame(2887608.85, $this->worth()['net_worth']);
+
+        $nudge = $this->unlinkedNudge();
+        $this->assertSame('Net worth may count 2 investment accounts twice', $nudge->title);
+        $this->assertStringContainsString('counts twice in your net worth until you link the two', $nudge->body);
+        $this->assertStringContainsString('Schwab Brokerage and Vanguard Retirement are not linked', $nudge->body);
+        $this->assertStringStartsWith(route('retirement.accounts'), $nudge->ctaUrl);
+
+        $this->get('/retirement/accounts')->assertOk()
+            ->assertSee('id="'.parse_url($nudge->ctaUrl, PHP_URL_FRAGMENT).'"', false)
+            ->assertSee('data-unlinked-investments', false)
+            ->assertSee('aria-label="Link Vanguard Retirement"', false)
+            ->assertSee('aria-label="Link Schwab Brokerage"', false)
+            ->assertDontSee('aria-label="Link Checking"', false);
+
+        // One linked: the other is still said, by name.
+        $this->link($vanguard, $k401)->assertSessionHasNoErrors()->assertRedirect('/retirement/accounts');
+        $this->assertSame('Net worth may count Schwab Brokerage twice', $this->unlinkedNudge()->title);
+        $this->get('/retirement/accounts')->assertOk()
+            ->assertDontSee('aria-label="Link Vanguard Retirement"', false)
+            ->assertSee('aria-label="Link Schwab Brokerage"', false);
+
+        $this->link($schwab, $joint)->assertSessionHasNoErrors();
+        $this->assertNull($this->unlinkedNudge());
+        $this->assertSame(1896148.08, $this->worth()['net_worth']);
+        $this->get('/retirement/accounts')->assertOk()->assertDontSee('data-unlinked-investments', false);
+    }
+
+    public function test_a_household_with_nothing_left_to_link_hears_nothing(): void
+    {
+        // A retirement account, and no investment ledger.
+        $this->ledger('Checking', 500, AccountType::Checking);
+        $pension = RetirementAccount::factory()->for($this->user)->create(['name' => 'Pension']);
+        $this->assertNull($this->unlinkedNudge());
+        $this->get('/retirement/accounts')->assertOk()->assertDontSee('data-unlinked-investments', false);
+
+        // Every retirement account linked, beside a brokerage that is not one.
+        $pension->update(['account_id' => $this->ledger('IRA', 1000)->id]);
+        $this->ledger('Brokerage', 2000);
+        $this->assertNull($this->unlinkedNudge());
+        $this->get('/retirement/accounts')->assertOk()->assertDontSee('data-unlinked-investments', false);
+    }
+
+    public function test_the_unlinked_nudge_waits_for_a_retirement_account_and_goes_with_accounts_off(): void
+    {
+        $this->ledger('Brokerage', 2000);
+        $rule = $this->rule(RetirementLedgerUnlinkedRule::class);
+        $this->assertSame('once you add a retirement account', $rule->dormantReason($this->user));
+
+        $account = RetirementAccount::factory()->for($this->user)->create();
+        $this->assertNotNull($this->unlinkedNudge());
+
+        $this->user->settings()->updateOrCreate([], ['accounts_enabled' => false]);
+        $this->user->unsetRelation('settings');
+        $this->assertNull($this->unlinkedNudge());
+        $this->get('/retirement/accounts')->assertOk()->assertDontSee('data-unlinked-investments', false);
+        $this->link(Account::sole(), $account)->assertNotFound();
+    }
+
+    public function test_two_holdings_with_the_same_balance_and_name_are_never_paired_by_the_app(): void
+    {
+        $ledger = $this->ledger('Fidelity', 50000);
+        $twin = RetirementAccount::factory()->for($this->user)->create(['name' => 'Fidelity', 'balance' => 50000]);
+        RetirementAccount::factory()->for($this->user)->create(['name' => 'Acme 401(k)', 'balance' => 7]);
+
+        $this->assertNotNull($this->unlinkedNudge());
+        $html = $this->get('/retirement/accounts')->assertOk()->getContent();
+
+        // The picker opens on its placeholder and lists by name, twin or not.
+        $list = substr($html, strpos($html, 'data-unlinked-investments'));
+        $list = substr($list, 0, strpos($list, '</ul>'));
+        $this->assertStringNotContainsString('selected', $list);
+        $this->assertMatchesRegularExpression('/<option value="">Choose.*Acme 401\(k\).*Fidelity \(/s', $list);
+
+        $this->assertNull($twin->refresh()->account_id);
+        $this->assertNull($ledger->refresh()->retirementAccount);
+        $this->assertSame(100007.0, $this->worth()['net_worth'], 'Both are counted until the reader says otherwise.');
+    }
+
+    public function test_linking_from_the_list_takes_the_balance_from_the_ledger(): void
+    {
+        $ira = $this->ledger('IRA', 1000);
+        Transaction::factory()->for($this->user)->for($ira)->create(['amount' => 250.50]);
+        $account = RetirementAccount::factory()->for($this->user)->create(['name' => 'Rollover', 'balance' => 7, 'monthly_contribution' => 300]);
+
+        $this->link($ira, $account)->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'IRA is linked to Rollover. Net worth counts it once.');
+
+        $account->refresh();
+        $this->assertSame([$ira->id, '1250.50', '300.00'], [$account->account_id, $account->balance, $account->monthly_contribution]);
+    }
+
+    public function test_the_list_links_only_the_users_own_unlinked_records(): void
+    {
+        $free = $this->ledger('Roth', 10);
+        $mine = RetirementAccount::factory()->for($this->user)->create(['name' => 'Mine', 'balance' => 5]);
+        $taken = $this->ledger('IRA', 1000);
+        $linked = RetirementAccount::factory()->for($this->user)->create(['name' => 'Linked', 'account_id' => $taken->id]);
+        $stranger = User::factory()->create();
+        $theirLedger = Account::factory()->for($stranger)->create(['type' => AccountType::Investment]);
+        $theirs = RetirementAccount::factory()->for($stranger)->create();
+
+        foreach ([$taken, $theirLedger, $this->ledger('Checking', 5, AccountType::Checking)] as $ledger) {
+            $this->link($ledger, $mine)->assertSessionHasErrors('account_id');
+        }
+        foreach ([$linked, $theirs] as $account) {
+            $this->link($free, $account)->assertSessionHasErrors('retirement_account_id');
+        }
+        $this->post('/retirement-accounts/link', ['account_id' => $free->id])->assertSessionHasErrors('retirement_account_id');
+
+        $this->assertSame([null, '5.00'], [$mine->refresh()->account_id, $mine->balance]);
+        $this->assertSame($taken->id, $linked->refresh()->account_id);
+        $this->assertNull($theirs->refresh()->account_id);
+    }
+
+    public function test_dismissing_the_nudge_quiets_it_until_another_ledger_turns_up(): void
+    {
+        $this->ledger('Brokerage', 2000);
+        RetirementAccount::factory()->for($this->user)->create();
+        $this->assertNotNull($this->unlinkedNudge());
+
+        $this->putJson('/guidance/retirement-ledger-unlinked', ['action' => 'dismiss'])->assertOk();
+        $this->assertNull($this->unlinkedNudge());
+        // The list is an offer rather than a nudge, so it stays.
+        $this->get('/retirement/accounts')->assertOk()->assertSee('data-unlinked-investments', false);
+
+        $this->ledger('Second brokerage', 10);
+        $this->assertNotNull($this->unlinkedNudge());
+    }
+
+    public function test_linking_clears_the_cached_nudge(): void
+    {
+        [$vanguard, $schwab, $k401, $joint] = $this->patels();
+        $showing = fn () => app(GuidanceEvaluator::class)->for($this->user)->contains('key', 'retirement-ledger-unlinked');
+        $this->assertTrue($showing());
+
+        // Once from the list and once from the account's own form.
+        $this->link($vanguard, $k401);
+        $this->assertTrue($showing());
+        $this->put("/retirement-accounts/{$joint->id}", $this->fields(['name' => $joint->name, 'account_id' => $schwab->id]))
+            ->assertSessionHasNoErrors();
+        $this->assertFalse($showing());
     }
 
     // ---- Export and restore ------------------------------------------------

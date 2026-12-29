@@ -48,8 +48,8 @@ use Illuminate\Support\Facades\Cache;
  * trade, and it would invalidate on edits no rule reads. The TTL is short enough
  * that the worst case is a few minutes stale, /guidance has a Refresh button,
  * and the writes that certainly change the answer clear it directly through
- * forget(): the user answering a nudge, saving a debt or a goal (which is what
- * the adoption rules ask for), and the tracking worksheet's writes
+ * forget(): the user answering a nudge, saving a debt, a goal or a retirement
+ * account (which is what the adoption rules and the ledger link ask for), and the tracking worksheet's writes
  * (a cell, a cleared month, a month filled from the budget, a CSV import, a
  * backfill). Those last are the one exception to the cost argument above,
  * taken on purpose: track-last-month is
@@ -142,8 +142,10 @@ class GuidanceEvaluator
      *
      * v19 added a nudge's action, and the widget suggestions (the v7 case): a warm
      * v18 entry would draw the charge rules without their button.
+     *
+     * v20 added retirement-ledger-unlinked, the v7 case.
      */
-    private const CACHE_VERSION = 'v19';
+    private const CACHE_VERSION = 'v20';
 
     /** @var array<int, GuidanceSnapshot> */
     private array $memo = [];

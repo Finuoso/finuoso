@@ -18,6 +18,7 @@ use App\Support\Glidepath;
 use App\Support\MarketAssumptions;
 use App\Support\NumericInput;
 use App\Support\RetirementSpendDerivation;
+use App\Support\UnlinkedInvestments;
 use App\Support\UserClock;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -80,6 +81,10 @@ class RetirementController extends Controller
             'ledgers' => Account::visible()->with('retirementAccount')->orderBy('name')
                 ->where(fn ($query) => $query->investment()->orHas('retirementAccount'))
                 ->get(),
+            // The list under the table, drawn only while both hold something:
+            // the nudge's own condition, asked of the same two queries.
+            'unlinkedLedgers' => UnlinkedInvestments::ledgers(),
+            'unlinkedRetirement' => UnlinkedInvestments::retirementAccounts(),
             // Only the account modal's picker needs these, and only this tab
             // carries that modal — the same scope the controller validates
             // against, so the two cannot disagree about what is on offer.

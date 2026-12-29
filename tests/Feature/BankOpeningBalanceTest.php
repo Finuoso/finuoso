@@ -16,6 +16,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\Support\FakeBankProvider;
 use Tests\TestCase;
 
@@ -96,6 +97,52 @@ class BankOpeningBalanceTest extends TestCase
         $this->assertSame('1342.00', $ledger->starting_balance);
         // The end of the day before the feed's first day.
         $this->assertSame(CarbonImmutable::instance($remote->fresh()->sync_from)->subDay()->toDateString(), $ledger->started_on->toDateString());
+        // The day the bank read the balance, which stays put.
+        $this->assertSame('2026-03-20', $ledger->balance_as_of->toDateString());
+    }
+
+    public function test_history_a_provider_sends_in_two_batches_is_all_inside_the_opening(): void
+    {
+        Queue::fake();
+        $ledger = $this->ledgerOpenedToday();
+        $remote = $this->freshConnection();
+        $remote->forceFill(['account_id' => $ledger->id, 'sync_from' => '2026-01-01'])->save();
+        $this->fake->historyAnswers = [false];
+        $older = $this->fake->transactions;
+        $this->fake->transactions = array_filter($older, fn ($t) => $t->externalId === 'T3');
+        app(BankSyncer::class)->sync($remote->connection->fresh());
+        $this->assertSame(1, $ledger->transactions()->count());
+
+        // The rest of the first sync, dated after the day the start moved to.
+        $this->fake->transactions = $older;
+        app(BankSyncer::class)->sync($remote->connection->fresh());
+
+        $ledger->refresh();
+        $this->assertSame(3, $ledger->transactions()->count());
+        $this->assertSame(1000.0, $ledger->currentBalance());
+        $this->assertSame('1342.00', $ledger->starting_balance);
+    }
+
+    public function test_a_first_sync_after_an_older_file_was_imported_is_inside_the_opening_too(): void
+    {
+        // What importing a file of 2024 leaves behind.
+        $ledger = $this->ledgerOpenedToday();
+        $ledger->update(['starting_balance' => 1500.00, 'started_on' => '2024-01-14']);
+        Transaction::factory()->for($this->user)->for($ledger)->create(['date' => '2024-01-15', 'amount' => -500.00]);
+        $remote = $this->freshConnection();
+
+        $this->put("/remote-accounts/{$remote->id}/link", ['account_id' => $ledger->id, 'sync_from' => '2026-01-01'])->assertRedirect('/accounts');
+
+        $ledger->refresh();
+        $this->assertSame(4, $ledger->transactions()->count());
+        $this->assertSame(1000.0, $ledger->currentBalance());
+        $this->assertSame('2024-01-14', $ledger->started_on->toDateString());
+
+        // And the first sync over, a late poster counts as it always has.
+        $this->travel(2)->days();
+        $this->fake->posted('T4', 'ACT-1', '2026-03-18', -15.00, 'Late Poster');
+        app(BankSyncer::class)->sync($remote->connection->fresh());
+        $this->assertSame(985.0, $ledger->fresh()->currentBalance());
     }
 
     public function test_linking_every_account_at_once_makes_the_same_ledger(): void

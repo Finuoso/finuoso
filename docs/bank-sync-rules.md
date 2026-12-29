@@ -509,12 +509,22 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     netted against cash on hand, which read $0.
   - **An existing ledger is never retyped**: its type may be its owner's correction. They change it in Edit
     Account.
-- **Opening-balance rule.** A ledger's starting balance is its balance at the **end** of `started_on`,
-  so a feed row dated on or before that day is already inside it. Writing one lowers the opening by the
-  row's amount instead of moving the balance, and the opening date moves back to the day before the
-  feed's first day (`sync_from`, or its oldest row if older). `App\BankSync\OpeningBalance::absorb()`,
-  called in the same transaction as the write from both places a feed writes rows: the sync's promotion
-  and *Add* in the held review. A ledger's CSV import calls it too (`docs/csv-import-rules.md`).
+- **Opening-balance rule.** A ledger's starting balance was stated for the **end** of
+  `accounts.balance_as_of`, so a feed row dated on or before that day is already inside it. Writing one
+  lowers the opening by the row's amount instead of moving the balance, and `started_on`, where the
+  history begins, moves back to the day before the feed's first day (`sync_from`, or its oldest row if
+  older). `App\BankSync\OpeningBalance::absorb()`, called in the same transaction as the write from both
+  places a feed writes rows: the sync's promotion and *Add* in the held review. A ledger's CSV import
+  calls it too (`docs/csv-import-rules.md`).
+  - **Two dates, and only one of them moves.** `started_on` dates the opening line and only ever moves
+    back; `balance_as_of` never moves as rows land. **Why:** with one date, the first batch moved the day
+    the next was judged by, so 2024's file and then 2025's counted 2025 twice. A new ledger sets both to
+    the same day, and so does Edit Account when the balance or its date changes. Any other edit there
+    posts the moved `started_on` back untouched, so it must leave `balance_as_of` alone.
+  - **Ledgers from before the column keep the date they had.** The migration copied `started_on`, so one
+    whose start had already moved keeps the moved date: the original was never recorded. A null reads as
+    `started_on` (`Account::balanceStatedOn()`), the same answer, so an older export restores with no
+    `FORMAT_VERSION` bump.
   - **Why:** `Account::currentBalance()` is the opening plus every row, and `started_on` bounded
     nothing. A ledger opened at today's balance (the first-run setup, the Accounts page) took the
     own-history rule's 90 days on top of a balance that already held them. So did *Create a new ledger*
@@ -530,10 +540,15 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     that outlasted the request and finished as a job, or added from the held review.
   - **Not a suggested start at the opening date.** It fixed only a ledger whose owner kept the default,
     did nothing for a new ledger, and left out the history that is most of the reason to connect a bank.
-  - **The opening date moving back is what closes it.** After it, a row the bank posts late and dates
-    before the link (pending at the link, say) counts, as it should: it was never in the balance.
-  - **Limits.** A held row from the first batch that its owner adds after that batch closed the window
-    counts on top, since nothing records the original opening date; this needs a ledger with rows of
+  - **A feed's first sync is history; what it writes later is news.** Once the first sync is over, a feed's
+    row is inside the balance only if it is dated on or before `started_on`. So a row the bank posts late
+    and dates before the link (pending at the link, say) counts, as it should: it was never in the
+    balance. The first sync lasts until the connection has finished one (`last_synced_at`), since a
+    provider still gathering history sends it in several batches (the history rule), and for a feed linked
+    later, until it has written into this ledger. **Not:** `balance_as_of` alone, which never moves and
+    would swallow every late row.
+  - **Limits.** A held row from the first sync that its owner adds after that sync wrote others counts on
+    top, since by then it looks like a late one; this needs a ledger with rows of
     its own overlapping the feed. The rows moving in with a feed (*Move*) are not passed through it:
     *Create new* subtracts them, and an existing ledger takes them as it always did. Ledgers already off
     before this rule are not repaired; their owner corrects the starting balance.

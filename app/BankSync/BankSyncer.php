@@ -706,7 +706,7 @@ class BankSyncer
                         ])->save();
                     },
                 );
-                OpeningBalance::absorb($account, $clean, $remote->sync_from ? CarbonImmutable::instance($remote->sync_from) : null);
+                OpeningBalance::absorb($account, $clean, $remote);
             });
             $written += count($clean);
         }

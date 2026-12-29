@@ -50,6 +50,7 @@ class AccountTest extends TestCase
         $this->assertSame($this->user->id, $account->user_id);
         $this->assertSame(AccountType::Savings, $account->type);
         $this->assertSame('1500.00', $account->starting_balance);
+        $this->assertSame('2026-01-01', $account->balance_as_of->toDateString());
         $this->assertTrue($account->active);
     }
 

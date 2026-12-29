@@ -123,6 +123,7 @@ class StarterSetupTest extends TestCase
         // What is owed on a card is entered positive and stored negative-means-owed.
         $this->assertEquals(-310.50, (float) $accounts['Visa']->starting_balance);
         $this->assertTrue($accounts['Visa']->started_on->isToday());
+        $this->assertTrue($accounts['Visa']->balance_as_of->isToday());
     }
 
     /** The income-wording rule, on the screen where income is first entered. */

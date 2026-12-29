@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\BankSync\BankConnector;
 use App\Http\Controllers\UserDataRestoreController;
+use App\Models\Account;
 use App\Models\BankConnection;
 use App\Models\BankConsent;
 use App\Models\Category;
@@ -71,6 +72,27 @@ class UserDataRestoreTest extends TestCase
             array_diff_key($file['data'], array_flip($skipped)),
             array_diff_key($again['data'], array_flip($skipped)),
         );
+    }
+
+    public function test_the_day_a_starting_balance_was_stated_for_survives_the_trip(): void
+    {
+        // Not the start, which importing older rows has moved back.
+        $from = User::factory()->create();
+        Account::factory()->for($from)->create(['name' => 'Checking', 'started_on' => '2024-01-14', 'balance_as_of' => '2026-12-27']);
+        $file = $this->export($from);
+
+        $to = User::factory()->create();
+        $this->restorer()->restore($to, $this->read($file));
+
+        $ledger = Account::query()->where('user_id', $to->id)->sole();
+        $this->assertSame('2026-12-27', $ledger->balance_as_of->toDateString());
+        $this->assertSame('2024-01-14', $ledger->started_on->toDateString());
+
+        // A file from before the column: the start is the only day there is.
+        unset($file['data']['accounts'][0]['balance_as_of']);
+        $old = User::factory()->create();
+        $this->restorer()->restore($old, $this->read($file));
+        $this->assertSame('2024-01-14', Account::query()->where('user_id', $old->id)->sole()->balanceStatedOn()->toDateString());
     }
 
     public function test_the_sections_a_restore_skips_are_left_out_and_the_preview_says_why(): void

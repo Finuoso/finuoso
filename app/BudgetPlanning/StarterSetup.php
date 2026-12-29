@@ -291,6 +291,7 @@ class StarterSetup
                     'type' => $row['type'],
                     'starting_balance' => $row['type']->isLiability() ? -$balance : $balance,
                     'started_on' => UserClock::today(),
+                    'balance_as_of' => UserClock::today(),
                     'active' => true,
                     'show_in_menu' => true,
                 ]);

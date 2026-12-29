@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -40,6 +41,15 @@ class ImportOpeningBalanceTest extends TestCase
         return Account::factory()->for($this->user)->create([
             'starting_balance' => $balance, 'started_on' => '2026-12-27',
         ]);
+    }
+
+    /** @return list<array{string, string, float}> one row a month, -$amount each */
+    private function yearOf(int $year, float $amount): array
+    {
+        return array_map(
+            fn (int $month) => [sprintf('%d-%02d-15', $year, $month), "Shop {$year}-{$month}", -$amount],
+            range(1, 12),
+        );
     }
 
     /** @param  list<array{string, string, float}>  $rows */
@@ -93,6 +103,99 @@ class ImportOpeningBalanceTest extends TestCase
         // The opening line under the oldest row names the figure and its new date.
         $this->get("/accounts/{$ledger->id}/ledger")->assertOk()
             ->assertSeeInOrder(['data-opening-balance', 'Dec 14, 2025', 'Opening balance', '$1,650.00'], false);
+    }
+
+    /** @param  list<int>  $order */
+    #[DataProvider('fileOrders')]
+    public function test_a_file_per_year_keeps_todays_balance_in_either_order(array $order): void
+    {
+        $ledger = $this->ledgerOpenedToday();
+        $files = [2024 => $this->yearOf(2024, 10.00), 2025 => $this->yearOf(2025, 20.00)];
+
+        foreach ($order as $year) {
+            $this->import($ledger, $files[$year]);
+
+            $ledger->refresh();
+            $this->assertSame(1000.0, $ledger->currentBalance(), "after {$year}");
+            $this->assertSame(1000.0, $ledger->clearedBalance(), "after {$year}");
+            $this->assertSame('2026-12-27', $ledger->balance_as_of->toDateString());
+        }
+
+        $this->assertSame(24, $ledger->transactions()->count());
+        $this->assertSame('1360.00', $ledger->starting_balance);
+        $this->assertSame('2024-01-14', $ledger->started_on->toDateString());
+    }
+
+    /** @return array<string, array{list<int>}> */
+    public static function fileOrders(): array
+    {
+        return ['oldest first' => [[2024, 2025]], 'newest first' => [[2025, 2024]]];
+    }
+
+    public function test_a_row_left_unticked_and_imported_later_is_still_inside_the_balance(): void
+    {
+        $ledger = $this->ledgerOpenedToday();
+        $rows = [['2026-05-01', 'First time', -25.00], ['2026-06-01', 'Second time', -500.00]];
+
+        $this->import($ledger, $rows, checked: [0]);
+        $this->import($ledger, $rows, checked: [1]);
+
+        $this->assertSame(2, $ledger->transactions()->count());
+        $this->assertSame(1000.0, $ledger->fresh()->currentBalance());
+    }
+
+    public function test_a_row_after_the_stated_day_moves_the_balance_once_older_files_are_in(): void
+    {
+        $ledger = Account::factory()->for($this->user)->create([
+            'starting_balance' => 1000.00, 'started_on' => '2026-12-20',
+        ]);
+        $this->import($ledger, $this->yearOf(2024, 10.00));
+
+        $this->import($ledger, [['2026-12-20', 'On the day', -20.00], ['2026-12-21', 'After', -40.00]]);
+
+        $ledger->refresh();
+        $this->assertSame(960.0, $ledger->currentBalance());
+        $this->assertSame('2026-12-20', $ledger->balance_as_of->toDateString());
+        $this->assertSame('2024-01-14', $ledger->started_on->toDateString(), 'later history never moves the start forward');
+    }
+
+    public function test_a_ledger_with_no_stated_day_uses_its_start_and_keeps_it(): void
+    {
+        // As restored from an export older than the column.
+        $ledger = $this->ledgerOpenedToday();
+        $ledger->update(['balance_as_of' => null]);
+
+        $this->import($ledger, $this->yearOf(2024, 10.00));
+        $this->import($ledger, $this->yearOf(2025, 20.00));
+
+        $ledger->refresh();
+        $this->assertSame(1000.0, $ledger->currentBalance());
+        $this->assertSame('2026-12-27', $ledger->balance_as_of->toDateString());
+    }
+
+    public function test_renaming_the_ledger_between_files_keeps_the_day_its_balance_was_stated_for(): void
+    {
+        $ledger = $this->ledgerOpenedToday();
+        $this->import($ledger, $this->yearOf(2024, 10.00));
+        $ledger->refresh();
+
+        // Edit Account posts the balance and the moved date back untouched.
+        $edit = fn (array $changes) => $this->put("/accounts/{$ledger->id}", $changes + [
+            'name' => $ledger->name, 'type' => $ledger->type->value, 'active' => 1,
+            'starting_balance' => $ledger->starting_balance, 'started_on' => $ledger->started_on->toDateString(),
+        ])->assertSessionHasNoErrors();
+        $edit(['name' => 'Renamed']);
+        $this->assertSame('2026-12-27', $ledger->fresh()->balance_as_of->toDateString());
+
+        $this->import($ledger, $this->yearOf(2025, 20.00));
+        $this->assertSame(1000.0, $ledger->fresh()->currentBalance());
+
+        // A new figure is a new statement, for the date beside it.
+        $ledger->refresh();
+        $edit(['starting_balance' => '50.00']);
+        $this->assertSame('2024-01-14', $ledger->fresh()->balance_as_of->toDateString());
+        $edit(['started_on' => '2024-06-30']);
+        $this->assertSame('2024-06-30', $ledger->fresh()->balance_as_of->toDateString());
     }
 
     public function test_reeds_two_parking_rows_leave_balance_and_cleared_alone(): void
@@ -201,6 +304,11 @@ class ImportOpeningBalanceTest extends TestCase
             ->assertSee('Rows dated on or before Dec 20, 2026 are already counted in')
             ->getContent();
         $this->assertSame(1, substr_count($html, 'data-in-opening'));
+
+        // Still that day once older rows have moved the ledger's start back.
+        $ledger->update(['started_on' => '2024-01-14']);
+        $this->preview($ledger, [['2026-12-20', 'Inside', -20.00]])
+            ->assertSee('Rows dated on or before Dec 20, 2026 are already counted in');
 
         $this->preview($ledger, [['2026-12-21', 'After', -40.00], ['not a date', 'Broken', -1.00]])
             ->assertDontSee('data-opening-note', false)

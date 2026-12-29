@@ -271,6 +271,7 @@ class BankConnector
             'institution' => $remote->institution === null ? null : mb_substr($remote->institution, 0, 60),
             'starting_balance' => round(((float) $remote->balance) - $carrying, 2),
             'started_on' => $readOn->toDateString(),
+            'balance_as_of' => $readOn->toDateString(),
             'active' => true,
             'show_in_menu' => true,
         ]);

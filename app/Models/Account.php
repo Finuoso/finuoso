@@ -8,6 +8,7 @@ use App\Enums\TransactionSource;
 use App\Enums\TransactionStatus;
 use App\Models\Concerns\BelongsToUser;
 use App\Support\CurrentUser;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,8 +21,8 @@ class Account extends Model
     use BelongsToUser, HasFactory;
 
     protected $fillable = [
-        'name', 'type', 'institution', 'starting_balance', 'started_on', 'active',
-        'show_in_menu',
+        'name', 'type', 'institution', 'starting_balance', 'started_on', 'balance_as_of',
+        'active', 'show_in_menu',
     ];
 
     protected function casts(): array
@@ -31,6 +32,7 @@ class Account extends Model
             'categories_reviewed_at' => 'datetime',
             'starting_balance' => 'decimal:2',
             'started_on' => 'date',
+            'balance_as_of' => 'date',
             'active' => 'boolean',
             'show_in_menu' => 'boolean',
         ];
@@ -129,6 +131,17 @@ class Account extends Model
     public function retirementAccount(): HasOne
     {
         return $this->hasOne(RetirementAccount::class);
+    }
+
+    /**
+     * The day the starting balance was stated for. `started_on` is where the
+     * history begins, and moves back past it as older rows arrive: the
+     * opening-balance rule in docs/bank-sync-rules.md. Null, on a ledger
+     * restored from an export older than the column, means the two are one.
+     */
+    public function balanceStatedOn(): CarbonImmutable
+    {
+        return CarbonImmutable::instance($this->balance_as_of ?? $this->started_on);
     }
 
     public function currentBalance(): float

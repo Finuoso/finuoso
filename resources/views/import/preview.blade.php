@@ -253,7 +253,7 @@
              whether to show it at all, follows the ticks (import-preview.js). --}}
         @if (collect($preview)->contains(fn ($row) => $row['error'] === null && App\BankSync\OpeningBalance::covers($account, $row['date'])))
             <div class="alert alert-info" x-show="coversOpeningRows" data-opening-note>
-                Rows dated on or before {{ $account->started_on->format('M j, Y') }} are already counted in
+                Rows dated on or before {{ $account->balanceStatedOn()->format('M j, Y') }} are already counted in
                 this ledger's starting balance, so importing them leaves today's balance the same.
                 <span x-text="openingCoverage"></span>
             </div>

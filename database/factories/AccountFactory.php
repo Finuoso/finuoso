@@ -18,6 +18,7 @@ class AccountFactory extends Factory
             'type' => AccountType::Checking,
             'starting_balance' => fake()->randomFloat(2, 0, 5000),
             'started_on' => now()->subYear()->toDateString(),
+            'balance_as_of' => fn (array $attributes) => $attributes['started_on'],
             'active' => true,
         ];
     }

@@ -457,8 +457,8 @@ the user's payee rules, then the merchant tier. The CSV preview and bank sync as
   - So in `LedgerExportTest`'s round trip, an imported row renamed before export lands in the
     near-match tier on re-import, not the exact one.
 - **The opening-balance rule applies to an imported file** (`docs/bank-sync-rules.md` owns it). A
-  ledger's starting balance already holds every row dated on or before `started_on`, so
-  `CsvImportService::commit()` hands the rows it writes to `App\BankSync\OpeningBalance::absorb()`, in
+  ledger's starting balance already holds every row dated on or before `balance_as_of`, the day it was
+  stated for, so `CsvImportService::commit()` hands the rows it writes to `App\BankSync\OpeningBalance::absorb()`, in
   the write's own transaction: those rows lower the starting balance, `started_on` moves back to the
   day before the oldest of them, and today's balance, Cleared and a linked goal's pace stay put. Rows
   dated later move the balance as ever.
@@ -471,10 +471,14 @@ the user's payee rules, then the merchant tier. The CSV preview and bank sync as
     rather than an oversight.
   - **Deleting one of those rows moves the balance by its amount**, as deleting a bank feed's row does:
     neither has a rule that gives the amount back to the starting balance.
-  - **Limit: several files, oldest first.** The first file moves `started_on` back past its own oldest
-    row, so a second file of *later* history is dated after it and counts on top, as does a row left
-    unticked and imported afterwards. It is the feed rule's own limit, since nothing records the
-    original opening date. Newest file first, or one file, comes out right.
+  - **Several files come out right in any order**, as does a row left unticked and imported afterwards:
+    `started_on` moves back, `balance_as_of` does not, and only the second is compared.
+  - **Limit: a ledger whose start had moved before `balance_as_of` existed** keeps the moved date, because
+    the original was not recorded, so later history imported into it still counts on top. Its owner
+    corrects the starting balance in Edit Account.
+  - **Limit: deleting imported rows and importing them again.** The delete moves the balance and the
+    import does not move it back, so it stays off by those rows until the starting balance is corrected.
+    It goes with the undecided delete above.
 - **A user with Accounts off is not a second-class importer.** They have no ledger, so their way in is
   the worksheet importer plus `/backfill`'s bulk adoption. Any new import front door serves both kinds
   of user.

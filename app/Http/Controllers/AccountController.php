@@ -34,7 +34,8 @@ class AccountController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        Account::query()->create($this->validated($request));
+        $validated = $this->validated($request);
+        Account::query()->create($validated + ['balance_as_of' => $validated['started_on']]);
 
         return redirect()->route('accounts.index')->with('status', 'Account created.');
     }
@@ -42,7 +43,15 @@ class AccountController extends Controller
     public function update(Request $request, Account $account): RedirectResponse
     {
         $this->authorizeAccount($account);
-        $account->update($this->validated($request, $account));
+        $account->fill($this->validated($request, $account));
+        // The form states one balance and one date, so changing either states
+        // both again. Any other edit posts them back as they were, and must
+        // leave the day the balance was stated for alone (the opening-balance
+        // rule in docs/bank-sync-rules.md).
+        if ($account->isDirty(['starting_balance', 'started_on'])) {
+            $account->balance_as_of = $account->started_on;
+        }
+        $account->save();
 
         return redirect()->route('accounts.index')->with('status', 'Account updated.');
     }

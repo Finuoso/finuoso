@@ -625,6 +625,60 @@ class BackfillTest extends TestCase
             ->assertSessionHas('status', "Filled in 1 cell for April {$this->year} from your ledger.");
     }
 
+    /**
+     * Bank data for a month is better than a guess at it and fresher than an
+     * earlier sum of itself, so Fill from ledger replaces an estimate and
+     * refreshes its own stale figure. A figure the user typed is never touched.
+     */
+    public function test_filling_from_the_ledger_replaces_estimates_and_refreshes_its_own_figures(): void
+    {
+        $groceries = $this->category('Groceries');
+        $dining = $this->category('Dining');
+        $fuel = $this->category('Fuel');
+        $account = Account::factory()->for($this->user)->create();
+
+        foreach ([$groceries, $dining, $fuel] as $category) {
+            Transaction::factory()->for($this->user)->for($account)->for($category)
+                ->create(['date' => $this->year.'-04-11', 'amount' => -250]);
+        }
+
+        $estimate = $this->entry($groceries, $this->year, 4, 600);
+        $estimate->update(['source' => TrackingSource::Estimate, 'note' => 'guessed in May']);
+        // Summed from the ledger before a second $50 posted.
+        $this->entry($dining, $this->year, 4, 200)->update(['source' => TrackingSource::Ledger]);
+        $this->entry($fuel, $this->year, 4, 300);
+
+        $this->getJson(route('backfill.ledger.impact', $this->year).'?months[]=4')
+            ->assertOk()
+            ->assertJson(['cells' => 0, 'estimates' => 1, 'refreshed' => 1, 'categories' => 2, 'occupied' => 1]);
+
+        $this->post(route('backfill.adopt', $this->year), ['months' => [4]])
+            ->assertSessionHas('status', "Updated 2 cells for April {$this->year} from your ledger, replacing 1 estimate and 1 earlier ledger figure.");
+
+        $cells = TrackingEntry::where('year', $this->year)->where('month', 4)->get()->keyBy('category_id');
+
+        $this->assertSame('250.00', $cells[$groceries->id]->amount);
+        $this->assertSame(TrackingSource::Ledger, $cells[$groceries->id]->source);
+        $this->assertSame('guessed in May', $cells[$groceries->id]->note);
+        $this->assertSame('250.00', $cells[$dining->id]->amount);
+        // Typed by the user: the worksheet stays the source of truth.
+        $this->assertSame('300.00', $cells[$fuel->id]->amount);
+        $this->assertSame(TrackingSource::Manual, $cells[$fuel->id]->source);
+    }
+
+    public function test_a_ledger_figure_that_still_matches_is_left_alone(): void
+    {
+        $category = $this->category('Groceries');
+        $account = Account::factory()->for($this->user)->create();
+        Transaction::factory()->for($this->user)->for($account)->for($category)
+            ->create(['date' => $this->year.'-04-11', 'amount' => -250]);
+        $this->entry($category, $this->year, 4, 250)->update(['source' => TrackingSource::Ledger]);
+
+        $this->getJson(route('backfill.ledger.impact', $this->year).'?months[]=4')
+            ->assertOk()
+            ->assertJson(['cells' => 0, 'estimates' => 0, 'refreshed' => 0, 'occupied' => 1]);
+    }
+
     public function test_a_month_outside_the_calendar_is_rejected(): void
     {
         $this->post(route('backfill.adopt', $this->year), ['months' => [13]])

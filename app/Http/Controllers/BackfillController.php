@@ -252,17 +252,21 @@ class BackfillController extends Controller
         $months = $this->requestedMonths($request);
         $totals = MonthKeys::only($summary->totalsForYear($year), $months);
 
-        return response()->json(WorksheetFill::impact($year, $months, $totals, WorksheetFill::emptyOnly($totals, $year)));
+        return response()->json(WorksheetFill::ledgerImpact($year, $months, $totals, WorksheetFill::ledgerPlan($totals, $year)));
     }
 
     /**
      * Adopt a year of ledger totals into the worksheet.
      *
-     * Fills **only empty cells**. That is not a safety bolt-on, it is the ghost's
-     * own semantics applied to a whole year at once: the worksheet already offers
-     * a ledger total as a placeholder in an empty cell and as a variance hint
-     * against a stored one, because the worksheet is the source of truth and a
-     * figure the user typed outranks a figure we summed.
+     * Fills empty cells, replaces estimates and refreshes its own earlier
+     * figures, and **never touches a figure the user typed or imported**
+     * (WorksheetFill::ledgerPlan()). That is the ghost's own semantics applied
+     * to a whole year at once: the worksheet already offers a ledger total as a
+     * placeholder in an empty cell and as a variance hint against a stored one,
+     * because the worksheet is the source of truth and a figure the user typed
+     * outranks a figure we summed. An estimate and an earlier ledger sum are not
+     * figures anybody typed, and leaving them standing against fresher bank data
+     * is how a report kept a guess or a stale sum.
      *
      * A whole year from the backfill hub, or the months the worksheet's month
      * actions ticked. The scoping happens *before* WorksheetFill::emptyOnly(), and
@@ -278,13 +282,13 @@ class BackfillController extends Controller
     ): RedirectResponse {
         $year = YearParam::clamp($year);
         $months = $this->requestedMonths($request);
-        $fillable = WorksheetFill::emptyOnly(
+        $plan = WorksheetFill::ledgerPlan(
             MonthKeys::only($summary->totalsForYear($year), $months),
             $year,
         );
 
-        DB::transaction(function () use ($fillable, $year) {
-            foreach ($fillable as $key => $amount) {
+        DB::transaction(function () use ($plan, $year) {
+            foreach ($plan['write'] as $key => $amount) {
                 [$categoryId, $month] = explode('_', $key);
 
                 TrackingEntry::query()->create([
@@ -295,11 +299,21 @@ class BackfillController extends Controller
                     'source' => TrackingSource::Ledger,
                 ]);
             }
+
+            // The ledger owns the amount of a cell it replaces, not the cell:
+            // a note written on an estimate stays with it.
+            foreach ($plan['estimates'] + $plan['refresh'] as $key => $amount) {
+                [$categoryId, $month] = explode('_', $key);
+
+                TrackingEntry::forUser()
+                    ->where('category_id', (int) $categoryId)->where('year', $year)->where('month', (int) $month)
+                    ->update(['amount' => $amount, 'source' => TrackingSource::Ledger]);
+            }
         });
 
         $guidance->forget($request->user());
 
-        $count = count($fillable);
+        $count = count($plan['write']) + count($plan['estimates']) + count($plan['refresh']);
         // The unscoped sentences are unchanged, deliberately — the hub's flow is
         // untouched by any of this. A scoped call names the months instead of
         // the year, since "every 2026 cell" would be a claim about eleven months
@@ -310,7 +324,11 @@ class BackfillController extends Controller
             'status',
             $count === 0
                 ? "Nothing to adopt — every {$where} cell your ledger covers already has a figure."
-                : "Filled in {$count} ".Str::plural('cell', $count)." for {$where} from your ledger.",
+                : ($count === count($plan['write'])
+                    ? "Filled in {$count} ".Str::plural('cell', $count)." for {$where} from your ledger."
+                    : "Updated {$count} ".Str::plural('cell', $count)." for {$where} from your ledger, replacing "
+                        .count($plan['estimates']).' '.Str::plural('estimate', count($plan['estimates']))
+                        .' and '.count($plan['refresh']).' earlier ledger '.Str::plural('figure', count($plan['refresh'])).'.'),
         );
     }
 

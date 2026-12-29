@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\TrackingSource;
 use App\Models\Budget;
 use App\Models\TrackingEntry;
 use App\Services\BackfillEstimator;
@@ -16,8 +17,10 @@ use App\Services\BackfillEstimator;
  *
  * Two sources share it. Fill from ledger (BackfillController::adoptLedger(),
  * the backfill hub's adoption, scoped to months by the worksheet) offers the
- * ledger's totals; Fill from budget (TrackingController::fillFromBudget())
- * offers each month's share of the year's budget. Both apply
+ * ledger's totals, and alone may also replace estimates and refresh its own
+ * earlier figures (ledgerPlan()); Fill from budget
+ * (TrackingController::fillFromBudget()) offers each month's share of the
+ * year's budget. Both apply
  * MonthKeys::only() before emptyOnly(), on the same line in the impact and the
  * write, so a preview and its write stay one computation, which is the property
  * most easily lost by teaching a second caller a copy of the filter.
@@ -43,6 +46,73 @@ class WorksheetFill
             ->all();
 
         return array_diff_key($cells, $occupied);
+    }
+
+    /**
+     * What Fill from ledger may write: the empty cells, as for any fill, and
+     * two kinds of figure the worksheet holds but nobody typed. An `Estimate`
+     * cell is replaced, because bank data for that month is better than a
+     * share of the budget or a copied month. A `Ledger` cell is refreshed when
+     * the ledger now says something else, because it was a summed figure to
+     * begin with and later postings, splits or recategorizations moved the
+     * sum. A `Manual` or `Import` cell is never touched: a figure the user
+     * typed or brought in outranks one we summed, which is the rule this
+     * widens and does not break.
+     *
+     * @param  array<string, string>  $cells  the ledger's cells, "{categoryId}_{month}" => plain amount
+     * @return array{write: array<string, string>, estimates: array<string, string>, refresh: array<string, string>}
+     */
+    public static function ledgerPlan(array $cells, int $year): array
+    {
+        $held = TrackingEntry::forUser()->where('year', $year)->get(['category_id', 'month', 'amount', 'source'])
+            ->mapWithKeys(fn (TrackingEntry $entry) => [$entry->category_id.'_'.$entry->month => $entry])
+            ->all();
+
+        $plan = ['write' => [], 'estimates' => [], 'refresh' => []];
+
+        foreach ($cells as $key => $amount) {
+            $entry = $held[$key] ?? null;
+
+            if ($entry === null) {
+                $plan['write'][$key] = $amount;
+            } elseif ($entry->source === TrackingSource::Estimate) {
+                $plan['estimates'][$key] = $amount;
+            } elseif ($entry->source === TrackingSource::Ledger && Money::plain((float) $entry->amount) !== $amount) {
+                $plan['refresh'][$key] = $amount;
+            }
+        }
+
+        return $plan;
+    }
+
+    /**
+     * Fill from ledger's confirm: impact()'s shape, with the replaced
+     * estimates and refreshed ledger figures counted apart from the empty
+     * cells, since each is a different thing to agree to. `occupied` is what
+     * is left alone: typed or imported figures, and ledger figures that
+     * already match.
+     *
+     * @param  array<int, int>|null  $months
+     * @param  array<string, string>  $scoped
+     * @param  array{write: array<string, string>, estimates: array<string, string>, refresh: array<string, string>}  $plan
+     * @return array{year: int, months: ?array<int, int>, cells: int, estimates: int, refreshed: int, categories: int, occupied: int}
+     */
+    public static function ledgerImpact(int $year, ?array $months, array $scoped, array $plan): array
+    {
+        $changed = $plan['write'] + $plan['estimates'] + $plan['refresh'];
+
+        return [
+            'year' => $year,
+            'months' => $months,
+            'cells' => count($plan['write']),
+            'estimates' => count($plan['estimates']),
+            'refreshed' => count($plan['refresh']),
+            'categories' => count(array_unique(array_map(
+                fn (string $key) => explode('_', $key)[0],
+                array_keys($changed),
+            ))),
+            'occupied' => count($scoped) - count($changed),
+        ];
     }
 
     /**

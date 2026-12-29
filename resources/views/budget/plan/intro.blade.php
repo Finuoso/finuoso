@@ -20,14 +20,21 @@
     <div class="card-header">Planning {{ $plan->year }}</div>
     <div class="card-body">
         <p>Each of the next screens takes one section of your budget. Every line shows its
-            {{ $plan->basisYear() }} budget and, where there is history to read, a suggestion for
+            {{ $plan->startingLabel() }} and, where there is history to read, a suggestion for
             {{ $plan->year }} with a sentence saying which figure it is. Keep the budget, take the
             suggestion, or type your own.</p>
 
-        @if (! $report['hasHistory'])
+        @if ($plan->replacing)
+            <p>{{ $plan->year }} holds the typical-month figures you entered at setup. This replaces them
+                with the figures you choose here.</p>
+        @endif
+
+        @if ($report['missingMonths'] !== [])
+            @include('reports.partials.missing-months', ['year' => $plan->basisYear(), 'missing' => $report['missingMonths']])
+        @elseif (! $report['hasHistory'])
             <p>There is {{ $report['partialYears'] === [] ? 'no tracked history' : 'no full year of tracked history' }}
                 to read yet, so there are no suggestions: each line
-                starts from its {{ $plan->basisYear() }} budget, and you can type over any of them.</p>
+                starts from its {{ $plan->startingLabel() }}, and you can type over any of them.</p>
         @elseif ($report['complete'])
             <p>{{ $plan->basisYear() }} is finished, so its figures are what was actually spent and received.</p>
         @else
@@ -36,8 +43,8 @@
                 are projected from them.</p>
         @endif
 
-        <p class="mb-3">Every line starts on its {{ $plan->basisYear() }} budget, so pressing Next all the
-            way through makes the same budget a copy would.
+        <p class="mb-3">Every line starts on its {{ $plan->startingLabel() }}, so pressing Next all the
+            way through {{ $plan->replacing ? 'leaves '.$plan->year.' as setup wrote it' : 'makes the same budget a copy would' }}.
             @if ($itemized > 0)
                 {{ $itemized }} {{ Str::plural('line', $itemized) }} built from items
                 {{ $itemized === 1 ? 'is' : 'are' }} carried with {{ $itemized === 1 ? 'its' : 'their' }}
@@ -48,7 +55,7 @@
         <div class="alert alert-secondary mb-0">
             <p class="mb-1"><strong>Nothing is saved until the end.</strong></p>
             <p class="mb-0 small">You can go back at any point, and leaving part-way through leaves
-                {{ $plan->year }} without a budget, exactly as it is now.</p>
+                {{ $plan->year }} {{ $plan->replacing ? 'with its starting figures' : 'without a budget' }}, exactly as it is now.</p>
         </div>
     </div>
     <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">

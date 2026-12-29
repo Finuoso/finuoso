@@ -30,7 +30,7 @@
                 <thead>
                     <tr>
                         <th scope="col">Section</th>
-                        <th scope="col" class="text-end">{{ $basis }} budget</th>
+                        <th scope="col" class="text-end">{{ Str::ucfirst($plan->startingLabel()) }}</th>
                         <th scope="col" class="text-end">{{ $plan->year }} planned</th>
                     </tr>
                 </thead>
@@ -60,15 +60,19 @@
     <div class="card mb-4">
         <div class="card-header">
             @if ($summary['changes'] === [])
-                Every line keeps its {{ $basis }} budget
+                Every line keeps its {{ $plan->startingLabel() }}
             @else
-                {{ count($summary['changes']) }} {{ Str::plural('line', count($summary['changes'])) }} change from {{ $basis }}
+                {{ count($summary['changes']) }} {{ Str::plural('line', count($summary['changes'])) }} change from {{ $plan->replacing ? 'the starting budget' : $basis }}
             @endif
         </div>
         @if ($summary['changes'] === [])
             <div class="card-body">
-                <p class="mb-0 small text-body-secondary">Creating {{ $plan->year }} now makes the same
-                    budget a copy of {{ $basis }} would.</p>
+                @if ($plan->replacing)
+                    <p class="mb-0 small text-body-secondary">Saving now leaves {{ $plan->year }} as setup wrote it.</p>
+                @else
+                    <p class="mb-0 small text-body-secondary">Creating {{ $plan->year }} now makes the same
+                        budget a copy of {{ $basis }} would.</p>
+                @endif
             </div>
         @else
             <ul class="list-group list-group-flush">
@@ -86,7 +90,7 @@
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         @include('wizards._back', ['formaction' => route('budget.plan.step', $plan->year)])
-        <button type="submit" class="btn btn-primary">Create the {{ $plan->year }} budget</button>
+        <button type="submit" class="btn btn-primary">{{ $plan->replacing ? 'Save' : 'Create' }} the {{ $plan->year }} budget</button>
     </div>
 </form>
 @endsection

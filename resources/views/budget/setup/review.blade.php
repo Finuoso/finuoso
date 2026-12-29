@@ -29,7 +29,11 @@
                 @endif
             </li>
             <li class="list-group-item">
-                <div class="fw-semibold">A {{ collect($setup->years())->join(' and a ') }} budget for each</div>
+                @if ($setup->startsOnNextYear())
+                    <div class="fw-semibold">A {{ $setup->planYear }} budget for each, and the same for the rest of {{ $setup->year }}</div>
+                @else
+                    <div class="fw-semibold">A {{ collect($setup->years())->join(' and a ') }} budget for each</div>
+                @endif
                 <div class="small text-body-secondary">
                     {{ $summary['budgeted'] }} with a monthly figure, {{ $count - $summary['budgeted'] }} at $0 for now.
                     @foreach (App\Enums\CashFlow::cases() as $flow)

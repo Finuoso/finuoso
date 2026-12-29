@@ -248,4 +248,49 @@ class BudgetPlanWizardTest extends TestCase
 
         $this->get(route('reports.budget.planner', 2026))->assertOk()->assertDontSee('Plan 2027 step by step');
     }
+
+    /** The setup's untouched placeholders for 2027, one per line. */
+    private function placeholders(): void
+    {
+        foreach ([[$this->salary, 48000], [$this->groceries, 7200], [$this->gym, 0], [$this->books, 0]] as [$category, $amount]) {
+            Budget::factory()->for($this->user)->for($category)->create(['year' => 2027, 'amount' => $amount, 'placeholder' => true]);
+        }
+    }
+
+    /** The placeholder rule: a year of setup guesses is planned as if it had no budget. */
+    public function test_a_year_of_setup_placeholders_is_planned_and_replaced(): void
+    {
+        $this->placeholders();
+
+        $this->get(route('reports.budget.planner', 2026))->assertOk()->assertSee('Plan 2027 step by step');
+        $this->get(route('budget.plan.start', 2027))->assertOk()->assertSee('typical-month figures you entered at setup');
+        $this->post(route('budget.plan.step', 2027), ['step' => 2])
+            ->assertOk()
+            ->assertSee('Keep the starting budget')
+            ->assertDontSee('Keep the 2026 budget');
+
+        $this->create([$this->books->id => ['choice' => 'suggested']])
+            ->assertRedirect(route('budget.index', 2027))
+            ->assertSessionHas('status', '2027 budget saved from your plan.');
+
+        $rows = Budget::forUser()->where('year', 2027)->get()->keyBy('category_id');
+        $this->assertCount(4, $rows);
+        // Every line starts on its placeholder, so a line left alone keeps it.
+        $this->assertEquals(48000, $rows[$this->salary->id]->amount);
+        $this->assertEquals(7200, $rows[$this->groceries->id]->amount);
+        $this->assertEquals($this->suggestionFor($this->books), (float) $rows[$this->books->id]->amount);
+        $this->assertFalse($rows->contains('placeholder', true), 'the plan writes ordinary figures');
+    }
+
+    public function test_a_placeholder_year_with_one_figure_changed_is_a_budget_again(): void
+    {
+        $this->placeholders();
+        Budget::forUser()->where('year', 2027)->where('category_id', $this->groceries->id)->firstOrFail()->update(['amount' => 7500]);
+
+        $this->get(route('budget.plan.start', 2027))->assertRedirect(route('budget.index', 2027));
+        $this->get(route('reports.budget.planner', 2026))->assertOk()->assertDontSee('Plan 2027 step by step');
+        $this->create()->assertRedirect(route('budget.index', 2027));
+
+        $this->assertEquals(7500, Budget::forUser()->where('year', 2027)->where('category_id', $this->groceries->id)->value('amount'));
+    }
 }

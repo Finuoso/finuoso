@@ -31,8 +31,12 @@ screens it asks for:
 - which **optional tools** to turn on.
 
 Nothing is created until the last screen, and everything can be renamed or changed afterwards.
-Joining late in the year? The setup budgets the rest of this year and the whole of next, so
-January does not start empty.
+Joining in December? The setup asks about next year's budget and gives the rest of this year the
+same figures, so January does not start empty.
+
+The typical month is a starting point. Once last year's spending is in (step 4), the Next-Year
+Planner suggests a figure for every line, and **Plan step by step** replaces the starting figures
+with the ones you choose.
 
 If you would rather not be guided, the same place offers the ready-made set in one click, or
 an empty planner to build your own.

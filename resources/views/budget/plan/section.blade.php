@@ -14,7 +14,11 @@
 
 @php
     $basis = $plan->basisYear();
-    $currentLabel = $plan->report['complete'] ? 'actual' : 'projected';
+    $currentLabel = match (true) {
+        $plan->report['missingMonths'] !== [] => 'tracked in '.$plan->report['trackedMonths'].' '.Str::plural('month', $plan->report['trackedMonths']),
+        $plan->report['complete'] => 'actual',
+        default => 'projected',
+    };
 @endphp
 
 <form method="POST" action="{{ route('budget.plan.step', $plan->year) }}" data-budget-plan>
@@ -32,7 +36,7 @@
         @if (collect($lines)->contains(fn ($line) => $line['suggested'] !== null && $choices[$line['id']]['choice'] !== App\BudgetPlanning\PlanChoice::Items))
             <div class="btn-group btn-group-sm" role="group" aria-label="Choose for every line in this section" data-plan-all-group hidden>
                 <button type="button" class="btn btn-outline-secondary" data-plan-all="suggested">Use every suggestion</button>
-                <button type="button" class="btn btn-outline-secondary" data-plan-all="budget">Keep every {{ $basis }} budget</button>
+                <button type="button" class="btn btn-outline-secondary" data-plan-all="budget">Keep every {{ $plan->startingLabel() }}</button>
             </div>
         @endif
     </div>
@@ -57,7 +61,7 @@
                             @endforeach
                         </div>
                         <div class="small text-body-secondary mb-2">
-                            {{ $basis }} budget <x-money :amount="$line['budget']" />
+                            {{ Str::ucfirst($plan->startingLabel()) }} <x-money :amount="$line['budget']" />
                             {{-- Only once the basis year has tracking: with none, the planner's
                                  year-end figure is the budget handed back, and calling that
                                  "projected" would claim a measurement nothing made. --}}
@@ -75,7 +79,7 @@
                                 <input class="form-check-input" type="radio" name="{{ $field }}[choice]" value="budget"
                                        id="plan{{ $id }}budget" @checked($chosen === App\BudgetPlanning\PlanChoice::Budget)>
                                 <label class="form-check-label" for="plan{{ $id }}budget">
-                                    Keep the {{ $basis }} budget, <x-money :amount="$line['budget']" />
+                                    Keep the {{ $plan->startingLabel() }}, <x-money :amount="$line['budget']" />
                                 </label>
                             </div>
                             @if ($line['suggested'] !== null)

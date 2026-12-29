@@ -158,7 +158,7 @@ final class UserDataManifest
                 omit: ['signature' => $derived]),
 
             new UserDataSection('budgets', 'budget', $own(Budget::class),
-                keep: ['year', 'amount', 'note'],
+                keep: ['year', 'amount', 'note', 'placeholder'],
                 refs: ['category_id' => 'categories']),
             new UserDataSection('tracking-entries', 'tracking', $own(TrackingEntry::class),
                 keep: ['year', 'month', 'amount', 'note', 'source'],

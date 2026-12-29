@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\CashFlow;
 use App\Enums\TrackingSource;
+use App\Models\Budget;
 use App\Models\TrackingEntry;
 use App\Support\BudgetRemaining;
 use App\Support\UserClock;
@@ -86,8 +87,15 @@ class BudgetPlannerReportService
         $projection = $this->projection->yearEnd($year, $today);
         $tracked = $projection['trackedMonths'];
         $complete = $projection['complete'];
+        // An ended year with months never entered: its total is only what was
+        // tracked, so a 90-day bank import would read as a quarter of a year's
+        // spending called "actual". It is named and set aside, never scaled up
+        // (the partial-year rule): the reader is asked for the missing months.
+        $missingMonths = $complete && $tracked > 0 && $tracked < self::HISTORY_MONTHS
+            ? $this->untrackedMonths($year)
+            : [];
         // Whether this year's own figure is solid enough to plan from.
-        $currentUsable = $tracked > 0 && ($complete || $tracked >= self::MIN_MONTHS);
+        $currentUsable = $tracked > 0 && $missingMonths === [] && ($complete || $tracked >= self::MIN_MONTHS);
 
         $actuals = $this->report->actualsByCategoryYear();
         $budgets = $this->report->budgetsByCategoryYear(0);
@@ -98,7 +106,7 @@ class BudgetPlannerReportService
 
         $rows = $this->summary->ytdComparison($year, $today)->map(function (object $row) use (
             $year, $planYear, $projection, $complete, $currentUsable, $actuals, $budgets,
-            $historyYears, $partialYears, $lastYearTracked, $hasNextBudget, $estimated,
+            $historyYears, $partialYears, $lastYearTracked, $hasNextBudget, $estimated, $missingMonths, $tracked,
         ) {
             $id = $row->category_id;
             $current = $projection['categories'][$id]->expected ?? null;
@@ -120,6 +128,7 @@ class BudgetPlannerReportService
             [$suggested, $reason, $outlier] = $this->suggest(
                 $points, $row->annual_budget, $year, $complete,
                 array_intersect_key($actuals[$id] ?? [], $partialYears) !== [],
+                $missingMonths === [] ? null : $tracked,
             );
 
             $flags = [];
@@ -191,11 +200,17 @@ class BudgetPlannerReportService
             'complete' => $complete,
             'open' => $projection['open'],
             'currentUsable' => $currentUsable,
+            // The months an ended year never had entered (the partial-year
+            // rule); empty when it is whole, still open, or untracked.
+            'missingMonths' => $missingMonths,
             'hasHistory' => $currentUsable || $historyYears !== [],
             'historyYears' => $historyYears,
             'partialYears' => $partialYears,
             'lastYearTracked' => $lastYearTracked,
             'hasNextBudget' => $hasNextBudget,
+            // Whether the next-year wizard takes {planYear}: no budget, or only
+            // the first-run setup's placeholders (the placeholder rule).
+            'canPlanNext' => Budget::canBePlanned($planYear),
             'sections' => $rows->groupBy(fn ($row) => $row->cash_flow->value)
                 ->map(fn ($byFlow) => $byFlow->groupBy('group_name')),
             'totals' => $totals,
@@ -244,6 +259,20 @@ class BudgetPlannerReportService
     }
 
     /**
+     * The months of {year} with no entry in any category: what the partial-year
+     * rule asks the reader to add.
+     *
+     * @return list<int>
+     */
+    private function untrackedMonths(int $year): array
+    {
+        $tracked = TrackingEntry::forUser()->where('year', $year)->distinct()->pluck('month')
+            ->map(fn ($month) => (int) $month)->all();
+
+        return array_values(array_diff(range(1, 12), $tracked));
+    }
+
+    /**
      * The earlier years whose totals can stand for a year, most recent first,
      * and the ones passed over to reach them with the months each tracked.
      *
@@ -275,13 +304,20 @@ class BudgetPlannerReportService
     /**
      * @param  array<int, float>  $points  most recent first, year => figure
      * @param  bool  $partial  the line has history, but only in years too short to use
+     * @param  ?int  $partialMonths  the months an ended {year} tracked, when it is set aside as partial
      * @return array{0: ?float, 1: ?string, 2: bool} the figure, its sentence, and whether the recent year was set aside
      */
-    private function suggest(array $points, float $budget, int $year, bool $complete, bool $partial): array
+    private function suggest(array $points, float $budget, int $year, bool $complete, bool $partial, ?int $partialMonths = null): array
     {
         if ($points === []) {
+            $why = match (true) {
+                $partialMonths !== null => "Only {$partialMonths} of {$year}'s ".self::HISTORY_MONTHS.' months are tracked',
+                $partial => 'No full year of history',
+                default => 'No tracked history',
+            };
+
             return $budget > 0
-                ? [round($budget), ($partial ? 'No full year of history' : 'No tracked history').", so carried from the {$year} budget", false]
+                ? [round($budget), "{$why}, so carried from the {$year} budget", false]
                 : [null, null, false];
         }
 

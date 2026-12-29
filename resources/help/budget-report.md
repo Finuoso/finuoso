@@ -121,6 +121,9 @@ year's figure, and a **suggested** amount for next year.
   years before it, the suggestion is their average instead, and says so.
 - An earlier year counts only when all twelve of its months are tracked. A shorter one is left out
   and named at the top.
+- Once a year is over, its figures are only what was entered. If some of its months have nothing
+  entered, it is not used for suggestions, since adding up the rest would understate the year. The
+  report names the missing months so you can add them on the worksheet or with Add Past Years.
 - Lines over or under budget several years running, lines with no budget, and lines with a
   budget and nothing tracked are marked.
 - A line with a budget and nothing tracked, or an unusual year, also lists what it is made of:
@@ -130,9 +133,9 @@ year's figure, and a **suggested** amount for next year.
 - The total at the foot shows what next year would have left over if you took every suggestion.
 
 Nothing on this report changes your budget. It is a worksheet to read beside the planner, and
-its CSV export is a starting point to edit. While next year has no budget, **Plan step by step**
-at the top takes you through the same suggestions one section at a time, and creates the year
-with the figures you choose.
+its CSV export is a starting point to edit. While next year has no budget, or still holds only the
+typical-month figures from setting up, **Plan step by step** at the top takes you through the same
+suggestions one section at a time, and saves the year with the figures you choose.
 
 ## Category Detail
 

@@ -178,15 +178,22 @@ class BudgetForecastServiceTest extends TestCase
         $this->assertSame([], $this->service->report(2026, $this->today)['samePoint']);
     }
 
-    public function test_an_open_year_with_every_month_tracked_offers_no_methods(): void
+    /**
+     * December 27 with every month tracked: December is still under way, so
+     * the methods are offered. Here every one agrees, since December's pay is
+     * entered in full, so the range is a single figure.
+     */
+    public function test_an_open_year_with_december_under_way_still_offers_methods(): void
     {
         $this->line('Pay', CashFlow::Income, 60000, [2026 => array_fill(1, 12, 5000.0)]);
 
         $report = $this->service->report(2026, Carbon::create(2026, 12, 27));
 
         $this->assertFalse($report['complete']);
-        $this->assertSame([], $report['methods']);
+        $this->assertNotSame([], $report['methods']);
         $this->assertSame(60000.0, $report['left']['expected']);
+        $this->assertSame(60000.0, $report['left']['low']);
+        $this->assertSame(60000.0, $report['left']['high']);
     }
 
     public function test_no_earlier_year_means_no_comparison(): void

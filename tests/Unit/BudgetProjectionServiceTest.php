@@ -120,8 +120,8 @@ class BudgetProjectionServiceTest extends TestCase
     }
 
     /**
-     * December 27 with an entry in every month: the figures are the tracked
-     * ones, exactly as before, and the year is still open.
+     * December 27 with an entry in every month: the year is still open, and
+     * December is the month under way, so it is not read as finished.
      */
     public function test_twelve_tracked_months_do_not_finish_a_year(): void
     {
@@ -143,13 +143,64 @@ class BudgetProjectionServiceTest extends TestCase
         // $0 is an entry, and a line not in use this year is not waiting for one.
         $this->assertEqualsCanonicalizing(['Power', 'Insurance'], $result['open']['missing']);
 
-        // The blank still counts as $0, and nothing is left to project.
+        $this->assertTrue($result['open']['partial']);
+
+        // December is still filling. Last December held no Power, so the
+        // seasonal figure leaves it at what is entered; pace and budget expect
+        // a usual month, which is the spread the reader sees.
         $figure = $result['categories'][$power->id];
         $this->assertSame(1100.0, $figure->expected);
+        $this->assertSame('seasonal', $figure->basis);
         $this->assertSame(1100.0, $figure->low);
-        $this->assertSame(1100.0, $figure->high);
-        $this->assertNull($figure->pace);
+        $this->assertSame(1200.0, $figure->high);
+        $this->assertSame(1200.0, $figure->pace);
+        // Rent is entered in full for December already, so no method adds to it.
         $this->assertSame(24000.0, $result['categories'][$rent->id]->expected);
+        $this->assertSame(24000.0, $result['categories'][$rent->id]->pace);
+    }
+
+    /**
+     * Groceries entered for August up to the 9th are not a month of
+     * groceries. Divided as a whole month they pulled the pace down to
+     * $6,525; the month under way now comes to at least the line's rate.
+     * Rent entered in full on the 1st is left as entered, where a proration
+     * by the day would have read it as a third of a month and pushed it up.
+     */
+    public function test_the_month_under_way_comes_to_at_least_the_lines_usual_month(): void
+    {
+        $groceries = $this->line(0, [2026 => array_fill(1, 7, 600.0) + [8 => 150.0]]);
+        $rent = $this->line(0, [2026 => array_fill(1, 8, 2000.0)]);
+        $notYet = $this->line(1200, [2026 => array_fill(1, 7, 100.0)]);
+
+        $result = $this->service->yearEnd(2026, $this->today);
+        $figures = $result['categories'];
+
+        $this->assertSame(8, $result['trackedMonths']);
+        $this->assertTrue($result['open']['partial']);
+        $this->assertSame(4350.0, $figures[$groceries->id]->actual);
+        $this->assertSame(7200.0, $figures[$groceries->id]->pace);
+        $this->assertSame(24000.0, $figures[$rent->id]->pace);
+        // Nothing entered for August yet: it is expected to reach its usual
+        // $100, not counted as a month of $0.
+        $this->assertSame(1200.0, $figures[$notYet->id]->pace);
+        // $700 so far, August at least a twelfth, then four more twelfths.
+        $this->assertSame(1200.0, $figures[$notYet->id]->budget);
+    }
+
+    public function test_a_month_under_way_with_nothing_finished_before_it_is_read_as_before(): void
+    {
+        $category = $this->line(0, [2026 => [1 => 50.0]]);
+
+        $figure = $this->service->yearEnd(2026, Carbon::create(2026, 1, 5))['categories'][$category->id];
+
+        $this->assertSame(600.0, $figure->pace);
+    }
+
+    public function test_a_finished_latest_month_is_not_under_way(): void
+    {
+        $this->line(1200, [2026 => array_fill(1, 6, 100.0)]);
+
+        $this->assertFalse($this->service->yearEnd(2026, $this->today)['open']['partial']);
     }
 
     public function test_the_year_ends_on_the_readers_clock(): void

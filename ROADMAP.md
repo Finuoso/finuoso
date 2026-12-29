@@ -264,6 +264,22 @@ See `docs/budget-planner-rules.md`.
 
 See `docs/tracking-worksheet-rules.md` and `docs/csv-import-rules.md`.
 
+- **An opt-in "Done" checkpoint for a month.** Today a month counts in the reports once it has begun and
+  holds any entry (the month-status rule), so a half-entered month counts as a whole one. This lets the
+  reader say when a month is finished. Not "Cleared", which is a ledger transaction status.
+  - A setting, off by default; while it is off nothing changes. While it is on, only Done months count,
+    every total, average and budget-to-date figure uses the same months, and the page says which are
+    waiting. Turning it on lists the finished months that hold entries, already ticked, to confirm.
+  - **It always asks; no month becomes Done by itself.** The app offers "Mark November done?" once a
+    finished month has an entry in every category in use. With some blank, `track-last-month` lists them
+    and offers "Mark done, count these as $0". A month can be reopened at any time.
+  - Needs a table, covered by export, restore and account deletion, and one source of counted months for
+    the reports, the dashboard, the client API and the MCP tools. It changes `BudgetProjectionService`,
+    `BudgetForecastService` and `BudgetPlannerReportService`, so start it once open work on them has landed.
+  - Undecided: what editing or clearing a figure in a Done month does; whether "count these as $0" writes
+    zeros to the worksheet or only reads the blanks as zero; whether the current month can be marked
+    early; how the worksheet shades a month that holds figures but is not Done; and how the forecast and
+    the Next-Year Planner treat one.
 - **A budget hint a phone can read on a cell with no ledger activity.** The ledger popover carries
   it where there is one; elsewhere it is still only the hover `title`.
 - **The numbers behind the charts:** CSVs of the debt payoff schedule, the retirement series

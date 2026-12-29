@@ -92,10 +92,40 @@ class RetirementSpendTest extends TestCase
         $this->assertSame(RetirementSpendDerivation::SOURCE_TRACKED, $seed['source']);
         $this->assertSame(now()->year, $seed['source_year']);
         // Three months at $2,000 is a $2,000 rate, not $500 — a partial year is
-        // scaled by the months that carry a figure, never divided by twelve.
+        // scaled by the months the year has tracked, never divided by twelve.
         $this->assertSame(2000.0, (float) $seed['rows'][0]['today']);
         // Nothing has been decided yet, so the plan opens on today's figure.
         $this->assertSame(2000.0, (float) $seed['rows'][0]['planned']);
+    }
+
+    /**
+     * A group that spends in only some of the year's tracked months is spread
+     * over all of them. Dividing it by its own months read three $3,000 trips
+     * as a $3,000-a-month habit and planned retirement at four times the cost.
+     */
+    public function test_a_group_that_spends_in_a_few_months_is_spread_over_the_tracked_year(): void
+    {
+        $housing = $this->category('Housing');
+        $travel = $this->category('Travel');
+        $year = now()->year - 1;
+
+        foreach (range(1, 12) as $month) {
+            TrackingEntry::factory()->for($this->user)->create([
+                'category_id' => $housing->id, 'year' => $year, 'month' => $month, 'amount' => 2000,
+            ]);
+        }
+
+        foreach ([3, 7, 12] as $month) {
+            TrackingEntry::factory()->for($this->user)->create([
+                'category_id' => $travel->id, 'year' => $year, 'month' => $month, 'amount' => 3000,
+            ]);
+        }
+
+        $rows = collect($this->getJson('/retirement/spend/estimate')->assertOk()->json('rows'))
+            ->keyBy('group');
+
+        $this->assertSame(2000.0, (float) $rows['Housing']['today']);
+        $this->assertSame(750.0, (float) $rows['Travel']['today']);
     }
 
     public function test_the_estimate_falls_back_to_the_budget_when_nothing_is_tracked(): void

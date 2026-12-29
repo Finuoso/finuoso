@@ -50,8 +50,8 @@ Read this before changing anything it covers.
   - **`tracking_entries.source`** (`App\Enums\TrackingSource`) is written by **every** writer on
     every save, not only on create: typing over an estimated cell promotes it back to `Manual`, so an
     estimate decays into real data as the user works. The wizard and the worksheet's Fill from budget
-    write `Estimate`; the coverage summary counts estimates, and Plan Accuracy and the planner flag a
-    year that holds them.
+    write `Estimate`; the coverage summary counts estimates, the planner flags a year that holds
+    them, and Plan Accuracy leaves them out of both halves of its comparison.
   - **`BackfillHistoryRule` is the guidance half, and its gates matter more than its copy**: silent until
     categories, a current-year budget and three tracked months exist, and stopping at two prior tracked
     years, where `BudgetReportService::topMovers()` stops returning an empty collection. Asking a

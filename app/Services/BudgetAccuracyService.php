@@ -32,6 +32,13 @@ use Illuminate\Support\Collection;
  * A line is "on plan" within TOLERANCE of its budget. A line with spending and
  * no budget is not a miss of any size; it is counted apart, as it is on Where
  * to Focus.
+ *
+ * **An estimated figure is left out, both halves.** Fill from budget writes a
+ * month at its share of the budget, so measuring it against that budget grades
+ * the plan against itself and reads as on plan by construction. A line's
+ * estimated months come off its actual and off its months of budget alike, and
+ * a month holding nothing but estimates is not a tracked month at all. The year
+ * is still marked, so the reader knows some months were set aside.
  */
 class BudgetAccuracyService
 {
@@ -65,23 +72,40 @@ class BudgetAccuracyService
 
         // year => category => amount, and year => [month => true], counting only
         // months that have happened: a figure typed ahead is not a result yet.
+        // year => category => [month, …] for estimated cells, kept apart:
+        // an estimate is neither spending nor a month of budget to measure.
         $actuals = [];
         $months = [];
-        $estimated = [];
+        $estimates = [];
         TrackingEntry::forUser()->where('year', '<=', $year)
             ->get(['category_id', 'year', 'month', 'amount', 'source'])
-            ->each(function (TrackingEntry $entry) use (&$actuals, &$months, &$estimated, $today) {
+            ->each(function (TrackingEntry $entry) use (&$actuals, &$months, &$estimates, $today) {
                 if ($entry->month > $this->summary->monthsElapsed($entry->year, $today)) {
+                    return;
+                }
+
+                if ($entry->source === TrackingSource::Estimate) {
+                    $estimates[$entry->year][$entry->category_id][] = $entry->month;
+
                     return;
                 }
 
                 $actuals[$entry->year][$entry->category_id] = ($actuals[$entry->year][$entry->category_id] ?? 0) + (float) $entry->amount;
                 $months[$entry->year][$entry->month] = true;
-
-                if ($entry->source === TrackingSource::Estimate) {
-                    $estimated[$entry->year] = true;
-                }
             });
+
+        // year => category => estimated months that fall in a tracked month,
+        // the months to take off that line's share of its budget. An estimate
+        // in a month nothing real was entered for is already outside the count.
+        $estimatedMonths = [];
+        $estimated = [];
+        foreach ($estimates as $y => $byCategory) {
+            $estimated[$y] = true;
+
+            foreach ($byCategory as $categoryId => $list) {
+                $estimatedMonths[$y][$categoryId] = count(array_intersect_key(array_flip($list), $months[$y] ?? []));
+            }
+        }
 
         $budgets = [];
         Budget::forUser()->where('year', '<=', $year)->where('amount', '>', 0)
@@ -99,11 +123,11 @@ class BudgetAccuracyService
             return ['state' => 'no-history'] + $base;
         }
 
-        $rows = $categories->map(function (Category $category) use ($years, $months, $actuals, $budgets) {
+        $rows = $categories->map(function (Category $category) use ($years, $months, $actuals, $budgets, $estimatedMonths) {
             $cells = [];
 
             foreach ($years as $y) {
-                $share = count($months[$y]) / 12;
+                $share = (count($months[$y]) - ($estimatedMonths[$y][$category->id] ?? 0)) / 12;
                 $budget = round(($budgets[$y][$category->id] ?? 0) * $share, 2);
                 $actual = round($actuals[$y][$category->id] ?? 0, 2);
                 $cells[$y] = $this->cell($budget, $actual);

@@ -44,6 +44,8 @@ class TrackingGhostTest extends TestCase
         $response->assertSee('placeholder="123.45"', false);
         $response->assertSee('class="ghost-accept"', false);
         $response->assertSee('currency-input has-ghost', false);
+        // A suggestion is not an entry, so the reports still leave March out.
+        $response->assertSee('data-uncounted="1 2 3 4 ', false);
     }
 
     /**

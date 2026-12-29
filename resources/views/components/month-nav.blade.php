@@ -12,8 +12,11 @@
     The progress meter is the point of the mode. It is what makes a month feel
     finishable, and it is deliberately a count of *categories touched*, not of
     money entered — an explicit 0 is an answer (see the tracking rule).
+
+    `status` says beside the month's name whether the reports count it. The full
+    year says that by shading the column, which a grid of one column cannot do.
 --}}
-@props(['year', 'month', 'progress'])
+@props(['year', 'month', 'progress', 'status'])
 
 @php($pct = $progress['total'] > 0 ? (int) round($progress['entered'] / $progress['total'] * 100) : 0)
 
@@ -41,6 +44,15 @@
                         @endforeach
                     </ul>
                 </span>
+                {{-- Not with no categories: there is no grid then, so nothing to count. --}}
+                @if ($progress['total'] > 0)
+                    <span @class(['month-nav-status', 'month-uncounted' => ! $status->counted])
+                          data-month-status data-month="{{ $month }}"
+                          @unless ($status->started) data-not-started @endunless
+                          data-uncounted-title="{{ $status->uncountedTitle }}"
+                          data-counted-title="{{ $status->countedTitle }}"
+                          title="{{ $status->title() }}"><x-month-status :status="$status" /></span>
+                @endif
             </h2>
         </div>
         <div class="col-auto">

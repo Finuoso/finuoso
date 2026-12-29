@@ -130,9 +130,9 @@ Read this before changing anything it covers.
     for a category with no budget, exactly a cell that can hold a credit.
   - **Policy reaches it as data attributes** (`data-flow`, `data-month`, `data-monthly-budget`,
     `data-unfavorable-when-over`, `<x-tracking-delta>`'s `data-target`), never restated in JS.
-    `tracking-totals.js` has no vitest test of its own, so `TrackingTest` pins that contract, and `class`
-    must stay the **last attribute** on the Over/Under cells because the muted-dash assertion anchors on
-    `class="…">`.
+    `tracking-totals.test.js` covers the month status alone, so `TrackingTest` pins the rest of that
+    contract, and `class` must stay the **last attribute** on the Over/Under cells because the muted-dash
+    assertion anchors on `class="…">`.
   - **The diff is rounded to cents on both sides**: `$monthlyBudget` sums `annual / 12`, so a section
     tracked exactly to budget lands a whisker off zero and printed a red `+$0.00`, and rounding only the
     JS half would let a reload flip a tint the user just watched settle.
@@ -167,6 +167,23 @@ Read this before changing anything it covers.
   creation sets **no** start, since there it would hide every month asked about. No reader meets
   that, but a restored backup and a test travelling back to a fixed date do.
 
+- **Month-status rule**: the worksheet shows which months the reports count, by the reports' own rule: a
+  month counts once it has begun and holds any entry, an explicit `0` included
+  (`BudgetSummaryService::trackedMonths()`; `App\Support\TrackingMonthStatus` applies it to the figures the
+  page already loaded, and a test holds the two together). A ledger ghost is not an entry.
+  - **A gap between tracked months is left out**, like any empty month. **Not:** counting everything before
+    the latest tracked month, which reads a month nobody entered as one where nothing was spent and pulls
+    every average down. Somebody whose month really was empty enters a `0`, and the heading's title says so.
+  - A month left out is shaded down its column and says *not counted* under its name, so the shade is never
+    the only signal; its title says why (nothing entered, or not started). The month in progress says *in
+    progress* once it holds an entry, because it then counts as a full month. Single-month mode
+    has no other column for a shade to stand out from, so it says the same words by the month's name.
+  - **The columns are shaded from one attribute**, `data-uncounted` on the table, which
+    `paintMonthStatus()` rewrites after a save. **Not:** a class on every cell: `class` on the aggregate
+    cells belongs to their own tints. The headings carry a class as well, because `sticky-head.js` mirrors
+    `className` onto its copy and never text, which is why both notes are always in the markup.
+  - The shade says what the *year-wide* count does. The spending gauge, Where to Focus and Category Detail
+    count months with an entry in their own section, so an income-only month is counted here and not there.
 - **Month-mode rule**: single-month tracking is a **mode on the worksheet**, not a second page: one route,
   controller, blade and set of variance/ghost/CSV/zoom wiring. Every query already loads the whole year,
   so the mode is a **render-time narrowing**: `$months` is `[$month]` instead of `range(1, 12)`.

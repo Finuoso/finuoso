@@ -33,6 +33,18 @@ annual figure divided by twelve. Amber past 15%, red past 25%.
 Only the unfavorable direction colors. Spending less than planned is not a problem the grid
 needs to shout about.
 
+## Which months count
+
+The reports and averages use only the months you have entered something in. On the full-year grid a
+month that is left out is shaded gray and marked **not counted**, whether it is a month you skipped or
+one that has not started. One figure is enough to count it, and the shading clears as soon as you save.
+
+If nothing happened in a month, enter 0 in any category so that it counts. A grey ledger suggestion
+does not count until you accept it.
+
+The current month is marked **in progress** once it has a figure. It counts as a full month from then
+on, so averages can run low until you finish entering it.
+
 ## Ghost figures
 
 If a category has transactions in the ledger for a month you have not typed anything into, the

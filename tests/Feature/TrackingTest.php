@@ -7,6 +7,7 @@ use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Models\User;
+use App\Services\BudgetSummaryService;
 use App\Services\GuidanceEvaluator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -824,5 +825,56 @@ class TrackingTest extends TestCase
         $this->assertMatchesRegularExpression('/class="[^"]*\bcredit\b[^"]*"[^>]*value="-50\.00"/', $html);
         $this->assertDoesNotMatchRegularExpression('/class="[^"]*\bcredit\b[^"]*"[^>]*value="125\.00"/', $html);
         $this->assertDoesNotMatchRegularExpression('/class="[^"]*\bcredit\b[^"]*"[^>]*value="0\.00"/', $html);
+    }
+
+    // ------------------------------------------------------------- which months count
+
+    /**
+     * An empty month, a gap, a month that is only $0, the month in progress and a
+     * figure typed ahead, on one page, against the reports' own answer.
+     */
+    public function test_the_grid_marks_the_months_the_reports_leave_out(): void
+    {
+        $this->travelTo(Carbon::create(2026, 8, 9));
+        foreach ([2 => 40, 5 => 0, 8 => 12, 11 => 99] as $month => $amount) {
+            TrackingEntry::factory()->for($this->user)->create([
+                'category_id' => $this->category->id, 'year' => 2026, 'month' => $month, 'amount' => $amount,
+            ]);
+        }
+
+        $html = $this->get('/tracking/2026')->assertOk()
+            ->assertSee('data-uncounted="1 3 4 6 7 9 10 11 12"', false)
+            ->getContent();
+
+        $counted = app(BudgetSummaryService::class)->trackedMonths(2026);
+        $this->assertSame([2, 5, 8], $counted);
+
+        foreach (range(1, 12) as $month) {
+            preg_match('/<th scope="col" data-month="'.$month.'"[^>]*>/', $html, $heading);
+            $this->assertSame(! in_array($month, $counted, true), str_contains($heading[0], 'month-uncounted'), "month {$month}");
+            $this->assertSame($month > 8, str_contains($heading[0], 'data-not-started'), "month {$month}");
+        }
+
+        $this->assertStringContainsString('title="Nothing entered for March, so the reports leave it out.', $html);
+        $this->assertStringContainsString('title="November 2026 has not started, so the reports leave it out."', $html);
+        $this->assertStringContainsString('title="August is still in progress and counts as a full month in averages."', $html);
+        $this->assertSame(1, substr_count($html, 'month-note-open'), 'only the current month can be in progress');
+    }
+
+    public function test_single_month_mode_says_it_beside_the_month_name_and_shades_nothing(): void
+    {
+        $this->travelTo(Carbon::create(2026, 8, 9));
+        $this->putJson('/settings/view-preference', ['key' => 'tracking.month_mode', 'value' => true])->assertOk();
+
+        $html = $this->get('/tracking/2026?month=7')->assertOk()
+            ->assertDontSee('data-uncounted=', false)
+            ->getContent();
+        $this->assertSame(1, substr_count($html, 'data-month-status'));
+        $this->assertStringContainsString('class="month-nav-status month-uncounted"', $html);
+
+        TrackingEntry::factory()->for($this->user)->create([
+            'category_id' => $this->category->id, 'year' => 2026, 'month' => 7, 'amount' => 0,
+        ]);
+        $this->get('/tracking/2026?month=7')->assertOk()->assertSee('class="month-nav-status"', false);
     }
 }

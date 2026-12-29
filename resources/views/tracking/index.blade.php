@@ -13,7 +13,7 @@
             :years="$navigableYears" route="tracking.index" />
 
 @if ($monthMode)
-    <x-month-nav :year="$year" :month="$month" :progress="$progress" />
+    <x-month-nav :year="$year" :month="$month" :progress="$progress" :status="$monthStatus[$month]" />
 @endif
 
 {{-- Not while there are no categories: the categories notice below is the

@@ -2,7 +2,7 @@
     The worksheet grid.
 
     Expects $year, $months (1..12, or a single month in single-month mode),
-    $monthMode, $showGroups, $categories (grouped by cash flow, then optionally by
+    $monthMode, $monthStatus, $showGroups, $categories (grouped by cash flow, then optionally by
     group name), $entries, $actuals, $variance, $budgets, $categoryAvgPerMonth,
     $flowAvgPerMonth.
 
@@ -39,9 +39,15 @@
          between, so the strip acts on that month directly and the heading is
          inert rather than a control that means nothing. The whole of the mode's
          special-casing is this @unless — the module binds nothing and the CSS
-         draws no pointer cursor, both scoped to the attribute. --}}
+         draws no pointer cursor, both scoped to the attribute.
+
+         data-uncounted lists the months the reports leave out, and app.scss
+         shades those columns from this one attribute, so a save repaints a
+         column by rewriting it. Absent in single-month mode, whose one month
+         says the same thing in words beside its name (the month-nav component). --}}
     <table class="table table-sm table-bordered table-hover tracking-table"
-           @unless ($monthMode) data-month-select @endunless>
+           @unless ($monthMode) data-month-select
+           data-uncounted="{{ collect($monthStatus)->reject->counted->keys()->join(' ') }}" @endunless>
         <thead>
             <tr>
                 <th scope="col" class="sticky-col">Category</th>
@@ -49,10 +55,18 @@
                 @foreach ($months as $month)
                     {{-- role/tabindex/aria-pressed only where the heading is a
                          control; data-month is what every selection sweep keys
-                         off, on the headings and the month cells alike. --}}
+                         off, on the headings and the month cells alike. The
+                         status attributes are the month-status component's. --}}
+                    @php($status = $monthStatus[$month])
                     <th scope="col" data-month="{{ $month }}"
-                        @unless ($monthMode) role="button" tabindex="0" aria-pressed="false" @endunless>
-                        {{ \App\Support\MonthParam::abbreviation($month) }}</th>
+                        @unless ($monthMode) role="button" tabindex="0" aria-pressed="false"
+                        data-month-status @unless ($status->started) data-not-started @endunless
+                        data-uncounted-title="{{ $status->uncountedTitle }}"
+                        data-counted-title="{{ $status->countedTitle }}"
+                        title="{{ $status->title() }}"
+                        @class(['month-uncounted' => ! $status->counted]) @endunless>
+                        {{ \App\Support\MonthParam::abbreviation($month) }}
+                        @unless ($monthMode)<x-month-status :status="$status" />@endunless</th>
                 @endforeach
                 @if ($monthMode)
                     <th scope="col" class="text-end">Transactions</th>

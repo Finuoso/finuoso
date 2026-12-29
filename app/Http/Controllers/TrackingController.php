@@ -16,6 +16,7 @@ use App\Support\MonthKeys;
 use App\Support\MonthParam;
 use App\Support\NumericInput;
 use App\Support\TrackingClearImpact;
+use App\Support\TrackingMonthStatus;
 use App\Support\TrackingPayload;
 use App\Support\TrackingProgress;
 use App\Support\ViewPreference;
@@ -98,6 +99,8 @@ class TrackingController extends Controller
             $grouped = $grouped->map(fn ($byFlow) => $byFlow->sortBy('name')->values());
         }
 
+        $filledMonths = $entries->pluck('month')->unique()->sort()->values()->all();
+
         return view('tracking.index', [
             'year' => $year,
             'month' => $month,
@@ -108,7 +111,9 @@ class TrackingController extends Controller
             // the same question of the database — one definition, two callers.
             'progress' => TrackingProgress::fromLoaded($categories, $entries, $month),
             // The months Copy a month can copy from: those holding a figure.
-            'filledMonths' => $entries->pluck('month')->unique()->sort()->values()->all(),
+            'filledMonths' => $filledMonths,
+            // Which months the reports count: the shading, and the words with it.
+            'monthStatus' => TrackingMonthStatus::forYear($year, $filledMonths),
             'categories' => $grouped,
             'entries' => $entries,
             // The ledger ghosts are advisory hints, so a user who has turned

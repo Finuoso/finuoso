@@ -1693,6 +1693,49 @@ h1, h2, h3, h4, h5, h6,
     }
 }
 
+// A month the reports leave out: nothing entered, or not begun. The words sit
+// under the month's name (the month-status component) so the shade is never the
+// only signal. Lighter than .table-secondary's columns and rows, which it must not
+// be mistaken for, and mixed from the theme's gray so it holds in dark mode.
+$uncounted-bg: rgba(var(--bs-secondary-rgb), 0.12);
+
+.month-note {
+    display: none;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.1;
+    color: var(--bs-secondary-color);
+}
+
+.month-uncounted .month-note-uncounted,
+[data-month-status]:not(.month-uncounted) .month-note-open {
+    display: block;
+}
+
+.month-nav-status .month-note {
+    font-size: 0.875rem;
+    margin-top: 0.25rem;
+}
+
+.tracking-table th.month-uncounted:not(.month-selected) {
+    background-color: $uncounted-bg;
+}
+
+// One attribute on the table rather than a class on every cell: a save changes
+// one string, and the aggregate cells keep `class` for their own tints. A total
+// row keeps its darker gray, and a selected column its blue. An input fills its
+// cell, so it lets the shade through, except one that is tinted or focused: a
+// figure typed ahead keeps what its color says.
+@for $month from 1 through 12 {
+    .tracking-table[data-uncounted~='#{$month}'] tr:not(.table-secondary) td[data-month='#{$month}']:not(.month-selected) {
+        background-color: $uncounted-bg;
+
+        .currency-input:not(.budget-warn, .budget-alert, .credit, .is-invalid, :focus) {
+            background-color: transparent;
+        }
+    }
+}
+
 // The heading carries the signal; the cells only echo it. A month cell is filled
 // edge to edge by its .currency-input, so a background here shows in the padding
 // gutters either side and reads as a band down the column rather than a block —

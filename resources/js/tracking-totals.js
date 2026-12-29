@@ -81,6 +81,31 @@ export function recomputeTrackingTotals(root = document) {
     paintCashRemaining(table, totals, tracked);
     paintFlowAvgs(table, totals, tracked);
     paintCashRemainingAvg(table, totals, tracked);
+    paintMonthStatus(root, table, tracked);
+}
+
+// Which months the reports count. App\Support\TrackingMonthStatus is the server's
+// half: a month counts once it has begun and holds any entry, an explicit 0
+// included. Whether it has begun, and the sentence for either answer, arrive as
+// attributes. Each carrier (a month heading, or the month's name in single-month
+// mode) flips one class; the columns are shaded from the table's data-uncounted,
+// which single-month mode does not have.
+function paintMonthStatus(root, table, tracked) {
+    const uncounted = [];
+
+    for (const el of root.querySelectorAll('[data-month-status]')) {
+        // sticky-head.js mirrors the heading's class onto its own copy.
+        if (el.closest('.grid-head-clone')) continue;
+
+        const month = Number(el.dataset.month);
+        const counted = el.dataset.notStarted === undefined && FLOWS.some((flow) => tracked[flow][month]);
+        if (!counted) uncounted.push(month);
+
+        el.classList.toggle('month-uncounted', !counted);
+        el.title = (counted ? el.dataset.countedTitle : el.dataset.uncountedTitle) ?? '';
+    }
+
+    if (table.dataset.uncounted !== undefined) table.dataset.uncounted = uncounted.join(' ');
 }
 
 // The one state here derived from a cell's own value rather than from a data

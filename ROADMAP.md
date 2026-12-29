@@ -273,13 +273,23 @@ See `docs/tracking-worksheet-rules.md` and `docs/csv-import-rules.md`.
   - **It always asks; no month becomes Done by itself.** The app offers "Mark November done?" once a
     finished month has an entry in every category in use. With some blank, `track-last-month` lists them
     and offers "Mark done, count these as $0". A month can be reopened at any time.
+  - **"Count these as $0" writes real zeros** in the blank cells, since an entered `0` is already an
+    answer (the tracking rule). A zero also hides that cell's ledger suggestion, so the prompt names the
+    categories that have one before it writes. **Not:** reading the blanks as zero, which would count
+    figures the worksheet does not show.
+  - **Editing a Done month leaves it Done**, so a corrected typo does not drop a month from the reports.
+    Clearing its last figure reopens it, and the app says so.
+  - The current month can be marked Done by hand, but the app never offers it. A future month cannot be.
+  - On the worksheet a month that holds figures but is not Done takes the same gray as one not counted,
+    labeled "not done": gray keeps one meaning, that the reports leave the month out.
+  - **The forecast and the Next-Year Planner estimate a month that is not Done**, as they do one nobody
+    has entered, and the page says so. Today one entry makes the month count and its blanks read as $0
+    (the year-end projection rule). The cost: a large expense already entered in that month is missing
+    from the forecast until the month is Done, so the page should say its figures are waiting.
   - Needs a table, covered by export, restore and account deletion, and one source of counted months for
-    the reports, the dashboard, the client API and the MCP tools. It changes `BudgetProjectionService`,
-    `BudgetForecastService` and `BudgetPlannerReportService`, so start it once open work on them has landed.
-  - Undecided: what editing or clearing a figure in a Done month does; whether "count these as $0" writes
-    zeros to the worksheet or only reads the blanks as zero; whether the current month can be marked
-    early; how the worksheet shades a month that holds figures but is not Done; and how the forecast and
-    the Next-Year Planner treat one.
+    the reports, the dashboard, the client API and the MCP tools. `BudgetSummaryService::trackedMonths()` is
+    the start of one, but the projection, the forecast, the planner and other services query
+    `tracking_entries` themselves, so begin by listing every reader of that table.
 - **A budget hint a phone can read on a cell with no ledger activity.** The ledger popover carries
   it where there is one; elsewhere it is still only the hover `title`.
 - **The numbers behind the charts:** CSVs of the debt payoff schedule, the retirement series

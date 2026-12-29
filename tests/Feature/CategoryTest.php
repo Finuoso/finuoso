@@ -108,6 +108,29 @@ class CategoryTest extends TestCase
         $this->assertSame(CashFlow::Expense, $category->cash_flow, 'cash_flow must be immutable');
     }
 
+    /**
+     * The planner's edit modal sends the box as "0" or "1" (a hidden 0 ahead
+     * of the box); any other form leaves it out, and leaving it out changes
+     * nothing.
+     */
+    public function test_update_marks_a_line_irregular_and_back(): void
+    {
+        $category = Category::factory()->for($this->user)->create(['name' => 'Home Insurance', 'show_as' => 0]);
+        $fields = ['name' => 'Home Insurance', 'group_name' => 'Home', 'show_as' => 0];
+
+        $this->putJson("/categories/{$category->id}", $fields + ['irregular' => '1'])->assertOk();
+        $this->assertTrue($category->refresh()->irregular);
+
+        $this->putJson("/categories/{$category->id}", $fields)->assertOk();
+        $this->assertTrue($category->refresh()->irregular);
+
+        $this->putJson("/categories/{$category->id}", $fields + ['irregular' => '0'])->assertOk();
+        $this->assertFalse($category->refresh()->irregular);
+
+        $this->putJson("/categories/{$category->id}", $fields + ['irregular' => 'sometimes'])
+            ->assertJsonValidationErrors('irregular');
+    }
+
     public function test_update_allows_keeping_own_name(): void
     {
         $category = Category::factory()->for($this->user)->create(['name' => 'Groceries', 'show_as' => 1]);

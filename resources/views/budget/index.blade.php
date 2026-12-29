@@ -443,6 +443,15 @@
                         @endforeach
                     </div>
                 </div>
+                {{-- The hidden 0 comes first so FormData's last value is the box's
+                     when ticked and 0 when not: an unticked box sends nothing. --}}
+                <div class="form-check mb-3">
+                    <input type="hidden" name="irregular" value="0">
+                    <input class="form-check-input" type="checkbox" name="irregular" value="1" id="editCategoryIrregular">
+                    <label class="form-check-label" for="editCategoryIrregular">Paid a few times a year</label>
+                    <div class="form-text">Such as an annual premium or a property tax bill. The year-end projection
+                        then stops scaling this line's payments so far across the whole year.</div>
+                </div>
                 {{-- See #newCategoryModal: applyFormErrors owns this modal's errors. --}}
             </div>
             {{-- Delete sits in the left slot in outline-danger, the same shape as
@@ -2256,6 +2265,7 @@ function openEditCategoryModal(row) {
     document.getElementById('editCategoryContextGroup').textContent = group;
     document.getElementById('editCategoryContextCashFlow').textContent = cashFlowLabel(Number(row.dataset.cashflow));
     document.getElementById('editCategoryForm').querySelector(`input[name="show_as"][value="${row.dataset.showas}"]`).checked = true;
+    document.getElementById('editCategoryIrregular').checked = row.dataset.irregular === '1';
     window.clearFormErrors(document.getElementById('editCategoryForm'));
     bootstrap.Modal.getOrCreateInstance(document.getElementById('editCategoryModal')).show();
 }
@@ -2277,6 +2287,7 @@ document.getElementById('editCategoryForm').addEventListener('submit', async (e)
         failed = false;
         row.dataset.name = body.name;
         row.dataset.showas = body.show_as;
+        row.dataset.irregular = body.irregular;
         const nameCell = row.querySelector('td:first-child');
         nameCell.innerHTML = '<span class="name-flex"><span class="drag-handle" aria-hidden="true"></span></span>';
         const nameFlex = nameCell.querySelector('.name-flex');

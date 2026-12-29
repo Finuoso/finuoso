@@ -26,6 +26,12 @@ use Illuminate\Support\Collection;
  * - **budget** — tracked so far, plus the remaining months at budget. What the
  *   year comes to if the plan holds from here.
  *
+ * A line marked **irregular** (paid a few times a year) runs no `pace`: one
+ * annual premium over three tracked months is not a quarter of four premiums.
+ * Its `budget` figure is the budget itself, or what is paid when that is more,
+ * since its budget is a year of payments rather than a monthly rate, and its
+ * `expected` is seasonal, then that, then what is tracked so far.
+ *
  * `expected` is seasonal where it exists and pace otherwise. Before anything
  * is tracked it is last year's total, then the budget. A year that is over
  * needs no method at all, and neither does one with an entry in all twelve
@@ -97,7 +103,9 @@ class BudgetProjectionService
 
         $categories = [];
 
-        foreach (Category::forUser()->pluck('id') as $id) {
+        $irregular = Category::forUser()->pluck('irregular', 'id');
+
+        foreach ($irregular->keys() as $id) {
             $actual = round(array_sum($current[$id] ?? []), 2);
             $budget = (float) ($budgets[$id] ?? 0);
 
@@ -148,6 +156,19 @@ class BudgetProjectionService
                     2,
                 )
                 : null;
+
+            // An irregular line's budget is a year's payments, not a monthly
+            // rate: the year comes to it, or to what is paid when that is more.
+            if ($irregular[$id]) {
+                $plan = $budget > 0 ? round(max($actual, $budget), 2) : null;
+                $categories[$id] = $this->figure(
+                    $actual, null, $seasonal, $plan,
+                    $seasonal ?? $plan ?? $actual,
+                    $seasonal !== null ? 'seasonal' : ($plan !== null ? 'budget' : 'actual'),
+                );
+
+                continue;
+            }
 
             $categories[$id] = $this->figure(
                 $actual, $pace, $seasonal, $budgetWay,

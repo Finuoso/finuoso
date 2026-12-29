@@ -14,7 +14,7 @@ class Category extends Model
 {
     use BelongsToUser, HasFactory;
 
-    protected $fillable = ['name', 'group_name', 'cash_flow', 'show_as', 'sort_order'];
+    protected $fillable = ['name', 'group_name', 'cash_flow', 'show_as', 'irregular', 'sort_order'];
 
     // sort_order has no validation rule in Store/UpdateCategoryRequest, so
     // $request->validated() never carries a user-supplied value for it — it's
@@ -62,6 +62,7 @@ class Category extends Model
         return [
             'cash_flow' => CashFlow::class,
             'show_as' => SpendingStyle::class,
+            'irregular' => 'boolean',
         ];
     }
 

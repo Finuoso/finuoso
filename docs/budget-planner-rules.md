@@ -395,6 +395,16 @@ groceries and pulled every pace down; **nor** prorating it by the day, which rea
 as a fifteenth of a month and pushed it up. With no finished month before it (January), `pace`
 divides it as before. `BudgetProjectionServiceTest::test_the_month_under_way_comes_to_at_least_the_lines_usual_month`.
 
+**An irregular line runs no `pace`** (`categories.irregular`, the planner's edit modal: *Paid a few
+times a year*). Monthly totals cannot say that a line is an annual premium or a property tax bill, and
+`pace` multiplies one payment by twelve over the months tracked: a $3,000 premium paid in March and
+read in August came to a $5,143 year. Such a line's `budget` figure is the budget itself, or what is
+paid when that is more, since its budget is a year of payments rather than a monthly rate, and its
+`expected` is `seasonal`, then that, then what is tracked so far. The reader marks it; nothing guesses
+it, because the recurring-charge rule's ledger reading is optional and silent more often than not.
+**Not:** reading a season off Seasonality's peak ratio, which needs six covered months and calls a
+line seasonal that is merely lumpy.
+
 **A year is `complete` once it has ended on the reader's clock** (`UserClock`), never because twelve
 months hold an entry. One entry in December makes twelve, and on December 27 the bills still to come
 read as money saved in a year called finished. While the year is open, `open` carries what the figures

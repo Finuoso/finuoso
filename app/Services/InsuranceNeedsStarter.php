@@ -263,7 +263,10 @@ class InsuranceNeedsStarter
             );
         }
 
-        foreach (Account::visible()->orderBy('name')->get() as $account) {
+        // A ledger linked to a retirement account is already inside the row above,
+        // so a row of its own would count the money twice and understate the need.
+        // See the ledger link rule in docs/retirement-rules.md.
+        foreach (Account::visible()->doesntHave('retirementAccount')->orderBy('name')->get() as $account) {
             if (! $account->type->canBeAsset()) {
                 continue;
             }

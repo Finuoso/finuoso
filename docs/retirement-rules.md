@@ -1069,6 +1069,9 @@ holds here:
   balance, which would drop net worth by every contribution moved in from checking until the next
   save. So the widget can be newer than the planner. `SuggestNetWorthWidgetRule` counts the pair as
   one kind of thing.
+- **The life insurance setup counts the pair once too.** `InsuranceNeedsStarter::assets()` leaves a linked
+  ledger out, since its *Retirement savings* row already holds the money. **Not:** both rows ticked, which
+  understated the need by the whole account.
 - **Losing the ledger keeps the account at its last balance.** Deleting the ledger writes its final
   balance first (`Account::deleting`), and turning Accounts off does the same through
   `AccountLinkReleaser`.

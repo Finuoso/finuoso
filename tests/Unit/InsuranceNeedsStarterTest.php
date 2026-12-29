@@ -178,6 +178,23 @@ class InsuranceNeedsStarterTest extends TestCase
         $this->assertSame(InsuranceLineItemLink::RetirementTotal, $row->link);
     }
 
+    public function test_a_ledger_linked_to_a_retirement_account_is_not_offered_a_second_time(): void
+    {
+        $investment = fn (string $name, float $balance) => Account::factory()->create([
+            'user_id' => $this->user->id, 'name' => $name,
+            'type' => AccountType::Investment, 'starting_balance' => $balance,
+        ]);
+        $ira = $investment('Vanguard IRA', 60000);
+        $investment('Schwab Brokerage', 25000);
+        RetirementAccount::factory()->create([
+            'user_id' => $this->user->id, 'name' => 'My IRA', 'balance' => 60000, 'account_id' => $ira->id,
+        ]);
+
+        $this->assertNull($this->named(InsuranceLineItemKind::Asset, 'Vanguard IRA'));
+        $ticked = array_filter($this->rows(InsuranceLineItemKind::Asset), fn (StarterLineItem $row) => $row->checked);
+        $this->assertSame(85000.0, array_sum(array_map(fn (StarterLineItem $row) => $row->amount, $ticked)));
+    }
+
     public function test_no_retirement_accounts_means_no_retirement_asset(): void
     {
         $this->assertNull($this->named(InsuranceLineItemKind::Asset, 'Retirement savings'));

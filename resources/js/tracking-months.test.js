@@ -322,7 +322,13 @@ describe('copy', () => {
 
     test('Fill names what it will not touch', () => {
         expect(describeFill({ months: [3], cells: 5, categories: 2, occupied: 3 }).at(-1))
-            .toBe('3 cells already holds a figure and will not be changed — the worksheet stays the source of truth.');
+            .toBe('3 cells keep their figures — anything you typed or imported is never changed.');
+        expect(describeFill({ months: [3], cells: 0, estimates: 2, refreshed: 1, categories: 3, occupied: 0 }))
+            .toEqual([
+                "2 estimated cells will be replaced with your ledger's figure.",
+                '1 cell filled from your ledger earlier will be updated to match it now.',
+                'Across 3 categories.',
+            ]);
         expect(describeFill({ months: [3], cells: 0, occupied: 2 })[0])
             .toBe('Every March figure your ledger covers is already on the worksheet — there is nothing to add.');
         expect(describeFill({ months: [3], cells: 0, occupied: 0 })[0])

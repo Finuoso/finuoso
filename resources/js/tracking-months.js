@@ -274,24 +274,41 @@ export function describeClear(impact) {
     return lines;
 }
 
-/** What filling would write — backfill's own describeImpact, scoped to months. */
+/**
+ * What filling would write — backfill's own describeImpact, scoped to months:
+ * the empty cells, the estimates it replaces and its own earlier figures it
+ * brings up to date (WorksheetFill::ledgerPlan()), and what it leaves alone.
+ */
 export function describeFill(impact) {
     const where = monthNames(impact.months ?? []);
+    const estimates = impact.estimates ?? 0;
+    const refreshed = impact.refreshed ?? 0;
 
-    if (impact.cells === 0) {
+    if (impact.cells + estimates + refreshed === 0) {
         return [impact.occupied > 0
             ? `Every ${where} figure your ledger covers is already on the worksheet — there is nothing to add.`
             : `Your ledger has no categorized ${where} transactions to add.`];
     }
 
-    const lines = [
-        `${plural(impact.cells, 'empty cell', 'empty cells')} across `
-            + `${plural(impact.categories, 'category', 'categories')} will be filled in from your ledger.`,
-    ];
+    const lines = [];
+
+    if (impact.cells > 0) {
+        lines.push(`${plural(impact.cells, 'empty cell', 'empty cells')} will be filled in from your ledger.`);
+    }
+
+    if (estimates > 0) {
+        lines.push(`${plural(estimates, 'estimated cell', 'estimated cells')} will be replaced with your ledger's figure.`);
+    }
+
+    if (refreshed > 0) {
+        lines.push(`${plural(refreshed, 'cell', 'cells')} filled from your ledger earlier will be updated to match it now.`);
+    }
+
+    lines.push(`Across ${plural(impact.categories, 'category', 'categories')}.`);
 
     if (impact.occupied > 0) {
-        lines.push(`${plural(impact.occupied, 'cell', 'cells')} already holds a figure and will not be `
-            + 'changed — the worksheet stays the source of truth.');
+        lines.push(`${plural(impact.occupied, 'cell keeps its figure', 'cells keep their figures')}`
+            + ' — anything you typed or imported is never changed.');
     }
 
     return lines;

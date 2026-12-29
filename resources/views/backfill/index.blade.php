@@ -92,8 +92,8 @@
             </div>
             <div class="modal-body">
                 <ul class="mb-3" id="adoptLedgerScope"></ul>
-                <p class="text-body-secondary mb-0 small">Only empty cells are filled in — anything
-                    already on the worksheet is left exactly as it is.</p>
+                <p class="text-body-secondary mb-0 small">Figures you typed or imported are never changed. Estimates, and figures filled from your
+                    ledger earlier, are brought up to date with it.</p>
                 <div class="alert alert-danger d-none mt-3" id="adoptLedgerError" role="alert"></div>
             </div>
             <div class="modal-footer">
@@ -146,8 +146,10 @@ async function openAdoptModal(year) {
 
 function describeImpact(impact) {
     const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    const estimates = impact.estimates ?? 0;
+    const refreshed = impact.refreshed ?? 0;
 
-    if (impact.cells === 0) {
+    if (impact.cells + estimates + refreshed === 0) {
         return [
             impact.occupied > 0
                 ? `Every ${impact.year} figure your ledger covers is already on the worksheet — there is nothing to add.`
@@ -155,16 +157,25 @@ function describeImpact(impact) {
         ];
     }
 
-    const lines = [
-        `${plural(impact.cells, 'empty cell', 'empty cells')} across `
-        + `${plural(impact.categories, 'category', 'categories')} will be filled in from your ledger.`,
-    ];
+    const lines = [];
+
+    if (impact.cells > 0) {
+        lines.push(`${plural(impact.cells, 'empty cell', 'empty cells')} will be filled in from your ledger.`);
+    }
+
+    if (estimates > 0) {
+        lines.push(`${plural(estimates, 'estimated cell', 'estimated cells')} will be replaced with your ledger's figure.`);
+    }
+
+    if (refreshed > 0) {
+        lines.push(`${plural(refreshed, 'cell', 'cells')} filled from your ledger earlier will be updated to match it now.`);
+    }
+
+    lines.push(`Across ${plural(impact.categories, 'category', 'categories')}.`);
 
     if (impact.occupied > 0) {
-        lines.push(
-            `${plural(impact.occupied, 'cell', 'cells')} already holds a figure and will NOT be `
-            + 'changed — the worksheet stays the source of truth.',
-        );
+        lines.push(`${plural(impact.occupied, 'cell keeps its figure', 'cells keep their figures')}`
+            + ' — anything you typed or imported is never changed.');
     }
 
     return lines;

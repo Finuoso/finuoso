@@ -174,8 +174,8 @@
             </div>
             <div class="modal-body">
                 <ul class="mb-3" id="fillMonthsScope"></ul>
-                <p class="text-body-secondary mb-0 small">Only empty cells are filled in &mdash; anything
-                    already on the worksheet is left exactly as it is.</p>
+                <p class="text-body-secondary mb-0 small">Figures you typed or imported are never changed. Estimates, and figures filled from your
+                    ledger earlier, are brought up to date with it.</p>
                 <div class="alert alert-danger d-none mt-3" id="fillMonthsError" role="alert"></div>
             </div>
             <div data-months-fields></div>

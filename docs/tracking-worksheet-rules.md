@@ -41,9 +41,14 @@ Read this before changing anything it covers.
     null reference produces silence rather than a guess. `min_reference` exists because a $30 category
     clears 2.5× on a rounding difference. Both services are **database-free**, taking the two matrices
     the controller fetched once, which makes the judgment calls unit-testable.
-  - **Adopting the ledger fills only empty cells**: the ghost's own semantics (the worksheet is the
-    source of truth) applied to a whole year. Its confirm counts on demand behind a disabled button,
-    `BudgetYearDeletionImpact`'s rule.
+  - **Adopting the ledger never touches a figure the user typed or imported**: the ghost's own
+    semantics (the worksheet is the source of truth) applied to a whole year. It fills empty cells,
+    **replaces `Estimate` cells** (bank data for a month beats a share of the budget or a copied
+    month) and **refreshes its own `Ledger` cells** where the ledger now sums differently (a later
+    posting, split or recategorization), keeping any note on the cell (`WorksheetFill::ledgerPlan()`).
+    **Not:** empty cells only, which left a report reading a guess or a stale sum beside the bank data
+    that would have corrected it. Its confirm counts each kind apart, on demand behind a disabled
+    button, `BudgetYearDeletionImpact`'s rule.
   - **`App\Support\TrackingCoverage`** is the "6 of 24 categories" figure. `byYear()` **omits** an
     untracked year, so every consumer needs `none($total)` and must pass the real category count: a
     zero total reads as "no categories at all", a different and more alarming thing to say.
@@ -215,9 +220,9 @@ Read this before changing anything it covers.
     `TrackingClearImpact` counts notes separately because nothing else on screen would say so. The
     contrast is `TrackingCsvService::commit()`, which writes a firm `0` for a vacated cell for the
     opposite reason: an import saying "this is empty" must not have its old figure re-offered.
-  - **Fill is the backfill hub's `adoptLedger()` scoped to the ticked months**, not a second copy of the
-    only-empty-cells rule: `MonthKeys::only()` is applied before `WorksheetFill::emptyOnly()` and on the
-    same line in `ledgerImpact()`, so the preview and the write stay one computation. It keeps the
+  - **Fill is the backfill hub's `adoptLedger()` scoped to the ticked months**, not a second copy of
+    its rule: `MonthKeys::only()` is applied before `WorksheetFill::ledgerPlan()` and on the same line
+    in `ledgerImpact()`, so the preview and the write stay one computation. It keeps the
     `accounts-enabled` gate, with the button and modal rendered together or not at all; **Clear is not
     gated**, since removing your own figures has nothing to do with the ledger.
   - **Fill from budget is the same rule with the budget as its source** (`App\Support\WorksheetFill`,
@@ -260,7 +265,9 @@ Read this before changing anything it covers.
   - That list comes from `TransactionSummaryService::cellBreakdown()`, built on the **same private query
     builders** `totalsForYear()` sums, so its total is the ghost's figure by construction.
   - The one writer is an explicit act, Fill from ledger / `BackfillController::adoptLedger()`, storing
-    `source = Ledger` rows into empty cells only.
+    `source = Ledger` rows into empty cells and over `Estimate` and stale `Ledger` rows, never over
+    `Manual` or `Import`. Nothing yet refreshes a `Ledger` cell when a transaction changes on its own;
+    the dashed variance hint shows the drift and Fill from ledger corrects it.
   - Totals count **every transaction status**, as every balance reader does (only the ledger header's
     "Cleared:" line filters). Whether a *pending* row should feed a ghost is a bank-sync question,
     recorded in ROADMAP.

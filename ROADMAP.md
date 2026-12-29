@@ -159,8 +159,8 @@ a reason not to try the planning half. Export (ledger CSV and QIF) and remembere
     - **Webhooks** (`SYNC_UPDATES_AVAILABLE`, `ITEM_LOGIN_REQUIRED`) instead of the six-hourly poll,
       once volume makes it worth a public endpoint.
     - A bank Plaid cannot reach points to CSV import.
-  - **Reconciliation.** Does not exist; the provider's reported balance is stored on
-    `remote_accounts` as the figure to compare against. Also what gates inline ledger edits.
+  - **Reconciliation.** Does not exist (see "Transaction ledger"); the provider's reported balance is
+    stored on `remote_accounts` as the figure to compare against. Also what gates inline ledger edits.
   - **MCC as a category hint** beside `category_hint` in `ImportCategoryResolver`.
   - **A queue worker of its own** (`queue:work --queue=bank-sync`, `onQueue()` on
     `SyncBankConnection`) once volume makes syncs delay mail.
@@ -175,6 +175,10 @@ a reason not to try the planning half. Export (ledger CSV and QIF) and remembere
     - **`TransferService` assumes both legs were made by hand.** Its edit gives both legs one date and
       renames them "Transfer to/from", which would overwrite the bank's own; its delete removes both,
       and here each is a real bank row. A pair whose legs are both `source = Sync` needs its own rules.
+  - **The drift notice on real feeds.** Built and tested on made-up feeds only (the drift-notice rule).
+    Before a release carries it, watch a few live accounts for a week, a card with pending charges among
+    them: it should name real differences and stay quiet otherwise. If it cries wolf, wait for a second
+    reading that disagrees.
   - **A real card's signs.** Check one payment, one refund and one purchase on the test environment once
     Plaid grants production access, before the hosted instance offers it. The sandbox sends its card
     payment with the wrong sign (the Plaid adapter rule).
@@ -512,7 +516,27 @@ See `docs/frontend-rules.md`.
   amount must keep `TransactionController::update()`'s split guard, and a transfer row needs
   `TransferService`'s dual write and category lock. Category is done, on a lighter path; do not fold
   it in.
-- **Reconciliation**, then gate inline and modal edits on it. No such concept exists yet.
+- **Reconciliation (0.6.0 or later)**, then gate inline and modal edits on it: statement by statement,
+  locking what is reconciled, and finding the transaction behind a difference. No such concept exists yet.
+  What exists corrects the balance only: *Doesn't match your bank?* (the set-from-bank rule in
+  `docs/bank-sync-rules.md`).
+- **A typed row from before the starting balance. Skipped for now (2026-12-29).** A row typed by hand and
+  dated on or before `balance_as_of` moves today's balance, even when the starting balance already held it.
+  CSV imports and feeds do not have this problem: their rows go through `OpeningBalance::absorb()`, and a
+  typed row never does.
+  - **Why skipped:** the set-from-bank dialog already repairs it, and the fix is one more question while
+    typing a transaction, one that takes some accounting to answer. **Revisit when** people report balances
+    that moved after they typed in an old transaction.
+  - **If built, ask about the result, not the accounting:** "This is from before your starting balance.
+    Should it change today's balance?", answered "No, keep it at $1,000" or "Yes, lower it to $960".
+    **Not:** a checkbox reading "Already cleared, and included in my starting balance", the first design.
+  - **"No" does four things:** saves the row as cleared (or Cleared is off by its amount), takes it out of
+    the starting balance, marks it `in_opening`, and moves `started_on` back if the row is older. Reports
+    count the row either way.
+  - **What the question starts on.** A new row starts on "Yes", since it starts uncleared. A row dated back
+    into that period follows its status: "No" when cleared. A row already there shows how it is counted now,
+    so editing its memo changes nothing, and a bank row that posted late keeps counting.
+  - **Still open:** transfers. The client API keeps today's behaviour.
 - **Bulk:** memo (nobody has asked); a date shift (relative, and moves rows out of the filter); across
   accounts (really a global search page); undo (needs soft deletes on `transactions`).
 - **Payee rules** (the ledger-rule rule in `docs/csv-import-rules.md`; writing one from a row, from a

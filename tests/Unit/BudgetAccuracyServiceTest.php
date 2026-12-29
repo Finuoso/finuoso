@@ -3,6 +3,8 @@
 namespace Tests\Unit;
 
 use App\Enums\CashFlow;
+use App\Enums\TrackingSource;
+use App\Models\TrackingEntry;
 use App\Models\User;
 use App\Services\BudgetAccuracyService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -115,6 +117,51 @@ class BudgetAccuracyServiceTest extends TestCase
 
         $this->assertSame(10, $this->service->report(2026, $this->today)['summaries'][2026]['trackedMonths']);
         $this->assertSame([2025], $this->service->report(2025, $this->today)['years']);
+    }
+
+    /**
+     * Groceries ran $900 a month for six months, then the last four were
+     * filled from the budget at $500. Counted, they pulled the line to
+     * $7,400 against $5,000 of budget, a miss softened by months that are
+     * the budget by construction. Left out, it is six real months against
+     * six months of budget: $5,400 against $3,000.
+     */
+    public function test_estimated_months_are_left_out_of_both_halves(): void
+    {
+        $groceries = $this->historyLine('Groceries', CashFlow::Expense, [2026 => 6000], [2026 => array_fill(1, 6, 900.0)]);
+        $this->historyLine('Rent', CashFlow::Expense, [2026 => 12000], [2026 => array_fill(1, 10, 1000.0)]);
+
+        foreach (range(7, 10) as $month) {
+            TrackingEntry::factory()->for($this->user)->create([
+                'category_id' => $groceries->id, 'year' => 2026, 'month' => $month,
+                'amount' => 500, 'source' => TrackingSource::Estimate,
+            ]);
+        }
+
+        $report = $this->service->report(2026, $this->today);
+        $cell = $this->row($report, 'Groceries')->cells[2026];
+
+        $this->assertSame(3000.0, $cell->budget);
+        $this->assertSame(5400.0, $cell->actual);
+        $this->assertSame('over', $cell->verdict);
+        // Rent's ten real months are untouched by Groceries' estimates.
+        $this->assertSame(10000.0, $this->row($report, 'Rent')->cells[2026]->budget);
+        $this->assertSame(10, $report['summaries'][2026]['trackedMonths']);
+        $this->assertTrue($report['summaries'][2026]['estimated']);
+    }
+
+    public function test_a_year_of_nothing_but_estimates_is_not_compared(): void
+    {
+        $rent = $this->historyLine('Rent', CashFlow::Expense, [2025 => 12000, 2026 => 12000], [2026 => array_fill(1, 10, 1000.0)]);
+
+        foreach (range(1, 12) as $month) {
+            TrackingEntry::factory()->for($this->user)->create([
+                'category_id' => $rent->id, 'year' => 2025, 'month' => $month,
+                'amount' => 1000, 'source' => TrackingSource::Estimate,
+            ]);
+        }
+
+        $this->assertSame([2026], $this->service->report(2026, $this->today)['years']);
     }
 
     public function test_states_without_a_comparison(): void

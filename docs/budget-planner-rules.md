@@ -497,6 +497,13 @@ predicted their years.
   with most lines wrong. **Not:** one "accuracy score", which must pick one and hide the other.
 - **Unbudgeted spending is not a miss.** It is in the flow totals and group cells, and outside the
   line counts and the typical miss.
+- **An estimate is left out of both halves.** Fill from budget writes a month at its share of the
+  budget, so measuring it grades the plan against itself and reads as on plan by construction. A
+  line's `Estimate` months come off its actual and off its months of budget, a month holding only
+  estimates is not a tracked month, and a year of nothing but estimates is not compared. The year
+  reads "estimated months left out". **Not:** counting them and marking the year "partly estimated",
+  which still printed the softened verdicts
+  (`BudgetAccuracyServiceTest::test_estimated_months_are_left_out_of_both_halves`).
 - **A record needs two budgeted years**, and "over every year" means every *budgeted* year in the
   window. Those lists point at the Next-Year Planner rather than suggesting a figure. A transfer
   carries no color: moving more or less to savings is a choice, not a miss.

@@ -116,7 +116,7 @@
                             <td>
                                 {{ $summary['year'] }}
                                 <div class="small text-secondary">
-                                    {{ $summary['trackedMonths'] }} {{ Str::plural('month', $summary['trackedMonths']) }}@if ($summary['estimated']), partly estimated @endif
+                                    {{ $summary['trackedMonths'] }} {{ Str::plural('month', $summary['trackedMonths']) }}@if ($summary['estimated']), estimated months left out @endif
                                 </div>
                             </td>
                             <td class="text-end d-none d-md-table-cell"><x-money :amount="$summary['budget'][$out->value]" /></td>

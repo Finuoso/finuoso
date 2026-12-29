@@ -5,7 +5,12 @@
 @if ($open !== null)
     <p class="text-muted small">
         Figures run through {{ $open['through']->format('F j, Y') }}.
-        @if ($open['missing'] !== [])
+        @if ($open['partial'] ?? false)
+            {{ $open['month'] }} is still under way, so each line is projected to reach at least its usual month.
+            @if ($open['missing'] !== [])
+                No entry yet in {{ $open['month'] }} for {{ Arr::join($open['missing'], ', ', ' and ') }}.
+            @endif
+        @elseif ($open['missing'] !== [])
             No entry in {{ $open['month'] }} for {{ Arr::join($open['missing'], ', ', ' and ') }}, counted as $0.
             If one is a bill you have not entered yet, these figures leave it out.
         @endif

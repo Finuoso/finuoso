@@ -124,15 +124,18 @@ class BudgetForecastReportTest extends TestCase
             ->assertDontSee('2026 is complete')
             ->assertSee('2026 is not over yet')
             ->assertSee('Figures run through December 27, 2026.')
-            ->assertSee('No entry in December for Power, counted as $0.')
+            ->assertSee('December is still under way, so each line is projected to reach at least its usual month.')
+            ->assertSee('No entry yet in December for Power.')
+            ->assertDontSee('counted as $0')
             ->assertSee('Projected left over at year end')
-            ->assertDontSee('If the rest of the year')
+            // December is under way, so the whole-year methods still differ.
+            ->assertSee('If the rest of the year')
             ->assertSeeInOrder(['The same point in earlier years', '$48,000.00', '2024', 'is left out for not'])
             ->assertDontSee('$3,500.00');
 
         $body = $this->get('/reports/budget/2026/export?report=forecast')->assertOk()->streamedContent();
         $this->assertStringContainsString('"Figures run through",2026-12-27', $body);
-        $this->assertStringContainsString('"No entry in December (counted as 0)",Power', $body);
+        $this->assertStringContainsString('"No entry yet in December",Power', $body);
         $this->assertStringContainsString('"Projected year end",58900.00', $body);
         $this->assertStringContainsString('"Left out, not tracked in all of those months",2024', $body);
         $this->assertStringNotContainsString('2024,3500.00', $body);

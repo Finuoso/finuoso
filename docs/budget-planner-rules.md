@@ -380,8 +380,20 @@ differently:
 | `budget` | tracked + remaining months at budget | the plan is not holding |
 
 `expected` is `seasonal` where it exists, else `pace`; before anything is tracked, last year's total,
-then the budget. A finished year needs no method, and neither does one with all twelve months tracked.
-`low` and `high` are the spread of the methods for that line.
+then the budget. A finished year needs no method, and neither does one with all twelve months tracked
+once the month under way is not among them. `low` and `high` are the spread of the methods for that
+line.
+
+**The month under way is not a month.** When the reader's current month holds entries it is still
+filling, so each method takes it as **at least** what that method expects of it: the line's rate over
+the finished months (`pace`), a twelfth of the budget (`budget`), last year's same month (`seasonal`),
+or what is already entered when that is more. `pace` is then `rate × 11 + max(entered, rate)`, and
+`seasonal` needs last year to have tracked the month under way too. A line with nothing entered yet
+this month is projected to reach its usual month, not $0, and `open.partial` says so in the wording.
+**Not:** dividing it as a whole month, which read groceries entered through the 9th as a month of
+groceries and pulled every pace down; **nor** prorating it by the day, which read rent paid on the 2nd
+as a fifteenth of a month and pushed it up. With no finished month before it (January), `pace`
+divides it as before. `BudgetProjectionServiceTest::test_the_month_under_way_comes_to_at_least_the_lines_usual_month`.
 
 **A year is `complete` once it has ended on the reader's clock** (`UserClock`), never because twelve
 months hold an entry. One entry in December makes twelve, and on December 27 the bills still to come
@@ -389,7 +401,9 @@ read as money saved in a year called finished. While the year is open, `open` ca
 cover, and the Forecast and the Planner both print it (`reports/partials/open-year`, and the CSV): the
 date they run through (the end of the latest tracked month, or today inside it) and the names of the
 lines with no entry in that month. Only a line in use is named, one budgeted or tracked this year, and
-an entry of $0 is an entry. This is wording only: a blank in a tracked month still counts as $0.
+an entry of $0 is an entry. For a finished month this is wording only: a blank in it still counts as
+$0. For the month under way the projection expects a usual month instead (above), and the wording
+says that rather than "counted as $0".
 
 "Months tracked" counts **every cash flow**: a month is known once anything is entered for it, and a
 category with no entry in a known month spent nothing. So `seasonal` can put last year's November and
@@ -458,8 +472,9 @@ much is left over.
   left out. **Not:** filtering an earlier year's rows to those months and listing whatever remains,
   which set a year begun in December, one month, beside twelve-month ones.
 - **A finished year is how it ended**: no methods, no range, no "projected". Finished is the
-  projection rule's `complete`; an open year with all twelve months tracked has no methods either, but
-  is still "not over yet", with the date and the missing lines above it. A year not started, or
+  projection rule's `complete`; an open year with all twelve months tracked and none under way has no
+  methods either, but is still "not over yet", with the date and the missing lines above it. While
+  December is under way it still has methods, since they differ on how December ends. A year not started, or
   with nothing tracked, is an empty state.
 - **"Where it could go" lists and never ranks.** Debts (count and total owed), retirement (a link)
   and unfunded savings goals (count and still to save), alphabetical. Which is *best* is the

@@ -233,14 +233,14 @@ class BudgetPlannerReportServiceTest extends TestCase
 
     public function test_a_line_gone_quiet_is_marked_even_when_last_year_projects_onto_it(): void
     {
-        // Last year's November and December give the projection $100 the line
-        // has not actually spent this year.
+        // Last year's October (the month under way on the 15th), November and
+        // December give the projection $150 the line has not spent this year.
         $this->line('Gym', [2026 => 600], [2025 => array_fill(1, 12, 50.0)]);
         $this->line('Anchor', [2026 => 120], [2026 => array_fill(1, 10, 10.0)]);
 
         $row = $this->row($this->service->report(2026, $this->today), 'Gym');
 
-        $this->assertSame(100.0, $row->current);
+        $this->assertSame(150.0, $row->current);
         $this->assertContains('unused', array_column($row->flags, 'key'));
     }
 
@@ -330,9 +330,9 @@ class BudgetPlannerReportServiceTest extends TestCase
         $report = $this->service->report(2026, $this->today);
         $row = $this->row($report, 'Gym');
 
-        // It informs and changes nothing: the suggestion (last year's November
-        // and December, projected onto a quiet line) and the flag both stand.
-        $this->assertSame(100.0, $row->suggested);
+        // It informs and changes nothing: the suggestion (last year's October
+        // to December, projected onto a quiet line) and the flag both stand.
+        $this->assertSame(150.0, $row->suggested);
         $this->assertContains('unused', array_column($row->flags, 'key'));
         $this->assertCount(1, $row->recurring);
         $this->assertTrue($row->recurring[0]->lapsed);

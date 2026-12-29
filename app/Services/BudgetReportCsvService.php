@@ -374,7 +374,7 @@ class BudgetReportCsvService
      * What an open year's figures cover, as the page says it above them.
      * Nothing for a year that is over.
      *
-     * @param  ?array{through:Carbon, month:string, missing:list<string>}  $open
+     * @param  ?array{through:Carbon, month:string, missing:list<string>, partial?:bool}  $open
      * @return Generator<int, list<string>>
      */
     private function openYear(?array $open): Generator
@@ -384,6 +384,16 @@ class BudgetReportCsvService
         }
 
         yield ['Figures run through', $open['through']->toDateString()];
+
+        if ($open['partial'] ?? false) {
+            yield [$open['month'].' is still under way', 'each line is projected to reach at least its usual month'];
+
+            if ($open['missing'] !== []) {
+                yield ['No entry yet in '.$open['month'], implode('; ', $open['missing'])];
+            }
+
+            return;
+        }
 
         if ($open['missing'] !== []) {
             yield ['No entry in '.$open['month'].' (counted as 0)', implode('; ', $open['missing'])];

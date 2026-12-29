@@ -29,7 +29,8 @@ use Illuminate\Support\Collection;
  * `expected` is seasonal where it exists and pace otherwise. Before anything
  * is tracked it is last year's total, then the budget. A year that is over
  * needs no method at all, and neither does one with an entry in all twelve
- * months: every figure is simply what was tracked.
+ * months once the month under way is not among them: every figure is simply
+ * what was tracked.
  *
  * "Months tracked" is counted across the whole year, every cash flow — the
  * months the reader has entered anything for. A category with no entry in one
@@ -41,6 +42,18 @@ use Illuminate\Support\Collection;
  * While it is open, `open` says what the figures cover: the day they run
  * through, and the lines in use with no entry in the latest tracked month,
  * which the arithmetic above reads as $0.
+ *
+ * **The month under way is not a month.** When the reader's current month
+ * holds entries it is still filling, so it is neither divided as a whole month
+ * (which read half of December's groceries as all of them and pulled every
+ * pace down) nor prorated by the day (which read rent paid on the 2nd as a
+ * fifteenth of a month and pushed it up). Each method takes the month as **at
+ * least** what that method expects of it: the line's rate over the finished
+ * months for `pace`, a twelfth of the budget for `budget`, last year's same
+ * month for `seasonal`, or what is entered already when that is more. A line
+ * with nothing entered yet this month is then projected to reach its usual
+ * month rather than $0. With no finished month to take a rate from, `pace`
+ * reads the month as before.
  */
 class BudgetProjectionService
 {
@@ -49,7 +62,7 @@ class BudgetProjectionService
     /**
      * @return array{
      *   trackedMonths:int, complete:bool,
-     *   open: ?array{through:Carbon, month:string, missing:list<string>},
+     *   open: ?array{through:Carbon, month:string, missing:list<string>, partial:bool},
      *   categories: array<int, object{actual:float, pace:?float, seasonal:?float,
      *     budget:?float, expected:?float, low:?float, high:?float, basis:?string}>
      * }
@@ -63,8 +76,13 @@ class BudgetProjectionService
         $tracked = count($months);
         $complete = $year < $today->year;
         $untracked = array_values(array_diff(range(1, 12), $months));
+        // The reader's current month, when it holds entries: still filling.
+        $partial = ! $complete && $year === $today->year && in_array($today->month, $months, true)
+            ? $today->month : null;
+        // The tracked months that are over, the ones a rate can be read from.
+        $finished = $partial === null ? $tracked : $tracked - 1;
         // Nothing left to project, whether or not the year is over yet.
-        $settled = $complete || $untracked === [];
+        $settled = $complete || ($untracked === [] && $partial === null);
 
         $budgets = Budget::forUser()->where('year', $year)->pluck('amount', 'category_id');
 
@@ -74,7 +92,8 @@ class BudgetProjectionService
         if (! $settled && $elapsed > 0) {
             [$last, $lastMonths] = $this->byCategoryMonth($year - 1, 12);
         }
-        $seasonalKnown = $lastMonths !== [] && array_diff($untracked, $lastMonths) === [];
+        $toCome = $partial === null ? $untracked : [...$untracked, $partial];
+        $seasonalKnown = $lastMonths !== [] && array_diff($toCome, $lastMonths) === [];
 
         $categories = [];
 
@@ -95,7 +114,15 @@ class BudgetProjectionService
                 continue;
             }
 
-            $budgetWay = $budget > 0 ? round($actual + $budget / 12 * count($untracked), 2) : null;
+            // The month under way, entered so far, and everything before it.
+            $now = $partial === null ? 0.0 : (float) ($current[$id][$partial] ?? 0);
+            $done = $actual - $now;
+            // The month under way comes to at least what a method expects of it.
+            $rest = fn (float $expected): float => $partial === null ? 0.0 : max($now, $expected);
+
+            $budgetWay = $budget > 0
+                ? round($done + $rest($budget / 12) + $budget / 12 * count($untracked), 2)
+                : null;
 
             if ($tracked === 0) {
                 $lastTotal = $lastMonths !== [] ? round(array_sum($last[$id] ?? []), 2) : null;
@@ -107,9 +134,19 @@ class BudgetProjectionService
                 continue;
             }
 
-            $pace = round($actual / $tracked * 12, 2);
+            if ($partial !== null && $finished > 0) {
+                $rate = $done / $finished;
+                $pace = round($done + $rate * (11 - $finished) + $rest($rate), 2);
+            } else {
+                $pace = round($actual / $tracked * 12, 2);
+            }
+
             $seasonal = $seasonalKnown
-                ? round($actual + array_sum(array_intersect_key($last[$id] ?? [], array_flip($untracked))), 2)
+                ? round(
+                    $done + $rest((float) ($last[$id][$partial] ?? 0))
+                        + array_sum(array_intersect_key($last[$id] ?? [], array_flip($untracked))),
+                    2,
+                )
                 : null;
 
             $categories[$id] = $this->figure(
@@ -121,7 +158,9 @@ class BudgetProjectionService
         return [
             'trackedMonths' => $tracked,
             'complete' => $complete,
-            'open' => $complete || $months === [] ? null : $this->coverage($year, max($months), $today, $current, $budgets),
+            'open' => $complete || $months === [] ? null : $this->coverage($year, max($months), $today, $current, $budgets) + [
+                'partial' => $partial !== null,
+            ],
             'categories' => $categories,
         ];
     }

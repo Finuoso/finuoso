@@ -102,20 +102,30 @@
         $isCurrentYear = $year === $calendarYear;
         $actualLabel = $isCurrentYear ? 'YTD' : 'Actual';
         $hasActuals = $monthsElapsed > 0;
+
+        // Per month, each year's actuals divide by its own tracked months, so a
+        // year short of twelve says how many. Per year, nothing was divided.
+        $isMonthly = $display === \App\Enums\BudgetAmountDisplay::Monthly;
+        $shortYears = collect($isMonthly ? $monthCounts : [])->filter(fn ($months) => $months < 12)
+            ->map(fn ($months, $tracked) => "{$months} in {$tracked}")->sortKeys();
+        $coversNote = fn ($months) => $isMonthly && $months > 0 && $months < 12 ? "({$months} mo.)" : '';
     @endphp
 
     {{-- ============ Summary — the selected year ============ --}}
     <h2 class="h4">Summary — {{ $year }}</h2>
     <p class="text-muted small">
-        {{-- Year-to-date figures come only from months that hold an entry, so
-             that is the count named. The monthly averages still divide by the
-             *elapsed* months, so that branch names both counts when they differ
-             rather than claiming a divisor it does not use. Each gauge's own
-             caption says what it covers (the report's card-select rule). --}}
-        @if ($display === \App\Enums\BudgetAmountDisplay::Monthly && $hasActuals)
-            Category amounts below are monthly averages over {{ $summary['monthsElapsed'] }} elapsed {{ Str::plural('month', $summary['monthsElapsed']) }}{{ $summary['monthsTracked'] < $summary['monthsElapsed'] ? ', '.($summary['monthsTracked'] ?: 'none').' of them tracked' : '' }}.
+        {{-- Both branches count the months that hold an entry, never the months
+             the calendar has passed. Each gauge's own caption says what it
+             covers (the report's card-select rule). The month in progress is one
+             of them once it has an entry, and it pulls an average down until it
+             is over, so it is named. --}}
+        @if ($isMonthly)
+            Category amounts below are monthly averages over the months each year has tracked{{ $shortYears->isEmpty() ? '' : ': '.$shortYears->join(', ', ' and ') }}.
         @elseif ($isCurrentYear && $summary['monthsTracked'] > 0)
             Year-to-date figures cover {{ $summary['monthsTracked'] }} tracked {{ Str::plural('month', $summary['monthsTracked']) }}, and Net Cash Flow is measured against the plan for {{ $summary['monthsTracked'] === 1 ? 'that same month' : 'those same months' }}.
+        @endif
+        @if ($openMonth !== null && ($isMonthly || $isCurrentYear))
+            {{ $openMonth }} is still in progress and counts as a full month.
         @endif
         Comparisons below read from {{ $year }}: earlier years, {{ $year }} against its budget, and
         {{ $year }} against {{ $year - 1 }}. Totals by Year and Savings Rate by Year cover every
@@ -253,10 +263,10 @@
                     @foreach ($pastYears as $py)
                         {{-- A past column can be the calendar year itself, but only from a
                              future vantage — and that one is still in progress. --}}
-                        <th scope="col" class="text-end">{{ $py }}{{ $py === $calendarYear ? ' YTD' : '' }}</th>
+                        <th scope="col" class="text-end">{{ $py }}{{ $py === $calendarYear ? ' YTD' : '' }} <span class="small fw-normal">{{ $coversNote($monthCounts[$py]) }}</span></th>
                     @endforeach
                     <th scope="col" class="text-end table-secondary">{{ $year }} Budget</th>
-                    <th scope="col" class="text-end table-secondary">{{ $year }} {{ $actualLabel }}</th>
+                    <th scope="col" class="text-end table-secondary">{{ $year }} {{ $actualLabel }} <span class="small fw-normal">{{ $coversNote($monthsTracked) }}</span></th>
                     @if ($nextBudgetYear !== null)
                         <th scope="col" class="text-end table-secondary">{{ $nextBudgetYear }} Budget</th>
                     @endif
@@ -372,10 +382,14 @@
             <div class="card h-100">
                 {{-- Names both years rather than saying "last year": from a past
                      vantage the pair being compared is not the obvious one. --}}
-                <div class="card-header">Biggest Movers — {{ $year }} vs. {{ $year - 1 }}</div>
+                <div class="card-header">Biggest Movers — {{ $year }} vs. {{ $year - 1 }}
+                    @if ($topMovers->isNotEmpty())
+                        <span class="text-muted small fw-normal">{{ $moverMonths }} {{ Str::plural('month', $moverMonths) }} tracked in both</span>
+                    @endif
+                </div>
                 @if ($topMovers->isEmpty())
                     <div class="card-body">
-                        <p class="text-secondary text-center my-4 mb-0">Appears once two consecutive years have tracking to compare.</p>
+                        <p class="text-secondary text-center my-4 mb-0">Appears once two consecutive years have the same months tracked.</p>
                     </div>
                 @else
                     <ul class="list-group list-group-flush">

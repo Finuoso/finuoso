@@ -19,8 +19,9 @@ use Illuminate\Support\Collection;
  * display unit, so the views and chart payloads are unit-agnostic.
  *
  * The scaling rule, stated once: Monthly = value ÷ the months it covers —
- * ÷ 12 for full past years and all budget figures, ÷ monthsElapsed for YTD
- * actuals. Savings *rates* are ratios and never scale.
+ * ÷ 12 for every budget figure, and for actuals ÷ the months that year holds an
+ * entry in, past or current. One divisor per year, so subtotals and Net still
+ * add up. Savings *rates* are ratios and never scale.
  */
 class BudgetReportService
 {
@@ -48,10 +49,11 @@ class BudgetReportService
     {
         $today ??= UserClock::today();
         $calendarYear = $today->year;
-        $calendarMonths = $this->summary->monthsElapsed($calendarYear, $today);
         // 12 for a past year, 0 for a future one — so a past vantage's "YTD"
         // figures are that year's whole total with no extra proration here.
         $monthsElapsed = $this->summary->monthsElapsed($year, $today);
+        $monthsTracked = count($this->summary->trackedMonths($year, $today));
+        $monthCounts = $this->monthCounts($calendarYear);
 
         $trackedYears = array_values(array_filter(
             $this->years->yearsWithTracking(),
@@ -63,15 +65,13 @@ class BudgetReportService
         $budgets = $this->budgetsByCategoryYear($year);
         $nextBudgetYear = $this->nextBudgetYear($year);
 
-        // From a future vantage the calendar year is itself a "past" column
-        // while still being in progress, so it takes the elapsed-months window
-        // the stacked chart already applies to it. Identity in Annual display.
-        $scalePast = fn (float $value, int $py): float => $py < $calendarYear
-            ? $this->scaleFullYear($value, $display)
-            : $this->scaleWindow($value, $calendarMonths, $display);
+        // Every past column divides by its own tracked months, whether it is a
+        // half-tracked 2024 or, from a future vantage, the year in progress.
+        // Identity in Annual display.
+        $scalePast = fn (float $value, int $py): float => $this->scaleWindow($value, $monthCounts[$py] ?? 0, $display);
 
         $rows = $this->summary->ytdComparison($year, $today)
-            ->map(function ($row) use ($display, $actuals, $budgets, $nextBudgetYear, $pastYears, $monthsElapsed, $scalePast) {
+            ->map(function ($row) use ($display, $actuals, $budgets, $nextBudgetYear, $pastYears, $monthsTracked, $scalePast) {
                 $byYear = [];
                 foreach ($pastYears as $py) {
                     if (isset($actuals[$row->category_id][$py])) {
@@ -81,7 +81,7 @@ class BudgetReportService
 
                 $row->actuals = $byYear;
                 $row->current_budget = $this->scaleFullYear($row->annual_budget, $display);
-                $row->current_actual = $this->scaleWindow($row->actual_ytd, $monthsElapsed, $display);
+                $row->current_actual = $this->scaleWindow($row->actual_ytd, $monthsTracked, $display);
                 $row->next_budget = $nextBudgetYear !== null && isset($budgets[$row->category_id][$nextBudgetYear])
                     ? $this->scaleFullYear($budgets[$row->category_id][$nextBudgetYear], $display)
                     : null;
@@ -96,10 +96,17 @@ class BudgetReportService
             'pastYears' => $pastYears,
             'calendarYear' => $calendarYear,
             'monthsElapsed' => $monthsElapsed,
+            'monthsTracked' => $monthsTracked,
+            'monthCounts' => $monthCounts,
+            // The month in progress, once it holds an entry: it counts as a full
+            // month in every average above, so the page has to be able to say so.
+            'openMonth' => in_array($today->month, $this->summary->trackedMonths($calendarYear, $today), true)
+                ? $today->format('F Y')
+                : null,
             'nextBudgetYear' => $nextBudgetYear,
             'sections' => $sections,
             'net' => $this->net($rows, $pastYears, $nextBudgetYear !== null),
-            'stacked' => $this->stacked($trackedYears, $calendarYear, $calendarMonths, $display),
+            'stacked' => $this->stacked($trackedYears, $monthCounts, $display),
             'categoryChart' => [
                 'categories' => $rows->mapWithKeys(fn ($row) => [$row->category_id => [
                     'name' => $row->name,
@@ -110,6 +117,7 @@ class BudgetReportService
                 ]])->all(),
             ],
             'topMovers' => $this->topMovers($year, $monthsElapsed, $display),
+            'moverMonths' => count($this->monthsTrackedInBoth($year, $monthsElapsed)),
             'savingsRate' => $this->savingsRate($trackedYears),
         ];
     }
@@ -250,16 +258,53 @@ class BudgetReportService
     }
 
     /**
+     * How many months each year up to $throughYear holds an entry in. Not capped
+     * at today, because the totals it divides are not either: an average has to
+     * cover the months its own total does.
+     *
+     * @return array<int, int> year => months
+     */
+    private function monthCounts(int $throughYear): array
+    {
+        return TrackingEntry::forUser()->where('year', '<=', $throughYear)
+            ->groupBy('year')
+            ->selectRaw('year, COUNT(DISTINCT month) as months')
+            ->pluck('months', 'year')
+            ->map(fn ($months) => (int) $months)->all();
+    }
+
+    /**
+     * The months, up to $monthsElapsed, that hold an entry in $year and in the
+     * year before it.
+     *
+     * @return list<int>
+     */
+    private function monthsTrackedInBoth(int $year, int $monthsElapsed): array
+    {
+        $months = TrackingEntry::forUser()->whereIn('year', [$year, $year - 1])
+            ->where('month', '<=', $monthsElapsed)
+            ->distinct()->get(['year', 'month'])
+            ->groupBy('year')
+            ->map(fn (Collection $entries) => $entries->pluck('month')->map(fn ($month) => (int) $month)->all());
+
+        return array_values(array_intersect($months->get($year, []), $months->get($year - 1, [])));
+    }
+
+    /**
      * Expense categories with the biggest tracked change against the same
-     * months of the year before $year. An empty collection when that year holds
-     * no tracking at all — a first year has nothing to move from — and when
-     * $year is still ahead of the calendar, which arrives here as no months.
+     * months of the year before $year, over the months **both** years tracked:
+     * three tracked months against twelve is a drop nobody made. An empty
+     * collection when no month is in both — a first year has nothing to move
+     * from — and when $year is still ahead of the calendar, which arrives here
+     * as no months.
      *
      * @return Collection<int, object{category_id:int, name:string, current:float, prior:float, change:float}>
      */
     public function topMovers(int $year, int $monthsElapsed, BudgetAmountDisplay $display, int $limit = 5): Collection
     {
-        if ($monthsElapsed < 1) {
+        $months = $this->monthsTrackedInBoth($year, $monthsElapsed);
+
+        if ($months === []) {
             return collect();
         }
 
@@ -267,7 +312,7 @@ class BudgetReportService
             ->join('categories', 'categories.id', '=', 'tracking_entries.category_id')
             ->where('categories.cash_flow', CashFlow::Expense)
             ->whereIn('tracking_entries.year', [$year, $year - 1])
-            ->where('tracking_entries.month', '<=', $monthsElapsed)
+            ->whereIn('tracking_entries.month', $months)
             ->groupBy('tracking_entries.category_id', 'tracking_entries.year', 'categories.name')
             ->selectRaw('tracking_entries.category_id, tracking_entries.year, categories.name, SUM(tracking_entries.amount) as total')
             ->get();
@@ -279,7 +324,7 @@ class BudgetReportService
         }
 
         return $rows->groupBy('category_id')
-            ->map(function (Collection $byYear) use ($year, $monthsElapsed, $display) {
+            ->map(function (Collection $byYear) use ($year, $months, $display) {
                 $first = $byYear->first();
                 $current = (float) ($byYear->firstWhere('year', $year)->total ?? 0);
                 $priorTotal = (float) ($byYear->firstWhere('year', $year - 1)->total ?? 0);
@@ -287,9 +332,9 @@ class BudgetReportService
                 return (object) [
                     'category_id' => $first->category_id,
                     'name' => $first->name,
-                    'current' => $this->scaleWindow($current, $monthsElapsed, $display),
-                    'prior' => $this->scaleWindow($priorTotal, $monthsElapsed, $display),
-                    'change' => $this->scaleWindow($current - $priorTotal, $monthsElapsed, $display),
+                    'current' => $this->scaleWindow($current, count($months), $display),
+                    'prior' => $this->scaleWindow($priorTotal, count($months), $display),
+                    'change' => $this->scaleWindow($current - $priorTotal, count($months), $display),
                 ];
             })
             ->sortByDesc(fn ($mover) => abs($mover->change))
@@ -373,12 +418,13 @@ class BudgetReportService
      * categories at 7 (top 6 + its own "Other").
      *
      * Calendar-anchored whichever year the report is being read from: it lists
-     * every tracked year rather than comparing two, so the in-progress year is
-     * the calendar's and takes the elapsed-months window.
+     * every tracked year rather than comparing two, each divided by its own
+     * tracked months in Monthly display.
      *
      * @param  list<int>  $trackedYears
+     * @param  array<int, int>  $monthCounts  from monthCounts()
      */
-    private function stacked(array $trackedYears, int $calendarYear, int $calendarMonths, BudgetAmountDisplay $display): array
+    private function stacked(array $trackedYears, array $monthCounts, BudgetAmountDisplay $display): array
     {
         $rows = TrackingEntry::forUser()
             ->join('categories', 'categories.id', '=', 'tracking_entries.category_id')
@@ -387,9 +433,7 @@ class BudgetReportService
             ->selectRaw('tracking_entries.year, categories.cash_flow, categories.group_name, categories.id as category_id, categories.name as category_name, SUM(tracking_entries.amount) as total')
             ->get();
 
-        $scale = fn (float $value, int $year): float => $year < $calendarYear
-            ? $this->scaleFullYear($value, $display)
-            : $this->scaleWindow($value, $calendarMonths, $display);
+        $scale = fn (float $value, int $year): float => $this->scaleWindow($value, $monthCounts[$year] ?? 0, $display);
 
         $sections = [];
         foreach (CashFlow::cases() as $flow) {

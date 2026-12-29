@@ -37,7 +37,7 @@ before changing anything it covers.
   - The exceptions are the two sections that **list** years rather than compare them, Totals by Year
     and Savings Rate by Year, which stay anchored to `now()->year`: there is nothing in them to
     re-point. `BudgetReportService::multiYear()` therefore holds **both** anchors: `$monthsElapsed`
-    for the vantage year, `$calendarYear`/`$calendarMonths` for those two sections and for the
+    for the vantage year, `$calendarYear` for those two sections and for the
     `<= now()->year` clamp that keeps a stray future entry off every axis.
   - `BudgetSummaryService::monthsElapsed()` answers **12** for a past year and **0** for a future
     one, so a finished year's "YTD" is its whole year with no new proration, and a future year has an
@@ -45,9 +45,8 @@ before changing anything it covers.
   - The actuals column is labeled `YTD` **only** on the calendar year and `Actual` otherwise, and
     shows the muted em dash when `monthsElapsed` is 0: a year that has not happened must not claim
     `$0.00`.
-  - From a *future* vantage the calendar year is a past column still in progress, so past figures
-    scale with `stacked()`'s conditional (`< $calendarYear ? ÷12 : ÷ elapsed`) and that column
-    carries a `YTD` suffix. Without it Monthly display is wrong by a factor of three.
+  - From a *future* vantage the calendar year is a past column still in progress, so that column
+    carries a `YTD` suffix.
   - The way back is a **solid `btn-primary` of normal width** in `<x-year-nav>`'s slot, primary
     because it leaves a view. It renders only when the report year differs from the calendar year,
     and **outside** the no-categories empty-state branch, or a user in an empty year has no way out.
@@ -268,8 +267,17 @@ tracked months' share (`cashGauge.trackedViews`, from `trackedMonths()` and `ove
 dashboard's pair). The card's caption, the page's intro and the CSV's labels name the count, and
 `budget_summary` reads the CSV. **Not:** the plan for every elapsed month, which set three tracked
 months of +$2,322 against a year's +$6,168. The label says *before transfers* because the Year-End
-Forecast's left-over figure is after them. The intro's Per month
-wording keeps *elapsed*, since that is what those averages divide by, and adds how many are tracked.
+Forecast's left-over figure is after them.
+
+**Per month, a year's actuals divide by the months that year tracked**, the same count, and budgets by
+12. One divisor per year keeps subtotals and Net adding up. **Not:** ÷ 12 for a past year and ÷ elapsed
+for the current one, which read three tracked months of $3,426 in December as $856.50 a month. **Not:**
+each category's own months, where subtotals stop adding up and a once-a-year bill reads as monthly. A
+year short of twelve names its count in the intro, the table headings and the CSV. The month in progress
+counts as a full month from its first entry, as it does on the gauges, the dashboard and the Forecast,
+so an average dips until it ends; the page says so rather than leave out money already entered.
+**Biggest Movers compares only the months both years tracked**, in either unit, and says how many:
+`month <= elapsed` alone set three tracked months against twelve and called it a drop.
 
 **The second spend view exists because the first cannot be made honest by prorating.** Prorating by
 **calendar** months elapsed (`monthsElapsed()`, which `expected_ytd` uses) shows someone tracked
@@ -635,7 +643,7 @@ open backdrop prints as a gray wash; a download leaves the page in place), relea
 **The CSV is blocks, not a grid**, so it streams through `CsvWriter::downloadRows()`: the Summary is
 six datasets and a single leading header would describe nothing. `BudgetReportCsvService` calls the
 same two `BudgetReportService` methods the controller calls, with the same arguments, so the file
-cannot drift from the page. **Not:** recomputing the scaling rule (full years ÷ 12, YTD ÷ elapsed
+cannot drift from the page. **Not:** recomputing the scaling rule (budgets ÷ 12, actuals ÷ tracked
 months, ratios never) in a second place. Amounts arrive scaled to `report.amount_display`, so the file
 names its unit in row two. The monthly over/under block stays per-month and savings rates stay
 ratios; both gauges export **every** view (the card-select rule). Blank means untracked, never `0.00`.

@@ -25,7 +25,7 @@ use Illuminate\Support\Str;
  * Every figure comes from the two public BudgetReportService methods the report
  * controller itself calls, with the same arguments. Recomputing any of it here
  * would let the file drift from the page it claims to be an export of, and the
- * scaling rule alone (full years ÷ 12, YTD ÷ elapsed months, ratios never) is
+ * scaling rule alone (budgets ÷ 12, actuals ÷ tracked months, ratios never) is
  * enough surface for that to happen quietly.
  *
  * Amounts therefore arrive **already scaled** to the reader's
@@ -544,12 +544,27 @@ class BudgetReportCsvService
         yield ["Finuoso — Budget Report {$year}"];
         yield ['Category amounts', $display->label()];
 
+        // Per month, a year's divisor is its tracked months, so the headings
+        // name it. Per year, nothing was divided and they stay bare.
+        $monthly = $display === BudgetAmountDisplay::Monthly;
+        if ($monthly && $page['openMonth'] !== null) {
+            yield ['Month in progress', "{$page['openMonth']} (counts as a full month)"];
+        }
+
         yield from $this->summaryBlock($summary);
         yield from $this->monthlyBlock($summary);
-        yield from $this->totalsByYearBlock($page['stacked']);
-        yield from $this->detailBlock($year, $page);
-        yield from $this->moversBlock($year, $page['topMovers']);
+        yield from $this->totalsByYearBlock($page['stacked'], $monthly ? $page['monthCounts'] : []);
+        yield from $this->detailBlock($year, $page, $monthly);
+        yield from $this->moversBlock($year, $page['topMovers'], $page['moverMonths']);
         yield from $this->savingsRateBlock($page['savingsRate']);
+    }
+
+    /** " (3 tracked months)" for a year short of twelve, and nothing for a full or uncounted one. */
+    private function covers(?int $months): string
+    {
+        return $months === null || $months < 1 || $months >= 12
+            ? ''
+            : " ({$months} tracked ".Str::plural('month', $months).')';
     }
 
     /**
@@ -642,8 +657,10 @@ class BudgetReportCsvService
      * the way the legend does; a section with nothing tracked is skipped rather
      * than written as an empty table. `values` is sparse — a group with no entry
      * in a year gets a blank cell, not a zero.
+     *
+     * @param  array<int, int>  $monthCounts  year => tracked months, empty when nothing was averaged
      */
-    private function totalsByYearBlock(array $stacked): Generator
+    private function totalsByYearBlock(array $stacked, array $monthCounts): Generator
     {
         yield [];
         yield ['Totals by Year'];
@@ -654,7 +671,7 @@ class BudgetReportCsvService
             return;
         }
 
-        yield array_merge(['Section', 'Group'], array_map('strval', $stacked['years']));
+        yield array_merge(['Section', 'Group'], array_map(fn (int $year) => $year.$this->covers($monthCounts[$year] ?? null), $stacked['years']));
 
         foreach ($stacked['sections'] as $section) {
             foreach ($section['groups'] as $group) {
@@ -673,7 +690,7 @@ class BudgetReportCsvService
      * is one. Section headings, group subtotals and the Net row all come along —
      * they are what makes the block readable without the page beside it.
      */
-    private function detailBlock(int $year, array $page): Generator
+    private function detailBlock(int $year, array $page, bool $monthly): Generator
     {
         ['pastYears' => $pastYears, 'calendarYear' => $calendarYear] = $page;
         $nextBudgetYear = $page['nextBudgetYear'];
@@ -687,10 +704,10 @@ class BudgetReportCsvService
         foreach ($pastYears as $py) {
             // A past column can be the calendar year itself, but only from a
             // future vantage — and that one is still in progress.
-            $header[] = $py.($py === $calendarYear ? ' YTD' : '');
+            $header[] = $py.($py === $calendarYear ? ' YTD' : '').$this->covers($monthly ? $page['monthCounts'][$py] : null);
         }
         $header[] = "{$year} Budget";
-        $header[] = "{$year} {$actualLabel}";
+        $header[] = "{$year} {$actualLabel}".$this->covers($monthly ? $page['monthsTracked'] : null);
         if ($nextBudgetYear !== null) {
             $header[] = "{$nextBudgetYear} Budget";
         }
@@ -750,15 +767,17 @@ class BudgetReportCsvService
     /**
      * @param  Collection<int, object>  $movers
      */
-    private function moversBlock(int $year, $movers): Generator
+    private function moversBlock(int $year, $movers, int $months): Generator
     {
         yield [];
         // Names both years rather than saying "last year": from a past vantage
-        // the pair being compared is not the obvious one.
-        yield ['Biggest Movers — '.$year.' vs. '.($year - 1)];
+        // the pair being compared is not the obvious one. The months are the
+        // ones both years tracked, so the count is part of the figure.
+        yield ['Biggest Movers — '.$year.' vs. '.($year - 1)
+            .($movers->isEmpty() ? '' : " ({$months} ".Str::plural('month', $months).' tracked in both)')];
 
         if ($movers->isEmpty()) {
-            yield ['Needs two tracked years to compare'];
+            yield ['Needs the same months tracked in both years'];
 
             return;
         }

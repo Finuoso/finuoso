@@ -20,8 +20,13 @@ the year you have selected** — that year is "now" for everything on the page, 
 - Group totals per tracked year, so you can see a category group moving over time.
 - A per-year table, collapsed by default.
 - Category by Year — one category's history per chart. **Add chart** puts more side by side, and **+** on a chart compares several categories in it. **Details** opens the chart's category on its own page.
-- **Biggest Movers** — what changed most against the year before.
+- **Biggest Movers** — what changed most against the year before, over the months you tracked in both years.
 - A savings-rate trend.
+
+The **View** menu shows category amounts per year or per month. Per month, each year is averaged over
+the months you have tracked in it, so months you have not entered do not pull it down. A month counts
+as soon as it has one entry, and a category left blank in it counts as $0, so averages run low until
+the current month is filled in.
 
 ## Where to Focus
 

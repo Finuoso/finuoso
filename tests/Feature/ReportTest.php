@@ -150,10 +150,10 @@ class ReportTest extends TestCase
             ->assertDontSee('2027 Budget');
     }
 
-    /** The Amounts unit rescales the table server-side: annual ÷ 12, YTD ÷ elapsed months. */
+    /** The Amounts unit rescales the table server-side: budgets ÷ 12, actuals ÷ tracked months. */
     public function test_the_monthly_preference_divides_rendered_figures(): void
     {
-        $this->travelTo(Carbon::create(2026, 4, 15)); // 4 elapsed months
+        $this->travelTo(Carbon::create(2026, 4, 15)); // 4 elapsed months, 2 tracked
 
         UserSetting::query()->forceCreate([
             'user_id' => $this->user->id,
@@ -169,8 +169,8 @@ class ReportTest extends TestCase
         $this->get('/reports/budget/2026')
             ->assertOk()
             ->assertSee('$500.00')  // 6,000 budget ÷ 12
-            ->assertSee('$200.00')  // 2,400 in 2025 ÷ 12
-            ->assertSee('$100.00'); // 400 YTD ÷ 4 elapsed months
+            ->assertSee('$2,400.00')  // 2025's one tracked month
+            ->assertSee('$200.00'); // 400 YTD ÷ 2 tracked months, not ÷ 4 elapsed
     }
 
     /**
@@ -302,8 +302,8 @@ class ReportTest extends TestCase
             ->assertDontSeeText('Year-to-date figures cover');
     }
 
-    /** Per month still divides by the elapsed months, so its intro names both counts. */
-    public function test_the_per_month_intro_says_how_many_elapsed_months_are_tracked(): void
+    /** Per month divides each year by its tracked months, so a year short of twelve says how many. */
+    public function test_the_per_month_view_names_the_months_each_short_year_tracked(): void
     {
         UserSetting::query()->forceCreate([
             'user_id' => $this->user->id,
@@ -311,11 +311,47 @@ class ReportTest extends TestCase
         ]);
 
         $expense = Category::factory()->for($this->user)->create();
+        foreach (range(1, 12) as $month) {
+            $this->track($expense, 2024, $month, 700);
+        }
+        $this->track($expense, 2025, 1, 750);
+        $this->track($expense, 2025, 2, 750);
         $this->track($expense, 2026, 1, 800);
 
         $this->get('/reports/budget/2026')
             ->assertOk()
-            ->assertSeeText('monthly averages over 8 elapsed months, 1 of them tracked.');
+            ->assertSeeText('monthly averages over the months each year has tracked: 2 in 2025 and 1 in 2026.')
+            ->assertSeeTextInOrder(['2025 (2 mo.)', '2026 Budget', '2026 YTD (1 mo.)'])
+            ->assertDontSeeText('(12 mo.)')
+            ->assertDontSeeText('still in progress');
+    }
+
+    public function test_an_entry_in_the_current_month_brings_the_in_progress_note(): void
+    {
+        $expense = Category::factory()->for($this->user)->create();
+        $this->track($expense, 2026, 7, 800);
+
+        $this->get('/reports/budget/2026')->assertOk()->assertDontSeeText('still in progress');
+
+        $this->track($expense, 2026, 8, 90);
+
+        $this->get('/reports/budget/2026')->assertOk()
+            ->assertSeeText('August 2026 is still in progress and counts as a full month.')
+            // Per year divides nothing, so its headings carry no count.
+            ->assertDontSeeText('mo.)');
+    }
+
+    public function test_biggest_movers_says_how_many_months_both_years_tracked(): void
+    {
+        $expense = Category::factory()->for($this->user)->create(['name' => 'Groceries']);
+        foreach ([1, 2, 3, 4] as $month) {
+            $this->track($expense, 2025, $month, 500);
+        }
+        $this->track($expense, 2026, 1, 540);
+        $this->track($expense, 2026, 2, 540);
+
+        $this->get('/reports/budget/2026')->assertOk()
+            ->assertSeeTextInOrder(['Biggest Movers — 2026 vs. 2025', '2 months tracked in both', '$1,000.00', '$1,080.00', '+$80.00']);
     }
 
     /** The summary block is the one thing the year selector scopes. */

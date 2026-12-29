@@ -122,9 +122,30 @@ class BudgetReportExportTest extends TestCase
 
         $monthly = $this->get('/reports/budget/2026/export')->assertOk()->streamedContent();
         $this->assertStringContainsString('"Category amounts","Per month"', $monthly);
-        // 24000 ÷ 12 for the full past year and for the budget; the YTD actual
-        // divides by the eight elapsed months instead.
-        $this->assertStringContainsString('Groceries,2000.00,2000.00,250.00', $monthly);
+        // The budget is ÷ 12; each year's actuals are ÷ its own tracked months,
+        // one in 2025 and two in 2026, and the headings say so.
+        $this->assertStringContainsString('Groceries,24000.00,2000.00,1000.00', $monthly);
+        $this->assertStringContainsString('Category,"2025 (1 tracked month)","2026 Budget","2026 YTD (2 tracked months)"', $monthly);
+        $this->assertStringContainsString('Section,Group,"2025 (1 tracked month)","2026 (2 tracked months)"', $monthly);
+        // August holds nothing, so there is no month in progress to name.
+        $this->assertStringNotContainsString('Month in progress', $monthly);
+
+        $this->track(Category::query()->firstWhere('name', 'Groceries'), 2026, 8, 40);
+        $this->assertStringContainsString(
+            '"Month in progress","August 2026 (counts as a full month)"',
+            $this->get('/reports/budget/2026/export')->assertOk()->streamedContent(),
+        );
+    }
+
+    public function test_biggest_movers_names_the_months_both_years_tracked(): void
+    {
+        $this->seedTwoYears();
+
+        $body = $this->get('/reports/budget/2026/export')->assertOk()->streamedContent();
+
+        // January is the only month in both years, so February's 800 is left out.
+        $this->assertStringContainsString('"Biggest Movers — 2026 vs. 2025 (1 month tracked in both)"', $body);
+        $this->assertStringContainsString('Groceries,24000.00,1200.00,-22800.00', $body);
     }
 
     public function test_the_monthly_block_stays_per_month_whatever_the_unit_says(): void

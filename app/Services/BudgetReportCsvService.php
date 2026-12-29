@@ -299,6 +299,7 @@ class BudgetReportCsvService
         yield ["Finuoso — Year-End Forecast {$year}"];
         yield ['Months tracked', (string) $forecast['trackedMonths']];
         yield from $this->openYear($forecast['open']);
+        yield from $this->estimatedLines($forecast['estimated']);
 
         yield [];
         yield ['Left over (in, less out, less transfers)'];
@@ -401,6 +402,19 @@ class BudgetReportCsvService
     }
 
     /**
+     * The lines whose figures include estimated months, as the page names them.
+     *
+     * @param  list<string>  $names
+     * @return Generator<int, list<string>>
+     */
+    private function estimatedLines(array $names): Generator
+    {
+        if ($names !== []) {
+            yield ['Includes estimated months', implode('; ', $names)];
+        }
+    }
+
+    /**
      * The Next-Year Planner. Annual amounts throughout, one row per category
      * under its cash-flow heading, a blank where the page shows an em dash.
      *
@@ -495,6 +509,7 @@ class BudgetReportCsvService
 
         yield ["Finuoso — Where to Focus {$year}"];
         yield ['Months tracked', (string) $focus['trackedMonths']];
+        yield from $this->estimatedLines($focus['estimated']);
 
         yield [];
         yield ['Over budget'];

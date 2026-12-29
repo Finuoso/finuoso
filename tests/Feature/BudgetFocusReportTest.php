@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\TrackingSource;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
@@ -41,6 +42,30 @@ class BudgetFocusReportTest extends TestCase
                 'category_id' => $category->id, 'year' => 2026, 'month' => $month, 'amount' => $amount,
             ]);
         }
+    }
+
+    /** An estimated worksheet cell, as Fill from budget or Copy a month stores one. */
+    private function estimate(string $name, int $month, float $amount): void
+    {
+        TrackingEntry::factory()->for($this->user)->create([
+            'category_id' => Category::query()->where('name', $name)->value('id'),
+            'year' => 2026, 'month' => $month, 'amount' => $amount, 'source' => TrackingSource::Estimate,
+        ]);
+    }
+
+    public function test_lines_resting_on_estimates_are_named_on_the_page_and_in_the_file(): void
+    {
+        $this->line('Groceries', 7200, array_fill(1, 6, 900.0));
+        $this->line('Dining', 2400, array_fill(1, 7, 300.0));
+        $this->estimate('Groceries', 7, 600);
+
+        $this->get('/reports/budget/2026/focus')
+            ->assertOk()
+            ->assertSee('Groceries includes')
+            ->assertDontSee('Dining includes');
+
+        $body = $this->get('/reports/budget/2026/export?report=focus')->assertOk()->streamedContent();
+        $this->assertStringContainsString('"Includes estimated months",Groceries', $body);
     }
 
     public function test_the_report_ranks_overages_and_lists_unbudgeted_spending(): void

@@ -7,6 +7,7 @@ use App\Models\DebtAccount;
 use App\Models\SavingsGoal;
 use App\Models\TrackingEntry;
 use App\Support\BudgetRemaining;
+use App\Support\EstimatedLines;
 use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -126,6 +127,7 @@ class BudgetForecastService
             'trackedMonths' => $tracked,
             'complete' => $complete,
             'open' => $projection['open'],
+            'estimated' => EstimatedLines::names($year, $elapsed),
             'budgeted' => BudgetRemaining::budgeted($planned),
             'sections' => $rows->groupBy(fn ($row) => $row->cash_flow->value)
                 ->map(fn ($byFlow) => $byFlow->groupBy('group_name')),

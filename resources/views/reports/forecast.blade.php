@@ -66,6 +66,7 @@
         line has claimed.
     </p>
     @include('reports.partials.open-year', ['open' => $forecast['open']])
+    @include('reports.partials.estimated-lines', ['estimated' => $forecast['estimated']])
 
     <div class="row g-3 mb-4">
         <div class="col-md-4">

@@ -51,6 +51,7 @@
         {{ $tracked }} {{ Str::plural('month', $tracked) }} of each line's budget. Lines are ranked by
         dollars over, so the top of the list is where a change moves the year the most.
     </p>
+    @include('reports.partials.estimated-lines', ['estimated' => $focus['estimated']])
 
     @if ($over->isEmpty())
         <div class="alert alert-success text-center">

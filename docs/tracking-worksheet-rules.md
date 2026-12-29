@@ -51,7 +51,8 @@ Read this before changing anything it covers.
     every save, not only on create: typing over an estimated cell promotes it back to `Manual`, so an
     estimate decays into real data as the user works. The wizard and the worksheet's Fill from budget
     write `Estimate`; the coverage summary counts estimates, the planner flags a year that holds
-    them, and Plan Accuracy leaves them out of both halves of its comparison.
+    them, the Year-End Forecast and Where to Focus name the lines that hold them, and Plan Accuracy
+    leaves them out of both halves of its comparison.
   - **`BackfillHistoryRule` is the guidance half, and its gates matter more than its copy**: silent until
     categories, a current-year budget and three tracked months exist, and stopping at two prior tracked
     years, where `BudgetReportService::topMovers()` stops returning an empty collection. Asking a

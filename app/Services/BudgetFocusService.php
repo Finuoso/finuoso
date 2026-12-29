@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\CashFlow;
 use App\Models\TrackingEntry;
+use App\Support\EstimatedLines;
 use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -93,6 +94,7 @@ class BudgetFocusService
             'concentration' => null,
             'unbudgeted' => collect(),
             'unbudgetedTotal' => 0.0,
+            'estimated' => EstimatedLines::names($year, $monthsElapsed, CashFlow::Expense),
         ];
 
         if ($categories->sum('annual_budget') <= 0) {

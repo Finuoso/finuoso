@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\CashFlow;
+use App\Enums\TrackingSource;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\DebtAccount;
@@ -51,6 +52,42 @@ class BudgetForecastReportTest extends TestCase
     {
         $this->line('Pay', CashFlow::Income, 60000, [2026 => array_fill(1, 10, 5000.0)]);
         $this->line('Rent', CashFlow::Expense, 24000, [2026 => array_fill(1, 10, 2100.0)]);
+    }
+
+    /** An estimated worksheet cell, as Fill from budget or Copy a month stores one. */
+    private function estimate(string $name, int $month, float $amount): void
+    {
+        TrackingEntry::factory()->for($this->user)->create([
+            'category_id' => Category::query()->where('name', $name)->value('id'),
+            'year' => 2026, 'month' => $month, 'amount' => $amount, 'source' => TrackingSource::Estimate,
+        ]);
+    }
+
+    public function test_lines_resting_on_estimates_are_named_on_the_page_and_in_the_file(): void
+    {
+        $this->line('Groceries', CashFlow::Expense, 7200, [2026 => array_fill(1, 6, 600.0)]);
+        $this->line('Rent', CashFlow::Expense, 12000, [2026 => array_fill(1, 7, 1000.0)]);
+        $this->estimate('Groceries', 7, 600);
+        // Typed ahead of the clock (August 9): no report reads it yet.
+        $this->estimate('Rent', 11, 1000);
+
+        $this->get('/reports/budget/2026/forecast')
+            ->assertOk()
+            ->assertSee('Groceries includes')
+            ->assertSee('estimated months, filled from the budget or copied from another month')
+            ->assertDontSee('Rent includes');
+
+        $body = $this->get('/reports/budget/2026/export?report=forecast')->assertOk()->streamedContent();
+        $this->assertStringContainsString('"Includes estimated months",Groceries', $body);
+    }
+
+    public function test_a_year_without_estimates_names_none(): void
+    {
+        $this->line('Rent', CashFlow::Expense, 12000, [2026 => array_fill(1, 7, 1000.0)]);
+
+        $this->get('/reports/budget/2026/forecast')->assertOk()->assertDontSee('estimated months');
+        $body = $this->get('/reports/budget/2026/export?report=forecast')->assertOk()->streamedContent();
+        $this->assertStringNotContainsString('Includes estimated months', $body);
     }
 
     public function test_the_forecast_leads_with_what_is_left_over(): void

@@ -196,6 +196,29 @@ class BankOpeningBalanceTest extends TestCase
         $this->assertSame(4, $ledger->transactions()->count());
         $this->assertSame(985.0, $ledger->currentBalance());
         $this->assertSame('1342.00', $ledger->starting_balance);
+
+        // Both dated before the link, and only one was in the balance it opened at.
+        $this->delete('/transactions/'.$ledger->transactions()->where('payee', 'Landlord')->sole()->id);
+        $this->assertSame(985.0, $ledger->fresh()->currentBalance());
+        $this->delete('/transactions/'.$ledger->transactions()->where('payee', 'Late Poster')->sole()->id);
+        $this->assertSame(1000.0, $ledger->fresh()->currentBalance());
+    }
+
+    public function test_rows_moved_with_the_feed_leave_the_old_balance_as_the_confirm_says(): void
+    {
+        $ledger = $this->ledgerOpenedToday();
+        $remote = $this->freshConnection();
+        $this->put("/remote-accounts/{$remote->id}/link", ['account_id' => $ledger->id]);
+        $other = Account::factory()->for($this->user)->create(['starting_balance' => 100.00, 'started_on' => '2026-03-20']);
+
+        $this->put("/remote-accounts/{$remote->id}/link", ['account_id' => $other->id, 'confirmed' => 1, 'move' => 1])->assertSessionHasNoErrors();
+
+        // It "rises by $342.00", and the new ledger takes them on top.
+        $this->assertSame(1342.0, $ledger->fresh()->currentBalance());
+        $this->assertSame(-242.0, $other->fresh()->currentBalance());
+        $this->delete('/transactions/'.$other->transactions()->where('payee', 'Landlord')->sole()->id);
+        $this->assertSame(-42.0, $other->fresh()->currentBalance());
+        $this->assertSame('100.00', $other->fresh()->starting_balance);
     }
 
     public function test_a_ledger_whose_opening_predates_the_feed_is_left_alone(): void

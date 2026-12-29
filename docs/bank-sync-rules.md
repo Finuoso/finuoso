@@ -525,6 +525,21 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     whose start had already moved keeps the moved date: the original was never recorded. A null reads as
     `started_on` (`Account::balanceStatedOn()`), the same answer, so an older export restores with no
     `FORMAT_VERSION` bump.
+  - **A row taken in is marked** (`transactions.in_opening`), and undoing the row undoes its part in the
+    opening, so today's balance stays put. Deleting it gives its amount back. Changing its amount moves the
+    opening by the difference. Dating it after `balance_as_of`, or moving it to another ledger, gives the
+    amount back and unmarks it, and it counts like any other row from then on.
+    - `Transaction`'s `updating` and `deleting` hooks ask `OpeningBalance::settle()` and `release()`, so
+      the web, the API and transfers share one rule. **A query-builder delete skips the hooks and must
+      call `release()` itself**, as the bulk delete does. The ledger's lock comes first and clears the
+      mark, so a second press gives nothing back twice.
+    - **Not:** the row's date alone, which cannot tell a row that was in the balance from one the bank
+      posted late, and would swallow that one's delete.
+    - **Stating the balance again clears the ledger's marks**: the figure is now the one typed, and every
+      row counts on top of it.
+    - **Limits.** Rows from before the column are unmarked, so deleting one still moves the balance. *Move*
+      drops the mark without giving anything back, because its confirm says the old ledger's balance
+      changes. A row dated past `balance_as_of` and then dated back is not taken in again.
   - **Why:** `Account::currentBalance()` is the opening plus every row, and `started_on` bounded
     nothing. A ledger opened at today's balance (the first-run setup, the Accounts page) took the
     own-history rule's 90 days on top of a balance that already held them. So did *Create a new ledger*

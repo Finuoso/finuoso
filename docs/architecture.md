@@ -508,8 +508,9 @@ Everything below this line is cross-cutting: it applies wherever you are working
     recompute, while a rename must reach it: it rehashes a manual row and leaves an imported row
     frozen on the bank's payee (the dedupe rule). Rename is therefore the one `lazyById()` loop.
     Delete removes transfer legs one at a time through `TransferService`, which removes the peer
-    wherever it lives, and everything else in one statement. That is safe because `Transaction` has
-    no `deleting` hook and `transaction_splits` cascades in the database. Its `$seen` map keeps a
+    wherever it lives, and everything else in one statement. That skips `Transaction`'s `deleting`
+    hook, so the batch asks `OpeningBalance::release()` for what the hook does (the opening-balance rule
+    in `docs/bank-sync-rules.md`); `transaction_splits` cascades in the database. Its `$seen` map keeps a
     selection holding both legs of one transfer safe, since `transfer_id` is `nullOnDelete`.
   - **Partial application is normal and always named.** A transfer's inflow leg takes no category,
     and a split row's own `category_id` is no longer the operative fact, so a batch reports

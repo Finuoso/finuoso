@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AccountType;
 use App\Models\Account;
 use App\Models\SavingsGoal;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\TransferService;
 use App\Support\GoalPace;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -283,8 +285,7 @@ class ImportOpeningBalanceTest extends TestCase
         $this->assertSame('1000.00', $ledger->starting_balance);
     }
 
-    /** As for a bank feed's row: deleting one takes its amount out, and the opening stays where it is. */
-    public function test_deleting_an_absorbed_row_moves_the_balance_as_a_feeds_row_does(): void
+    public function test_deleting_an_absorbed_row_leaves_todays_balance_alone(): void
     {
         $ledger = $this->ledgerOpenedToday(45014.24);
         $this->import($ledger, [['2026-05-13', 'City Parking', -12.00], ['2026-05-13', 'Airport Parking', -12.00]]);
@@ -292,8 +293,124 @@ class ImportOpeningBalanceTest extends TestCase
         $this->delete('/transactions/'.Transaction::query()->where('payee', 'City Parking')->sole()->id)->assertRedirect();
 
         $ledger->refresh();
-        $this->assertSame('45038.24', $ledger->starting_balance);
-        $this->assertSame(45026.24, $ledger->currentBalance());
+        $this->assertSame(1, $ledger->transactions()->count());
+        $this->assertSame('45026.24', $ledger->starting_balance);
+        $this->assertSame(45014.24, $ledger->currentBalance());
+        $this->assertSame(45014.24, $ledger->clearedBalance());
+    }
+
+    public function test_an_import_deleted_and_imported_again_ends_where_it_began(): void
+    {
+        $ledger = $this->ledgerOpenedToday();
+        $rows = [...$this->yearOf(2025, 20.00), ['2026-12-28', 'After', -40.00]];
+        $this->import($ledger, $rows);
+        $this->assertSame(960.0, $ledger->fresh()->currentBalance());
+
+        // In bulk, and the row dated after the stated day takes its amount with it.
+        $this->post("/accounts/{$ledger->id}/transactions/bulk", ['action' => 'delete', 'all' => 1])->assertSessionHasNoErrors();
+        $this->assertSame(0, $ledger->transactions()->count());
+        $this->assertSame('1000.00', $ledger->fresh()->starting_balance);
+
+        $this->import($ledger, $rows);
+        $this->assertSame(960.0, $ledger->fresh()->currentBalance());
+    }
+
+    public function test_deleting_a_row_that_was_never_in_the_starting_balance_still_moves_it(): void
+    {
+        $ledger = $this->ledgerOpenedToday();
+        $typed = Transaction::factory()->for($this->user)->for($ledger)->create(['date' => '2026-05-13', 'amount' => -12.00]);
+        $this->assertSame(988.0, $ledger->currentBalance());
+
+        $this->delete("/transactions/{$typed->id}")->assertRedirect();
+
+        $this->assertSame(1000.0, $ledger->fresh()->currentBalance());
+        $this->assertSame('1000.00', $ledger->fresh()->starting_balance);
+    }
+
+    public function test_correcting_an_absorbed_rows_amount_leaves_todays_balance_alone(): void
+    {
+        $ledger = $this->ledgerOpenedToday();
+        $this->import($ledger, [['2026-05-13', 'Parking', -12.00]]);
+        $row = $ledger->transactions()->sole();
+
+        $edit = fn (array $changes) => $this->put("/transactions/{$row->id}", $changes + [
+            'date' => '2026-05-13', 'payee' => 'Parking', 'direction' => 'outflow', 'amount' => '12.00',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $edit(['amount' => '15.00']);
+        $this->assertSame('1015.00', $ledger->fresh()->starting_balance);
+        $this->assertSame(1000.0, $ledger->fresh()->currentBalance());
+
+        // An earlier date takes the start back with it.
+        $edit(['amount' => '15.00', 'date' => '2026-04-02']);
+        $this->assertSame('2026-04-01', $ledger->fresh()->started_on->toDateString());
+        $this->assertSame(1000.0, $ledger->fresh()->currentBalance());
+
+        // Past the stated day it is a row like any other, and stays one.
+        $edit(['amount' => '20.00', 'date' => '2026-12-28']);
+        $this->assertSame('1000.00', $ledger->fresh()->starting_balance);
+        $this->assertSame(980.0, $ledger->fresh()->currentBalance());
+        $this->assertFalse($row->fresh()->in_opening);
+        $this->delete("/transactions/{$row->id}");
+        $this->assertSame(1000.0, $ledger->fresh()->currentBalance());
+    }
+
+    public function test_a_card_owed_as_a_negative_balance_settles_the_same_way(): void
+    {
+        $card = Account::factory()->for($this->user)->create([
+            'type' => AccountType::CreditCard, 'starting_balance' => -300.00, 'started_on' => '2026-12-27',
+        ]);
+        $this->import($card, [['2026-05-13', 'Charge', -50.00], ['2026-06-01', 'Payment', 80.00]]);
+        $this->assertSame('-330.00', $card->fresh()->starting_balance);
+
+        $card->transactions()->where('payee', 'Payment')->sole()->delete();
+
+        $this->assertSame('-250.00', $card->fresh()->starting_balance);
+        $this->assertSame(-300.0, $card->fresh()->currentBalance());
+    }
+
+    public function test_deleting_a_transfer_settles_only_the_leg_inside_a_starting_balance(): void
+    {
+        $ledger = $this->ledgerOpenedToday();
+        $savings = Account::factory()->for($this->user)->create(['starting_balance' => 500.00]);
+        $out = app(TransferService::class)->create($ledger, $savings, ['date' => '2026-05-13', 'amount' => 100.00]);
+        $out->forceFill(['in_opening' => true])->save();
+        $ledger->update(['starting_balance' => 1100.00]);
+
+        $this->delete("/transactions/{$out->id}")->assertRedirect();
+
+        $this->assertSame(0, Transaction::query()->count());
+        $this->assertSame(1000.0, $ledger->fresh()->currentBalance());
+        $this->assertSame(500.0, $savings->fresh()->currentBalance());
+    }
+
+    public function test_a_second_press_of_delete_gives_nothing_back_twice(): void
+    {
+        $ledger = $this->ledgerOpenedToday();
+        $this->import($ledger, [['2026-05-13', 'Parking', -12.00]]);
+        $first = $ledger->transactions()->sole();
+        $second = $ledger->transactions()->sole();
+
+        $first->delete();
+        $second->delete();
+
+        $this->assertSame('1000.00', $ledger->fresh()->starting_balance);
+    }
+
+    public function test_a_balance_stated_again_is_the_typed_figure_with_every_row_on_top(): void
+    {
+        $ledger = $this->ledgerOpenedToday();
+        $this->import($ledger, $this->yearOf(2025, 20.00));
+
+        $this->put("/accounts/{$ledger->id}", [
+            'name' => $ledger->name, 'type' => $ledger->type->value, 'active' => 1,
+            'starting_balance' => '500.00', 'started_on' => '2025-01-01',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(260.0, $ledger->fresh()->currentBalance());
+
+        $ledger->transactions()->oldest('date')->first()->delete();
+        $this->assertSame('500.00', $ledger->fresh()->starting_balance);
+        $this->assertSame(280.0, $ledger->fresh()->currentBalance());
     }
 
     public function test_the_preview_says_which_rows_the_starting_balance_already_holds(): void

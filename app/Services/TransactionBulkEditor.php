@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\BankSync\OpeningBalance;
 use App\Enums\BulkAction;
 use App\Enums\TransactionStatus;
 use App\Models\Account;
@@ -167,9 +168,10 @@ final class TransactionBulkEditor
     /**
      * Delete partitions rather than loops: transfer legs go one at a time
      * through TransferService (which removes both sides), everything else goes
-     * in one statement. Safe because Transaction registers no `deleting` hook —
-     * `booted()` declares only `saving` — and `transaction_splits` cascades at
-     * the database level, so a split row's allocations go with it untouched.
+     * in one statement. That skips Transaction's `deleting` hook, so the one
+     * thing the hook does (the opening-balance rule) is asked for here, once for
+     * the whole batch. `transaction_splits` cascades at the database level, so a
+     * split row's allocations go with it untouched.
      *
      * The `$seen` map is the whole point. `transfer_id` is `nullOnDelete` and
      * TransferService::delete() takes out the peer, so a selection holding
@@ -210,7 +212,9 @@ final class TransactionBulkEditor
         // Whatever is left is an ordinary row (or an orphaned leg whose peer was
         // deleted long ago, which the FK already nulled). Anything the loop above
         // removed no longer matches.
-        $this->rows($account, $ids)->whereNull('transfer_id')->delete();
+        $rest = $this->rows($account, $ids)->whereNull('transfer_id');
+        OpeningBalance::release((int) $account->id, clone $rest);
+        $rest->delete();
 
         if ($peersOutsideSelection > 0) {
             $note = $peersOutsideSelection.' '.Str::plural('transfer', $peersOutsideSelection)

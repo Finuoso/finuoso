@@ -217,7 +217,7 @@ class TransactionController extends Controller
         if ($transaction->isTransfer()) {
             $this->transfers->delete($transaction);
         } else {
-            $transaction->delete();
+            DB::transaction(fn () => $transaction->delete());
         }
 
         return redirect()->route('ledger.index', $transaction->account_id)

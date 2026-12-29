@@ -6,7 +6,9 @@ use App\Enums\RemoteTransactionState;
 use App\Enums\TransactionSource;
 use App\Models\Account;
 use App\Models\RemoteAccount;
+use App\Models\Transaction;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,6 +19,8 @@ use Illuminate\Support\Facades\DB;
  * history begins, moves back past it. `balance_as_of` never moves here, so the
  * next batch is judged by the same day. The ledger's CSV import passes its rows
  * through here too (docs/csv-import-rules.md); a row typed by hand does not.
+ * A row taken in is marked `in_opening`, and deleting or correcting it settles
+ * the starting balance again, from Transaction's own hooks.
  *
  * Why: `Account::currentBalance()` is the opening plus every row, and
  * `started_on` bounds nothing. A ledger opened at today's balance (the first-run
@@ -34,35 +38,39 @@ final class OpeningBalance
     }
 
     /**
-     * @param  array<int|string, array{date: string, amount: float|string}>  $rows  rows a feed or a file has just put into $account
+     * @param  array<int|string, Transaction>  $written  rows a feed or a file has just put into $account
      * @param  ?RemoteAccount  $feed  the feed that wrote them. The opening moves back past its own start (`sync_from`). Null for a file.
      */
-    public static function absorb(Account $account, array $rows, ?RemoteAccount $feed = null): void
+    public static function absorb(Account $account, array $written, ?RemoteAccount $feed = null): void
     {
-        DB::transaction(function () use ($account, $rows, $feed) {
+        DB::transaction(function () use ($account, $written, $feed) {
             $ledger = Account::query()->lockForUpdate()->find($account->id);
-            if ($ledger === null || $rows === []) {
+            if ($ledger === null || $written === []) {
                 return;
             }
 
             $startedOn = CarbonImmutable::instance($ledger->started_on);
-            $inside = $feed === null || self::firstSync($feed, $ledger, count($rows))
-                ? $rows
-                // A row the bank posts after the feed's first sync and dates
-                // before it was in no balance yet, so it counts.
-                : array_filter($rows, fn (array $row) => $row['date'] <= $startedOn->toDateString());
-            $inside = array_filter($inside, fn (array $row) => self::covers($ledger, $row['date']));
-            if ($inside === []) {
+            // A row the bank posts after the feed's first sync and dates before
+            // it was in no balance yet, so it counts.
+            $late = $feed !== null && ! self::firstSync($feed, $ledger, count($written));
+            $inside = collect($written)->filter(fn (Transaction $row) => self::covers($ledger, $row->date->toDateString())
+                && (! $late || $row->date->toDateString() <= $startedOn->toDateString()));
+            if ($inside->isEmpty()) {
                 return;
             }
 
-            $first = CarbonImmutable::parse(min(array_column($inside, 'date')));
+            $first = CarbonImmutable::instance($inside->min('date'));
             if ($feed?->sync_from !== null) {
                 $first = $first->min(CarbonImmutable::instance($feed->sync_from));
             }
 
+            // Marked so that undoing a row can undo this too (release(), settle()).
+            foreach ($inside->pluck('id')->chunk(500) as $ids) {
+                Transaction::query()->whereKey($ids)->update(['in_opening' => true]);
+            }
+
             $ledger->forceFill([
-                'starting_balance' => round((float) $ledger->starting_balance - array_sum(array_column($inside, 'amount')), 2),
+                'starting_balance' => round((float) $ledger->starting_balance - $inside->sum(fn (Transaction $row) => (float) $row->amount), 2),
                 'started_on' => $startedOn->min($first->subDay())->toDateString(),
                 // Written even though it does not move: a null reads as
                 // `started_on`, which is moving.
@@ -70,6 +78,67 @@ final class OpeningBalance
             ])->save();
             $account->setRawAttributes($ledger->getAttributes(), true);
         });
+    }
+
+    /**
+     * Rows about to be deleted from $account: what the marked ones took out of
+     * the starting balance goes back, so today's balance stays where it is. The
+     * ledger's lock comes first and the marks are cleared behind it, so a second
+     * press of Delete finds nothing left to give back.
+     *
+     * @param  Builder<Transaction>  $rows
+     */
+    public static function release(int $accountId, Builder $rows): void
+    {
+        DB::transaction(function () use ($accountId, $rows) {
+            $ledger = Account::query()->lockForUpdate()->find($accountId);
+            $marked = (clone $rows)->where('account_id', $accountId)->where('in_opening', true);
+            $sum = (float) (clone $marked)->lockForUpdate()->sum('amount');
+            if ($ledger === null || $marked->update(['in_opening' => false]) === 0) {
+                return;
+            }
+
+            $ledger->update(['starting_balance' => round((float) $ledger->starting_balance + $sum, 2)]);
+        });
+    }
+
+    /**
+     * A row about to be saved with another amount, date or ledger. A marked one
+     * still dated inside the starting balance changes that balance by the
+     * difference; one that has left it gives its amount back and counts from
+     * then on like any other row.
+     */
+    public static function settle(Transaction $edited): void
+    {
+        DB::transaction(function () use ($edited) {
+            $accountId = (int) $edited->getOriginal('account_id');
+            $ledger = Account::query()->lockForUpdate()->find($accountId);
+            $stored = Transaction::query()->whereKey($edited->id)->where('in_opening', true)->lockForUpdate()->first();
+            if ($ledger === null || $stored === null) {
+                return;
+            }
+
+            $date = CarbonImmutable::instance($edited->date);
+            if ((int) $edited->account_id !== $accountId || ! self::covers($ledger, $date->toDateString())) {
+                self::release($accountId, Transaction::query()->whereKey($edited->id));
+
+                return;
+            }
+
+            $ledger->update([
+                'starting_balance' => round((float) $ledger->starting_balance + (float) $stored->amount - (float) $edited->amount, 2),
+                'started_on' => CarbonImmutable::instance($ledger->started_on)->min($date->subDay())->toDateString(),
+            ]);
+        });
+    }
+
+    /**
+     * The owner has stated the starting balance again, so it is the figure they
+     * typed and every row counts on top of it: no row is taken out of it now.
+     */
+    public static function restate(Account $account): void
+    {
+        $account->transactions()->where('in_opening', true)->update(['in_opening' => false]);
     }
 
     /**

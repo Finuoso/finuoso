@@ -691,7 +691,7 @@ class BankSyncer
             // The opening-balance rule: history dated inside the ledger's
             // opening balance lowers the opening rather than moving the balance.
             DB::transaction(function () use ($account, $clean, $byKey, $remote) {
-                $this->writer->write(
+                $written = $this->writer->write(
                     $account,
                     $clean,
                     TransactionSource::Sync,
@@ -706,7 +706,7 @@ class BankSyncer
                         ])->save();
                     },
                 );
-                OpeningBalance::absorb($account, $clean, $remote);
+                OpeningBalance::absorb($account, $written, $remote);
             });
             $written += count($clean);
         }

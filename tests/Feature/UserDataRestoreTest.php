@@ -78,7 +78,9 @@ class UserDataRestoreTest extends TestCase
     {
         // Not the start, which importing older rows has moved back.
         $from = User::factory()->create();
-        Account::factory()->for($from)->create(['name' => 'Checking', 'started_on' => '2024-01-14', 'balance_as_of' => '2026-12-27']);
+        Account::factory()->for($from)->create(['name' => 'Checking', 'started_on' => '2024-01-14', 'balance_as_of' => '2026-12-27', 'starting_balance' => 1050]);
+        $row = Transaction::factory()->for($from)->for(Account::query()->sole())->create(['date' => '2024-01-15', 'amount' => -50]);
+        $row->forceFill(['in_opening' => true])->save();
         $file = $this->export($from);
 
         $to = User::factory()->create();
@@ -87,9 +89,12 @@ class UserDataRestoreTest extends TestCase
         $ledger = Account::query()->where('user_id', $to->id)->sole();
         $this->assertSame('2026-12-27', $ledger->balance_as_of->toDateString());
         $this->assertSame('2024-01-14', $ledger->started_on->toDateString());
+        // And so does each row's part in it.
+        $ledger->transactions()->sole()->delete();
+        $this->assertSame(1000.0, $ledger->fresh()->currentBalance());
 
         // A file from before the column: the start is the only day there is.
-        unset($file['data']['accounts'][0]['balance_as_of']);
+        unset($file['data']['accounts'][0]['balance_as_of'], $file['data']['transactions'][0]['in_opening']);
         $old = User::factory()->create();
         $this->restorer()->restore($old, $this->read($file));
         $this->assertSame('2024-01-14', Account::query()->where('user_id', $old->id)->sole()->balanceStatedOn()->toDateString());

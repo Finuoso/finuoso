@@ -469,16 +469,13 @@ the user's payee rules, then the merchant tier. The CSV preview and bank sync as
     `absorb()` uses too).
   - **Rows typed by hand are left out**: a backdated entry still moves the balance. That is undecided
     rather than an oversight.
-  - **Deleting one of those rows moves the balance by its amount**, as deleting a bank feed's row does:
-    neither has a rule that gives the amount back to the starting balance.
+  - **Deleting or correcting one of those rows leaves today's balance alone** (the in-opening mark in
+    `docs/bank-sync-rules.md`), so a file deleted and imported again ends where it began.
   - **Several files come out right in any order**, as does a row left unticked and imported afterwards:
     `started_on` moves back, `balance_as_of` does not, and only the second is compared.
   - **Limit: a ledger whose start had moved before `balance_as_of` existed** keeps the moved date, because
     the original was not recorded, so later history imported into it still counts on top. Its owner
     corrects the starting balance in Edit Account.
-  - **Limit: deleting imported rows and importing them again.** The delete moves the balance and the
-    import does not move it back, so it stays off by those rows until the starting balance is corrected.
-    It goes with the undecided delete above.
 - **A user with Accounts off is not a second-class importer.** They have no ledger, so their way in is
   the worksheet importer plus `/backfill`'s bulk adoption. Any new import front door serves both kinds
   of user.

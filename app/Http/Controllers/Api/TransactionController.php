@@ -17,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * One account's ledger for the phone, quick capture into it, and correcting or
@@ -128,7 +129,7 @@ class TransactionController extends Controller
             unset($validated['category_id']);
         }
 
-        $transaction->update($validated);
+        DB::transaction(fn () => $transaction->update($validated));
 
         return (new TransactionResource($transaction->refresh()->load('splits')))->response();
     }
@@ -137,7 +138,7 @@ class TransactionController extends Controller
     public function destroy(Transaction $transaction): JsonResponse
     {
         $this->refuseTransfer($transaction);
-        $transaction->delete();
+        DB::transaction(fn () => $transaction->delete());
 
         return response()->json(['data' => ['deleted' => true]]);
     }

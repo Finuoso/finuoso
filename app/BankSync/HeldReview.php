@@ -352,7 +352,7 @@ final class HeldReview
                 ];
             }
 
-            $this->writer->write(
+            $written = $this->writer->write(
                 $account,
                 $batch,
                 TransactionSource::Sync,
@@ -368,7 +368,7 @@ final class HeldReview
                 },
             );
             // The opening-balance rule, as for a row the sync writes itself.
-            OpeningBalance::absorb($account, $batch, $rows->first()->remoteAccount);
+            OpeningBalance::absorb($account, $written, $rows->first()->remoteAccount);
 
             return $rows->count();
         });

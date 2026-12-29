@@ -214,7 +214,7 @@ class CsvImportService
                     $byRow[$row], $decisions[$row]['category_id'] ?? null, $account->user_id, $once,
                 ),
             );
-            OpeningBalance::absorb($account, $chosen);
+            OpeningBalance::absorb($account, $written);
 
             return count($written);
         });

@@ -397,7 +397,9 @@ class BankConnector
      * purpose: nothing a fingerprint reads changes. The plan is worked out
      * before the link's transaction opens, so the update restates what a
      * plan may hold — the target owner's synced rows — rather than trusting
-     * the ids alone.
+     * the ids alone. The confirm says the old ledger's balance changes by what
+     * leaves it, so the opening-balance rule's mark is dropped rather than
+     * settled: the new ledger's starting balance never took these rows in.
      */
     public function moveWrittenRows(MovePlan $plan, Account $to): int
     {
@@ -406,7 +408,7 @@ class BankConnector
                 ->whereIn('id', $chunk)
                 ->where('user_id', $to->user_id)
                 ->where('source', TransactionSource::Sync)
-                ->update(['account_id' => $to->id]);
+                ->update(['account_id' => $to->id, 'in_opening' => false]);
         }
 
         return $plan->movable();

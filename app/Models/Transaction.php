@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\BankSync\OpeningBalance;
 use App\Enums\TransactionSource;
 use App\Enums\TransactionStatus;
 use App\Models\Concerns\BelongsToUser;
@@ -29,12 +30,27 @@ class Transaction extends Model
             'status' => TransactionStatus::class,
             'source' => TransactionSource::class,
             'imported_at' => 'datetime',
+            'in_opening' => 'boolean',
         ];
     }
 
     protected static function booted(): void
     {
         static::saving(fn (Transaction $transaction) => $transaction->settleFingerprint());
+
+        // The opening-balance rule (docs/bank-sync-rules.md): a row taken out of
+        // its ledger's starting balance settles with it when it changes or goes.
+        // A query-builder update or delete fires neither, so one that touches a
+        // row's amount, date or existence asks OpeningBalance itself.
+        static::updating(function (Transaction $transaction): void {
+            if ($transaction->isDirty(['account_id', 'date', 'amount'])) {
+                OpeningBalance::settle($transaction);
+            }
+        });
+        static::deleting(fn (Transaction $transaction) => OpeningBalance::release(
+            (int) $transaction->account_id,
+            static::query()->whereKey($transaction->id),
+        ));
     }
 
     /**

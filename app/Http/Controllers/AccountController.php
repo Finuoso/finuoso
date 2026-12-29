@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\BankSync\ConnectionsPanel;
+use App\BankSync\OpeningBalance;
 use App\Enums\AccountType;
 use App\Models\Account;
 use App\Support\CspAllowances;
@@ -48,10 +49,13 @@ class AccountController extends Controller
         // both again. Any other edit posts them back as they were, and must
         // leave the day the balance was stated for alone (the opening-balance
         // rule in docs/bank-sync-rules.md).
-        if ($account->isDirty(['starting_balance', 'started_on'])) {
-            $account->balance_as_of = $account->started_on;
-        }
-        $account->save();
+        DB::transaction(function () use ($account) {
+            if ($account->isDirty(['starting_balance', 'started_on'])) {
+                $account->balance_as_of = $account->started_on;
+                OpeningBalance::restate($account);
+            }
+            $account->save();
+        });
 
         return redirect()->route('accounts.index')->with('status', 'Account updated.');
     }

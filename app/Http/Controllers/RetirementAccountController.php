@@ -69,6 +69,29 @@ class RetirementAccountController extends Controller
             ->with('status', "{$ledger->name} is linked to {$account->name}. Net worth counts it once.");
     }
 
+    /**
+     * "Not for retirement": the reader's answer for an investment ledger on the
+     * Accounts tab. It moves no figure. It is taken back by the ledger's own Edit
+     * form, or by linking the ledger after all.
+     */
+    public function decline(Request $request, GuidanceEvaluator $guidance): RedirectResponse
+    {
+        $ledgers = UnlinkedInvestments::ledgers();
+
+        $validated = $request->validate([
+            'account_id' => ['required', 'integer', Rule::in($ledgers->modelKeys())],
+        ], ['account_id.*' => 'Choose an investment account that is not linked yet.']);
+
+        $ledger = $ledgers->find((int) $validated['account_id']);
+        $ledger->markNotForRetirement(true);
+        $guidance->forget($request->user());
+
+        return redirect()->route('retirement.accounts')->with(
+            'status',
+            "{$ledger->name} is marked as not for retirement. To change that, edit it on the Accounts page.",
+        );
+    }
+
     public function destroy(RetirementAccount $account): RedirectResponse
     {
         $this->authorizeAccount($account);

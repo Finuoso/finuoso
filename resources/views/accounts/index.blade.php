@@ -38,7 +38,15 @@
                                         <span class="badge text-bg-secondary ms-1">Closed</span>
                                     @endunless
                                 </td>
-                                <td class="stack-half" data-label="Type">{{ $account->type->label() }}</td>
+                                <td class="stack-half" data-label="Type">{{ $account->type->label() }}
+                                    {{-- Which side of net worth it counts on: the ledger
+                                         link rule in docs/retirement-rules.md. --}}
+                                    @if ($account->retirementAccount)
+                                        <a class="d-block small" href="{{ route('retirement.accounts') }}">In retirement planner</a>
+                                    @elseif ($account->type === \App\Enums\AccountType::Investment && $account->not_for_retirement_at)
+                                        <span class="d-block small text-body-secondary">Not for retirement</span>
+                                    @endif
+                                </td>
                                 <td class="stack-half" data-label="Institution">{{ $account->institution ?? '—' }}</td>
                                 <td class="text-end" data-label="Balance">
                                     <x-money :amount="(float) $account->starting_balance + (float) ($account->transactions_sum_amount ?? 0)" />
@@ -56,7 +64,9 @@
                                             data-starting-balance="{{ $account->starting_balance }}"
                                             data-started-on="{{ $account->started_on->toDateString() }}"
                                             data-active="{{ $account->active ? '1' : '' }}"
-                                            data-show-in-menu="{{ $account->show_in_menu ? '1' : '' }}">Edit</button>
+                                            data-show-in-menu="{{ $account->show_in_menu ? '1' : '' }}"
+                                            data-not-for-retirement="{{ $account->not_for_retirement_at ? '1' : '' }}"
+                                            data-retirement-name="{{ $account->retirementAccount?->name }}">Edit</button>
                                     <button type="button" class="btn btn-sm btn-outline-danger"
                                             data-bs-toggle="modal" data-bs-target="#accountDeleteModal"
                                             data-id="{{ $account->id }}"
@@ -136,6 +146,23 @@
                         </div>
                     </div>
                 </div>
+                {{-- Investment accounts only, and disabled while hidden so nothing is
+                     posted for any other. The hidden 0 is what an unticked box posts. --}}
+                <fieldset class="mt-3 d-none" id="accountRetirement" disabled>
+                    <input type="hidden" name="not_for_retirement" value="0">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="accountNotForRetirement" name="not_for_retirement" value="1">
+                        <label class="form-check-label" for="accountNotForRetirement">Not for retirement</label>
+                    </div>
+                    <div class="form-text">Tick this and the retirement planner stops asking about it. Net worth
+                        counts it once, under Accounts, and retirement projections leave it out. If it is for
+                        retirement, link it on the <a href="{{ route('retirement.accounts') }}">retirement Accounts tab</a>.</div>
+                </fieldset>
+                <p class="form-text mt-3 mb-0 d-none" id="accountRetirementLinked">
+                    This is <span id="accountRetirementName"></span> in the retirement planner. Net worth counts it
+                    once, under Retirement. To unlink it, edit that account on the
+                    <a href="{{ route('retirement.accounts') }}">retirement Accounts tab</a>.
+                </p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -203,6 +230,21 @@ function applyBalanceMode(owed) {
     startingBalanceIsFlipped = owed;
 }
 
+// Only an investment account can be asked whether it is for retirement, and one
+// already linked has said so: it shows which account it is instead.
+const INVESTMENT_TYPE = @json((string) \App\Enums\AccountType::Investment->value);
+let linkedRetirementName = '';
+
+function applyRetirementMode(typeValue) {
+    const linked = linkedRetirementName !== '';
+    const asks = typeValue === INVESTMENT_TYPE && !linked;
+    const fields = document.getElementById('accountRetirement');
+    fields.classList.toggle('d-none', !asks);
+    fields.disabled = !asks;
+    document.getElementById('accountRetirementLinked').classList.toggle('d-none', !linked);
+    document.getElementById('accountRetirementName').textContent = linkedRetirementName;
+}
+
 document.getElementById('accountModal').addEventListener('show.bs.modal', (e) => {
     const trigger = e.relatedTarget;
     const isEdit = trigger.dataset.mode === 'edit';
@@ -219,10 +261,14 @@ document.getElementById('accountModal').addEventListener('show.bs.modal', (e) =>
     document.getElementById('accountStartedOn').value = isEdit ? trigger.dataset.startedOn : new Date().toLocaleDateString('en-CA');
     document.getElementById('accountActive').checked = isEdit ? trigger.dataset.active === '1' : true;
     document.getElementById('accountShowInMenu').checked = isEdit ? trigger.dataset.showInMenu === '1' : true;
+    document.getElementById('accountNotForRetirement').checked = isEdit && trigger.dataset.notForRetirement === '1';
+    linkedRetirementName = isEdit ? (trigger.dataset.retirementName || '') : '';
+    applyRetirementMode(document.getElementById('accountType').value);
     applyBalanceMode(owed);
 });
 
 document.getElementById('accountType').addEventListener('change', (e) => {
+    applyRetirementMode(e.target.value);
     const owed = isLiability(e.target.value);
     if (owed !== startingBalanceIsFlipped) {
         const field = document.getElementById('accountStartingBalance');

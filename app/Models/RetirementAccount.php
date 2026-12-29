@@ -37,6 +37,17 @@ class RetirementAccount extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        // Linking a ledger takes back "not for retirement", whichever form did
+        // it, so an account never says both.
+        static::saved(function (self $account): void {
+            if ($account->account_id !== null && ($account->wasRecentlyCreated || $account->wasChanged('account_id'))) {
+                $account->account()->first()?->markNotForRetirement(false);
+            }
+        });
+    }
+
     /**
      * What the employer adds on a monthly contribution: the match rate times
      * the contribution, never more than the cap employer_match_monthly states.

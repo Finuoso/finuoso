@@ -80,6 +80,7 @@ trait SeedsUserData
         $category = Category::factory()->create($mine + ['id' => $id(), 'name' => 'Groceries']);
         $account = Account::factory()->create($mine + ['id' => $id(), 'name' => 'Everyday']);
         $savings = Account::factory()->create($mine + ['id' => $id(), 'name' => 'Savings']);
+        $account->markNotForRetirement(true);
 
         $parent = Transaction::factory()->create($mine + ['id' => $id(), 'account_id' => $account->id, 'category_id' => $category->id, 'payee' => 'Split parent']);
         TransactionSplit::factory()->create(['id' => $id(), 'transaction_id' => $parent->id, 'category_id' => $category->id]);

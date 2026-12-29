@@ -148,9 +148,10 @@ which is the one that matters as the registry grows.
      (`DebtUnplannedRuleTest::test_adding_or_linking_the_debt_clears_the_cached_nudge`,
      `SavingsGoalTest::test_creating_a_goal_clears_the_cached_suggestion_to_create_one`.)
 
-  9. `RetirementAccountController`, `store()`, `update()` and `link()`: linking a ledger is the answer to
-     `retirement-ledger-unlinked` (the ledger link rule in `docs/retirement-rules.md`), and adding the
-     account to `retirement-unplanned`.
+  9. `RetirementAccountController`, `store()`, `update()`, `link()` and `decline()`, and `AccountController`
+     when *Not for retirement* changes: linking a ledger, or saying it is not retirement money, is the
+     answer to `retirement-ledger-unlinked` (the ledger link rule in `docs/retirement-rules.md`), and
+     adding the account to `retirement-unplanned`.
      (`RetirementLedgerLinkTest::test_linking_clears_the_cached_nudge`.)
 
   View a tenth with suspicion. The test is not "does this write change a rule's answer" (most do) but "is

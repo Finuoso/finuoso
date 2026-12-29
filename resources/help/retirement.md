@@ -42,8 +42,17 @@ balance is filled in each time you save the retirement account, and your net wor
 once.
 
 If you entered an account in both places before linking it, your net worth counts it twice until you
-do. The **Accounts** tab lists the investment accounts that are not linked yet, and you choose which
-retirement account each one is. Leave out any that are not retirement money.
+do. The **Accounts** tab lists the investment accounts that are not linked yet, and you say what each
+one is:
+
+- **Already in the planner:** choose which retirement account it is, and link it.
+- **For retirement, but not in the planner:** add it.
+- **Not for retirement**, such as a brokerage account for something else: say so, and the planner stops
+  asking about it.
+
+Each account counts once in your net worth whichever you choose. Linked and added accounts count under
+Retirement and are part of your projections. The others count under Accounts and are not. To change
+*Not for retirement* later, edit the account on the Accounts page, or link it.
 
 Each account also says how it is taxed. Money in a **pre-tax** account — a traditional 401(k) or
 IRA — is taxed when you take it out, so the projection counts it after your **effective tax rate

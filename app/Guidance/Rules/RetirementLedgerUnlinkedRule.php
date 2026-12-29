@@ -17,8 +17,9 @@ use App\Support\UnlinkedInvestments;
  *
  * It cannot know that they are, so it says what happens *if* they are and never
  * which ones: two holdings can share a balance, and a brokerage account may not
- * be retirement money at all. A reader with neither case dismisses it, and only
- * an investment ledger the dismissed nudge did not name brings it back early.
+ * be retirement money at all. A ledger the reader has said is not for retirement
+ * is never named again. Dismissing the nudge answers for no ledger: it hides the
+ * message for the year, or until a ledger it did not name turns up.
  *
  * Disjoint from retirement-unplanned by construction: that one speaks only while
  * there is no retirement account, and this one needs an unlinked one.
@@ -94,9 +95,9 @@ class RetirementLedgerUnlinkedRule extends GuidanceRule
                 : "Net worth may count {$ledgers->count()} investment accounts twice",
             body: 'An account you entered both as an investment account and in the retirement planner '
                 .'counts twice in your net worth until you link the two. '
-                .$names.($one ? ' is' : ' are').' not linked to a retirement account. If you also '
-                .'entered '.($one ? 'it' : 'any of them').' in the planner, link '.($one ? 'it' : 'them')
-                .' on the retirement Accounts tab.',
+                .$names.($one ? ' is' : ' are').' not linked to a retirement account. On the retirement '
+                .'Accounts tab, link '.($one ? 'it if you' : 'any you').' also entered there, or say '
+                .'it is not for retirement.',
             ctaLabel: 'Link your accounts',
             ctaUrl: route('retirement.accounts').'#unlinkedInvestments',
             context: [

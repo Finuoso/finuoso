@@ -6,6 +6,7 @@ use App\BankSync\ConnectionsPanel;
 use App\BankSync\OpeningBalance;
 use App\Enums\AccountType;
 use App\Models\Account;
+use App\Services\GuidanceEvaluator;
 use App\Support\CspAllowances;
 use App\Support\CurrentUser;
 use App\Support\NumericInput;
@@ -22,6 +23,7 @@ class AccountController extends Controller
         $accounts = Account::forUser()
             ->withSum('transactions', 'amount')
             ->withCount('transactions')
+            ->with('retirementAccount')
             ->orderByDesc('active')->orderBy('type')->orderBy('name')
             ->get();
 
@@ -33,15 +35,16 @@ class AccountController extends Controller
         return view('accounts.index', ['accounts' => $accounts, 'bankSync' => $panel]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, GuidanceEvaluator $guidance): RedirectResponse
     {
         $validated = $this->validated($request);
-        Account::query()->create($validated + ['balance_as_of' => $validated['started_on']]);
+        $account = Account::query()->create($validated + ['balance_as_of' => $validated['started_on']]);
+        $this->answerRetirement($request, $account, $guidance);
 
         return redirect()->route('accounts.index')->with('status', 'Account created.');
     }
 
-    public function update(Request $request, Account $account): RedirectResponse
+    public function update(Request $request, Account $account, GuidanceEvaluator $guidance): RedirectResponse
     {
         $this->authorizeAccount($account);
         $account->fill($this->validated($request, $account));
@@ -56,6 +59,7 @@ class AccountController extends Controller
             }
             $account->save();
         });
+        $this->answerRetirement($request, $account, $guidance);
 
         return redirect()->route('accounts.index')->with('status', 'Account updated.');
     }
@@ -74,6 +78,28 @@ class AccountController extends Controller
         DB::transaction(fn () => $account->delete());
 
         return redirect()->route('accounts.index')->with('status', 'Account deleted.');
+    }
+
+    /**
+     * "Not for retirement", from the form's checkbox: the ledger's side of the
+     * answer the retirement Accounts tab asks for. Read only for an investment
+     * account that is not linked, the two things the form draws it for, and only
+     * when posted, so no other caller of this form can answer it.
+     */
+    private function answerRetirement(Request $request, Account $account, GuidanceEvaluator $guidance): void
+    {
+        if (! $request->has('not_for_retirement')
+            || $account->type !== AccountType::Investment
+            || $account->retirementAccount()->exists()) {
+            return;
+        }
+
+        $account->markNotForRetirement($request->boolean('not_for_retirement'));
+
+        // The answer to retirement-ledger-unlinked. See the guidance cache rule.
+        if ($account->wasChanged('not_for_retirement_at')) {
+            $guidance->forget($request->user());
+        }
     }
 
     private function validated(Request $request, ?Account $account = null): array

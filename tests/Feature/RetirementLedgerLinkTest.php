@@ -7,6 +7,7 @@ use App\Enums\AccountType;
 use App\Guidance\Nudge;
 use App\Guidance\Rules\RetirementBalancesStaleRule;
 use App\Guidance\Rules\RetirementLedgerUnlinkedRule;
+use App\Guidance\Rules\RetirementUnplannedRule;
 use App\Guidance\Rules\SuggestNetWorthWidgetRule;
 use App\Models\Account;
 use App\Models\Asset;
@@ -447,7 +448,7 @@ class RetirementLedgerLinkTest extends TestCase
 
         $this->putJson('/guidance/retirement-ledger-unlinked', ['action' => 'dismiss'])->assertOk();
         $this->assertNull($this->unlinkedNudge());
-        // The list is an offer rather than a nudge, so it stays.
+        // Dismissing answers for no ledger, so the list still asks.
         $this->get('/retirement/accounts')->assertOk()->assertSee('data-unlinked-investments', false);
 
         $this->ledger('Second brokerage', 10);
@@ -466,6 +467,138 @@ class RetirementLedgerLinkTest extends TestCase
         $this->put("/retirement-accounts/{$joint->id}", $this->fields(['name' => $joint->name, 'account_id' => $schwab->id]))
             ->assertSessionHasNoErrors();
         $this->assertFalse($showing());
+    }
+
+    // ---- Not for retirement ------------------------------------------------
+
+    private function decline(Account $ledger)
+    {
+        return $this->from('/retirement/accounts')->post('/retirement-accounts/decline', ['account_id' => $ledger->id]);
+    }
+
+    private function accountFields(Account $account, array $over = []): array
+    {
+        return $over + [
+            'name' => $account->name, 'type' => $account->type->value, 'starting_balance' => $account->starting_balance,
+            'started_on' => $account->started_on->toDateString(), 'active' => 1, 'show_in_menu' => 1,
+        ];
+    }
+
+    public function test_saying_a_ledger_is_not_for_retirement_settles_it_and_moves_no_figure(): void
+    {
+        [$vanguard, $schwab, $k401, $joint] = $this->patels();
+        $joint->delete();
+        $this->link($vanguard, $k401);
+        RetirementAccount::factory()->for($this->user)->create(['name' => 'Pension', 'balance' => 0]);
+        $before = $this->worth();
+        $this->assertSame(1896148.08, $before['net_worth']);
+        $this->assertNotNull($this->unlinkedNudge());
+
+        $this->decline($schwab)->assertSessionHasNoErrors()->assertRedirect('/retirement/accounts');
+
+        $this->assertNotNull($schwab->refresh()->not_for_retirement_at);
+        $this->assertNull($this->unlinkedNudge());
+        $this->assertSame($before, $this->worth());
+        $this->get('/retirement/accounts')->assertOk()->assertDontSee('data-unlinked-investments', false);
+        $this->get('/accounts')->assertOk()->assertSeeInOrder(['Schwab Brokerage', 'Not for retirement', 'Vanguard Retirement', 'In retirement planner']);
+
+        // It stands: still quiet after the nudge's own yearly clock turns.
+        $this->travel(13)->months();
+        $this->assertNull($this->unlinkedNudge());
+    }
+
+    public function test_the_accounts_page_gives_and_takes_back_the_same_answer(): void
+    {
+        $brokerage = $this->ledger('Brokerage', 2000);
+        RetirementAccount::factory()->for($this->user)->create();
+        $showing = fn () => app(GuidanceEvaluator::class)->for($this->user)->contains('key', 'retirement-ledger-unlinked');
+        $this->assertTrue($showing());
+
+        // No forget between: the save itself drops the cached nudge.
+        $this->put("/accounts/{$brokerage->id}", $this->accountFields($brokerage, ['not_for_retirement' => 1]))->assertSessionHasNoErrors();
+        $this->assertFalse($showing());
+
+        // A save that does not carry the box leaves the answer standing.
+        $this->put("/accounts/{$brokerage->id}", $this->accountFields($brokerage, ['name' => 'Schwab']))->assertSessionHasNoErrors();
+        $this->assertNotNull($brokerage->refresh()->not_for_retirement_at);
+
+        $this->put("/accounts/{$brokerage->id}", $this->accountFields($brokerage, ['not_for_retirement' => 0]))->assertSessionHasNoErrors();
+        $this->assertNull($brokerage->refresh()->not_for_retirement_at);
+        $this->assertTrue($showing());
+    }
+
+    public function test_an_account_can_be_added_as_not_for_retirement_and_only_an_investment_one(): void
+    {
+        foreach (['Brokerage' => AccountType::Investment, 'Spare cash' => AccountType::Savings] as $name => $type) {
+            $this->post('/accounts', [
+                'name' => $name, 'type' => $type->value, 'starting_balance' => 5, 'started_on' => '2026-01-01',
+                'active' => 1, 'not_for_retirement' => 1,
+            ])->assertSessionHasNoErrors();
+        }
+
+        $answered = Account::query()->whereNotNull('not_for_retirement_at')->pluck('name')->all();
+        $this->assertSame(['Brokerage'], $answered);
+    }
+
+    public function test_linking_takes_back_not_for_retirement_and_a_linked_ledger_cannot_say_it(): void
+    {
+        $brokerage = $this->ledger('Brokerage', 2000);
+        $account = RetirementAccount::factory()->for($this->user)->create(['name' => 'Taxable']);
+        $this->decline($brokerage)->assertSessionHasNoErrors();
+
+        // The account's own picker still lists it, which is how a reader changes their mind.
+        $this->put("/retirement-accounts/{$account->id}", $this->fields(['name' => 'Taxable', 'account_id' => $brokerage->id]))
+            ->assertSessionHasNoErrors();
+        $this->assertNull($brokerage->refresh()->not_for_retirement_at);
+
+        $this->decline($brokerage)->assertSessionHasErrors('account_id');
+        $this->put("/accounts/{$brokerage->id}", $this->accountFields($brokerage, ['not_for_retirement' => 1]));
+        $this->assertNull($brokerage->refresh()->not_for_retirement_at);
+        $this->assertSame([0.0, 2000.0], [$this->worth()['account_total'], $this->worth()['retirement_total']]);
+    }
+
+    public function test_adding_from_the_list_links_it_and_counts_it_once(): void
+    {
+        $brokerage = $this->ledger('Brokerage', 2000);
+        RetirementAccount::factory()->for($this->user)->create(['name' => 'Pension', 'balance' => 500]);
+        $this->get('/retirement/accounts')->assertOk()
+            ->assertSee('data-mode="new" data-ledger="'.$brokerage->id.'"', false);
+
+        $this->post('/retirement-accounts', $this->fields(['name' => 'Brokerage', 'account_id' => $brokerage->id]))->assertSessionHasNoErrors();
+
+        $this->assertNull($this->unlinkedNudge());
+        $worth = $this->worth();
+        $this->assertSame([0.0, 2500.0, 2500.0], [$worth['account_total'], $worth['retirement_total'], $worth['net_worth']]);
+    }
+
+    public function test_an_empty_planner_stops_offering_what_is_not_for_retirement(): void
+    {
+        $brokerage = $this->ledger('Brokerage', 2000);
+        $this->assertNotNull(app(RetirementUnplannedRule::class)->evaluate($this->user));
+        $this->get('/retirement/accounts')->assertOk()->assertSee('data-ledger-offers', false)
+            ->assertSee('aria-label="Brokerage is not for retirement"', false);
+
+        $this->decline($brokerage)->assertSessionHasNoErrors();
+
+        $this->assertNull(app(RetirementUnplannedRule::class)->evaluate($this->user));
+        $this->get('/retirement/accounts')->assertOk()->assertDontSee('data-ledger-offers', false);
+        $this->get('/retirement')->assertOk()->assertDontSeeText('You already track');
+    }
+
+    public function test_only_the_users_own_investment_ledgers_can_be_answered_for(): void
+    {
+        $theirs = Account::factory()->create(['type' => AccountType::Investment]);
+        $checking = $this->ledger('Checking', 5, AccountType::Checking);
+        foreach ([$theirs, $checking] as $ledger) {
+            $this->decline($ledger)->assertSessionHasErrors('account_id');
+            $this->assertNull($ledger->refresh()->not_for_retirement_at);
+        }
+
+        $mine = $this->ledger('Brokerage', 2000);
+        $this->user->settings()->updateOrCreate([], ['accounts_enabled' => false]);
+        $this->user->unsetRelation('settings');
+        $this->decline($mine)->assertNotFound();
+        $this->assertNull($mine->refresh()->not_for_retirement_at);
     }
 
     // ---- Export and restore ------------------------------------------------

@@ -396,6 +396,11 @@ See `docs/retirement-rules.md`.
   mix change. Touches `simulate()` and the sequence only.
 - **Per-account drawdown**, which needs a fixed-weight withdrawal rule (pro-rata is not affine) and
   an answer for one account draining first.
+- **Word the retirement question with the bank's own subtype.** After 0.5.0. Plaid says 401(k), IRA or
+  brokerage, so the list of unlinked investment accounts could say so beside each one. It words the
+  question and never answers it (the ledger link rule).
+- **An *Other investments* line in net worth**, apart from Accounts, once enough people mark accounts
+  *Not for retirement* to want it.
 - **Milestone guidance:** an income stream with no end date; a retirement-anchored milestone on a
   strategy since applied. Bump `CACHE_VERSION`.
 - **Reordering milestones.** Rare; remove and re-add meanwhile.
@@ -420,6 +425,9 @@ See `docs/savings-goal-rules.md`.
 - **A percentage-of-a-typed-base source** (a down payment). Derives from nothing the app holds;
   maybe a calculator beside the amount rather than a source.
 - **A linked insurance goal** on the needs-analysis page, rather than a sixth source.
+- **A saved scenario that counts a linked account twice.** The setup leaves out a ledger linked to a
+  retirement account, but a scenario saved earlier, or a row added by hand, can still follow both that
+  ledger and the retirement total. Warn on the row, as the pot and drawdown pair does.
 - **`InsuranceGap` is expensive** (a full projection); a widget wanting a derived target needs a
   cheaper path.
 - **The leftover after closing a linked goal.** Only manual goals can take it today; the general

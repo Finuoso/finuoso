@@ -2,7 +2,6 @@
 
 namespace App\Guidance\Rules;
 
-use App\Enums\AccountType;
 use App\Guidance\Cadence;
 use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
@@ -26,7 +25,8 @@ use Illuminate\Support\Collection;
  *     "Retirement") with money on it this year. That is a contribution by name,
  *     so it is the stronger evidence, and it needs no ledger.
  *  2. **An investment account** in the ledger. It may be a brokerage account
- *     rather than a retirement one, so the copy asks rather than tells.
+ *     rather than a retirement one, so the copy asks rather than tells, and an
+ *     account the reader has said is not for retirement is not asked about.
  *
  * Disjoint from the retirement family by construction: retirement-no-plan is
  * dormant until a retirement account exists, retirement-no-accounts until a
@@ -105,7 +105,7 @@ class RetirementUnplannedRule extends GuidanceRule
             );
         }
 
-        $accounts = Account::visible()->where('active', true)->where('type', AccountType::Investment)->get();
+        $accounts = Account::visible()->maybeRetirement()->where('active', true)->get();
         if ($accounts->isNotEmpty()) {
             $names = $accounts->pluck('name')->all();
 

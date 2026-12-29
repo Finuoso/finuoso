@@ -18,14 +18,15 @@ use Illuminate\Database\Eloquent\Collection;
 final class UnlinkedInvestments
 {
     /**
-     * The investment ledgers no retirement account is linked to. Closed ones too,
-     * since net worth counts what a closed ledger still holds.
+     * The investment ledgers no retirement account is linked to, less any the
+     * reader has said are not for retirement. Closed ones too, since net worth
+     * counts what a closed ledger still holds.
      *
      * @return Collection<int, Account>
      */
     public static function ledgers(): Collection
     {
-        return Account::visible()->investment()->doesntHave('retirementAccount')->orderBy('name')->get();
+        return Account::visible()->maybeRetirement()->doesntHave('retirementAccount')->orderBy('name')->get();
     }
 
     /** @return Collection<int, RetirementAccount> */

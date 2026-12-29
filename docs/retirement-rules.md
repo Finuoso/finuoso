@@ -1080,8 +1080,20 @@ holds here:
   counts twice, and the Accounts tab lists those ledgers, each with a picker of the unlinked retirement
   accounts (`POST /retirement-accounts/link`). The nudge, the list and the write all read
   `App\Support\UnlinkedInvestments`. Every picker opens on its placeholder: **not** a likely match
-  preselected, sorted first or marked, which is matching by another name. Dismissing the nudge leaves
-  the list, since the reader may still want it.
+  preselected, sorted first or marked, which is matching by another name.
+- **Each ledger on that list has three answers**: it is already in the planner (*Link*), it belongs there
+  and is not (*Add*, the ordinary form with the ledger picked), or it is *Not for retirement*. Each says
+  beside it which side of net worth the money counts on and whether projections include it. Whichever is
+  chosen, the money counts once.
+- **Only the "no" is stored**, as `accounts.not_for_retirement_at`. "Yes" is the link itself. **Not:** an
+  account type for retirement, or a yes/no tag: a brokerage can be retirement money (`Taxable` is a tax
+  treatment here), a bank feed would have to guess, and a tag could say yes about a ledger the planner
+  does not hold. Linking takes the "no" back (`RetirementAccount::booted()`), whichever form did it, and
+  it is not fillable, so no other save can answer for the reader.
+- **The "no" moves no figure.** It stops the planner asking (`Account::scopeMaybeRetirement()`: the nudge,
+  the list, the empty tab's offers and `retirement-unplanned`), and stands until changed on the ledger's
+  own Edit form. The account modal's picker still lists such a ledger. Dismissing the nudge is different:
+  it hides one message for the year and settles no ledger, so the list stays.
 - **`retirement-balances-stale` asks about a linked account only when its ledger has moved on** since
   the last save, and then asks for a save rather than a statement.
 

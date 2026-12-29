@@ -29,24 +29,22 @@
             {{-- Offered, never linked on its own: an investment ledger may be a
                  brokerage account the reader does not count as retirement money.
                  See the ledger link rule in docs/retirement-rules.md. --}}
-            @php($offered = $ledgers->filter(fn ($ledger) => $ledger->active))
+            @php($offered = $unlinkedLedgers->filter(fn ($ledger) => $ledger->active))
             @if ($offered->isNotEmpty())
                 <div class="border-top px-3 pt-3">
                     <p class="mb-2">
                         You already track {{ $offered->count() === 1 ? 'this investment account' : 'these investment accounts' }}
-                        in Finuoso. Add the ones you are saving for retirement in. The balance comes from the
-                        account’s ledger, and your net worth counts it once.
+                        in Finuoso. Add the ones you are saving for retirement in, and say which are not. Your
+                        net worth counts each one once either way. One you add takes its balance from the
+                        account’s ledger and joins your projections; the others stay out of them.
                     </p>
                 </div>
                 <ul class="list-group list-group-flush" data-ledger-offers>
                     @foreach ($offered as $ledger)
-                        <li class="list-group-item d-flex justify-content-between align-items-center gap-3">
+                        <li class="list-group-item section-head">
                             <span>{{ $ledger->name }}
                                 <span class="d-block small text-body-secondary"><x-money :amount="$ledger->heldBalance()" /></span></span>
-                            <button type="button" class="btn btn-sm btn-outline-primary text-nowrap"
-                                    data-bs-toggle="modal" data-bs-target="#accountModal"
-                                    data-mode="new" data-ledger="{{ $ledger->id }}"
-                                    aria-label="Add {{ $ledger->name }} to the retirement planner">Add</button>
+                            @include('retirement.partials._ledger-answers')
                         </li>
                     @endforeach
                 </ul>

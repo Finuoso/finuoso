@@ -29,7 +29,7 @@ class NarrowWidthWrapTest extends TestCase
             'retirement strategies' => ['retirement/strategies.blade.php', 3],
             'needs analysis' => ['insurance/needs.blade.php', 1],
             'health care estimate' => ['health-insurance/care.blade.php', 1],
-            'retirement accounts' => ['retirement/accounts.blade.php', 1],
+            'retirement accounts' => ['retirement/accounts.blade.php', 2],
             'accounts' => ['accounts/index.blade.php', 1],
             'bank connections' => ['accounts/partials/bank-connections.blade.php', 1],
             'follow-ups' => ['enactment/index.blade.php', 1],

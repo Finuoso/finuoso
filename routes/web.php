@@ -556,9 +556,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/retirement/simulation', [RetirementController::class, 'simulation'])
         ->middleware('throttle:retirement-simulation')->name('retirement.simulation');
     Route::post('/retirement-accounts', [RetirementAccountController::class, 'store'])->name('retirement.accounts.store');
-    // Reads the ledger, so it goes with Accounts; the rest of the tab does not.
+    // These two read the ledger, so they go with Accounts; the rest of the tab does not.
     Route::post('/retirement-accounts/link', [RetirementAccountController::class, 'link'])
         ->middleware('accounts-enabled')->name('retirement.accounts.link');
+    Route::post('/retirement-accounts/decline', [RetirementAccountController::class, 'decline'])
+        ->middleware('accounts-enabled')->name('retirement.accounts.decline');
     Route::put('/retirement-accounts/{account}', [RetirementAccountController::class, 'update'])->name('retirement.accounts.update');
     Route::delete('/retirement-accounts/{account}', [RetirementAccountController::class, 'destroy'])->name('retirement.accounts.destroy');
     Route::get('/retirement/strategies', [RetirementStrategyController::class, 'index'])->name('retirement.strategies.index');

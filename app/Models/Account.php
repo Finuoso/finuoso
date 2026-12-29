@@ -30,6 +30,7 @@ class Account extends Model
         return [
             'type' => AccountType::class,
             'categories_reviewed_at' => 'datetime',
+            'not_for_retirement_at' => 'datetime',
             'starting_balance' => 'decimal:2',
             'started_on' => 'date',
             'balance_as_of' => 'date',
@@ -78,6 +79,16 @@ class Account extends Model
     public function scopeInvestment(Builder $query): Builder
     {
         return $query->where($query->qualifyColumn('type'), AccountType::Investment);
+    }
+
+    /**
+     * Investment ledgers the reader has not said are something other than
+     * retirement money: what the planner may ask about or offer. The picker
+     * still lists the rest, since linking one takes the answer back.
+     */
+    public function scopeMaybeRetirement(Builder $query): Builder
+    {
+        return $query->investment()->whereNull($query->qualifyColumn('not_for_retirement_at'));
     }
 
     protected static function booted(): void
@@ -131,6 +142,17 @@ class Account extends Model
     public function retirementAccount(): HasOne
     {
         return $this->hasOne(RetirementAccount::class);
+    }
+
+    /**
+     * Record or take back "not for retirement". Not fillable, so an ordinary
+     * save of the account cannot answer for the reader.
+     */
+    public function markNotForRetirement(bool $not): void
+    {
+        if ($not !== ($this->not_for_retirement_at !== null)) {
+            $this->forceFill(['not_for_retirement_at' => $not ? now() : null])->save();
+        }
     }
 
     /**

@@ -58,7 +58,7 @@ class RetirementController extends Controller
         return view('retirement.index', $this->retirementContext($projector, $axis) + [
             // Only the "Nothing saved yet" note reads it: a reader who already
             // tracks an investment account has saved something.
-            'investmentLedgers' => Account::visible()->investment()->where('active', true)->count(),
+            'investmentLedgers' => Account::visible()->maybeRetirement()->where('active', true)->count(),
         ]);
     }
 

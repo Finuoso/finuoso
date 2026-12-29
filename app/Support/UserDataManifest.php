@@ -165,7 +165,7 @@ final class UserDataManifest
                 refs: ['category_id' => 'categories']),
 
             new UserDataSection('accounts', 'account', $own(Account::class),
-                keep: ['name', 'type', 'institution', 'starting_balance', 'started_on', 'balance_as_of', 'active', 'show_in_menu', 'categories_reviewed_at']),
+                keep: ['name', 'type', 'institution', 'starting_balance', 'started_on', 'balance_as_of', 'active', 'show_in_menu', 'categories_reviewed_at', 'not_for_retirement_at']),
             new UserDataSection('transactions', 'transaction', $own(Transaction::class),
                 keep: ['date', 'payee', 'memo', 'amount', 'status', 'source', 'external_id', 'imported_at', 'in_opening'],
                 refs: [

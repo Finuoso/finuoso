@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\BankSync\BankBalance;
 use App\Enums\RuleMatchField;
 use App\Enums\TransactionStatus;
 use App\Exceptions\CodedHttpException;
@@ -234,8 +235,9 @@ class TransactionController extends Controller
             'status' => $validated['cleared'] ? TransactionStatus::Cleared : TransactionStatus::Uncleared,
         ]);
 
-        // The ledger header's own expression, so the page can repaint its Cleared
-        // figure without a reload and read the same as if it had taken one.
+        // The ledger header's own expressions, so the page can repaint its Cleared
+        // figure and the bank's disagreement with it without a reload, and read
+        // the same as if it had taken one.
         $account = $transaction->account;
         $clearedBalance = $account->clearedBalance();
 
@@ -243,6 +245,7 @@ class TransactionController extends Controller
             'cleared' => $transaction->status === TransactionStatus::Cleared,
             'cleared_balance' => Number::currency($clearedBalance),
             'cleared_balance_class' => $account->type->balanceColorClass($clearedBalance) ?: 'text-muted',
+            'bank_drift' => BankBalance::driftNote($account),
         ]);
     }
 

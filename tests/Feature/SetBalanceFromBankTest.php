@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\BankSync\BankBalance;
 use App\BankSync\BankSyncer;
 use App\BankSync\ProviderRegistry;
 use App\Enums\AccountType;
@@ -225,5 +226,105 @@ class SetBalanceFromBankTest extends TestCase
         $this->getJson("/accounts/{$this->ledger->id}/bank-balance")->assertJson(['needs_sync' => true, 'reported' => null]);
         $this->save('800.00')->assertSessionHasErrors(['bank_balance' => 'Your bank has not reported a balance lately. Sync it first.']);
         $this->assertSame('1000.00', $this->ledger->fresh()->starting_balance);
+    }
+
+    /** Cleared is 850 on the 28th, and the feed read 800 then. */
+    private const NOTE = 'Your bank said $800.00 on Dec 28, $50.00 less than Cleared that day.';
+
+    private function assertDrift(?string $note, string $why = ''): void
+    {
+        $this->assertSame($note, BankBalance::driftNote($this->ledger->fresh()), $why);
+    }
+
+    private function remoteRow(RemoteAccount $remote, RemoteTransactionState $state, float $amount, string $date = '2026-12-28'): RemoteTransaction
+    {
+        return RemoteTransaction::query()->forceCreate([
+            'user_id' => $this->user->id, 'remote_account_id' => $remote->id, 'external_id' => 'R'.RemoteTransaction::query()->count(),
+            'posted_on' => $state === RemoteTransactionState::Pending ? null : $date, 'transacted_on' => $date,
+            'amount' => $amount, 'payee' => 'Shop', 'state' => $state, 'last_seen_at' => now(),
+        ]);
+    }
+
+    public function test_the_header_says_when_the_bank_disagrees_and_stops_once_it_is_set(): void
+    {
+        $this->get("/accounts/{$this->ledger->id}/ledger")->assertOk()->assertDontSee('Your bank said');
+        $remote = $this->feed();
+
+        $page = $this->get("/accounts/{$this->ledger->id}/ledger")->assertOk()->assertSee(self::NOTE);
+        $page->assertDontSee('held transaction');
+        $this->remoteRow($remote, RemoteTransactionState::Held, -50.00);
+        $this->get("/accounts/{$this->ledger->id}/ledger")->assertSee(self::NOTE)->assertSee('Review 1 held transaction first');
+
+        $this->save('800.00')->assertSessionHasNoErrors();
+        $this->assertDrift(null);
+        $this->get("/accounts/{$this->ledger->id}/ledger")->assertOk()->assertDontSee('Your bank said');
+    }
+
+    public function test_the_notice_follows_a_tick(): void
+    {
+        $this->feed(['balance' => 820.0]);
+        $check = $this->ledger->transactions()->where('payee', 'Check 101')->sole();
+
+        $this->putJson("/transactions/{$check->id}/status", ['cleared' => true])->assertOk()->assertJson(['bank_drift' => null]);
+        $this->putJson("/transactions/{$check->id}/status", ['cleared' => false])->assertOk()
+            ->assertJson(['bank_drift' => 'Your bank said $820.00 on Dec 28, $30.00 less than Cleared that day.']);
+    }
+
+    public function test_what_is_owed_reads_as_more_or_less(): void
+    {
+        $this->feed(['balance' => -250.0]);
+        $this->ledger->update(['type' => AccountType::CreditCard, 'starting_balance' => -50.00]);
+        $this->assertDrift('Your bank said you owe $250.00 on Dec 28, $50.00 more than Cleared that day.', 'more is owed');
+
+        $this->ledger->update(['starting_balance' => -150.00]);
+        $this->assertDrift('Your bank said you owe $250.00 on Dec 28, $50.00 less than Cleared that day.');
+
+        RemoteAccount::query()->sole()->update(['balance' => 20.0]);
+        $this->assertDrift('Your bank said $20.00 on Dec 28, $320.00 more than Cleared that day.', 'a card in credit');
+    }
+
+    public function test_pending_charges_and_later_rows_are_not_drift(): void
+    {
+        $remote = $this->feed();
+        $pending = $this->remoteRow($remote, RemoteTransactionState::Pending, -50.00);
+        $this->assertDrift(null, 'the bank counts its pending charge');
+
+        $this->row('2026-12-29', -20.00, 'Lunch');
+        $remote->update(['balance' => 780.0]);
+        $this->assertDrift(null, 'and a row dated after the day it gave');
+
+        $pending->delete();
+        $this->assertDrift('Your bank said $780.00 on Dec 28, $70.00 less than Cleared that day.');
+        $remote->update(['balance' => 830.0]);
+        $this->assertDrift(null, 'the later row alone');
+    }
+
+    public function test_nothing_is_said_while_the_rows_may_be_incomplete(): void
+    {
+        $remote = $this->feed();
+        $this->assertDrift(self::NOTE);
+
+        $before = $this->remoteRow($remote, RemoteTransactionState::Staged, -5.00, '2026-09-01');
+        $this->assertDrift(self::NOTE, 'a row from before the import start never arrives');
+        $before->update(['posted_on' => '2026-12-28']);
+        $this->assertDrift(null, 'a row is on its way');
+        $before->delete();
+
+        $connection = $remote->connection;
+        foreach ([
+            ['last_synced_at' => null], ['last_error' => 'The bank did not answer.'], ['status' => BankConnectionStatus::NeedsAttention],
+        ] as $state) {
+            $was = array_intersect_key($connection->getAttributes(), $state) + array_fill_keys(array_keys($state), null);
+            $connection->forceFill($state)->save();
+            $this->assertDrift(null, (string) array_key_first($state));
+            $connection->forceFill($was)->save();
+        }
+
+        $this->assertDrift(self::NOTE);
+        $remote->update(['balance_as_of' => '2026-12-20 18:00:00']);
+        $this->assertDrift(null, 'stale');
+        $remote->update(['balance_as_of' => '2026-12-28 18:00:00']);
+        config()->set('finuoso.bank_sync.enabled', false);
+        $this->assertDrift(null, 'bank sync is off');
     }
 }

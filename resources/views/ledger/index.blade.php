@@ -51,6 +51,14 @@
     <div class="text-end">
         <div>Balance: <strong class="{{ $account->type->balanceColorClass($currentBalance) }}"><x-money :amount="$currentBalance" /></strong></div>
         <div class="small {{ $account->type->balanceColorClass($clearedBalance) ?: 'text-muted' }}" id="clearedBalanceLine">Cleared: <span id="clearedBalance"><x-money :amount="$clearedBalance" /></span></div>
+        {{-- A feed's bank disagreeing with Cleared (the drift-notice rule). Drawn hidden
+             when it agrees, since ticking a row can start or settle it without a reload. --}}
+        <div class="small text-warning-emphasis {{ $bankDrift === null ? 'd-none' : '' }}" id="bankDrift">
+            <span id="bankDriftNote" role="status">{{ $bankDrift }}</span>
+            @if ($feedHeld > 0)
+                <a href="{{ route('bank-review.index') }}" class="link-secondary">Review {{ $feedHeld }} held {{ Str::plural('transaction', $feedHeld) }} first</a>
+            @endif
+        </div>
         <button type="button" class="btn btn-link btn-sm link-secondary p-0" data-bs-toggle="modal" data-bs-target="#bankBalanceModal">{{ $account->type === \App\Enums\AccountType::Cash ? 'Doesn’t match your cash?' : 'Doesn’t match your bank?' }}</button>
     </div>
 </div>
@@ -980,6 +988,8 @@ function paintClearedBalance(data, turn) {
     clearedPainted = turn;
     document.getElementById('clearedBalance').textContent = data.cleared_balance;
     document.getElementById('clearedBalanceLine').className = `small ${data.cleared_balance_class}`;
+    document.getElementById('bankDriftNote').textContent = data.bank_drift ?? '';
+    document.getElementById('bankDrift').classList.toggle('d-none', data.bank_drift === null);
 }
 
 document.querySelectorAll('.cleared-toggle').forEach((box) => {

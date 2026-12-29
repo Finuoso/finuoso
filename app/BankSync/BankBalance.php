@@ -9,6 +9,7 @@ use App\Models\Account;
 use App\Models\RemoteAccount;
 use App\Support\UserClock;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Number;
 
 /**
  * What a ledger says beside what its owner's bank says, for the ledger's
@@ -41,12 +42,75 @@ final readonly class BankBalance
 
     public static function for(Account $account): self
     {
-        $today = UserClock::today()->toImmutable();
-        $feed = config('finuoso.bank_sync.enabled')
+        return self::compare($account, self::feed($account));
+    }
+
+    /**
+     * The ledger header's sentence when a feed's bank disagrees with the cleared
+     * balance, or null (the drift-notice rule in docs/bank-sync-rules.md). Said
+     * only when nothing ordinary explains the difference, since a notice that is
+     * often wrong is one nobody reads: some banks count pending charges in the
+     * balance they report, and some report a balance older than their newest rows.
+     */
+    public static function driftNote(Account $account): ?string
+    {
+        $feed = self::feed($account);
+        if ($feed === null || self::unfinished($feed)) {
+            return null;
+        }
+        $at = self::compare($account, $feed);
+        if ($at->reported === null) {
+            return null;
+        }
+
+        $cents = fn (float $amount) => (int) round($amount * 100);
+        $drift = $cents($at->reported) - $cents($at->cleared);
+        $later = $cents($at->later);
+        $pending = $cents((float) $feed->remoteTransactions()->where('state', RemoteTransactionState::Pending)->sum('amount'));
+        if (in_array($drift, [0, $later, $pending, $later + $pending], true)) {
+            return null;
+        }
+
+        // As the dialog asks for it: what is owed reads positive, and more owed is more.
+        $owed = $account->type->isLiability() && $at->reported <= 0;
+
+        return sprintf(
+            'Your bank said %s%s on %s, %s %s than Cleared that day.',
+            $owed ? 'you owe ' : '',
+            Number::currency(abs($at->reported) * ($owed || $at->reported >= 0 ? 1 : -1)),
+            $at->day->format('M j'),
+            Number::currency(abs($drift) / 100),
+            ($drift > 0) === $owed ? 'less' : 'more',
+        );
+    }
+
+    /** The feed writing into this ledger, or null while bank sync is off. */
+    private static function feed(Account $account): ?RemoteAccount
+    {
+        return config('finuoso.bank_sync.enabled')
             ? RemoteAccount::query()->where('account_id', $account->id)->with('connection')
                 ->withCount(['remoteTransactions as held_count' => fn ($q) => $q->where('state', RemoteTransactionState::Held)])
                 ->first()
             : null;
+    }
+
+    /**
+     * Whether the bank's balance is here and some of the rows behind it may not
+     * be: a first sync still gathering history, a last sync that failed or came
+     * back with a warning, or rows staged and not yet written.
+     */
+    private static function unfinished(RemoteAccount $feed): bool
+    {
+        return $feed->connection->last_synced_at === null
+            || $feed->connection->last_error !== null
+            || $feed->remoteTransactions()->where('state', RemoteTransactionState::Staged)
+                ->when($feed->sync_from, fn ($q, $from) => $q->whereDate('posted_on', '>=', $from))
+                ->exists();
+    }
+
+    private static function compare(Account $account, ?RemoteAccount $feed): self
+    {
+        $today = UserClock::today()->toImmutable();
         $read = self::readOn($feed, $today);
         $day = $read ?? $today;
 

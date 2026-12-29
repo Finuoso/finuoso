@@ -238,6 +238,7 @@ class LedgerTest extends TestCase
                     'cleared' => $cleared,
                     'cleared_balance' => $figure,
                     'cleared_balance_class' => $class,
+                    'bank_drift' => null,
                 ]);
 
             $this->get("/accounts/{$this->account->id}/ledger")

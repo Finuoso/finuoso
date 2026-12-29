@@ -588,6 +588,21 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
   - **Limits.** It corrects the balance, not a missing or doubled transaction, so reports may stay off. A
     held row added afterwards counts on top although the bank's figure had it, so the dialog links to the
     review page first.
+- **Drift-notice rule.** On a ledger a feed writes into, the header says when the bank's last reported
+  balance is not the ledger's cleared balance on that day (`BankBalance::driftNote()`), above *Doesn't match
+  your bank?*, with a link to any held rows. It changes nothing.
+  - **It speaks only when nothing ordinary explains the difference.** It is silent when the bank's figure
+    is the cleared balance with the pending rows added, with the cleared rows dated after the reading added,
+    or with both. **Why:** some banks count pending charges in the balance they report, and some report a
+    balance older than their newest rows.
+  - **Silent while the rows may be incomplete**: a first sync not finished, a last sync that failed or
+    warned (`last_error`), rows staged and not yet written, a paused feed, or no balance read in
+    `STALE_AFTER_DAYS`.
+  - **It follows a tick.** Marking a row cleared repaints it with the Cleared figure, from the same answer
+    (`TransactionController::status()`), so both come from the server's one sentence.
+  - **Limits.** A bank that counts only some pending rows, or that reports a new balance before the rows
+    behind it, is named as off until the next sync. If real feeds do that often, wait for a second reading
+    that disagrees before saying it.
 - **Feed-change rule.** Pointing a linked bank account elsewhere, moving its start date, unlinking it,
   or taking a ledger another live feed keeps must be **confirmed**, and the confirm says what it does.
   The form asks `GET /remote-accounts/{id}/link/preview` (`BankConnector::previewLink()` → `LinkImpact`)

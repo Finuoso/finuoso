@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\BankSync\BankBalance;
 use App\BankSync\HeldReview;
 use App\BankSync\SuggestionReview;
 use App\Models\Account;
@@ -119,6 +120,8 @@ class LedgerController extends Controller
                 : $this->openingLine($account, $transactions->items()),
             'currentBalance' => $account->currentBalance(),
             'clearedBalance' => $account->clearedBalance(),
+            // Where a feed's bank disagrees with that figure (the drift-notice rule).
+            'bankDrift' => BankBalance::driftNote($account),
             'categories' => Category::forUser()->ordered()->get(),
             'accounts' => Account::forUser()->where('active', true)
                 ->orderBy('name')->get(),

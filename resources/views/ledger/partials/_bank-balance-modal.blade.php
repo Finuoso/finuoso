@@ -16,7 +16,7 @@
                 <p class="mb-0" id="bankBalanceNotice" role="status"></p>
                 <div class="d-none" id="bankBalanceFields">
                     <p class="small d-none" id="bankBalanceHeld">
-                        <span></span> <a href="{{ route('bank-review.index') }}">Review them first</a>.
+                        <span></span> <a href="{{ route('bank-review.index') }}">Review them first</a>. Adding a transaction later can count it twice if the bank balance already includes it.
                     </p>
                     <label class="form-label fw-bold" for="bankBalance">{{ $cash ? 'Cash you have' : ($account->type->isLiability() ? 'What your bank says you owe' : 'Your bank’s balance') }}
                         <span id="bankBalanceDay">today</span></label>
@@ -25,7 +25,7 @@
                                autocomplete="off" required aria-describedby="bankBalanceEffect"></div>
                     <button type="button" class="btn btn-sm btn-link p-0 mt-1 d-none" id="bankBalanceUse"></button>
                     <div class="mt-3" id="bankBalanceEffect" aria-live="polite"></div>
-                    <p class="small text-body-secondary mt-3 mb-0">If a transaction is missing or entered twice, fix that first.</p>
+                    <p class="small text-body-secondary mt-3 mb-0">If a transaction is missing or entered twice, fix that first. Setting the balance doesn’t add or remove transactions.</p>
                 </div>
             </div>
             <div class="modal-footer">

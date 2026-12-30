@@ -245,6 +245,18 @@ class SetBalanceFromBankTest extends TestCase
         ]);
     }
 
+    public function test_reviewing_a_held_debit_before_setting_the_balance_counts_it_once(): void
+    {
+        $held = $this->remoteRow($this->feed(), RemoteTransactionState::Held, -50.00);
+        $this->getJson("/accounts/{$this->ledger->id}/bank-balance")->assertJson(['held' => 1]);
+        $this->post("/bank-review/{$held->id}", ['action' => 'add'])->assertSessionHasNoErrors();
+        $this->assertSame(800.0, $this->ledger->fresh()->clearedBalance());
+        $this->getJson("/accounts/{$this->ledger->id}/bank-balance")->assertJson(['held' => 0]);
+        $this->save('800.00')->assertSessionHasNoErrors();
+        $this->assertSame(800.0, $this->ledger->fresh()->clearedBalance());
+        $this->get("/accounts/{$this->ledger->id}/ledger")->assertSee('Setting the balance doesn’t add or remove transactions.');
+    }
+
     public function test_the_header_says_when_the_bank_disagrees_and_stops_once_it_is_set(): void
     {
         $this->get("/accounts/{$this->ledger->id}/ledger")->assertOk()->assertDontSee('Your bank said');

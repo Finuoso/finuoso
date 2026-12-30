@@ -289,7 +289,7 @@ class DebtAdvisorController extends Controller
             // a checking or savings balance would read as "owed" as a flat
             // zero. Eager-loaded so the picker can gray out ones already
             // linked to a different debt.
-            'accounts' => Account::visible()->with('debtAccount')->orderBy('name')->get()
+            'accounts' => Account::visible()->with('debtAccount')->ordered()->get()
                 ->filter(fn ($account) => $account->type->canBeOwed())->values(),
             // What a loan may say it paid for. Every asset, including one another
             // debt already names: a mortgage and a home-equity line share a

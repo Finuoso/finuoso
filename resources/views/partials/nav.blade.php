@@ -55,12 +55,12 @@
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle {{ request()->routeIs('accounts.*', 'ledger.*', 'import.*', 'transactions.*') ? 'active' : '' }}"
                            href="#" data-bs-toggle="dropdown" aria-expanded="false">Accounts</a>
-                        <ul class="dropdown-menu">
+                        <ul class="dropdown-menu" data-order-mirror="accounts">
                             {{-- The route's account is only a model once binding has run; on an
                                  error page for somebody else's account it is still the raw id. --}}
                             @php($openAccount = request()->route('account'))
                             @foreach ($menuAccounts as $menuAccount)
-                                <li><a class="dropdown-item {{ request()->routeIs('ledger.index') && $openAccount instanceof \App\Models\Account && $openAccount->is($menuAccount) ? 'active' : '' }}"
+                                <li data-order-key="{{ $menuAccount->id }}"><a class="dropdown-item {{ request()->routeIs('ledger.index') && $openAccount instanceof \App\Models\Account && $openAccount->is($menuAccount) ? 'active' : '' }}"
                                        href="{{ route('ledger.index', $menuAccount) }}">{{ $menuAccount->name }}</a></li>
                             @endforeach
                             @if ($menuAccounts->isNotEmpty())
@@ -74,19 +74,12 @@
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle {{ request()->routeIs('retirement.*', 'savings-goals.*', 'debts.*', 'debt-advisor', 'life-insurance.*', 'insurance.*', 'health-insurance.*') ? 'active' : '' }}"
                        href="#" data-bs-toggle="dropdown" aria-expanded="false">Financial Planning</a>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item {{ request()->routeIs('savings-goals.*') ? 'active' : '' }}"
-                               href="{{ route('savings-goals.index') }}">Savings Goals</a></li>
-                        <li><a class="dropdown-item {{ request()->routeIs('debt-advisor', 'debts.*') ? 'active' : '' }}"
-                               href="{{ route('debt-advisor') }}">Debt Advisor</a></li>
-                        {{-- Optional tools: an entry per module this user has turned on
-                             (docs/module-rules.md), in the registry's order. --}}
-                        @foreach ($enabledModules as $module)
-                            <li><a class="dropdown-item {{ request()->routeIs(...$module->routePatterns()) ? 'active' : '' }}"
-                                   href="{{ route($module->homeRoute()) }}">{{ $module->label() }}</a></li>
+                    <ul class="dropdown-menu" data-order-mirror="planning">
+                        {{-- The reader's order, optional tools included: App\Support\PlanningMenu. --}}
+                        @foreach ($planningMenu as $key => $entry)
+                            <li data-order-key="{{ $key }}"><a class="dropdown-item {{ request()->routeIs(...$entry['active']) ? 'active' : '' }}"
+                                   href="{{ route($entry['route']) }}">{{ $entry['label'] }}</a></li>
                         @endforeach
-                        <li><a class="dropdown-item {{ request()->routeIs('retirement.*') ? 'active' : '' }}"
-                               href="{{ route('retirement.index') }}">Retirement</a></li>
                         {{-- The Manage Accounts shape: a divider, then the page that decides
                              what the menu above it holds. Absent when the instance offers no
                              tools, since the page would have nothing to manage. --}}

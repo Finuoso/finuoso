@@ -8,8 +8,6 @@ use App\Support\CurrentUser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 /**
  * CRUD for the user's payee/memo categorization rules — see the settings page
@@ -20,6 +18,8 @@ use Illuminate\Validation\ValidationException;
  */
 class CategoryRuleController extends Controller
 {
+    use Concerns\SavesListOrder;
+
     public function store(Request $request): RedirectResponse
     {
         $validated = $this->validated($request);
@@ -52,32 +52,12 @@ class CategoryRuleController extends Controller
 
     /**
      * Reorders the user's full rule set — the array's position becomes each
-     * rule's sort_order, which is also its match precedence. Driven by
-     * SortableJS's onEnd via apiFetch, the dashboard-widget drag-reorder shape.
+     * rule's sort_order, which is also its match precedence.
      */
     public function order(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'ids' => ['required', 'array'],
-            'ids.*' => ['integer', 'distinct'],
-        ]);
-
-        $ids = array_map('intval', $validated['ids']);
-        $owned = CategoryRule::forUser()->pluck('id')->all();
-
-        if (count($ids) !== count($owned) || array_diff($ids, $owned) !== []) {
-            throw ValidationException::withMessages([
-                'ids' => 'The rule list is out of date — reload the page.',
-            ]);
-        }
-
-        DB::transaction(function () use ($ids) {
-            foreach ($ids as $position => $id) {
-                CategoryRule::forUser()->whereKey($id)->update(['sort_order' => $position]);
-            }
-        });
-
-        return response()->json(['ids' => $ids]);
+        return $this->saveListOrder($request, CategoryRule::forUser(),
+            'The rule list is out of date — reload the page.');
     }
 
     /**

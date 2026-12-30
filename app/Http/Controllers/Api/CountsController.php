@@ -20,7 +20,7 @@ class CountsController extends Controller
     {
         // Zero while bank sync is off, since GET /bank-review is then a 404.
         $held = config('finuoso.bank_sync.enabled') ? $review->counts(CurrentUser::id()) : [];
-        $accounts = Account::visible()->where('active', true)->orderBy('name')
+        $accounts = Account::visible()->where('active', true)->ordered()
             ->withCount(['transactions as needs_category' => fn ($query) => $query->needsCategory()])
             ->get();
 

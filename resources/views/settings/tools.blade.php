@@ -56,6 +56,23 @@
         @empty
             <div class="alert alert-info">This Finuoso does not offer any optional tools.</div>
         @endforelse
+
+        <div class="card">
+            <div class="card-header">Menu order</div>
+            <div class="card-body pb-2">
+                <p class="small text-body-secondary mb-0">
+                    Drag to set the order of the Financial Planning menu.
+                </p>
+            </div>
+            <ul class="list-group list-group-flush" data-reorder-url="{{ route('settings.tools.order') }}" data-reorder-mirror="planning">
+                @foreach ($menu as $key => $entry)
+                    <li class="list-group-item d-flex align-items-center gap-3" data-reorder-id="{{ $key }}">
+                        <x-drag-handle :label="$entry['label']" />
+                        {{ $entry['label'] }}
+                    </li>
+                @endforeach
+            </ul>
+        </div>
     </x-settings-layout>
 
     {{-- One confirm per tool that something else still reads from, rendered up

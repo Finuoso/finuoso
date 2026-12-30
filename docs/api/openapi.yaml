@@ -173,7 +173,7 @@ paths:
     get:
       tags: [Ledger]
       operationId: listAccounts
-      summary: The user's active ledger accounts, by name. Not paginated.
+      summary: The user's active ledger accounts, in the order they put them in on the web, or by name if they never have. Not paginated.
       description: 404 while the user has the ledger turned off (`Me.accounts_enabled` false).
       security:
         - oauth: [read:ledger]

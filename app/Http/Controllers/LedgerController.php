@@ -124,7 +124,7 @@ class LedgerController extends Controller
             'bankDrift' => BankBalance::driftNote($account),
             'categories' => Category::forUser()->ordered()->get(),
             'accounts' => Account::forUser()->where('active', true)
-                ->orderBy('name')->get(),
+                ->ordered()->get(),
         ]);
     }
 

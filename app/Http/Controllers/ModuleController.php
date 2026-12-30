@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\UserSetting;
 use App\Modules\Module;
 use App\Modules\ModuleRegistry;
 use App\Services\GuidanceEvaluator;
+use App\Support\PlanningMenu;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,18 +28,47 @@ class ModuleController extends Controller
 {
     public function __construct(private ModuleRegistry $modules) {}
 
-    public function index(Request $request): View
+    public function index(Request $request, PlanningMenu $menu): View
     {
         $user = $request->user();
         $enabled = $this->modules->enabledFor($user);
 
         return view('settings.tools', [
             'modules' => $this->modules->offered(),
+            'menu' => $menu->for($user),
             'enabled' => $enabled,
             // Rendered up front for the confirm modal, so turning a tool off costs
             // no round trip — only asked of the tools that are on.
             'linked' => array_map(fn (Module $module) => $module->linkedRecords($user), $enabled),
         ]);
+    }
+
+    /**
+     * The Financial Planning menu's order, from the page's Menu order list. The
+     * ids are entry keys rather than rows, and have to be exactly the entries this
+     * user's menu holds, as every dragged list has to match (SavesListOrder).
+     */
+    public function order(Request $request, PlanningMenu $menu): JsonResponse
+    {
+        $ids = $request->validate([
+            'ids' => ['required', 'array'],
+            'ids.*' => ['string', 'distinct'],
+        ])['ids'];
+
+        $user = $request->user();
+        $listed = array_keys($menu->for($user));
+
+        if (count($ids) !== count($listed) || array_diff($ids, $listed) !== []) {
+            throw ValidationException::withMessages(['ids' => 'The menu is out of date — reload the page.']);
+        }
+
+        $settings = UserSetting::query()->firstOrNew(['user_id' => $user->id]);
+        $settings->tool_order = array_values($ids);
+        $settings->save();
+        // The relation already resolved is a different instance (the settings rule).
+        $user->setRelation('settings', $settings);
+
+        return response()->json(['ids' => $settings->tool_order]);
     }
 
     public function update(Request $request, GuidanceEvaluator $guidance, string $module): RedirectResponse

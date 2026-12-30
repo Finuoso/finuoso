@@ -135,7 +135,7 @@ class InsuranceNeedsStarter
 
         // The open debt already represents this ledger and carries its payoff schedule.
         $linked = $debts->pluck('account_id')->filter()->flip();
-        foreach (Account::visible()->orderBy('name')->get() as $account) {
+        foreach (Account::visible()->ordered()->get() as $account) {
             if (! $account->type->canBeOwed() || $linked->has($account->id)) {
                 continue;
             }
@@ -268,7 +268,7 @@ class InsuranceNeedsStarter
         // A ledger linked to a retirement account is already inside the row above,
         // so a row of its own would count the money twice and understate the need.
         // See the ledger link rule in docs/retirement-rules.md.
-        foreach (Account::visible()->doesntHave('retirementAccount')->orderBy('name')->get() as $account) {
+        foreach (Account::visible()->doesntHave('retirementAccount')->ordered()->get() as $account) {
             if (! $account->type->canBeAsset()) {
                 continue;
             }

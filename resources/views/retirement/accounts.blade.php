@@ -18,6 +18,7 @@
 <div class="card mb-4">
     <div class="card-header section-head">
         Accounts
+        <x-sort-restore for="retirementAccountsTable" />
         <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#accountModal" data-mode="new">Add Account</button>
     </div>
     <div class="card-body p-0">
@@ -51,7 +52,7 @@
             @endif
         @else
             <div class="table-responsive">
-                <table class="table table-hover mb-0 table-stack-lg retirement-accounts-table" data-sortable>
+                <table class="table table-hover mb-0 table-stack-lg retirement-accounts-table" id="retirementAccountsTable" data-sortable>
                     <thead>
                         <tr>
                             <x-sort-th>Name</x-sort-th>

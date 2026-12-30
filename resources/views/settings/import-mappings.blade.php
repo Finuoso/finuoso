@@ -221,17 +221,17 @@
                     <table class="table table-sm mb-0 align-middle" id="categoryRuleTable">
                         <thead>
                             <tr>
-                                <th scope="col"></th>
+                                <th scope="col" class="position-relative"><span class="visually-hidden">Order</span></th>
                                 <th scope="col">Pattern</th>
                                 <th scope="col">Matches</th>
                                 <th scope="col">Resolves to</th>
                                 <th scope="col" class="text-end">Actions</th>
                             </tr>
                         </thead>
-                        <tbody id="categoryRuleBody">
+                        <tbody data-reorder-url="{{ route('category-rules.order') }}">
                             @foreach ($rules as $rule)
-                                <tr data-rule-id="{{ $rule->id }}">
-                                    <td class="drag-handle" aria-hidden="true"></td>
+                                <tr data-reorder-id="{{ $rule->id }}">
+                                    <td class="drag-cell"><x-drag-handle :label="'the rule for '.$rule->pattern" /></td>
                                     <td>{{ $rule->pattern }}</td>
                                     <td>{{ $rule->match_field->label() }}</td>
                                     <td>{{ $rule->category?->name ?? '—' }}</td>
@@ -326,21 +326,5 @@ ruleModal.addEventListener('show.bs.modal', (e) => {
     document.getElementById('ruleMatchField').value = editing ? trigger.dataset.field : 'either';
     document.getElementById('ruleCategory').value = editing ? trigger.dataset.category : '';
 });
-
-const ruleBody = document.getElementById('categoryRuleBody');
-if (ruleBody) {
-    new Sortable(ruleBody, {
-        handle: '.drag-handle',
-        ghostClass: 'sortable-ghost',
-        onEnd: async () => {
-            const ids = [...ruleBody.querySelectorAll('tr')].map((row) => Number(row.dataset.ruleId));
-            try {
-                await apiFetch('{{ route('category-rules.order') }}', { method: 'PUT', body: { ids } });
-            } catch {
-                window.location.reload();
-            }
-        },
-    });
-}
 </script>
 @endpush

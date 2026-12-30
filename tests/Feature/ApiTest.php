@@ -119,6 +119,20 @@ class ApiTest extends TestCase
             ->assertJsonPath('data.timezone', 'America/New_York');
     }
 
+    public function test_the_accounts_come_in_the_order_the_reader_put_them_in(): void
+    {
+        $a = Account::factory()->create(['user_id' => $this->user->id, 'name' => 'Alpha']);
+        $b = Account::factory()->create(['user_id' => $this->user->id, 'name' => 'Bravo']);
+        $names = fn () => $this->api('GET', '/accounts')->assertOk()->json('data.*.name');
+
+        $this->assertSame(['Alpha', 'Bravo'], $names());
+
+        $b->forceFill(['sort_order' => 0])->save();
+        $a->forceFill(['sort_order' => 1])->save();
+        $this->assertSame(['Bravo', 'Alpha'], $names());
+        $this->assertSame([$b->id, $a->id], $this->api('GET', '/counts')->assertOk()->json('data.accounts.*.id'));
+    }
+
     public function test_an_account_says_how_fresh_its_bank_feed_is(): void
     {
         $this->travelTo('2026-03-20 12:00:00');

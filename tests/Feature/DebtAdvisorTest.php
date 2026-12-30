@@ -82,7 +82,7 @@ class DebtAdvisorTest extends TestCase
         // to mark the table and give each figure a numeric key to sort on.
         $this->get('/debt-advisor/debts')
             ->assertOk()
-            ->assertSee('<table class="table table-hover mb-0" data-sortable>', false)
+            ->assertSee('<table class="table table-hover mb-0" id="debtsTable" data-sortable>', false)
             ->assertSee('data-sort-type="number"', false)
             ->assertSee('data-sort-value="3000.00"', false)
             ->assertSee('data-sort-value="19.5"', false)

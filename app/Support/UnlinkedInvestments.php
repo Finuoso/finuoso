@@ -26,7 +26,7 @@ final class UnlinkedInvestments
      */
     public static function ledgers(): Collection
     {
-        return Account::visible()->maybeRetirement()->doesntHave('retirementAccount')->orderBy('name')->get();
+        return Account::visible()->maybeRetirement()->doesntHave('retirementAccount')->ordered()->get();
     }
 
     /** @return Collection<int, RetirementAccount> */

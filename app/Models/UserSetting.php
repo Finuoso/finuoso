@@ -85,6 +85,7 @@ class UserSetting extends Model
             'dashboard_seeded_at' => 'datetime',
             'dashboard_hint_dismissed_at' => 'datetime',
             'removed_widgets' => 'array',
+            'tool_order' => 'array',
         ];
     }
 

@@ -78,7 +78,7 @@ class RetirementController extends Controller
             // that is already linked is rendered too and hidden by the script
             // from every account but its own — including one retyped since, or
             // editing that account would silently unlink it.
-            'ledgers' => Account::visible()->with('retirementAccount')->orderBy('name')
+            'ledgers' => Account::visible()->with('retirementAccount')->ordered()
                 ->where(fn ($query) => $query->investment()->orHas('retirementAccount'))
                 ->get(),
             // The list under the table, drawn only while both hold something:

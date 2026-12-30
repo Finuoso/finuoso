@@ -17,7 +17,7 @@ class AccountController extends Controller
     public function index(): AnonymousResourceCollection
     {
         return AccountResource::collection(
-            Account::visible()->where('active', true)->orderBy('name')
+            Account::visible()->where('active', true)->ordered()
                 ->when(config('finuoso.bank_sync.enabled'), fn ($query) => $query->with('bankFeed.connection'))->get()
         );
     }

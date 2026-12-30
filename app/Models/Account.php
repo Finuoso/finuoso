@@ -36,6 +36,7 @@ class Account extends Model
             'balance_as_of' => 'date',
             'active' => 'boolean',
             'show_in_menu' => 'boolean',
+            'sort_order' => 'integer',
         ];
     }
 
@@ -58,6 +59,22 @@ class Account extends Model
     }
 
     /**
+     * The reader's own order, from dragging the Accounts page: what every menu,
+     * picker and list of accounts uses. Null is "never placed" and goes last, A–Z,
+     * so an account list nobody has dragged is alphabetical and a new account
+     * joins the end of one somebody has. `is null` first because the two database
+     * drivers do not agree on where a null sorts.
+     */
+    public function scopeOrdered(Builder $query): Builder
+    {
+        $column = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn('sort_order'));
+
+        return $query->orderByRaw("{$column} is null")
+            ->orderBy($query->qualifyColumn('sort_order'))
+            ->orderBy($query->qualifyColumn('name'));
+    }
+
+    /**
      * The accounts the navbar's Accounts menu lists, in ledger-switcher order.
      * A closed account drops out for the same reason it drops out of that
      * switcher: it is history, not somewhere you are still posting.
@@ -67,7 +84,7 @@ class Account extends Model
         return $query->visible()
             ->where('active', true)
             ->where('show_in_menu', true)
-            ->orderBy('name');
+            ->ordered();
     }
 
     /**
@@ -93,6 +110,14 @@ class Account extends Model
 
     protected static function booted(): void
     {
+        // Closing gives up its place, so closed accounts always list after the open
+        // ones and one opened again joins the end.
+        static::saving(function (self $account): void {
+            if (! $account->active && $account->isDirty('active')) {
+                $account->sort_order = null;
+            }
+        });
+
         // Goals whose only linked account this is fall back to manual tracking at
         // its final balance (clamped at 0 — a negative "saved so far" is
         // meaningless); goals with other links just lose this one.

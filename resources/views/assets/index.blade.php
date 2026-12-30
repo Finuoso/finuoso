@@ -19,6 +19,7 @@
 <div class="card mb-4">
     <div class="card-header section-head">
         Assets
+        <x-sort-restore for="assetsTable" />
         <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#assetModal" data-mode="new">Add Asset</button>
     </div>
     <div class="card-body p-0">
@@ -27,12 +28,12 @@
                 your loans paid for, not only what you still owe on them.</p>
         @else
             <div class="table-responsive">
-                <table class="table table-hover mb-0 align-middle table-stack">
+                <table class="table table-hover mb-0 align-middle table-stack" id="assetsTable" data-sortable>
                     <thead>
                         <tr>
-                            <th>Name</th>
-                            <th>Kind</th>
-                            <th class="text-end">Value</th>
+                            <x-sort-th>Name</x-sort-th>
+                            <x-sort-th>Kind</x-sort-th>
+                            <x-sort-th type="number" class="text-end">Value</x-sort-th>
                             <th>Paid for by</th>
                             <th></th>
                         </tr>
@@ -42,7 +43,7 @@
                             <tr>
                                 <td>{{ $asset->name }}</td>
                                 <td class="stack-half" data-label="Kind">{{ $asset->kind->label() }}</td>
-                                <td class="text-end stack-half" data-label="Value">
+                                <td class="text-end stack-half" data-label="Value" data-sort-value="{{ $asset->value }}">
                                     <x-money :amount="$asset->value" />
                                     <div class="small text-muted">as of {{ $asset->valued_on->format('M Y') }}</div>
                                 </td>

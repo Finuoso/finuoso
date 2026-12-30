@@ -45,7 +45,7 @@ class AccountSpotlightWidget extends WidgetType
 
     public function configOptions(): array
     {
-        return Account::forUser()->where('active', true)->orderBy('name')->pluck('name', 'id')->all();
+        return Account::forUser()->where('active', true)->ordered()->pluck('name', 'id')->all();
     }
 
     public function title(DashboardWidget $widget): string

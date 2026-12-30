@@ -14,15 +14,14 @@ use App\Support\NumericInput;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 class InsuranceLineItemController extends Controller
 {
     // For projectionPools() — an override save re-projects the whole scenario,
     // and it must read the same pools the tabs do.
     use Concerns\BuildsInsuranceContext;
+    use Concerns\SavesListOrder;
 
     public function store(Request $request, InsuranceScenario $scenario): RedirectResponse
     {
@@ -61,29 +60,12 @@ class InsuranceLineItemController extends Controller
         $this->authorize($scenario);
         $validated = $request->validate([
             'kind' => ['required', Rule::enum(InsuranceLineItemKind::class)],
-            'ids' => ['required', 'array'],
-            'ids.*' => ['integer', 'distinct'],
         ]);
 
-        $ids = array_map('intval', $validated['ids']);
-        $section = InsuranceLineItem::query()
+        return $this->saveListOrder($request, InsuranceLineItem::query()
             ->where('scenario_id', $scenario->id)
-            ->where('kind', $validated['kind'])
-            ->pluck('id')->all();
-
-        if (count($ids) !== count($section) || array_diff($ids, $section) !== []) {
-            throw ValidationException::withMessages([
-                'ids' => 'The line items are out of date — reload the page.',
-            ]);
-        }
-
-        DB::transaction(function () use ($ids) {
-            foreach ($ids as $position => $id) {
-                InsuranceLineItem::query()->whereKey($id)->update(['sort_order' => $position]);
-            }
-        });
-
-        return response()->json(['ids' => $ids]);
+            ->where('kind', $validated['kind']),
+            'The line items are out of date — reload the page.');
     }
 
     public function destroy(InsuranceLineItem $item): RedirectResponse

@@ -82,6 +82,7 @@
                 @if ($plan->scenarios->isNotEmpty())
                     <small class="text-muted">— active in {{ $plan->scenarios->pluck('name')->join(', ') }}</small>
                 @endif
+                <x-sort-restore :for="'policyTable'.$plan->id" class="ms-2" />
             </span>
             <span>
                 {{-- Making a plan active is deliberate and scenario-scoped, which is
@@ -122,7 +123,7 @@
                 <p class="text-muted text-center my-3">No policies in this plan yet.</p>
             @else
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0 table-stack" data-sortable>
+                    <table class="table table-hover mb-0 table-stack" id="policyTable{{ $plan->id }}" data-sortable>
                         <thead>
                             <tr>
                                 <x-sort-th>Policy</x-sort-th>

@@ -26,6 +26,11 @@ A new account starts with none of them turned on. The step-by-step setup offers 
 last screen, unticked, so you can turn on any you want there. Turn on a tool and it appears under
 **Financial Planning** in the menu.
 
+## Putting the menu in your order
+
+At the bottom of **Settings → Tools**, drag the entries under **Menu order** to set the order of
+the **Financial Planning** menu.
+
 ## Turning a tool off
 
 Turning a tool off **only hides it**. Nothing you entered is deleted. Turn it back on and

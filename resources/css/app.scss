@@ -1156,6 +1156,12 @@ h1, h2, h3, h4, h5, h6,
         }
     }
 
+    // Beside a drag handle the name takes the rest of its line, so the figures
+    // after it still pair up.
+    td.drag-cell + td {
+        flex-basis: calc(100% - 3rem);
+    }
+
     > :not(caption) > * > * {
         padding: 0.125rem var(--bs-card-spacer-x, 1rem);
         border-bottom-width: 0;
@@ -3964,80 +3970,75 @@ $widget-tight: 19rem;
     min-width: 0;
 }
 
-// Budget planner "Edit Categories" mode: drag handles only show while editing.
-// Built from box-shadow dots rather than a Unicode glyph (Braille/dingbat grip
-// icons render inconsistently — some fonts have no glyph for them at all) so it
-// looks the same everywhere and inherits the row's (theme-aware) text color.
-#categoryTable .drag-handle {
-    display: none;
-    position: relative;
-    width: 10px;
-    height: 16px;
-    margin-right: 0.5rem;
-    vertical-align: middle;
-}
-
-#categoryTable.editing .drag-handle {
-    display: inline-block;
-    cursor: grab;
-}
-
-#categoryTable .drag-handle::before {
-    content: '';
-    position: absolute;
-    top: 1px;
-    left: 1px;
-    width: 3px;
-    height: 3px;
-    border-radius: 50%;
-    background: currentColor;
-    opacity: 0.6;
-    box-shadow:
-        0 5px 0 currentColor,
-        0 10px 0 currentColor,
-        5px 0 0 currentColor,
-        5px 5px 0 currentColor,
-        5px 10px 0 currentColor;
-}
-
-#categoryTable .sortable-ghost {
-    opacity: 0.4;
-}
-
-// Categorization rules table and the life-insurance needs grid: same
-// box-shadow-dot grip as #categoryTable's, but always visible — neither has a
-// separate edit mode to gate it behind. In the needs grid it sits in
-// .item-name-cell's flex row, whose gap spaces it from the name.
-#categoryRuleTable .drag-handle,
-.insurance-grid .drag-handle {
+// The grip on every list the reader can put in order: the planner's Edit
+// Categories mode, the life-insurance needs grid, and the lists
+// resources/js/reorder-list.js runs (the drag-handle component). Built from
+// box-shadow dots rather than a Unicode glyph (Braille/dingbat grip icons render
+// inconsistently — some fonts have no glyph for them at all) so it looks the same
+// everywhere and inherits the row's (theme-aware) text color.
+.drag-handle {
     position: relative;
     display: inline-block;
     flex: 0 0 auto;
     width: 10px;
     height: 16px;
+    vertical-align: middle;
     cursor: grab;
+
+    &::before {
+        content: '';
+        position: absolute;
+        top: 1px;
+        left: 1px;
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+        background: currentColor;
+        opacity: 0.6;
+        box-shadow:
+            0 5px 0 currentColor,
+            0 10px 0 currentColor,
+            5px 0 0 currentColor,
+            5px 5px 0 currentColor,
+            5px 10px 0 currentColor;
+    }
+
+    // The dots are 10px wide, which is no target for a finger.
+    &[role='button']::after {
+        content: '';
+        position: absolute;
+        inset: -0.625rem -0.5rem;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--bs-primary);
+        outline-offset: 3px;
+    }
 }
 
-#categoryRuleTable .drag-handle::before,
-.insurance-grid .drag-handle::before {
-    content: '';
-    position: absolute;
-    top: 1px;
-    left: 1px;
-    width: 3px;
-    height: 3px;
-    border-radius: 50%;
-    background: currentColor;
-    opacity: 0.6;
-    box-shadow:
-        0 5px 0 currentColor,
-        0 10px 0 currentColor,
-        5px 0 0 currentColor,
-        5px 5px 0 currentColor,
-        5px 10px 0 currentColor;
+// The planner's show only while editing.
+#categoryTable .drag-handle {
+    display: none;
+    margin-right: 0.5rem;
 }
 
-#categoryRuleTable .sortable-ghost,
+#categoryTable.editing .drag-handle {
+    display: inline-block;
+}
+
+.drag-cell {
+    width: 1px;
+    white-space: nowrap;
+}
+
+// Under a column sort the rows are not in the reader's order, so there is
+// nothing to drag. Hidden rather than removed: the columns must not shift.
+.is-sorted .drag-handle {
+    visibility: hidden;
+}
+
+#categoryTable .sortable-ghost,
+[data-reorder-url] .sortable-ghost,
 .insurance-grid .sortable-ghost {
     opacity: 0.4;
 }
@@ -4927,7 +4928,11 @@ body.help-popout {
 
     &::after {
         content: '\2195';
+        // One width for all three arrows, or sorting a column would nudge it.
+        display: inline-block;
+        width: 1em;
         margin-left: 0.3em;
+        text-align: center;
         opacity: 0.3;
         font-size: 0.85em;
     }

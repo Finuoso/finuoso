@@ -297,7 +297,7 @@ class SavingsGoalController extends Controller
      */
     private function linkableAccounts(): Collection
     {
-        return Account::visible()->withExists('savingsGoals')->orderBy('name')->get()
+        return Account::visible()->withExists('savingsGoals')->ordered()->get()
             ->filter(fn (Account $account) => $account->type->canBeAsset() || $account->savings_goals_exists)
             ->values();
     }

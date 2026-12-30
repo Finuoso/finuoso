@@ -162,6 +162,8 @@ Route::middleware('auth')->group(function () {
     // Settings → Tools: the optional planning tools (docs/module-rules.md).
     // Outside every module group, or a tool that is off could not be turned on.
     Route::get('/settings/tools', [ModuleController::class, 'index'])->name('settings.tools');
+    // Before {module}, which would otherwise match it.
+    Route::put('/settings/tools/order', [ModuleController::class, 'order'])->name('settings.tools.order');
     Route::put('/settings/tools/{module}', [ModuleController::class, 'update'])
         ->where('module', '[a-z0-9-]+')->name('settings.tools.update');
     Route::get('/settings/appearance', [SettingsController::class, 'appearance'])->name('settings.appearance');
@@ -607,6 +609,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('accounts-enabled')->group(function () {
         Route::get('/accounts', [AccountController::class, 'index'])->name('accounts.index');
         Route::post('/accounts', [AccountController::class, 'store'])->name('accounts.store');
+        // Before {account}, which would otherwise match it.
+        Route::put('/accounts/order', [AccountController::class, 'order'])->name('accounts.order');
         Route::put('/accounts/{account}', [AccountController::class, 'update'])->name('accounts.update');
         Route::put('/accounts/{account}/close', [AccountController::class, 'close'])->name('accounts.close');
         Route::delete('/accounts/{account}', [AccountController::class, 'destroy'])->name('accounts.destroy');

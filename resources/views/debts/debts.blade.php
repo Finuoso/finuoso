@@ -12,6 +12,7 @@
 <div class="card mb-4">
     <div class="card-header section-head">
         Debts
+        <x-sort-restore for="debtsTable" />
         <span class="d-flex gap-2">
             {{-- Every figure below is held on trust: nothing moves a balance as
                  payments are made, a linked card included. See the balance
@@ -25,7 +26,7 @@
             <p class="text-muted text-center my-3">No debts entered — add one to see payoff projections.</p>
         @else
             <div class="table-responsive">
-                <table class="table table-hover mb-0" data-sortable>
+                <table class="table table-hover mb-0" id="debtsTable" data-sortable>
                     <thead>
                         <tr>
                             <x-sort-th>Name</x-sort-th>

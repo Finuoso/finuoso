@@ -448,6 +448,33 @@ one without reading its paragraph first.
   switcher. **Not:** honouring `show_in_menu` in the ledger's own switcher. Hiding an account from
   the navbar is decluttering, not a second Accounts-off toggle, and the switcher is how you reach
   the ones you hid.
+- **List order rule**: a list the reader puts in order is **dragged by its handle, or moved with the up
+  and down arrow keys on it**, and saved whole. `resources/js/reorder-list.js` runs every list that
+  needs nothing else from a drag: mark the rows' parent `data-reorder-url`, each movable row
+  `data-reorder-id`, and give it an `<x-drag-handle>`; the module's header is the full contract. The
+  server half is `App\Http\Controllers\Concerns\SavesListOrder`, which takes exactly the rows the page
+  drew or refuses, and writes without touching `updated_at`, since moving a row is not an edit of it and
+  several nudges read that column. The planner, the dashboard and the insurance needs grid keep their own
+  Sortable setup (groups, an edit mode, one list per section), and the last two share the trait.
+  - **Accounts** (`accounts.sort_order`, `Account::scopeOrdered()`): null is "never placed" and goes last,
+    A–Z. So every menu, picker and API list is alphabetical until the first drag and follows the reader's
+    order after it. A new list of accounts uses `ordered()`, never `orderBy('name')`. Closing an account
+    clears its place, which keeps closed ones below the open ones everywhere.
+  - **A list drawn twice on one page** names its copy with `data-reorder-mirror`, so the navbar menu
+    moves with the row that was dragged instead of waiting for the next page.
+  - **The handle is a `<span role="button">`.** **Not:** a `<button>`, which Firefox will not start a drag
+    from.
+  - **Before making a list draggable, check what reads its order.** `health_care_needs.sort_order` is the
+    order claims are run in, so moving a row would change what a plan costs. Debts (highest APR first)
+    and savings goals (soonest first) have an order that says something, and stay sorted by it.
+- **Column sort rule**: `<x-sort-th>` in a `table[data-sortable]` sorts the rows in the browser
+  (`resources/js/sortable-table.js`), on a short list and only for a column of plain values: a column of
+  fields gets a plain `<th>`. The sort is **never saved**, so a reload opens on the list's own order. While
+  one is on, the table is `.is-sorted`: handles hide (`visibility`, so no column shifts), dragging and the
+  arrow keys stand down, and `<x-sort-restore>` in the card header offers *Back to my order*, or *Original
+  order* on a list the reader cannot drag. **Why it stands down:** a drop would save the sorted order over
+  the reader's own. A stacked table hides its headings, so a phone gets the handles only. **Not:** the
+  ledger, which is paginated, so the browser holds one page of it.
 - **Toolbar collapse rule**: a toolbar that runs out of room **moves** its controls into a menu
   rather than wrapping them onto a second row or deleting them. Wrapping makes the header *taller*
   exactly when the screen is smallest, and deleting left the ledger's Import and Export unreachable

@@ -16,6 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 class DashboardWidgetController extends Controller
 {
+    use Concerns\SavesListOrder;
+
     public function store(Request $request, WidgetRegistry $registry, GuidanceEvaluator $guidance): JsonResponse
     {
         $validated = $request->validate([
@@ -79,31 +81,11 @@ class DashboardWidgetController extends Controller
 
     public function order(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'ids' => ['required', 'array'],
-            'ids.*' => ['integer', 'distinct'],
-        ]);
-
-        $ids = array_map('intval', $validated['ids']);
-        $owned = DashboardWidget::forUser()->pluck('id')->all();
-
-        // The payload must account for every widget exactly once, or the
-        // client's view of the dashboard is stale.
-        if (count($ids) !== count($owned) || array_diff($ids, $owned) !== []) {
-            throw ValidationException::withMessages([
-                'ids' => 'The widget list is out of date — reload the dashboard.',
-            ]);
-        }
-
-        DB::transaction(function () use ($ids) {
-            foreach ($ids as $position => $id) {
-                DashboardWidget::forUser()->whereKey($id)->update(['sort_order' => $position]);
-            }
-        });
-
+        $response = $this->saveListOrder($request, DashboardWidget::forUser(),
+            'The widget list is out of date — reload the dashboard.');
         $this->dismissTip($request);
 
-        return response()->json(['ids' => $ids]);
+        return $response;
     }
 
     /**

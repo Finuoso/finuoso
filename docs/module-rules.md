@@ -15,8 +15,9 @@ the same points the accounts flag uses:
 - **Routes**: each tool's routes are one `Route::middleware('module:<key>')` group in
   `routes/web.php`, and `EnsureModuleEnabled` answers **404**, not 403. To that user, the page
   does not exist.
-- **The nav**: `partials/nav` draws one Financial Planning entry per enabled module, from the
-  `enabledModules` view composer in `AppServiceProvider`.
+- **The nav**: `App\Support\PlanningMenu` lists the Financial Planning entries, one per enabled module
+  among the three core tools, for `partials/nav` (a view composer in `AppServiceProvider`) and for the
+  Tools tab.
 - **Registries filter, never delete.** A widget, guidance rule or explainer declares `module()`
   beside `requiresAccounts()`, and `WidgetRegistry`, `GuidanceRegistry` and `ExplainRegistry`
   drop it from `available()` while `all()` stays complete. A saved `life-insurance` widget row
@@ -41,6 +42,15 @@ the intersection, and it is the one question every enforcement point asks
 (`CurrentUser::moduleEnabled()`). A module the operator stops offering is off for everyone, and
 its rows and data are left alone. Offering it again restores each person's own choice, which
 is why "not offered" never deletes `user_modules` rows.
+
+## The menu order rule
+
+The Tools tab's **Menu order** list is the Financial Planning menu, dragged into the reader's own order
+(the list order rule in `docs/frontend-rules.md`) and stored as entry keys in `user_settings.tool_order`.
+**Not:** a position on `user_modules`, whose row goes when a tool is turned off and which the core tools
+never have. `PlanningMenu` passes over a stored key the menu does not currently hold, so a tool turned off
+and on again finds its place, and puts one the order never named where the default order has it, so a new
+tool needs nothing here. The cards above the list keep the registry's order.
 
 ## Who starts with what
 

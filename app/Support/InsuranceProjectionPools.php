@@ -33,7 +33,7 @@ final class InsuranceProjectionPools
             'plans' => InsurancePolicyPlan::forUser()->with('policies.insured')->orderBy('name')->get(),
             'debts' => DebtAccount::forUser()->orderBy('name')->get(),
             'retirementAccounts' => RetirementAccount::forUser()->get(),
-            'accounts' => Account::visible()->orderBy('name')->get(),
+            'accounts' => Account::visible()->ordered()->get(),
             'retirementPlan' => RetirementPlan::forUser()->first(),
         ];
     }

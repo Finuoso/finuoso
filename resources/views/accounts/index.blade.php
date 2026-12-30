@@ -12,6 +12,7 @@
 <div class="card mb-4">
     <div class="card-header section-head">
         Accounts
+        <x-sort-restore for="accountsTable" :manual="$reorderable" />
         <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#accountModal" data-mode="new">Add Account</button>
     </div>
     <div class="card-body p-0">
@@ -19,26 +20,34 @@
             <p class="text-muted text-center my-3">No accounts yet — add one to start a transaction ledger.</p>
         @else
             <div class="table-responsive">
-                <table class="table table-hover mb-0 align-middle table-stack">
+                <table class="table table-hover mb-0 align-middle table-stack" id="accountsTable" data-sortable>
                     <thead>
                         <tr>
-                            <th>Name</th>
-                            <th>Type</th>
-                            <th>Institution</th>
-                            <th class="text-end">Balance</th>
+                            @if ($reorderable)
+                                <th class="position-relative"><span class="visually-hidden">Order</span></th>
+                            @endif
+                            <x-sort-th>Name</x-sort-th>
+                            <x-sort-th>Type</x-sort-th>
+                            <x-sort-th>Institution</x-sort-th>
+                            <x-sort-th type="number" class="text-end">Balance</x-sort-th>
                             <th></th>
                         </tr>
                     </thead>
-                    <tbody>
+                    {{-- A closed account has no handle and stays below the open ones. --}}
+                    <tbody @if ($reorderable) data-reorder-url="{{ route('accounts.order') }}" data-reorder-mirror="accounts" @endif>
                         @foreach ($accounts as $account)
-                            <tr>
-                                <td>
+                            @php($balance = (float) $account->starting_balance + (float) ($account->transactions_sum_amount ?? 0))
+                            <tr @if ($reorderable && $account->active) data-reorder-id="{{ $account->id }}" @endif>
+                                @if ($reorderable)
+                                    <td class="drag-cell stack-lead">@if ($account->active)<x-drag-handle :label="$account->name" />@endif</td>
+                                @endif
+                                <td data-sort-value="{{ $account->name }}">
                                     <a href="{{ route('ledger.index', $account) }}">{{ $account->name }}</a>
                                     @unless ($account->active)
                                         <span class="badge text-bg-secondary ms-1">Closed</span>
                                     @endunless
                                 </td>
-                                <td class="stack-half" data-label="Type">{{ $account->type->label() }}
+                                <td class="stack-half" data-label="Type" data-sort-value="{{ $account->type->label() }}">{{ $account->type->label() }}
                                     {{-- Which side of net worth it counts on: the ledger
                                          link rule in docs/retirement-rules.md. --}}
                                     @if ($account->retirementAccount)
@@ -48,8 +57,8 @@
                                     @endif
                                 </td>
                                 <td class="stack-half" data-label="Institution">{{ $account->institution ?? '—' }}</td>
-                                <td class="text-end" data-label="Balance">
-                                    <x-money :amount="(float) $account->starting_balance + (float) ($account->transactions_sum_amount ?? 0)" />
+                                <td class="text-end" data-label="Balance" data-sort-value="{{ \App\Support\Money::plain($balance) }}">
+                                    <x-money :amount="$balance" />
                                 </td>
                                 <td class="text-end stack-actions">
                                     <a class="btn btn-sm btn-outline-secondary" href="{{ route('ledger.index', $account) }}">Ledger</a>

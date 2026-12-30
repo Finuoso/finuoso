@@ -29,6 +29,7 @@ use App\Support\CspAllowances;
 use App\Support\CspNonce;
 use App\Support\OpenAccess;
 use App\Support\PasswordPolicy;
+use App\Support\PlanningMenu;
 use App\Support\RowQuota;
 use Carbon\CarbonInterval;
 use Illuminate\Auth\Events\Failed;
@@ -211,9 +212,9 @@ class AppServiceProvider extends ServiceProvider
             $view->with([
                 'menuAccounts' => $user ? Account::inMenu()->get() : collect(),
                 'openFollowUpsCount' => $user ? EnactmentItem::forUser()->open()->count() : 0,
-                // The optional tools' entries under Financial Planning, offered
-                // by the instance and turned on by this user. docs/module-rules.md.
-                'enabledModules' => app(ModuleRegistry::class)->enabledFor($user),
+                // The Financial Planning menu, in this user's order, with the
+                // optional tools they have turned on. docs/module-rules.md.
+                'planningMenu' => app(PlanningMenu::class)->for($user),
                 'offersModules' => app(ModuleRegistry::class)->offered() !== [],
             ]);
         });

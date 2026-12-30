@@ -72,7 +72,7 @@ class ConnectionsPanel
             // keeps() asks each feed's owner which provider is offered to them.
             ->each->setRelation('user', $user);
 
-        $ledgers = Account::query()->where('user_id', $user->id)->where('active', true)->orderBy('name')->get();
+        $ledgers = Account::query()->where('user_id', $user->id)->where('active', true)->ordered()->get();
         $holders = RemoteAccount::query()
             ->where('user_id', $user->id)
             ->whereNotNull('account_id')

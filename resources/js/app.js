@@ -20,6 +20,7 @@ import { wireEnactmentList, copyEnactmentList } from './enactment';
 import { initConfirmSubmit } from './confirm-submit';
 import { initSubmitOnce } from './submit-once';
 import { initSortableTables } from './sortable-table';
+import { initReorderLists } from './reorder-list';
 import { initModalForms, applyFormErrors, clearFormErrors } from './modal-form';
 import { initModalScrollLock, releaseModalScrollLock } from './modal-scroll-lock';
 import { initNotePopovers } from './note-popover';
@@ -175,6 +176,12 @@ window.initPaymentCurve = initPaymentCurve;
 window.initRetirementChart = initRetirementChart;
 // On a demo page every list but the dashboard grid is created disabled — see demoSortable().
 window.Sortable = isDemo() ? demoSortable(Sortable) : Sortable;
+// The lists that need nothing of their own from a drag: the page only marks them up.
+const startReorderLists = () => initReorderLists({
+    Sortable: window.Sortable,
+    save: (url, ids) => apiFetch(url, { method: 'PUT', body: { ids } }),
+    locked: isDemo(),
+});
 window.cleanMoneyValue = cleanMoneyValue;
 // Same "inline module blocks Vite never sees" reason as the three above: the
 // budget planner, the insurance needs grid and the tracking worksheet all
@@ -245,6 +252,7 @@ if (document.readyState === 'loading') {
         initHealthCharts();
         initHealthCompare();
         initGiving();
+        startReorderLists();
         // Last, and a task later: it presses a modal trigger, so every page's
         // own show.bs.modal handler — including inline page scripts listening
         // for DOMContentLoaded themselves — has to be registered first.
@@ -285,6 +293,7 @@ if (document.readyState === 'loading') {
     initHealthCharts();
     initHealthCompare();
     initGiving();
+    startReorderLists();
     setTimeout(() => initGuidanceArrival());
 }
 

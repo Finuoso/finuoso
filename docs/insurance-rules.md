@@ -251,7 +251,7 @@ line-item edit. Line-item writes redirect back here, never to the Overview.
   - `sort_order` is a position **within a kind**, because the projector sorts by kind first. The grid
     renders one `<tbody data-kind>` per section, each its own Sortable, so a drag cannot leave its section.
   - `PUT /insurance-scenarios/{scenario}/line-items/order` takes `{kind, ids}` and refuses anything but
-    exactly that section's rows (the `category-rules.order` shape).
+    exactly that section's rows (`SavesListOrder`, the list order rule in `docs/frontend-rules.md`).
   - Both writers append (`InsuranceScenario::nextLineItemPosition()`); an edit leaves the position alone,
     and one that **changes the kind** moves the row to the end of its new section. So
     `InsuranceLineItemInput::normalize()` sets no `sort_order` default, which would send every edited row

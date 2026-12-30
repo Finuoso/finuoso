@@ -10,6 +10,7 @@ use App\Services\GuidanceEvaluator;
 use App\Support\CspAllowances;
 use App\Support\CurrentUser;
 use App\Support\NumericInput;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,13 +19,18 @@ use Illuminate\View\View;
 
 class AccountController extends Controller
 {
+    use Concerns\SavesListOrder;
+
     public function index(ConnectionsPanel $bankSync, CspAllowances $csp): View
     {
         $accounts = Account::forUser()
             ->withSum('transactions', 'amount')
             ->withCount('transactions')
             ->with('retirementAccount')
-            ->orderByDesc('active')->orderBy('type')->orderBy('name')
+            // By type until the reader has dragged one, and in their order after.
+            ->orderByDesc('active')
+            ->when(Account::forUser()->whereNotNull('sort_order')->doesntExist(), fn ($query) => $query->orderBy('type'))
+            ->ordered()
             ->get();
 
         $panel = $bankSync->for(CurrentUser::get());
@@ -32,7 +38,12 @@ class AccountController extends Controller
         // this page's policy alone admits them (the CSP rule's one extension).
         $csp->allow($panel['csp']);
 
-        return view('accounts.index', ['accounts' => $accounts, 'bankSync' => $panel]);
+        return view('accounts.index', [
+            'accounts' => $accounts,
+            // One open account has no order to put it in.
+            'reorderable' => $accounts->where('active', true)->count() > 1,
+            'bankSync' => $panel,
+        ]);
     }
 
     public function store(Request $request, GuidanceEvaluator $guidance): RedirectResponse
@@ -62,6 +73,13 @@ class AccountController extends Controller
         $this->answerRetirement($request, $account, $guidance);
 
         return redirect()->route('accounts.index')->with('status', 'Account updated.');
+    }
+
+    /** The open accounts in the reader's order: what the page draws handles for. */
+    public function order(Request $request): JsonResponse
+    {
+        return $this->saveListOrder($request, Account::forUser()->where('active', true),
+            'The account list is out of date — reload the page.');
     }
 
     public function close(Account $account): RedirectResponse

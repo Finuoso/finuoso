@@ -118,7 +118,7 @@ final class UserDataManifest
                     'last_sign_in_at' => 'platform: when this instance last saw a sign-in, which a restored account has not had',
                 ]),
             new UserDataSection('settings', 'settings', $own(UserSetting::class),
-                keep: ['landing_page', 'accounts_enabled', 'theme', 'density', 'category_sort', 'cash_flow_terms', 'timezone', 'view_preferences', 'release_emails', 'bank_emails', 'digest_emails', 'dashboard_seeded_at', 'dashboard_hint_dismissed_at', 'removed_widgets']),
+                keep: ['landing_page', 'accounts_enabled', 'theme', 'density', 'category_sort', 'tool_order', 'cash_flow_terms', 'timezone', 'view_preferences', 'release_emails', 'bank_emails', 'digest_emails', 'dashboard_seeded_at', 'dashboard_hint_dismissed_at', 'removed_widgets']),
             new UserDataSection('tools', 'tool', $own(UserModule::class),
                 keep: ['module', 'enabled_at']),
             new UserDataSection('linked-sign-in-methods', 'sign-in', $own(SocialIdentity::class),
@@ -165,7 +165,7 @@ final class UserDataManifest
                 refs: ['category_id' => 'categories']),
 
             new UserDataSection('accounts', 'account', $own(Account::class),
-                keep: ['name', 'type', 'institution', 'starting_balance', 'started_on', 'balance_as_of', 'active', 'show_in_menu', 'categories_reviewed_at', 'not_for_retirement_at']),
+                keep: ['name', 'type', 'institution', 'starting_balance', 'started_on', 'balance_as_of', 'active', 'show_in_menu', 'sort_order', 'categories_reviewed_at', 'not_for_retirement_at']),
             new UserDataSection('transactions', 'transaction', $own(Transaction::class),
                 keep: ['date', 'payee', 'memo', 'amount', 'status', 'source', 'external_id', 'imported_at', 'in_opening'],
                 refs: [

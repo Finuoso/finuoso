@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\AccountType;
 use App\Enums\CashFlow;
 use App\Models\Account;
 use App\Models\Category;
+use App\Models\RefusedTransferPair;
 use App\Models\Transaction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -189,11 +191,58 @@ class TransferService
         return $id === null ? null : Category::query()->findOrFail($id);
     }
 
-    /** Take the link away and keep both rows, exactly as they read now. */
+    /**
+     * Make two rows that already exist into a transfer, exactly as they read.
+     * The paying side's category stays and the other's goes, or both go when
+     * they are the same one (CardPaymentOffer says why). Checked again under a
+     * lock, since the pair was worked out from an earlier read.
+     *
+     * @return bool false when the two can no longer be one transfer
+     */
+    public function link(Transaction $out, Transaction $in): bool
+    {
+        return DB::transaction(function () use ($out, $in) {
+            $rows = Transaction::query()->whereIn('id', [$out->id, $in->id])->lockForUpdate()->get()->keyBy('id');
+            $out = $rows->get($out->id);
+            $in = $rows->get($in->id);
+
+            if ($out === null || $in === null
+                || $out->user_id !== $in->user_id || $out->account_id === $in->account_id
+                || $out->transfer_id !== null || $in->transfer_id !== null
+                || (float) $out->amount >= 0 || round((float) $out->amount + (float) $in->amount, 2) !== 0.0
+                || $out->isSplit() || $in->isSplit()) {
+                return false;
+            }
+
+            if ($out->category_id === $in->category_id) {
+                $out->category_id = null;
+            }
+            $in->category_id = null;
+            $out->transfer_id = $in->id;
+            $in->transfer_id = $out->id;
+            $out->save();
+            $in->save();
+
+            return true;
+        });
+    }
+
+    /**
+     * Take the link away and keep both rows, exactly as they read now. A
+     * payment to a card is remembered as two, or the ledger's review would
+     * offer the same pair back on the next page.
+     */
     public function unlink(Transaction $leg): void
     {
         DB::transaction(function () use ($leg) {
-            $leg->transferPeer?->update(['transfer_id' => null]);
+            $peer = $leg->transferPeer;
+            if ($peer !== null) {
+                [$out, $in] = (float) $leg->amount < 0 ? [$leg, $peer] : [$peer, $leg];
+                if ($in->account->type === AccountType::CreditCard) {
+                    RefusedTransferPair::remember($out, $in);
+                }
+                $peer->update(['transfer_id' => null]);
+            }
             $leg->update(['transfer_id' => null]);
         });
     }

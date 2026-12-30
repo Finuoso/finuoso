@@ -137,6 +137,17 @@ final class MerchantNormalizer
         .'(?:payment|pymt|pmt|autopay|pay|e-?pay(?:ment)?)\b(?!\s+to\b)'
         .'|\bcrcardpmt\b/u';
 
+    /** The words a payment goes by, "E-PAYMENT" and "MOBILE PYMT" included. */
+    private const PAYMENT_WORD = '/\b(?:e-?)?(?:payments?|pymnt|pymt|pmt|pay|autopay|billpay|crcardpmt)\b/u';
+
+    /** A card, or a bank named for the cards it issues, as a checking account's bank writes it. */
+    private const CARD_WORD = '/\b(?:credit|crd|cc|cards?|cardmember|visa|mastercard|amex|american\s+express|discover'
+        .'|citi|chase|capital\s+one|barclays?|barclaycard|synchrony|comenity|bank\s+of\s+america|wells\s+fargo'
+        .'|u\.?s\.?\s+bank|applecard|gscard|crcardpmt)\b/u';
+
+    /** The same banks' other business, and a purchase made with a card. */
+    private const NOT_A_CARD_PAYMENT = '/\b(?:mortgage|mtg|loans?|lending|heloc|auto\s+finance|purchase|refund|payroll|insurance)\b/u';
+
     /**
      * The merchant key: lowercase, noise stripped, single-spaced.
      *
@@ -203,6 +214,34 @@ final class MerchantNormalizer
         $value = mb_strtolower(trim(trim($payee) !== '' ? $payee : (string) $memo));
 
         return preg_match(self::CARD_PAYMENT, $value) === 1;
+    }
+
+    /**
+     * Whether money leaving an ordinary account reads as a payment to a card.
+     * Looser than isCardPayment(), and only for CardPaymentPairing, which also
+     * has the same amount arriving on a card within days: isCardPayment()
+     * decides alone, and it withholds a category, so a wrong yes there costs
+     * the reader a suggestion.
+     */
+    public static function paysACard(string $payee, ?string $memo = null): bool
+    {
+        $value = mb_strtolower(trim(trim($payee) !== '' ? $payee : (string) $memo));
+
+        return preg_match(self::NOT_A_CARD_PAYMENT, $value) !== 1
+            && (preg_match(self::CARD_PAYMENT, $value) === 1
+                || (preg_match(self::CARD_WORD, $value) === 1 && preg_match(self::PAYMENT_WORD, $value) === 1));
+    }
+
+    /**
+     * paysACard()'s other side: whether money arriving on a card reads as a
+     * payment rather than a refund. On a card's own ledger the word is enough.
+     */
+    public static function isPaymentReceived(string $payee, ?string $memo = null): bool
+    {
+        $value = mb_strtolower(trim(trim($payee) !== '' ? $payee : (string) $memo));
+
+        return preg_match('/\brefund\b/u', $value) !== 1
+            && (preg_match(self::PAYMENT_WORD, $value) === 1 || preg_match('/\bthank\s*you\b/u', $value) === 1);
     }
 
     /**

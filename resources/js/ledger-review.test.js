@@ -169,3 +169,24 @@ test('a line with no rule to offer still changes category', () => {
     pick('9');
     expect($('[data-suggestion-category]').value).toBe('9');
 });
+
+describe('a card payment line', () => {
+    test('Never says what it does, and only while it is chosen', () => {
+        document.body.innerHTML = `<ul><li data-payment-group>
+            <input type="radio" name="p" value="use" checked><input type="radio" name="p" value="dismiss">
+            <div data-suggestion-never class="d-none"></div></li></ul>`;
+        initLedgerReview(document, () => {});
+        const note = document.querySelector('[data-suggestion-never]');
+        const pick = (value) => {
+            const radio = document.querySelector(`input[value=${value}]`);
+            radio.checked = true;
+            radio.dispatchEvent(new Event('change'));
+        };
+
+        expect(note.classList.contains('d-none')).toBe(true);
+        pick('dismiss');
+        expect(note.classList.contains('d-none')).toBe(false);
+        pick('use');
+        expect(note.classList.contains('d-none')).toBe(true);
+    });
+});

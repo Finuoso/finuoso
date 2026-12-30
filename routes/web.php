@@ -443,6 +443,8 @@ Route::middleware('auth')->group(function () {
     // suggestion is housekeeping, and the CSV importer reads the list too.
     Route::delete('/dismissed-suggestions/{dismissal}', [LedgerSuggestionController::class, 'destroy'])
         ->name('dismissed-suggestions.destroy');
+    Route::delete('/refused-transfer-pairs/{pair}', [LedgerSuggestionController::class, 'destroyPair'])
+        ->name('refused-transfer-pairs.destroy');
     Route::post('/category-rules', [CategoryRuleController::class, 'store'])->name('category-rules.store');
     Route::put('/category-rules/order', [CategoryRuleController::class, 'order'])->name('category-rules.order');
     Route::put('/category-rules/{rule}', [CategoryRuleController::class, 'update'])->name('category-rules.update');

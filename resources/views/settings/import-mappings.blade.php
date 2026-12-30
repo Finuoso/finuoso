@@ -196,6 +196,50 @@
             </div>
         @endif
 
+        {{-- Never in a ledger's card-payment review, or an unlinked payment. --}}
+        @if ($refusedPairs->isNotEmpty())
+            <div class="card mb-4">
+                <div class="card-header">Payments Kept Separate</div>
+                <div class="card-body">
+                    <p class="text-body-secondary mb-0">
+                        Transactions you unlinked, or said were not the same card payment. Forget one
+                        to let Finuoso offer to link the two again.
+                    </p>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th scope="col">From</th>
+                                <th scope="col">To</th>
+                                <th scope="col" class="text-end">Amount</th>
+                                <th scope="col" class="text-end">Forget</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($refusedPairs as $pair)
+                                <tr>
+                                    @foreach ([$pair->out, $pair->in] as $side)
+                                        <td class="text-break">{{ $side->payee }}
+                                            <div class="small text-body-secondary">{{ $side->account->name }}, {{ $side->date->format('M j, Y') }}</div></td>
+                                    @endforeach
+                                    <td class="text-end"><x-money :amount="$pair->in->amount" /></td>
+                                    <td class="text-end">
+                                        <form method="post" action="{{ route('refused-transfer-pairs.destroy', $pair) }}">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                    aria-label="Forget the pair {{ $pair->out->payee }} and {{ $pair->in->payee }}">&times;</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
+
         <div class="card mb-4">
             <div class="card-header section-head">
                 <span>Categorization Rules</span>

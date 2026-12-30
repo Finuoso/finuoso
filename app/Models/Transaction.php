@@ -154,8 +154,7 @@ class Transaction extends Model
     /**
      * The bank-sync review queue: rows a feed wrote that nobody has given a
      * category yet. A split carries its categories on its rows and a transfer
-     * leg's category is TransferService's to set, so neither is waiting on
-     * anyone. A query scope rather than a per-row check, the bulk-edit rule's
+     * needs none, so neither is waiting on anyone. A query scope rather than a per-row check, the bulk-edit rule's
      * reason — isSplit() is a query of its own.
      */
     public function scopeNeedsCategory(Builder $query): Builder

@@ -39,6 +39,17 @@ enum AccountType: int
     }
 
     /**
+     * The money a budget is spent from day to day. A transfer's Transfer-section
+     * category is read from this side: To Savings goes up as money leaves
+     * checking and down as it comes back (the category side rule in
+     * docs/transfer-rules.md).
+     */
+    public function isEveryday(): bool
+    {
+        return $this === self::Checking || $this === self::Cash;
+    }
+
+    /**
      * Money owed and nothing else, so a balance is entered as the amount owed
      * and stored negative, and never counts as cash or savings.
      */

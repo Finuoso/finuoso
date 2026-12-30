@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\CashFlow;
 use App\Enums\TransactionSource;
 use App\Enums\TransactionStatus;
 use App\Models\Account;
@@ -260,9 +261,9 @@ class LedgerBulkTest extends TestCase
 
     /**
      * Partial application is the normal case and is always named. A transfer's
-     * inflow leg carries no category and a split row's own category_id has
-     * stopped being the operative fact — both already 422 one row at a time, so
-     * a batch that silently included them would be the looser rule.
+     * inflow leg sits among a card's purchases, where filing it would write in
+     * another ledger, and a split row's own category_id has stopped being the
+     * operative fact.
      */
     public function test_categorizing_skips_transfer_inflow_legs_and_split_rows(): void
     {
@@ -298,13 +299,14 @@ class LedgerBulkTest extends TestCase
     }
 
     /**
-     * A transfer's outflow leg is the one that legitimately carries a category,
-     * so it must *not* be skipped — the mirror of the test above, and the thing
-     * a too-broad "skip transfers" rule would break.
+     * A transfer's outflow leg is *not* skipped, the thing a too-broad "skip
+     * transfers" rule would break, and the category lands by the transfer's own
+     * rule rather than on the row that was ticked.
      */
     public function test_categorizing_still_reaches_a_transfer_outflow_leg(): void
     {
-        $category = Category::factory()->for($this->user)->create();
+        $income = Category::factory()->for($this->user)->create(['cash_flow' => CashFlow::Income]);
+        $category = Category::factory()->for($this->user)->create(['cash_flow' => CashFlow::Expense]);
         $other = Account::factory()->for($this->user)->create();
         $outflow = app(TransferService::class)->create($this->account, $other, ['date' => '2026-03-01', 'amount' => 25]);
 
@@ -315,6 +317,10 @@ class LedgerBulkTest extends TestCase
         ])->assertOk()->assertJson(['applied' => 1]);
 
         $this->assertSame($category->id, $outflow->fresh()->category_id);
+
+        $this->bulk(['action' => 'category', 'ids' => [$outflow->id], 'category_id' => $income->id])->assertOk();
+        $this->assertNull($outflow->fresh()->category_id);
+        $this->assertSame($income->id, $outflow->transferPeer->fresh()->category_id);
     }
 
     /** A transfer's name is only where it starts, so a rename reaches it and the next edit keeps it. */

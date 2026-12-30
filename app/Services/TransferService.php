@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\CashFlow;
 use App\Models\Account;
+use App\Models\Category;
 use App\Models\Transaction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -36,7 +38,6 @@ class TransferService
                 'payee' => 'Transfer to '.$to->name,
                 'memo' => $attrs['memo'] ?? null,
                 'amount' => -$amount,
-                'category_id' => $attrs['category_id'] ?? null,
             ]);
             $out->forceFill(['user_id' => $from->user_id])->save();
 
@@ -48,8 +49,11 @@ class TransferService
             ]);
             $in->forceFill(['user_id' => $to->user_id])->save();
 
-            $out->update(['transfer_id' => $in->id]);
-            $in->update(['transfer_id' => $out->id]);
+            $out->transfer_id = $in->id;
+            $in->transfer_id = $out->id;
+            self::placeCategory($out, $in, self::category($attrs['category_id'] ?? null));
+            $out->save();
+            $in->save();
 
             return $out;
         });
@@ -115,8 +119,7 @@ class TransferService
 
             if (array_key_exists('category_id', $attrs)) {
                 [$out, $in] = $outgoing ? [$leg, $peer] : [$peer, $leg];
-                $out->category_id = $attrs['category_id'];
-                $in->category_id = null;
+                self::placeCategory($out, $in, self::category($attrs['category_id']));
             }
 
             $leg->save();
@@ -147,6 +150,43 @@ class TransferService
 
             return $both;
         });
+    }
+
+    /** Give the transfer a category, or none, from either side. */
+    public function categorize(Transaction $leg, ?Category $category): void
+    {
+        DB::transaction(function () use ($leg, $category) {
+            $peer = $leg->transferPeer;
+            [$out, $in] = (float) $leg->amount < 0 ? [$leg, $peer] : [$peer, $leg];
+            self::placeCategory($out, $in, $category);
+            $out->save();
+            $in->save();
+        });
+    }
+
+    /**
+     * A transfer has at most one category, on the side where the worksheet's
+     * signs read it correctly, so nobody has to know there are sides. Income is
+     * what arrived. Spending is what left. A Transfer-section category is read
+     * from the everyday account when exactly one side is one, which is what
+     * makes money coming back from savings count against To Savings rather than
+     * toward it.
+     */
+    private static function placeCategory(Transaction $out, Transaction $in, ?Category $category): void
+    {
+        $onIncoming = match ($category?->cash_flow) {
+            CashFlow::Income => true,
+            CashFlow::Transfer => $in->account->type->isEveryday() && ! $out->account->type->isEveryday(),
+            default => false,
+        };
+
+        $out->category_id = $onIncoming ? null : $category?->id;
+        $in->category_id = $onIncoming ? $category->id : null;
+    }
+
+    private static function category(int|string|null $id): ?Category
+    {
+        return $id === null ? null : Category::query()->findOrFail($id);
     }
 
     /** Take the link away and keep both rows, exactly as they read now. */

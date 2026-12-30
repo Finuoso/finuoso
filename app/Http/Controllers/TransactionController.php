@@ -8,6 +8,7 @@ use App\Enums\TransactionStatus;
 use App\Exceptions\CodedHttpException;
 use App\Http\Resources\TransactionResource;
 use App\Models\Account;
+use App\Models\Category;
 use App\Models\CategoryRule;
 use App\Models\Transaction;
 use App\Services\LedgerRuleService;
@@ -267,9 +268,9 @@ class TransactionController extends Controller
     public function category(Request $request, Transaction $transaction): JsonResponse
     {
         $this->authorizeTransaction($transaction);
-        // The inline picker is never rendered for a transfer's inflow leg (it is
-        // locked to null by TransferService), but the endpoint guards it too.
-        if ($transaction->isTransfer() && (float) $transaction->amount >= 0) {
+        // The client API's contract (`editable_category`): an app sets a transfer's
+        // category on its outgoing row only. The web goes through the service.
+        if ($request->is('api/*') && $transaction->isTransfer() && (float) $transaction->amount >= 0) {
             throw new CodedHttpException(422, 'category_not_editable', 'A transfer\'s incoming side takes no category.');
         }
         // A split transaction's own category_id is no longer the operative
@@ -286,7 +287,21 @@ class TransactionController extends Controller
             ],
         ]);
 
-        $transaction->update(['category_id' => $validated['category_id'] ?? null]);
+        $categoryId = $validated['category_id'] ?? null;
+        if (! $transaction->isTransfer()) {
+            $transaction->update(['category_id' => $categoryId]);
+        } elseif ($request->is('api/*')) {
+            // Written on the row the app was shown, so its answer reads back what
+            // it sent. A transfer still has only one category.
+            DB::transaction(function () use ($transaction, $categoryId) {
+                $transaction->update(['category_id' => $categoryId]);
+                if ($categoryId !== null) {
+                    $transaction->transferPeer?->update(['category_id' => null]);
+                }
+            });
+        } else {
+            $this->transfers->categorize($transaction, $categoryId === null ? null : Category::forUser()->findOrFail($categoryId));
+        }
 
         return $this->answer($request, $transaction, [
             'category_id' => $transaction->category_id,

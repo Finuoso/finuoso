@@ -48,7 +48,7 @@ class LedgerController extends Controller
         // The clauses themselves live on LedgerFilter, because the Export modal
         // runs the same query and two copies would drift.
         $query = $filter->apply(
-            $account->transactions()->with(['category', 'transferPeer.account', 'splits.category'])
+            $account->transactions()->with(['category', 'transferPeer.account', 'transferPeer.category', 'splits.category'])
         );
 
         // ?categorize runs the category review and opens it (the manual run in

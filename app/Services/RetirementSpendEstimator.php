@@ -44,6 +44,8 @@ use Illuminate\Support\Number;
  * no entry in a tracked month spent nothing in it. **Not:** the months each group
  * carries a figure in, which read a Travel group with three trip months as three
  * months of a twelve-month habit and planned retirement at four times its cost.
+ * The month under way counts as at least a usual month, as the projection reads
+ * it (trackedByCategory()).
  *
  * **Every row is one number: what to plan for, in today's dollars.** There is
  * no per-row treatment — inflation is not a per-category decision, it is the
@@ -177,7 +179,7 @@ class RetirementSpendEstimator
      * spend in a month — and there must be exactly one answer to it, or the
      * retirement worksheet and a savings goal will quote different figures for
      * the same user out of the same data. The three-source ladder, the
-     * carries-money test and the months-that-carry-a-figure denominator are all
+     * carries-money test and the tracked-months denominator are all
      * things the second caller would otherwise have had to reinvent slightly
      * differently. GoalTargetEstimatorTest pins that the two agree.
      *
@@ -192,7 +194,7 @@ class RetirementSpendEstimator
         $year = $this->latestTrackedYear();
 
         if ($year !== null) {
-            $groups = $this->trackedByGroup($year);
+            $groups = $this->trackedByGroup($year, $today);
 
             // Non-empty is not the test — it has to carry money. A category
             // with a row of zeroes is a group the user has, not a figure to
@@ -242,9 +244,8 @@ class RetirementSpendEstimator
      *
      * A category belongs to the concept when its own name or its group's name
      * means it (CategorySynonyms, the HealthTrackedSpendReader rule). Tracked
-     * figures are divided by the *group's* distinct months, the denominator
-     * trackedByGroup() uses, so the share is exactly the part of that group's
-     * rate these categories make up. Zero on the manual tier, where there is
+     * figures come from trackedByCategory(), which trackedByGroup() sums, so the
+     * share is exactly the part of that group's rate these categories make up. Zero on the manual tier, where there is
      * no figure to take a share of.
      */
     public function conceptSpend(Carbon $today, string $concept): float
@@ -299,22 +300,19 @@ class RetirementSpendEstimator
             return [];
         }
 
-        $budgeted = $source === RetirementSpendDerivation::SOURCE_BUDGET;
-
-        $totals = ($budgeted ? Budget::forUser() : TrackingEntry::forUser())
-            ->where('year', $year)
-            ->whereIn('category_id', $categories->pluck('id'))
-            ->groupBy('category_id')
-            ->selectRaw('category_id, SUM(amount) as total')
-            ->pluck('total', 'category_id');
-
-        $months = $budgeted ? 12 : $this->trackedMonths($year);
+        // Per category, and a year of budget is twelve months of it.
+        $monthly = $source === RetirementSpendDerivation::SOURCE_BUDGET
+            ? Budget::forUser()->where('year', $year)
+                ->whereIn('category_id', $categories->pluck('id'))
+                ->pluck('amount', 'category_id')
+                ->map(fn ($amount) => (float) $amount / 12)->all()
+            : $this->trackedByCategory($year, $today);
 
         return $categories
-            ->filter(fn (Category $c) => $totals->has($c->id))
+            ->filter(fn (Category $c) => isset($monthly[$c->id]))
             ->groupBy('group_name')
             ->map(fn ($group) => [
-                'monthly' => round($group->sum(fn (Category $c) => (float) $totals[$c->id]) / $months, 2),
+                'monthly' => round($group->sum(fn (Category $c) => $monthly[$c->id]), 2),
                 'names' => $group->pluck('name')->values()->all(),
             ])
             ->all();
@@ -334,43 +332,83 @@ class RetirementSpendEstimator
     }
 
     /**
-     * Tracked expense for one year, per group, as a monthly figure.
-     *
-     * Divided by the months the year has tracked rather than by twelve, so a
-     * year still in progress reads as a rate rather than as a year that cost a
-     * quarter of what it did. One denominator for every group, the year's, as
-     * the year-end projection counts it: a group with no entry in a month the
-     * year tracked spent nothing that month. **Not:** each group's own months,
-     * which divided a once-a-year bill by the one month it was paid in and
-     * planned for it every month.
+     * Tracked expense for one year, per group, as a monthly figure: the sum of
+     * trackedByCategory(), so a category's share of its group is exact.
      *
      * @return array<string, float>
      */
-    private function trackedByGroup(int $year): array
+    private function trackedByGroup(int $year, Carbon $today): array
     {
-        $months = $this->trackedMonths($year);
+        $monthly = $this->trackedByCategory($year, $today);
 
-        return TrackingEntry::forUser()
-            ->join('categories', 'categories.id', '=', 'tracking_entries.category_id')
-            ->where('categories.cash_flow', CashFlow::Expense)
-            ->where('tracking_entries.year', $year)
-            ->groupBy('categories.group_name')
-            ->selectRaw('categories.group_name as group_name, SUM(tracking_entries.amount) as total')
-            ->get()
-            ->mapWithKeys(fn ($row) => [
-                $row->group_name => round((float) $row->total / $months, 2),
-            ])
+        return Category::forUser()->whereIn('id', array_keys($monthly))
+            ->orderBy('group_name')
+            ->get(['id', 'group_name'])
+            ->groupBy('group_name')
+            ->map(fn ($group) => round($group->sum(fn (Category $c) => $monthly[$c->id]), 2))
             ->all();
     }
 
     /**
-     * The months a year has tracked: those holding an entry of any cash flow,
-     * BudgetProjectionService's count. At least one, since it is a divisor and
-     * is only asked of a year that holds an expense entry.
+     * Tracked expense for one year, per category, as a monthly figure.
+     *
+     * Divided by the months the year has tracked rather than by twelve, so a
+     * year still in progress reads as a rate rather than as a year that cost a
+     * quarter of what it did. One denominator for every line, the year's: the
+     * months holding an entry of any cash flow, which is how
+     * BudgetProjectionService counts them, so a group with no entry in a month
+     * the year tracked spent nothing that month. **Not:** each group's own
+     * months, which divided a once-a-year bill by the one month it was paid in
+     * and planned for it every month.
+     *
+     * **The month under way is not a whole month** (the year-end projection
+     * rule). It counts as at least the group's rate over the finished months,
+     * or as what is entered already when that is more. Dividing it as a whole
+     * month planned for too little spending every month until it ended; leaving
+     * it out would drop a premium paid this week. The comparison is made once
+     * per group and applied to every line in it, so the lines still add up to
+     * their group. A line entered as $0 this month keeps its $0, as in the
+     * projection. With no finished month there is no rate, and the month is
+     * divided as it stands. A figure typed ahead of today is not counted.
+     *
+     * @return array<int, float> category id => monthly amount
      */
-    private function trackedMonths(int $year): int
+    private function trackedByCategory(int $year, Carbon $today): array
     {
-        return max(1, (int) TrackingEntry::forUser()->where('year', $year)->distinct()->count('month'));
+        $current = $year === $today->year;
+
+        $entries = TrackingEntry::forUser()->where('year', $year)
+            ->when($current, fn ($query) => $query->where('month', '<=', $today->month))
+            ->get(['category_id', 'month', 'amount']);
+
+        $months = $entries->pluck('month')->unique();
+        $underWay = $current && $months->contains($today->month);
+        $finished = $months->count() - ($underWay ? 1 : 0);
+        $divisor = max(1, $months->count());
+
+        $groups = Category::forUser()->where('cash_flow', CashFlow::Expense)->pluck('group_name', 'id');
+        $monthly = [];
+
+        $byGroup = $entries->filter(fn (TrackingEntry $entry) => $groups->has($entry->category_id))
+            ->groupBy(fn (TrackingEntry $entry) => $groups[$entry->category_id]);
+
+        foreach ($byGroup as $rows) {
+            [$now, $done] = $rows->partition(fn (TrackingEntry $entry) => $underWay && $entry->month === $today->month);
+            $sum = fn ($entries): float => (float) $entries->sum(fn (TrackingEntry $entry) => (float) $entry->amount);
+            // True when this month has not yet reached the group's usual one.
+            $short = $underWay && $finished > 0 && $sum($now) < $sum($done) / $finished;
+
+            foreach ($rows->groupBy('category_id') as $id => $own) {
+                $before = $sum($done->where('category_id', $id));
+                $entered = $now->where('category_id', $id);
+                // An entry of $0 is the reader's answer for the month.
+                $answeredZero = $entered->isNotEmpty() && $sum($entered) === 0.0;
+                $month = $short && ! $answeredZero ? $before / $finished : $sum($entered);
+                $monthly[$id] = ($before + $month) / $divisor;
+            }
+        }
+
+        return $monthly;
     }
 
     /**

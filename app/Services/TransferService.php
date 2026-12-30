@@ -5,18 +5,20 @@ namespace App\Services;
 use App\Models\Account;
 use App\Models\Transaction;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
- * A transfer is two cross-linked transactions: an outflow in the source
- * account and an inflow in the destination. Both legs are written together;
- * editing or deleting either leg keeps the pair consistent. Payees are always
- * derived ("Transfer to/from {account}"), and an optional category lives on
- * the outflow leg only — that is what feeds the tracking worksheet's
- * "Transfers" section without double counting.
+ * A transfer is two ordinary transactions that point at each other: an outflow
+ * in one account and an inflow in another. The amount is the one fact they
+ * share. Each side keeps its own date, payee, memo and cleared mark, because a
+ * bank dates and words its own side. The transfer rules are in
+ * docs/transfer-rules.md.
  */
 class TransferService
 {
     /**
+     * Both legs, written together. The payees are only a starting name.
+     *
      * @param  array{date: string, amount: float|string, memo?: ?string, category_id?: ?int}  $attrs
      */
     public function create(Account $from, Account $to, array $attrs): Transaction
@@ -54,46 +56,125 @@ class TransferService
     }
 
     /**
-     * Update either leg; date, amount, and memo sync to the peer. A category
-     * always lands on the outflow leg. `transfer_account_id`, when given,
-     * moves the peer leg to that account.
+     * Whether a bank or a file stated either side. Then the amount is locked,
+     * and a delete takes only the side it was asked for.
+     */
+    public static function hasBankRecord(Transaction $leg): bool
+    {
+        return $leg->isBankRecord() || (bool) $leg->transferPeer?->isBankRecord();
+    }
+
+    /**
+     * Update one side. The other follows in the amount always, and in the date
+     * and memo only where this edit changed them and `change_peer` asks for it
+     * (the default), so a side that already differs is not overwritten by an
+     * edit about something else. With a bank record on either side the amount
+     * is refused and the other side is never touched.
      *
-     * @param  array{date: string, amount: float|string, memo?: ?string, category_id?: ?int, transfer_account_id?: ?int}  $attrs
+     * `transfer_account_id`, when given, moves the other side to that account,
+     * which a bank record refuses too: it belongs in the ledger its bank feeds.
+     *
+     * @param  array{date: string, amount: float|string, payee?: ?string, memo?: ?string, category_id?: ?int, transfer_account_id?: ?int, change_peer?: bool}  $attrs
      */
     public function update(Transaction $leg, array $attrs): void
     {
-        $peer = $leg->transferPeer;
-        $amount = abs((float) $attrs['amount']);
-        $sign = (float) $leg->amount < 0 ? -1 : 1;
+        DB::transaction(function () use ($leg, $attrs) {
+            $peer = $leg->transferPeer;
+            $outgoing = (float) $leg->amount < 0;
+            $amount = abs((float) $attrs['amount']);
+            $locked = self::hasBankRecord($leg);
 
-        DB::transaction(function () use ($leg, $peer, $attrs, $amount, $sign) {
-            if (! empty($attrs['transfer_account_id']) && (int) $attrs['transfer_account_id'] !== $peer->account_id) {
-                $peer->account_id = (int) $attrs['transfer_account_id'];
+            if ($locked && round($amount, 2) !== round(abs((float) $leg->amount), 2)) {
+                throw ValidationException::withMessages([
+                    'amount' => 'This amount came from a bank or a file. Unlink the transfer first to change it.',
+                ]);
             }
 
-            [$out, $in] = $sign < 0 ? [$leg, $peer] : [$peer, $leg];
-
-            foreach ([$leg, $peer] as $transaction) {
-                $transaction->date = $attrs['date'];
-                $transaction->memo = $attrs['memo'] ?? null;
+            $leg->date = $attrs['date'];
+            $leg->memo = $attrs['memo'] ?? null;
+            if (filled($attrs['payee'] ?? null)) {
+                $leg->payee = $attrs['payee'];
             }
-            $out->amount = -$amount;
-            $in->amount = $amount;
-            $out->category_id = $attrs['category_id'] ?? null;
-            $in->category_id = null;
-            $out->payee = 'Transfer to '.$in->account()->firstOrFail()->name;
-            $in->payee = 'Transfer from '.$out->account()->firstOrFail()->name;
+
+            if (! $locked) {
+                $leg->amount = $outgoing ? -$amount : $amount;
+                $peer->amount = $outgoing ? $amount : -$amount;
+
+                if ($attrs['change_peer'] ?? true) {
+                    foreach (['date', 'memo'] as $field) {
+                        if ($leg->isDirty($field)) {
+                            $peer->{$field} = $leg->{$field};
+                        }
+                    }
+                }
+            }
+
+            if (! empty($attrs['transfer_account_id']) && (int) $attrs['transfer_account_id'] !== (int) $peer->account_id) {
+                $this->movePeer($leg, $peer, (int) $attrs['transfer_account_id'], $outgoing);
+            }
+
+            if (array_key_exists('category_id', $attrs)) {
+                [$out, $in] = $outgoing ? [$leg, $peer] : [$peer, $leg];
+                $out->category_id = $attrs['category_id'];
+                $in->category_id = null;
+            }
 
             $leg->save();
             $peer->save();
         });
     }
 
-    public function delete(Transaction $leg): void
+    /**
+     * Remove a side. Two hand-entered sides are one act, so both go. Where a
+     * bank or a file stated either one, only the side asked for goes and the
+     * other becomes an ordinary row: it is a real record in its own ledger,
+     * and a sync would not write it again.
+     *
+     * @return bool whether the other side went too
+     */
+    public function delete(Transaction $leg): bool
+    {
+        return DB::transaction(function () use ($leg) {
+            $peer = $leg->transferPeer;
+            $both = $peer !== null && ! self::hasBankRecord($leg);
+
+            if ($both) {
+                $peer->delete();
+            } elseif ($peer !== null) {
+                $peer->update(['transfer_id' => null]);
+            }
+            $leg->delete();
+
+            return $both;
+        });
+    }
+
+    /** Take the link away and keep both rows, exactly as they read now. */
+    public function unlink(Transaction $leg): void
     {
         DB::transaction(function () use ($leg) {
-            $leg->transferPeer?->delete();
-            $leg->delete();
+            $leg->transferPeer?->update(['transfer_id' => null]);
+            $leg->update(['transfer_id' => null]);
         });
+    }
+
+    /** The name create() gave this side is redrawn for the new account; one somebody wrote is kept. */
+    private function movePeer(Transaction $leg, Transaction $peer, int $accountId, bool $outgoing): void
+    {
+        if ($peer->isBankRecord()) {
+            throw ValidationException::withMessages([
+                'transfer_account_id' => 'The other side came from a bank or a file, so it stays in its account. Unlink the transfer first.',
+            ]);
+        }
+
+        $prefix = $outgoing ? 'Transfer to ' : 'Transfer from ';
+        $generated = $leg->payee === $prefix.$peer->account->name;
+
+        $peer->account_id = $accountId;
+        $peer->unsetRelation('account');
+
+        if ($generated) {
+            $leg->payee = $prefix.$peer->account()->firstOrFail()->name;
+        }
     }
 }

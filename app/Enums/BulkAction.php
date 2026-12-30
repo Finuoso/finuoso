@@ -106,17 +106,10 @@ enum BulkAction: string
                 // the same 422 the single-row endpoint already gives.
                 BulkSkipReason::Split->value => fn (Builder $q) => $q->whereHas('splits'),
             ],
-            self::SetPayee => [
-                // Both legs of a transfer derive their payee from the peer
-                // account's name, and TransferService rewrites it on every
-                // save — so a rename here is not rejected so much as *undone*
-                // by the next edit of that transfer. Silently accepting it
-                // would be the worst of the three outcomes.
-                BulkSkipReason::Transfer->value => fn (Builder $q) => $q->whereNotNull('transfer_id'),
-            ],
+            // A transfer's name is only a starting one, so a rename sticks.
             // Clearing is a fact about a row whatever kind it is, and a delete
             // that refused transfers would be unable to undo a bad import.
-            self::SetCleared, self::Delete => [],
+            self::SetPayee, self::SetCleared, self::Delete => [],
         };
     }
 }

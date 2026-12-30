@@ -2,12 +2,15 @@
 
 namespace Tests\Unit;
 
+use App\Enums\TransactionSource;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\TransferService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class TransferServiceTest extends TestCase
@@ -103,5 +106,111 @@ class TransferServiceTest extends TestCase
         $this->assertSame(0, Transaction::query()->count());
         $this->assertDatabaseMissing('transactions', ['id' => $out->id]);
         $this->assertDatabaseMissing('transactions', ['id' => $inId]);
+    }
+
+    /** The other side follows what this edit changed, never what it happened to differ in. */
+    public function test_an_edit_carries_only_what_it_changed_to_the_other_side(): void
+    {
+        $out = $this->pair();
+        $in = $out->transferPeer;
+        $in->update(['date' => '2026-03-17', 'memo' => 'posted']);
+
+        $this->service->update($out->fresh(), ['date' => '2026-03-15', 'amount' => 300, 'memo' => null]);
+
+        $in->refresh();
+        $this->assertSame('300.00', $in->amount);
+        $this->assertSame('2026-03-17', $in->date->toDateString());
+        $this->assertSame('posted', $in->memo);
+    }
+
+    public function test_leaving_the_other_side_alone_still_moves_the_amount(): void
+    {
+        $out = $this->pair();
+
+        $this->service->update($out, ['date' => '2026-03-20', 'amount' => 300, 'memo' => 'mine', 'change_peer' => false]);
+
+        $in = $out->transferPeer->fresh();
+        $this->assertSame('300.00', $in->amount);
+        $this->assertSame('2026-03-15', $in->date->toDateString());
+        $this->assertNull($in->memo);
+    }
+
+    public function test_a_name_somebody_wrote_survives_edits_and_a_moved_account(): void
+    {
+        $brokerage = Account::factory()->for($this->user)->create(['name' => 'Brokerage']);
+        $out = $this->pair();
+
+        $this->service->update($out, ['date' => '2026-03-15', 'amount' => 250, 'payee' => 'Rainy day']);
+        $this->service->update($out->fresh(), ['date' => '2026-03-15', 'amount' => 250, 'payee' => 'Rainy day', 'transfer_account_id' => $brokerage->id]);
+
+        $out->refresh();
+        $this->assertSame('Rainy day', $out->payee);
+        $this->assertSame('Transfer from Checking', $out->transferPeer->payee);
+        $this->assertSame('Transfer to Brokerage', $out->transferLabel());
+    }
+
+    /**
+     * A bank states its own row: a synced or imported side, and a hand-entered
+     * one a held bank row was matched to, which keeps its Manual source.
+     */
+    #[DataProvider('bankRecords')]
+    public function test_a_bank_record_on_either_side_locks_the_amount_and_keeps_the_other_side(array $fact, bool $onPeer): void
+    {
+        $out = $this->pair();
+        $in = $out->transferPeer;
+        ($onPeer ? $in : $out)->forceFill($fact)->save();
+
+        $this->service->update($out->fresh(), ['date' => '2026-03-16', 'amount' => 250, 'memo' => 'mine', 'change_peer' => true]);
+        $this->assertSame('2026-03-16', $out->fresh()->date->toDateString());
+        $this->assertSame('2026-03-15', $in->fresh()->date->toDateString(), 'the other side is its own record');
+
+        try {
+            $this->service->update($out->fresh(), ['date' => '2026-03-16', 'amount' => 251]);
+            $this->fail('the amount should be refused');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('amount', $e->errors());
+        }
+
+        $this->assertFalse($this->service->delete($out->fresh()));
+        $this->assertNull($out->fresh());
+        $this->assertNull($in->fresh()->transfer_id);
+    }
+
+    public static function bankRecords(): array
+    {
+        return [
+            'this side synced' => [['source' => TransactionSource::Sync], false],
+            'other side synced' => [['source' => TransactionSource::Sync], true],
+            'other side imported' => [['source' => TransactionSource::Import], true],
+            'other side matched to a bank row' => [['external_id' => 'bank-1'], true],
+        ];
+    }
+
+    public function test_a_bank_record_does_not_leave_its_account(): void
+    {
+        $brokerage = Account::factory()->for($this->user)->create();
+        $out = $this->pair();
+        $out->transferPeer->forceFill(['source' => TransactionSource::Sync])->save();
+
+        $this->expectException(ValidationException::class);
+        $this->service->update($out->fresh(), ['date' => '2026-03-15', 'amount' => 250, 'transfer_account_id' => $brokerage->id]);
+    }
+
+    public function test_unlink_leaves_both_rows_as_they_read(): void
+    {
+        $out = $this->pair();
+        $in = $out->transferPeer;
+
+        $this->service->unlink($out);
+
+        $this->assertNull($out->fresh()->transfer_id);
+        $this->assertNull($in->fresh()->transfer_id);
+        $this->assertSame('-250.00', $out->fresh()->amount);
+        $this->assertSame('Transfer from Checking', $in->fresh()->payee);
+    }
+
+    private function pair(): Transaction
+    {
+        return $this->service->create($this->checking, $this->savings, ['date' => '2026-03-15', 'amount' => 250]);
     }
 }

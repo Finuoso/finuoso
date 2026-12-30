@@ -317,25 +317,32 @@ class LedgerBulkTest extends TestCase
         $this->assertSame($category->id, $outflow->fresh()->category_id);
     }
 
-    /**
-     * Both legs are skipped for a rename, not just one: a transfer's payee is
-     * derived from the peer account's name and TransferService rewrites it on
-     * every save, so accepting the rename would mean *undoing* it later.
-     */
-    public function test_renaming_skips_both_legs_of_a_transfer(): void
+    /** A transfer's name is only where it starts, so a rename reaches it and the next edit keeps it. */
+    public function test_renaming_reaches_a_transfer_and_sticks(): void
     {
         $other = Account::factory()->for($this->user)->create();
-        $plain = $this->transactions(1)->first();
         $outflow = app(TransferService::class)->create($this->account, $other, ['date' => '2026-03-01', 'amount' => 25]);
 
-        $this->bulk([
-            'action' => 'payee',
-            'ids' => [$plain->id, $outflow->id],
-            'payee' => 'Renamed',
-        ])->assertOk()->assertJson(['applied' => 1, 'skipped' => ['transfer' => 1]]);
+        $this->bulk(['action' => 'payee', 'ids' => [$outflow->id], 'payee' => 'Renamed'])
+            ->assertOk()->assertJson(['applied' => 1]);
+        app(TransferService::class)->update($outflow->fresh(), ['date' => '2026-03-02', 'amount' => 25]);
 
-        $this->assertSame('Renamed', $plain->fresh()->payee);
-        $this->assertStringStartsWith('Transfer to', $outflow->fresh()->payee);
+        $this->assertSame('Renamed', $outflow->fresh()->payee);
+    }
+
+    /** A side a bank stated stays, and the sentence claims nothing went with it. */
+    public function test_deleting_beside_a_bank_record_takes_only_the_selected_side(): void
+    {
+        $other = Account::factory()->for($this->user)->create();
+        $outflow = app(TransferService::class)->create($this->account, $other, ['date' => '2026-03-01', 'amount' => 25]);
+        $peer = $outflow->transferPeer;
+        $peer->forceFill(['source' => TransactionSource::Sync])->save();
+
+        $this->bulk(['action' => 'delete', 'ids' => [$outflow->id]])
+            ->assertOk()->assertJson(['applied' => 1, 'message' => 'Deleted 1 transaction']);
+
+        $this->assertNull($outflow->fresh());
+        $this->assertNull($peer->fresh()->transfer_id);
     }
 
     public function test_the_message_names_what_was_skipped_and_why(): void

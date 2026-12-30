@@ -631,6 +631,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/accounts/{account}/rules/derive', [LedgerRuleController::class, 'derive'])->name('ledger.rules.derive');
         Route::put('/transactions/{transaction}', [TransactionController::class, 'update'])->name('transactions.update');
         Route::delete('/transactions/{transaction}', [TransactionController::class, 'destroy'])->name('transactions.destroy');
+        Route::post('/transactions/{transaction}/unlink', [TransactionController::class, 'unlink'])->name('transactions.unlink');
         Route::put('/transactions/{transaction}/status', [TransactionController::class, 'status'])->name('transactions.status');
         Route::put('/transactions/{transaction}/category', [TransactionController::class, 'category'])->name('transactions.category');
         Route::put('/transactions/{transaction}/memo', [TransactionController::class, 'memo'])->name('transactions.memo');

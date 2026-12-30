@@ -290,19 +290,18 @@
                                     <span class="d-md-none">{{ $transaction->date->format('n/j/y') }}</span>
                                 </td>
                                 <td class="payee-col">
-                                    {{-- The transfer badge used to repeat this exact text (both are
-                                         derived from the peer account's name by TransferService) — a
-                                         link to the matching row is the same information put to use
-                                         instead of restated. The icon is the one thing that still
-                                         flags "this is a transfer" at a glance, quietly. "Transfer "
-                                         is dropped from the displayed text (leaving "to X"/"from X")
-                                         since the icon already says it; the stored payee keeps the
-                                         full "Transfer to/from …" text for the fingerprint, CSV and
-                                         the edit modal. --}}
+                                    {{-- A transfer's payee links to its other side, and a small muted
+                                         icon is all that says it is one. The payee is only a name:
+                                         a bank writes its own and a reader may change it. So the
+                                         link's title says which account the money went to or came
+                                         from, always by the name that account has now. The leading
+                                         "Transfer " of a generated name is dropped, since the icon
+                                         says it; the stored payee keeps it for the fingerprint, CSV
+                                         and the edit dialog. --}}
                                     @if ($transaction->isTransfer() && $transaction->transferPeer)
                                         <a href="{{ route('ledger.index', ['account' => $transaction->transferPeer->account, 'highlight' => $transaction->transferPeer->id]) }}#txn-{{ $transaction->transferPeer->id }}"
-                                           class="link-body-emphasis text-decoration-none" title="View the matching entry">
-                                            <span class="text-muted">&#8646;</span> {{ Str::after($transaction->payee, 'Transfer ') }}
+                                           class="link-body-emphasis text-decoration-none" title="{{ $transaction->transferLabel() }}">
+                                            <span class="text-muted" aria-hidden="true">&#8646;</span> {{ preg_replace('/^Transfer (?=to |from )/', '', $transaction->payee) }}
                                         </a>
                                     @else
                                         {{ $transaction->payee }}
@@ -450,6 +449,13 @@
                                             data-category="{{ $transaction->category_id }}"
                                             data-transfer="{{ $transaction->isTransfer() ? '1' : '' }}"
                                             data-transfer-account="{{ $transaction->transferPeer?->account_id }}"
+                                            {{-- What ledger-transfers.js locks: the amount when either side is
+                                                 a bank's or a file's, the other account when that side is. --}}
+                                            @if ($transaction->isTransfer())
+                                                data-transfer-name="{{ $transaction->transferPeer?->account?->name }}"
+                                                data-transfer-locked="{{ \App\Services\TransferService::hasBankRecord($transaction) ? '1' : '' }}"
+                                                data-transfer-account-locked="{{ $transaction->transferPeer?->isBankRecord() ? '1' : '' }}"
+                                            @endif
                                             {{-- The edit dialog's payee-rule section (ledger-rules.js): the
                                                  pattern a new rule starts from, and the rule that already
                                                  matches this row, if any (LedgerController::rowRules()). --}}
@@ -471,7 +477,11 @@
                                             aria-label="Edit {{ $transaction->payee }}" title="Edit"
                                     ><span class="d-none d-md-inline">Edit</span><x-icon-pencil class="d-md-none" /></button>
                                     <form class="d-inline" method="post" action="{{ route('transactions.destroy', $transaction) }}"
-                                          data-confirm="{{ $transaction->isTransfer() ? 'Delete this transfer? Both sides will be removed.' : 'Delete this transaction?' }}">
+                                          data-confirm="{{ match (true) {
+                                              ! $transaction->isTransfer() => 'Delete this transaction?',
+                                              \App\Services\TransferService::hasBankRecord($transaction) => 'Delete this side of the transfer? The one in '.$transaction->transferPeer?->account?->name.' stays, as an ordinary transaction.',
+                                              default => 'Delete this transfer? Both sides will be removed.',
+                                          } }}">
                                         @csrf @method('DELETE')
                                         {{-- Two labeled buttons are ~110px of a 369px screen. Icons keep
                                              both actions on the row rather than hiding Delete, which has
@@ -595,9 +605,12 @@
                             <span class="input-group-text">$</span>
                             <input type="text" inputmode="decimal" class="form-control money-input" id="txnAmount" name="amount" required>
                         </div>
+                        <div class="form-text d-none" id="txnAmountLocked">From your bank or a file. Unlink to change it.</div>
                     </div>
                 </div>
-                <div class="form-check mb-3">
+                {{-- The transfer half of this dialog is ledger-transfers.js's: which fields show,
+                     and what is locked because a bank or a file stated it. --}}
+                <div class="form-check mb-3" id="txnIsTransferField">
                     <input class="form-check-input" type="checkbox" id="txnIsTransfer" name="is_transfer" value="1">
                     <label class="form-check-label" for="txnIsTransfer">Transfer between accounts</label>
                 </div>
@@ -613,7 +626,8 @@
                             <option value="{{ $other->id }}">{{ $other->name }}</option>
                         @endforeach
                     </select>
-                    <div class="form-text">With {{ $account->type->outflowLabel() }} the money moves to this account; with {{ $account->type->inflowLabel() }} it comes from it.</div>
+                    <div class="form-text d-none" id="txnTransferAccountLocked">That side came from a bank or a file, so it stays in its account.</div>
+                    <div class="form-text" id="txnTransferAccountHint">With {{ $account->type->outflowLabel() }} the money moves to this account; with {{ $account->type->inflowLabel() }} it comes from it.</div>
                 </div>
                 {{-- Two renderings of one slot — the picker, or the split editor — swapped by
                      ledger-splits.js. The picker's wrapper is what hides: #txnCategory itself
@@ -695,14 +709,29 @@
                         <span class="text-muted fw-normal">(optional)</span></label>
                     <input type="text" class="form-control" id="txnMemo" name="memo" maxlength="255">
                 </div>
+                {{-- Two hand-entered sides only. The hidden 0 is what makes an untick a
+                     decision: absent means yes (TransferService::update()). --}}
+                <div class="form-check d-none" id="txnChangePeerField">
+                    <input type="hidden" name="change_peer" value="0">
+                    <input class="form-check-input" type="checkbox" id="txnChangePeer" name="change_peer" value="1" checked>
+                    <label class="form-check-label" for="txnChangePeer">Change the date and memo on the other side too</label>
+                </div>
             </div>
             <div class="modal-footer">
+                <button type="submit" class="btn btn-outline-secondary me-auto d-none" id="txnUnlinkBtn" form="txnUnlinkForm">Unlink</button>
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="submit" class="btn btn-primary">Save</button>
             </div>
         </form>
     </div>
 </div>
+
+{{-- Unlink's own form, since the dialog is one already; ledger-transfers.js points it at the
+     row. The button sits in the dialog's footer and names this by id. --}}
+<form method="post" id="txnUnlinkForm" action="" class="d-none"
+      data-confirm="Unlink this transfer? Both transactions stay, as two ordinary ones.">
+    @csrf
+</form>
 
 {{-- Memo popup (transactions.memo), opened from the icon/preview on a ledger row.
      Autosaves like the budget planner's note popup — see the note popover rule —
@@ -932,10 +961,7 @@
             <div class="modal-body">
                 <p data-bulk-summary class="text-body-secondary"></p>
                 <label for="bulkPayee" class="form-label">Payee</label>
-                <input type="text" class="form-control" id="bulkPayee" maxlength="120" aria-describedby="bulkPayeeHint">
-                <div class="form-text" id="bulkPayeeHint">
-                    Transfers keep their own name — it is derived from the other account.
-                </div>
+                <input type="text" class="form-control" id="bulkPayee" maxlength="120">
                 <div class="alert alert-danger d-none mt-3" data-bulk-error role="alert"></div>
             </div>
             <div class="modal-footer">
@@ -958,8 +984,8 @@
             <div class="modal-body">
                 <p data-bulk-summary></p>
                 <p class="text-body-secondary mb-0">
-                    There is no undo. Deleting one side of a transfer removes the matching
-                    entry in the other account too.
+                    There is no undo. A transfer entered by hand goes from both accounts; one
+                    with a side from a bank or a file loses only the side selected here.
                 </p>
                 <div class="alert alert-danger d-none mt-3" data-bulk-error role="alert"></div>
             </div>
@@ -1164,18 +1190,6 @@ if (highlightId) {
     }
 }
 
-const transferToggle = document.getElementById('txnIsTransfer');
-const payeeInput = document.getElementById('txnPayee');
-
-function setTransferMode(on) {
-    document.getElementById('txnPayeeField').classList.toggle('d-none', on);
-    document.getElementById('txnTransferAccountField').classList.toggle('d-none', !on);
-    payeeInput.required = !on;
-    document.getElementById('txnTransferAccount').required = on;
-}
-
-transferToggle.addEventListener('change', () => setTransferMode(transferToggle.checked));
-
 document.getElementById('transactionModal').addEventListener('show.bs.modal', (e) => {
     const trigger = e.relatedTarget;
     const isEdit = trigger.dataset.mode === 'edit';
@@ -1189,18 +1203,11 @@ document.getElementById('transactionModal').addEventListener('show.bs.modal', (e
         : '{{ route('transactions.store', $account) }}';
     document.getElementById('txnDate').value = isEdit ? trigger.dataset.date : new Date().toLocaleDateString('en-CA');
     document.getElementById('txnDirection').value = isEdit ? trigger.dataset.direction : 'outflow';
-    // A transfer leg's role (source or destination) is fixed once created.
-    document.getElementById('txnDirection').disabled = isTransfer;
     document.getElementById('txnAmount').value = isEdit ? trigger.dataset.amount : '';
-    payeeInput.value = isEdit ? trigger.dataset.payee : '';
+    document.getElementById('txnPayee').value = isEdit ? trigger.dataset.payee : '';
     // The Category slot — picker value and split editor alike — is ledger-splits.js's.
     document.getElementById('txnMemo').value = isEdit ? (trigger.dataset.memo || '') : '';
-    transferToggle.checked = isTransfer;
-    transferToggle.disabled = isEdit; // existing rows can't switch kind
-    if (isTransfer && trigger.dataset.transferAccount) {
-        document.getElementById('txnTransferAccount').value = trigger.dataset.transferAccount;
-    }
-    setTransferMode(isTransfer);
+    // The transfer fields are ledger-transfers.js's.
 });
 
 // Both row-level ways into a split — "— Split —" in the row's picker and the

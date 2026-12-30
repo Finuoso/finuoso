@@ -198,6 +198,24 @@ class CloseoutTest extends TestCase
         $this->assertNull($goal->fresh()->closed_at);
     }
 
+    public function test_the_debt_preview_follows_the_timing_answer(): void
+    {
+        $user = $this->signIn();
+
+        $debt = DebtAccount::factory()->for($user)->create(['balance' => 8400]);
+        $preview = fn (int $paid) => $this->getJson(route('debts.close.preview', $debt).'?'.http_build_query([
+            'amount' => 8400, 'already_paid' => $paid,
+        ]))->assertOk();
+
+        $preview(0)
+            ->assertJsonPath('writes_follow_up', true)
+            ->assertJsonPath('no_follow_up_reason', null);
+
+        $preview(1)
+            ->assertJsonPath('writes_follow_up', false)
+            ->assertJsonPath('no_follow_up_reason', 'Nothing goes on a follow-up list: you have already made this payment.');
+    }
+
     /**
      * Lenient on purpose, the POST /debts/requirement arrangement: the reader is
      * mid-decision and a form they have not finished typing must get an answer,

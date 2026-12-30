@@ -1,0 +1,113 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\BillDateStatus;
+use App\Models\Bill;
+use App\Models\BillDate;
+use App\Support\CurrentUser;
+use App\Support\NumericInput;
+use App\Support\UserClock;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
+
+/**
+ * What became of one of a bill's due dates: paid, skipped, or due on another
+ * day or for another amount this once. The date is named by its day on the
+ * schedule, which is the only thing about it that never changes.
+ */
+class BillDateController extends Controller
+{
+    public function update(Request $request, Bill $bill, string $day): RedirectResponse
+    {
+        $row = $this->row($bill, $day);
+        $scheduled = $row->due_on;
+
+        $request->merge(NumericInput::sanitizeFields($request->all(), ['amount']));
+        $today = UserClock::today();
+
+        $data = $request->validate([
+            'status' => ['required', Rule::enum(BillDateStatus::class)],
+            'amount' => ['exclude_if:status,skipped', 'required', 'numeric', 'min:0', 'max:999999999'],
+            'paid_on' => [
+                'exclude_unless:status,paid', 'required', 'date_format:Y-m-d',
+                'after:1999-12-31', 'before_or_equal:'.$today->toDateString(),
+            ],
+            // A year either side is far more than any bill slips, and keeps a
+            // mistyped year from hiding the date for good.
+            'moved_to' => [
+                'exclude_unless:status,changed', 'required', 'date_format:Y-m-d',
+                'after:'.$scheduled->copy()->subYear()->toDateString(),
+                'before:'.$scheduled->copy()->addYear()->toDateString(),
+            ],
+        ], [
+            'paid_on.before_or_equal' => 'The day it was paid is in the future.',
+        ], [
+            'paid_on' => 'day it was paid',
+            'moved_to' => 'new due date',
+        ]);
+
+        $status = BillDateStatus::from($data['status']);
+
+        if ($status === BillDateStatus::Changed) {
+            $moved = Carbon::parse($data['moved_to']);
+            $row->moved_to = $moved->isSameDay($scheduled) ? null : $moved;
+            $row->amount = round((float) $data['amount'], 2) === (float) $bill->amount ? null : $data['amount'];
+
+            // Changed back to what the schedule already says, so there is
+            // nothing to store about it.
+            if ($row->moved_to === null && $row->amount === null) {
+                $row->exists && $row->delete();
+
+                return redirect()->route('bills.index')->with('status', 'Due date updated.');
+            }
+        } else {
+            $row->amount = $data['amount'] ?? null;
+        }
+
+        $row->status = $status;
+        $row->paid_on = $data['paid_on'] ?? null;
+        $row->save();
+
+        return redirect()->route('bills.index')->with('status', match ($status) {
+            BillDateStatus::Paid => 'Marked paid.',
+            BillDateStatus::Skipped => 'Skipped.',
+            BillDateStatus::Changed => 'Due date updated.',
+        });
+    }
+
+    /** Undo an answer. A date that had been moved goes back to waiting on its new day. */
+    public function destroy(Bill $bill, string $day): RedirectResponse
+    {
+        $row = $this->row($bill, $day);
+        abort_unless($row->exists, 404);
+
+        if ($row->moved_to !== null && $row->status->isAnswer()) {
+            $row->forceFill(['status' => BillDateStatus::Changed, 'paid_on' => null])->save();
+        } else {
+            $row->delete();
+        }
+
+        return redirect()->route('bills.index')->with('status', 'Undone.');
+    }
+
+    /** The stored row for this day, or a new one for a day the schedule holds. */
+    private function row(Bill $bill, string $day): BillDate
+    {
+        abort_unless($bill->user_id === CurrentUser::id(), 404);
+        [$year, $month, $dayOfMonth] = array_map(intval(...), explode('-', $day));
+        abort_unless(checkdate($month, $dayOfMonth, $year), 404);
+
+        $date = Carbon::parse($day);
+        $row = $bill->dates->first(fn (BillDate $row) => $row->due_on->isSameDay($date));
+
+        if ($row === null) {
+            abort_unless($bill->schedule()->includes($date), 404);
+            $row = $bill->dates()->make(['due_on' => $date]);
+        }
+
+        return $row;
+    }
+}

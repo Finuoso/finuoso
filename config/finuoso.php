@@ -3,6 +3,7 @@
 use App\Enums\CashFlow;
 use App\Enums\SpendingStyle;
 use App\Models\BankConnection;
+use App\Models\BillDate;
 use App\Models\Budget;
 use App\Models\BudgetItem;
 use App\Models\DebtBalanceReading;
@@ -1000,6 +1001,9 @@ return [
             // of a debt save — so its ceiling must sit well clear of any real
             // use, or an ordinary edit would be refused over its history.
             DebtBalanceReading::class => 20000,
+            // One row per due date answered: a dozen weekly bills over ten years
+            // is past the default.
+            BillDate::class => 20000,
             // Every row a bank feed reports, whatever became of it — so it
             // grows with the ledger and takes the ledger's ceiling.
             RemoteTransaction::class => 250000,

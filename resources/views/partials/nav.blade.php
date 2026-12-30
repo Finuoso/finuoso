@@ -37,7 +37,7 @@
                        href="{{ route('dashboard') }}">Dashboard</a>
                 </li>
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle {{ request()->routeIs('budget.*', 'categories.*', 'tracking.*', 'reports.*') ? 'active' : '' }}"
+                    <a class="nav-link dropdown-toggle {{ request()->routeIs('budget.*', 'categories.*', 'tracking.*', 'reports.*', 'bills.*') ? 'active' : '' }}"
                        href="#" data-bs-toggle="dropdown" aria-expanded="false">Budgeting</a>
                     {{-- Every item carries its own active state, not just the parent: below md
                          the parent is a muted section label (see the flattened-navbar block in
@@ -49,6 +49,8 @@
                                href="{{ route('tracking.index') }}">Tracking Worksheet</a></li>
                         <li><a class="dropdown-item {{ request()->routeIs('reports.*') ? 'active' : '' }}"
                                href="{{ route('reports.budget') }}">Budget Report</a></li>
+                        <li><a class="dropdown-item {{ request()->routeIs('bills.*') ? 'active' : '' }}"
+                               href="{{ route('bills.index') }}">Bills &amp; Subscriptions</a></li>
                     </ul>
                 </li>
                 @if (auth()->user()->settings->accounts_enabled)

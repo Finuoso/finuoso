@@ -119,6 +119,14 @@ reads it (run their tests too), and its test filter. The JavaScript tests run wi
   change to five tools.
 - **Tests:** `--filter='\b(Budget(?!Variance)|ReportTest|StarterSetup|CategorySetup|RecurringCharge)'`
 
+### Bills & Subscriptions
+
+- **Owns:** `Bill*`, `app/Bills/`, `routes/tools/bills.php`, views `bills/`, `bills.js`, help
+  `bills.md`, `docs/bills-rules.md`.
+- **Reads:** accounts, for the names a bill can be paid from.
+- **Read by:** nothing yet. `CategoryController` moves a bill's category when one is deleted.
+- **Tests:** `--filter='\b(Bill|CategoryDelete)'`
+
 ### Tracking worksheet and backfill
 
 - **Owns:** `Tracking*`, `Backfill*`, `WorksheetFill`, `BudgetVarianceService`, views `tracking/`

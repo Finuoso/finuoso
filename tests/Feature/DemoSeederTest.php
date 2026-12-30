@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Bill;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\DebtAccount;
@@ -45,6 +46,20 @@ class DemoSeederTest extends TestCase
         $owner = User::query()->where('email', 'owner@finuoso.local')->sole();
 
         $this->assertSame(1, HealthComparison::query()->where('user_id', $owner->id)->count());
+    }
+
+    public function test_no_demo_bill_is_waiting_for_an_answer(): void
+    {
+        $this->travelTo(now()->setDate(now()->year, 1, 31));
+        $this->seed(DemoSeeder::class);
+
+        $bills = Bill::query()->with('dates')->get();
+        $this->assertCount(8, $bills);
+
+        foreach ($bills->reject->isPaused() as $bill) {
+            $this->assertNull($bill->agenda()->unanswered, $bill->name);
+            $this->assertNotNull($bill->agenda()->next, $bill->name);
+        }
     }
 
     public function test_fixed_lines_hold_steady_and_history_covers_five_years(): void

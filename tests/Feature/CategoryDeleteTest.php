@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Account;
+use App\Models\Bill;
 use App\Models\Budget;
 use App\Models\BudgetItem;
 use App\Models\Category;
@@ -59,6 +60,8 @@ class CategoryDeleteTest extends TestCase
             'type' => 'category-spotlight', 'settings' => ['category_id' => $category->id],
         ]);
 
+        Bill::factory()->for($this->user)->create(['category_id' => $category->id]);
+
         return $category;
     }
 
@@ -75,6 +78,7 @@ class CategoryDeleteTest extends TestCase
                 'transactions' => 4,
                 'aliases' => 1,
                 'widgets' => 1,
+                'bills' => 1,
             ]);
     }
 
@@ -146,6 +150,16 @@ class CategoryDeleteTest extends TestCase
             $replacement->id,
             DashboardWidget::forUser()->where('type', 'category-spotlight')->first()->setting('category_id'),
         );
+        $this->assertSame($replacement->id, Bill::forUser()->sole()->category_id);
+    }
+
+    public function test_a_bill_outlives_its_category(): void
+    {
+        $category = $this->categoryWithEverything();
+
+        $this->deleteJson("/categories/{$category->id}")->assertOk();
+
+        $this->assertNull(Bill::forUser()->sole()->category_id);
     }
 
     public function test_delete_rejects_a_replacement_from_a_different_cash_flow(): void

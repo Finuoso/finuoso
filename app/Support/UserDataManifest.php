@@ -8,6 +8,8 @@ use App\Models\Account;
 use App\Models\Asset;
 use App\Models\BankConnection;
 use App\Models\BankConsent;
+use App\Models\Bill;
+use App\Models\BillDate;
 use App\Models\Budget;
 use App\Models\BudgetItem;
 use App\Models\Category;
@@ -214,6 +216,13 @@ final class UserDataManifest
             new UserDataSection('bank-consents', 'bank-consent', $own(BankConsent::class),
                 keep: ['provider', 'version', 'text_hash', 'source', 'ip_address', 'user_agent', 'accepted_at', 'withdrawn_at'],
                 refs: ['bank_connection_id' => 'bank-connections']),
+
+            new UserDataSection('bills', 'bill', $own(Bill::class),
+                keep: ['name', 'direction', 'amount', 'amount_varies', 'frequency', 'anchor_on', 'active_from', 'ends_on', 'paused_at', 'note'],
+                refs: ['category_id' => 'categories', 'account_id' => 'accounts']),
+            new UserDataSection('bill-dates', 'bill-date', $own(BillDate::class),
+                keep: ['due_on', 'status', 'moved_to', 'amount', 'paid_on'],
+                refs: ['bill_id' => 'bills']),
 
             new UserDataSection('savings-goals', 'goal', $own(SavingsGoal::class),
                 keep: ['name', 'target_amount', 'target_date', 'current_amount', 'started_on', 'target_source', 'closed_at', 'closed_spent', 'closed_note'],

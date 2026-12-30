@@ -1,0 +1,55 @@
+---
+title: Bills and subscriptions
+summary: What comes round, when it is next due, and what it costs in a year.
+category: budgeting
+order: 10
+related: [budget-planner, tracking-worksheet]
+cta: Open bills
+cta_route: bills.index
+pages: [bills.index]
+---
+
+A bill is anything that comes round: rent, insurance, a phone, a streaming service. Write each
+one down once, and the page keeps track of when it is next due.
+
+## What a bill is, and is not
+
+A bill is what you **expect** to pay. Adding one does not put a transaction in an account, change
+your budget, or fill in your worksheet, and neither does marking it paid. Record the spending
+itself where you always do.
+
+## Adding a bill
+
+- **Next due** is the date that matters. The dates after it are worked out from that one and
+  **How often**. A bill due on the 31st falls on the last day of a shorter month and goes back to
+  the 31st after it.
+- Tick **The amount changes from one bill to the next** for a utility or a card, and enter what
+  it usually comes to.
+- **Ends** is for something with a last payment, such as a loan or a trial.
+
+The **A year** column is what a bill costs at that amount over twelve months. It puts a weekly
+charge and a yearly one side by side, and the total at the foot is all of them together.
+
+## When a bill comes due
+
+Press **Mark paid** and choose what happened:
+
+- **I paid it.** Enter the amount and the day.
+- **Skip it this time.** It is not owed this once.
+- **The date or the amount is different this time.** Only this one changes, and the next goes
+  back to normal.
+
+**Undo** beside the last answer takes it back.
+
+Marking bills paid is optional. If one goes by without an answer the page says **Not marked
+paid**, which is all it knows: it is not telling you the bill is late. Only the most recent one is
+ever mentioned.
+
+## When it changes or stops
+
+To change a bill from now on, press **Edit**. A new due date or frequency starts from the date you
+enter, and what you already marked paid is kept.
+
+**Pause** is for something you will go back to and **End** is for something you will not. Both are
+in the Edit window, both keep the record, and neither counts toward the total. **Start again**
+brings a bill back without asking about the dates in between.

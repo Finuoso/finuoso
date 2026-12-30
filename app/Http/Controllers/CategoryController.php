@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\CashFlow;
 use App\Http\Requests\StoreCategoryRequest;
 use App\Http\Requests\UpdateCategoryRequest;
+use App\Models\Bill;
 use App\Models\Category;
 use App\Models\CategoryAlias;
 use App\Models\Transaction;
@@ -131,6 +132,10 @@ class CategoryController extends Controller
                 // (user_id, alias_key), which one user's two categories can
                 // never already share.
                 CategoryAlias::forUser()
+                    ->where('category_id', $category->id)
+                    ->update(['category_id' => $replacementId]);
+
+                Bill::forUser()
                     ->where('category_id', $category->id)
                     ->update(['category_id' => $replacementId]);
 

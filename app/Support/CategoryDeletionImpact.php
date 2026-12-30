@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Bill;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\CategoryAlias;
@@ -16,12 +17,12 @@ use Illuminate\Support\Collection;
  *
  * A category has more hanging off it than the planner shows: budgets (and their
  * items, by a second-level cascade), the whole tracking history, ledger
- * transactions, remembered import names, and any Category Spotlight widget —
+ * transactions, remembered import names, bills, and any Category Spotlight widget —
  * which is the one that no foreign key protects, because dashboard_widgets
  * stores its subject in JSON.
  *
  * Counted on demand rather than rendered onto every row of the planner: this is
- * five counts for a modal that opens on almost no page loads, and a count baked
+ * six counts for a modal that opens on almost no page loads, and a count baked
  * in at page render goes stale during a long Edit Categories session — exactly
  * when it is about to be quoted as the scope of an irreversible delete.
  */
@@ -46,6 +47,7 @@ class CategoryDeletionImpact
             'transactions' => Transaction::forUser()->where('category_id', $category->id)->count(),
             'aliases' => CategoryAlias::forUser()->where('category_id', $category->id)->count(),
             'widgets' => self::spotlights($category)->count(),
+            'bills' => Bill::forUser()->where('category_id', $category->id)->count(),
             'replacements' => self::replacements($category),
         ];
     }

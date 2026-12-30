@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Enums\AccountType;
 use App\Enums\AssetKind;
 use App\Enums\BalanceReadingKind;
+use App\Enums\BillDateStatus;
+use App\Enums\BillFrequency;
 use App\Enums\CashFlow;
 use App\Enums\CostShareRule;
 use App\Enums\FsaKind;
@@ -27,6 +29,7 @@ use App\Enums\SpendingStyle;
 use App\Enums\TransactionStatus;
 use App\Models\Account;
 use App\Models\Asset;
+use App\Models\Bill;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\CategoryAlias;
@@ -454,6 +457,7 @@ class DemoSeeder extends Seeder
         $this->seedDashboard($user, $byName['Groceries']);
         $this->seedHealthInsurance($user, $year);
         $this->seedGiving($user, $year, $byName['Charitable Giving']);
+        $this->seedBills($user, $byName);
     }
 
     /**
@@ -497,6 +501,52 @@ class DemoSeeder extends Seeder
      * course counts, so the Overview's comparison table, its strategy series
      * and its milestone ticks all have something to draw.
      */
+    /**
+     * Bills on the household's own budget lines, one of nearly every frequency,
+     * with the last date of each marked paid so none is waiting on an answer.
+     * No random amounts: drawing one here would shift every figure seeded later.
+     */
+    private function seedBills(User $user, $categoriesByName): void
+    {
+        $bills = [
+            // [name, category, amount, varies, frequency, days until the next one, note]
+            ['Mortgage', 'Rent/Mortgage', 1850, false, BillFrequency::Monthly, 4, null],
+            ['Electric and gas', 'Utilities', 185, true, BillFrequency::Monthly, 11, null],
+            ['Internet', 'Utilities', 70, false, BillFrequency::Monthly, 16, 'Goes up to $85 when the two-year rate runs out.'],
+            ['Water', 'Utilities', 65, true, BillFrequency::Bimonthly, 23, null],
+            ['Car loan', 'Car Payment', 425, false, BillFrequency::Monthly, 8, null],
+            ['Contact lenses', 'Medical & Dental', 120, false, BillFrequency::Quarterly, 41, null],
+            ['Warehouse club', 'Groceries', 65, false, BillFrequency::Annual, 130, null],
+            ['Meal kit', 'Groceries', 72, false, BillFrequency::Weekly, 3, null],
+        ];
+
+        foreach ($bills as [$name, $category, $amount, $varies, $frequency, $days, $note]) {
+            $next = now()->startOfDay()->addDays($days);
+            $last = $frequency->after($next, -1);
+
+            $bill = Bill::query()->where('user_id', $user->id)->firstWhere('name', $name);
+            if ($bill !== null) {
+                continue;
+            }
+
+            $bill = new Bill([
+                'name' => $name, 'amount' => $amount, 'amount_varies' => $varies, 'frequency' => $frequency,
+                'category_id' => $categoriesByName[$category]->id, 'note' => $note,
+            ]);
+            $bill->forceFill([
+                'user_id' => $user->id,
+                'anchor_on' => $last,
+                'paused_at' => $name === 'Meal kit' ? now()->subDays(20) : null,
+            ])->save();
+
+            if (! $bill->isPaused()) {
+                $bill->dates()->make([
+                    'due_on' => $last, 'status' => BillDateStatus::Paid, 'amount' => $amount, 'paid_on' => $last,
+                ])->forceFill(['user_id' => $user->id])->save();
+            }
+        }
+    }
+
     private function seedRetirementStrategies(User $user, RetirementAccount $roth): void
     {
         $k401 = RetirementAccount::query()->where('user_id', $user->id)->where('name', '401(k)')->first();

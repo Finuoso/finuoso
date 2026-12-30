@@ -2382,6 +2382,8 @@ function paintDeletionImpact() {
             moving ? `now points at ${to}` : 'forgotten'],
         [impact.widgets, 'dashboard widget', 'dashboard widgets',
             moving ? `now shows ${to}` : 'left with nothing to show'],
+        [impact.bills, 'bill', 'bills',
+            moving ? `moved to ${to}` : 'kept, but left with no category'],
     ];
 
     for (const [count, singular, plural, fate] of lines) {
@@ -2423,7 +2425,8 @@ function renderDeletionImpact(impact) {
     // Nowhere to put anything: the picker would be a decision about nothing.
     // Shown even with no transactions when there are aliases or a widget to
     // rehome, since those follow the same choice.
-    const nothingToRehome = impact.transactions === 0 && impact.aliases === 0 && impact.widgets === 0;
+    const nothingToRehome = impact.transactions === 0 && impact.aliases === 0 && impact.widgets === 0
+        && impact.bills === 0;
     document.getElementById('deleteCategoryReplacementWrap')
         .classList.toggle('d-none', nothingToRehome || impact.replacements.length === 0);
 

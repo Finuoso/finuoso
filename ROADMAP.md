@@ -271,30 +271,14 @@ See `docs/budget-planner-rules.md`.
 
 ## Bills & Subscriptions
 
-Agreed 2026-12-29. **Phase 1 is 0.6.0**, started on master once 0.5.0 is out and `0.5.x` is cut from it.
-**Phase 2 is a later 0.6.x.** It extends the recurring-charge rule (`docs/budget-planner-rules.md`), which
-reads what repeats in one budget line and stores nothing. Its rules go in `docs/bills-rules.md`, written
-with step 1. The page is *Bills & Subscriptions* and its menu entry may shorten to *Bills*.
-
-**A bill is an expectation, never a transaction.** It holds an amount, a frequency, a next date, a
-category and optionally an account; real transactions are matched to it. **Not:** future rows in the
-ledger, because every balance and worksheet total counts every status, so an unpaid bill would read as
-spent, and bank sync would bring the same payment in again. **Not:** a read-only list drawn from the
-ledger, which has no date to correct and nothing for a reader without a ledger.
+Agreed 2026-12-29. **Phase 1 is 0.6.0**, and **Phase 2 is a later 0.6.x.** The page and its records are
+built: adding a bill by hand, its due dates, marking one paid, skipped or changed, pausing and ending. Its
+rules are in `docs/bills-rules.md`. What is left extends the recurring-charge rule
+(`docs/budget-planner-rules.md`), which reads what repeats in one budget line and stores nothing.
 
 ### Phase 1 (0.6.0), in build order
 
-1. **The page and its records.** Core, not a module, since the budget reports will read it and nothing in
-   the core may need a module. Outside `accounts-enabled`: a bill typed by hand works with Accounts off,
-   and only suggestions and matching need the ledger.
-   - Name, amount, whether the amount varies, frequency, next date, optional end date, category, optional
-     account and note. Pause and end keep the record. The page shows what each costs a year and in total.
-   - The record can hold money coming in from the start, though Phase 1 offers only bills.
-   - Due dates are worked out from the frequency, not stored ahead; a row is stored only for a date that
-     was paid, skipped or changed. "Due today" is the reader's day (`UserClock`).
-   - Export, restore, account deletion, a row quota, a help topic, demo data, and a section in
-     `docs/tool-ownership.md`.
-2. **Suggestions from the ledger.** `RecurringChargeObserver` reads the lines it is handed and skips
+1. **Suggestions from the ledger.** `RecurringChargeObserver` reads the lines it is handed and skips
    uncategorized rows, so a merchant filed under two lines, or none, is missed. Read a merchant across the
    whole ledger, keeping one cadence test for both callers.
    - Add twice a year (car insurance). Add weekly and every two weeks only where the amount holds steady,
@@ -302,15 +286,15 @@ ledger, which has no date to correct and nothing for a reader without a ledger.
    - **Add**, **Not now**, or **Don't suggest again**, kept per merchant and frequency so a yearly charge
      refused does not silence a monthly one, and listed in Settings → Import Memory with Forget. It needs
      its own table, since `dismissed_suggestions` requires a category.
-3. **Matching.** Merchant, a window of days around the due date, and the amount (loosely where it varies)
+2. **Matching.** Merchant, a window of days around the due date, and the amount (loosely where it varies)
    mark a date paid, due or not seen. A match can be undone, and one transaction pays one bill. On an
    account kept by hand, **Record payment** opens the transaction form filled in. An Upcoming dashboard
    widget.
-4. **The budget link.** An itemized line's item can point at a bill: the stored link the recurring-charge
+3. **The budget link.** An itemized line's item can point at a bill: the stored link the recurring-charge
    rule left out. Both writers that copy items (`YearNavigationService`, `NextYearPlan::write()`) carry it.
    A changed price **offers** the new figure and never moves the budget by itself (the charge-basis rule's
    explicit act), and the line's *Everything else* item keeps its total honest.
-5. **The budget by month.** One shared service answers what a line's budget is in a given month: its bills
+4. **The budget by month.** One shared service answers what a line's budget is in a given month: its bills
    in the months they fall due, the rest of the budget spread evenly. It lands alone, because it moves
    figures on most reports.
    - Every reader that divides a budget by 12 to judge a month moves to it together, or two reports

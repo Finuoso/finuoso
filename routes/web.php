@@ -287,6 +287,8 @@ Route::middleware('auth')->group(function () {
     Route::put('/assets/{asset}', [AssetController::class, 'update'])->name('assets.update');
     Route::delete('/assets/{asset}', [AssetController::class, 'destroy'])->name('assets.destroy');
 
+    require __DIR__.'/tools/bills.php';
+
     // Fired from the navbar's Feedback modal — no page of its own, just mails the
     // dev team and redirects back to wherever it was opened from. Throttled on its
     // own rather than leaning on the global 300/min: every post queues a mail

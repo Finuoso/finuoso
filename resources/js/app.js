@@ -47,6 +47,7 @@ import { initHealthScenarioModal } from './health-scenarios';
 import { initHealthCharts } from './health-charts';
 import { initHealthCompare } from './health-compare';
 import { initGiving } from './giving';
+import { initBills } from './bills';
 import { initCloseout } from './closeout';
 import { initBankLink } from './bank-link';
 import { initBankBalance } from './bank-balance';
@@ -253,6 +254,7 @@ if (document.readyState === 'loading') {
         initHealthCompare();
         initGiving();
         startReorderLists();
+        initBills();
         // Last, and a task later: it presses a modal trigger, so every page's
         // own show.bs.modal handler — including inline page scripts listening
         // for DOMContentLoaded themselves — has to be registered first.
@@ -294,6 +296,7 @@ if (document.readyState === 'loading') {
     initHealthCompare();
     initGiving();
     startReorderLists();
+    initBills();
     setTimeout(() => initGuidanceArrival());
 }
 

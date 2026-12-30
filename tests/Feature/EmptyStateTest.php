@@ -38,6 +38,7 @@ class EmptyStateTest extends TestCase
             '/accounts',
             // Reached from the net worth widget; most accounts will never add one.
             '/assets',
+            '/bills',
             // Empty is this page's *ordinary* state, not its edge case: a user
             // who has never applied a plan has no follow-ups and most never will.
             '/follow-ups',

@@ -1,0 +1,162 @@
+<?php
+
+namespace App\Models;
+
+use App\Bills\BillAgenda;
+use App\Bills\BillSchedule;
+use App\Enums\BillDateStatus;
+use App\Enums\BillDirection;
+use App\Enums\BillFrequency;
+use App\Models\Concerns\BelongsToUser;
+use App\Support\UserClock;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * Something that comes round: rent, insurance, a streaming service.
+ *
+ * **An expectation, never a transaction** (the bill rule in
+ * docs/bills-rules.md). No balance, worksheet total or report counts it, and
+ * nothing here writes to the ledger.
+ */
+class Bill extends Model
+{
+    use BelongsToUser, HasFactory;
+
+    /**
+     * The dates that decide the schedule are left out on purpose, because each
+     * has a writer that keeps the rest in step: `startFrom()`, `pause()`,
+     * `end()` and `restart()`.
+     */
+    protected $fillable = ['name', 'amount', 'amount_varies', 'frequency', 'ends_on', 'category_id', 'account_id', 'note'];
+
+    protected $attributes = ['direction' => 'out', 'amount_varies' => false];
+
+    protected function casts(): array
+    {
+        return [
+            'direction' => BillDirection::class,
+            'amount' => 'decimal:2',
+            'amount_varies' => 'boolean',
+            'frequency' => BillFrequency::class,
+            'anchor_on' => 'date',
+            'active_from' => 'date',
+            'ends_on' => 'date',
+            'paused_at' => 'datetime',
+        ];
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
+    }
+
+    /** Only the dates somebody answered or changed; the rest are worked out. */
+    public function dates(): HasMany
+    {
+        return $this->hasMany(BillDate::class);
+    }
+
+    /** Money going out. Every reader of bills asks through here; see BillDirection. */
+    public function scopeOutgoing(Builder $query): Builder
+    {
+        return $query->where('direction', BillDirection::Out);
+    }
+
+    public function schedule(): BillSchedule
+    {
+        return new BillSchedule($this->anchor_on, $this->frequency, $this->ends_on);
+    }
+
+    public function agenda(?Carbon $today = null): BillAgenda
+    {
+        return BillAgenda::for($this, $today ?? UserClock::today());
+    }
+
+    /** What a year of it costs at today's amount. A rate, so an end date does not shorten it. */
+    public function annual(): float
+    {
+        return round((float) $this->amount * $this->frequency->perYear(), 2);
+    }
+
+    public function isPaused(): bool
+    {
+        return $this->paused_at !== null;
+    }
+
+    /** Ended means it has an end date and no due date left before it. */
+    public function hasEnded(?Carbon $today = null): bool
+    {
+        return $this->ends_on !== null && $this->agenda($today)->next === null;
+    }
+
+    /**
+     * The date the edit form shows as next due. An ended bill answers with the
+     * date that would come next, since clearing its end date brings it back.
+     */
+    public function nextDueOn(?Carbon $today = null): Carbon
+    {
+        $today ??= UserClock::today();
+
+        return $this->agenda($today)->next?->on ?? $this->schedule()->withoutEnd()->onOrAfter($today);
+    }
+
+    /**
+     * Restart the schedule from a due date the reader gave. Answers to dates
+     * before it are history and stay. Anything stored from that day on, and any
+     * change to a date still unanswered, described the old schedule and goes.
+     *
+     * Not saved here, so it can ride on the caller's own save.
+     */
+    public function startFrom(Carbon $day): self
+    {
+        $this->dates()
+            ->where(fn (Builder $either) => $either
+                ->where('due_on', '>=', $day)
+                ->orWhere('status', BillDateStatus::Changed))
+            ->delete();
+        $this->unsetRelation('dates');
+
+        return $this->forceFill(['anchor_on' => $day, 'active_from' => null]);
+    }
+
+    public function pause(): void
+    {
+        $this->forceFill(['paused_at' => $this->paused_at ?? now()])->save();
+    }
+
+    /**
+     * Ended as of today: no due date is left, today's included. A date moved to
+     * a later day goes with the rest, or the bill would still have a next one.
+     */
+    public function end(?Carbon $today = null): void
+    {
+        $this->dates()->where('status', BillDateStatus::Changed)->delete();
+        $this->unsetRelation('dates');
+        $this->forceFill([
+            'paused_at' => null,
+            'ends_on' => ($today ?? UserClock::today())->copy()->subDay(),
+        ])->save();
+    }
+
+    /** Undoes a pause or an end. The dates that went by meanwhile are not asked about. */
+    public function restart(?Carbon $today = null): void
+    {
+        $today ??= UserClock::today();
+
+        $this->forceFill([
+            'paused_at' => null,
+            'ends_on' => $this->hasEnded($today) ? null : $this->ends_on,
+            'active_from' => $today,
+        ])->save();
+    }
+}

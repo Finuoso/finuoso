@@ -135,6 +135,7 @@ class ModalFormTest extends TestCase
             // on theirs, and the Overview is read-only.
             '/debt-advisor/debts' => ['debtForm'],
             '/assets' => ['assetForm'],
+            '/bills' => ['billForm', 'billDateForm'],
             '/debt-advisor/plans' => ['debtPlanForm', 'actionForm'],
             '/savings-goals' => ['goalForm'],
             // The retirement modals split the same way when that planner became

@@ -212,6 +212,19 @@ describe('opening a confirm', () => {
         expect(posted('fill')).toEqual(['2']);
     });
 
+    test('Fill can be confirmed when all it would do is replace estimates', async () => {
+        mount();
+        const request = vi.fn().mockResolvedValue({
+            year: 2026, months: [2], cells: 0, estimates: 2, refreshed: 0, cleared: 0, changes: 2, categories: 2, occupied: 0,
+        });
+        initTrackingMonths(document, request);
+
+        heading(2).click();
+        document.querySelector('[data-months-open="#fillMonthsModal"]').click();
+
+        await vi.waitFor(() => expect(document.querySelector('#fillMonthsModal [type="submit"]').disabled).toBe(false));
+    });
+
     test('Fill from budget asks the budget endpoint, with or without accounts', async () => {
         mount({ accounts: false });
         const request = vi.fn().mockResolvedValue({
@@ -328,6 +341,12 @@ describe('copy', () => {
                 "2 estimated cells will be replaced with your ledger's figure.",
                 '1 cell filled from your ledger earlier will be updated to match it now.',
                 'Across 3 categories.',
+            ]);
+        expect(describeFill({ months: [3], cells: 0, cleared: 1, notes: 1, categories: 1, occupied: 0 }))
+            .toEqual([
+                '1 cell filled from your ledger earlier will be cleared, because your ledger no longer has a total there.',
+                'A note written on one of those cells goes with it.',
+                'Across 1 category.',
             ]);
         expect(describeFill({ months: [3], cells: 0, occupied: 2 })[0])
             .toBe('Every March figure your ledger covers is already on the worksheet — there is nothing to add.');

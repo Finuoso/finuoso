@@ -46,9 +46,12 @@ Read this before changing anything it covers.
     **replaces `Estimate` cells** (bank data for a month beats a share of the budget or a copied
     month) and **refreshes its own `Ledger` cells** where the ledger now sums differently (a later
     posting, split or recategorization), keeping any note on the cell (`WorksheetFill::ledgerPlan()`).
+    A `Ledger` cell whose transactions have all moved to another line is **cleared**, or the money sits
+    on both lines, but only in a month the ledger still has some total for: a month with none is a
+    ledger that was deleted, not a figure that moved. The confirm counts a cleared cell's note apart.
     **Not:** empty cells only, which left a report reading a guess or a stale sum beside the bank data
     that would have corrected it. Its confirm counts each kind apart, on demand behind a disabled
-    button, `BudgetYearDeletionImpact`'s rule.
+    button, `BudgetYearDeletionImpact`'s rule, and any one kind alone enables it.
   - **`App\Support\TrackingCoverage`** is the "6 of 24 categories" figure. `byYear()` **omits** an
     untracked year, so every consumer needs `none($total)` and must pass the real category count: a
     zero total reads as "no categories at all", a different and more alarming thing to say.
@@ -265,8 +268,8 @@ Read this before changing anything it covers.
   - That list comes from `TransactionSummaryService::cellBreakdown()`, built on the **same private query
     builders** `totalsForYear()` sums, so its total is the ghost's figure by construction.
   - The one writer is an explicit act, Fill from ledger / `BackfillController::adoptLedger()`, storing
-    `source = Ledger` rows into empty cells and over `Estimate` and stale `Ledger` rows, never over
-    `Manual` or `Import`. Nothing yet refreshes a `Ledger` cell when a transaction changes on its own;
+    `source = Ledger` rows into empty cells and over `Estimate` and stale `Ledger` rows, and clearing a
+    `Ledger` row whose total has moved to another line, never touching `Manual` or `Import`. Nothing yet refreshes a `Ledger` cell when a transaction changes on its own;
     the dashed variance hint shows the drift and Fill from ledger corrects it.
   - Totals count **every transaction status**, as every balance reader does (only the ledger header's
     "Cleared:" line filters). Whether a *pending* row should feed a ghost is a bank-sync question,

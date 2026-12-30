@@ -118,6 +118,9 @@ class BudgetReportCsvService
 
         $name = self::MONTHS[$review['month'] - 1];
         yield ["Finuoso — Month in Review, {$name} {$year}"];
+        if ($review['missing'] !== []) {
+            yield [($review['underWay'] ? 'No entry yet in ' : 'No entry in ').$name.' (counted as 0)', implode('; ', $review['missing'])];
+        }
         yield ['Recent average over', implode(', ', array_map(
             fn (array $at) => self::MONTHS[$at[1] - 1].' '.$at[0], array_reverse($review['trailing']),
         ))];
@@ -140,7 +143,7 @@ class BudgetReportCsvService
 
             foreach ($review['sections'][$flow->value] as $row) {
                 yield [
-                    $row->name, $row->group_name, Money::plain($row->actual),
+                    $row->name, $row->group_name, $row->entered ? Money::plain($row->actual) : '',
                     $row->budget > 0 ? Money::plain($row->budget) : '',
                     $money($row->vs_budget), $money($row->recent), $money($row->last_year),
                 ];

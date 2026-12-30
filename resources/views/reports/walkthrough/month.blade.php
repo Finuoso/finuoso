@@ -19,6 +19,8 @@
 
 <h2 class="h5 mb-3">How {{ $month }} went</h2>
 
+@include('reports.partials.month-missing')
+
 <div class="row g-3 mb-3">
     <div class="col-md-6">
         <div class="card h-100">

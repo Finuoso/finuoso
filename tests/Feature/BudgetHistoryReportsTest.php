@@ -165,6 +165,46 @@ class BudgetHistoryReportsTest extends TestCase
             ->assertDontSee('id="exportReportModal"', false);
     }
 
+    public function test_a_missing_bill_is_distinct_from_an_explicit_zero_in_the_month_and_export(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 29, 12));
+        $this->historyLine('Pay', CashFlow::Income, [], [2026 => [12 => 3728.82]]);
+        $recent = [9 => 209, 10 => 209, 11 => 209];
+        $this->historyLine('Utilities', CashFlow::Expense, [2026 => 2520], [2026 => $recent]);
+        $this->historyLine('Travel', CashFlow::Expense, [2026 => 2520], [2026 => $recent + [12 => 0]]);
+
+        $this->get('/reports/budget/2026/month?month=12')->assertOk()
+            ->assertSee('December is still under way. No entry yet for Utilities, counted as $0.')
+            ->assertSeeInOrder(['Unlike recent months', 'Travel', 'usually', 'Utilities', 'Not entered']);
+        $this->get(route('reports.budget.walkthrough', ['year' => 2026, 'month' => 12, 'step' => 1]))
+            ->assertOk()->assertSee('No entry yet for Utilities');
+        $csv = $this->get('/reports/budget/2026/export?report=month&month=12')->assertOk()->streamedContent();
+        $this->assertStringContainsString('"No entry yet in Dec (counted as 0)",Utilities', $csv);
+        $this->assertStringContainsString('Utilities,Home,,210.00,,209.00,', $csv);
+        $this->assertStringContainsString('Travel,Home,0.00,210.00,-210.00,209.00,', $csv);
+        $this->assertStringContainsString('3728.82', $csv);
+
+        // Once the month is over the same blank is an alert.
+        $this->travelTo(Carbon::create(2027, 1, 5, 12));
+        $this->get('/reports/budget/2026/month?month=12')->assertOk()
+            ->assertSee('No entry in December for Utilities, counted as $0.')
+            ->assertDontSee('still under way');
+    }
+
+    public function test_a_line_paid_a_few_times_a_year_is_not_named_as_missing(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 29, 12));
+        $this->historyLine('Rent', CashFlow::Expense, [2026 => 12000], [2026 => array_fill(1, 11, 1000)]);
+        $premium = $this->historyLine('Car premium', CashFlow::Expense, [2026 => 1200], [2026 => [3 => 600, 9 => 600]]);
+        $this->get('/reports/budget/2026/month?month=6')->assertOk()
+            ->assertSee('No entry in June for Car premium, counted as $0.')->assertSee('Not entered');
+
+        $premium->update(['irregular' => true]);
+        $this->get('/reports/budget/2026/month?month=6')->assertOk()
+            ->assertSee('Car premium')->assertDontSee('No entry in June')->assertDontSee('Not entered');
+        $this->assertStringNotContainsString('No entry', $this->get('/reports/budget/2026/export?report=month&month=6')->streamedContent());
+    }
+
     public function test_the_month_csv_follows_the_month_on_the_page(): void
     {
         $this->monthHousehold();

@@ -554,6 +554,12 @@ yardsticks.
 - **The recent average is over tracked months**: the three before this one, skipping untracked ones,
   never more than twelve months back. "Same month last year" is blank when that month was never
   tracked.
+- **A line with no entry is not a zero.** The totals count it as $0, there being nothing else to
+  count, so the report, the walk-through and the CSV name it, its row reads *Not entered* with no
+  difference, and it is never "unusual": a blank utility bill had read as a $209 saving. An entered
+  zero is a figure. A line marked *Paid a few times a year* is not named and its blank is a dash, or
+  a March premium warns in every other month. The month under way says "No entry yet" as plain text;
+  only a month that is over raises the alert.
 - **"Unlike recent months" needs both** a distance from the recent average (25% and $25) *and* a
   figure outside those months' span; distance alone marked the three months after a July holiday as
   unusual.

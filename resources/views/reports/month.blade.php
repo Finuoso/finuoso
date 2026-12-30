@@ -79,6 +79,8 @@
         out, less transfers.
     </p>
 
+    @include('reports.partials.month-missing', ['report' => $review, 'month' => $full[$month]])
+
     <div class="row g-3 mb-4">
         <div class="col-md-4">
             <div class="card h-100">
@@ -210,7 +212,9 @@
                             <a href="{{ route('reports.budget.category', ['year' => $year, 'category' => $row->category_id]) }}">{{ $row->name }}</a>
                             <div class="small text-secondary">{{ $row->group_name }}</div>
                         </td>
-                        <td class="text-end fw-semibold"><x-money :amount="$row->actual" /></td>
+                        <td class="text-end fw-semibold">
+                            @if ($row->entered)<x-money :amount="$row->actual" />@elseif ($row->missing)<span class="text-muted">Not entered</span>@else<span class="text-muted">&mdash;</span>@endif
+                        </td>
                         <td class="text-end">@if ($row->budget > 0)<x-money :amount="$row->budget" />@else<span class="text-muted">&mdash;</span>@endif</td>
                         <td class="text-end {{ $row->vs_budget === null ? 'text-muted' : $tone($flow, $row->vs_budget) }}">
                             {{ $row->vs_budget === null ? '—' : (abs($row->vs_budget) < 1 ? 'on plan' : $signed($row->vs_budget)) }}

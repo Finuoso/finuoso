@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\CashFlow;
+use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Support\BudgetRemaining;
 use App\Support\UserClock;
@@ -30,6 +31,11 @@ use Illuminate\Support\Collection;
  * The recent average is over the TRAILING **tracked** months before this one,
  * reaching back into last year if it has to and never further than a year. An
  * untracked month is skipped rather than averaged in as a zero.
+ *
+ * A line with no entry in the month counts as zero in the totals, since there
+ * is nothing else to count, but it is not a zero the reader entered: it has no
+ * difference, is never "unusual", and is named in `missing`. A line marked as
+ * paid a few times a year is not named, because most of its months are blank.
  */
 class BudgetMonthReviewService
 {
@@ -67,7 +73,7 @@ class BudgetMonthReviewService
         $base = [
             'year' => $year, 'month' => null, 'trackedMonths' => $tracked, 'trailing' => [], 'hasLastYear' => false,
             'sections' => collect(), 'totals' => [], 'left' => [], 'budgeted' => false,
-            'overBudget' => collect(), 'unusual' => collect(),
+            'overBudget' => collect(), 'unusual' => collect(), 'missing' => [], 'underWay' => false,
         ];
 
         if ($categories->isEmpty()) {
@@ -82,9 +88,11 @@ class BudgetMonthReviewService
         $month = in_array($month, $tracked, true) ? $month : end($tracked);
         $trailing = $this->trailingMonths($entries, $year, $month);
         $hasLastYear = isset($entries[$year - 1][$month]);
+        $irregular = Category::forUser()->pluck('irregular', 'id');
 
-        $rows = $categories->map(function (object $row) use ($entries, $year, $month, $trailing, $hasLastYear) {
+        $rows = $categories->map(function (object $row) use ($entries, $year, $month, $trailing, $hasLastYear, $irregular) {
             $id = $row->category_id;
+            $entered = isset($entries[$year][$month][$id]);
             $actual = $entries[$year][$month][$id] ?? 0.0;
             $budget = round($row->annual_budget / 12, 2);
             $before = array_map(fn (array $at) => $entries[$at[0]][$at[1]][$id] ?? 0.0, $trailing);
@@ -95,11 +103,13 @@ class BudgetMonthReviewService
                 'name' => $row->name,
                 'group_name' => $row->group_name,
                 'cash_flow' => $row->cash_flow,
+                'entered' => $entered,
+                'missing' => ! $entered && ! $irregular[$id],
                 'actual' => round($actual, 2),
                 'budget' => $budget,
-                'vs_budget' => $budget > 0 ? round($actual - $budget, 2) : null,
+                'vs_budget' => $entered && $budget > 0 ? round($actual - $budget, 2) : null,
                 'recent' => $recent,
-                'vs_recent' => $recent === null ? null : round($actual - $recent, 2),
+                'vs_recent' => ! $entered || $recent === null ? null : round($actual - $recent, 2),
                 // Inside the span of those months is a level the line has just
                 // been at, however far it sits from their average.
                 'within_recent' => $before !== [] && $actual >= min($before) && $actual <= max($before),
@@ -121,6 +131,9 @@ class BudgetMonthReviewService
             'month' => $month,
             'trailing' => $trailing,
             'hasLastYear' => $hasLastYear,
+            'missing' => $rows->where('missing', true)->pluck('name')->values()->all(),
+            // The reader's current month, whose blanks are mostly bills not due yet.
+            'underWay' => $year === $today->year && $month === $today->month,
             'sections' => $rows->groupBy(fn (object $row) => $row->cash_flow->value),
             'totals' => $totals,
             'left' => [

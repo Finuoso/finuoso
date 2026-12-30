@@ -52,7 +52,9 @@
                         "actual": "8500.00",
                         "expected": "8000.00"
                     }
-                ]
+                ],
+                "expense_percent_tracked": 116,
+                "expense_tone_tracked": "danger"
             },
             "savings_goals": [
                 {
@@ -60,6 +62,8 @@
                     "name": "Emergency Fund",
                     "target": "15000.00",
                     "saved": "8000.00",
+                    "remaining": "7000.00",
+                    "percent": 53,
                     "target_date": "2027-12-31",
                     "status": "on_track",
                     "status_label": "On track"

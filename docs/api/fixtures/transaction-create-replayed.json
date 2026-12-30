@@ -30,6 +30,7 @@
             "memo": null,
             "amount": "-4.50",
             "status": "uncleared",
+            "status_label": "Uncleared",
             "source": "manual",
             "category_id": 3,
             "split": false,

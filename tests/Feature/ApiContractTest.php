@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Contracts\AccountAccess;
 use App\Enums\AccountType;
+use App\Enums\BudgetTone;
 use App\Enums\CashFlow;
 use App\Enums\LedgerStatusFilter;
 use App\Enums\SavingsGoalStatus;
@@ -91,6 +92,7 @@ class ApiContractTest extends TestCase
         $this->assertSame(['pending', 'uncleared', 'cleared'], $snake(TransactionStatus::class));
         $this->assertSame(['income', 'expense', 'transfer'], $snake(CashFlow::class));
         $this->assertSame(['fully_funded', 'on_track', 'behind', 'not_fully_funded'], $values(SavingsGoalStatus::class));
+        $this->assertSame(['good', 'warning', 'danger'], $values(BudgetTone::class));
         $this->assertSame(['info', 'warning'], $values(Severity::class));
         // Inputs a client sends.
         $this->assertSame(['all', 'cleared', 'uncleared'], $values(LedgerStatusFilter::class));

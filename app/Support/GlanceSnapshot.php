@@ -42,6 +42,7 @@ class GlanceSnapshot
         // forbids changing what a field means, so it keeps them; the tracked one,
         // which the widget draws, sits beside it under names of its own.
         ['calendar' => $budget, 'budget' => $tracked] = $this->registry->get('budget-tracking')->data($unsaved);
+        $spending = $tracked === null ? null : BudgetProgress::of($tracked['expense_actual'], $tracked['expense_expected']);
 
         return [
             'net_worth' => $worth['has_data'] ? [
@@ -69,6 +70,9 @@ class GlanceSnapshot
                 'expense_expected_tracked' => Money::plain($tracked['expense_expected']),
                 'income_expected_tracked' => Money::plain($tracked['income_expected']),
                 'top_over_budget_tracked' => $this->overBudget($tracked['top_over_budget']),
+                // The widget's bar, so no client has a rule of its own for it.
+                'expense_percent_tracked' => $spending->percent,
+                'expense_tone_tracked' => $spending->tone->value,
             ],
             'savings_goals' => SavingsGoal::forUser()->open()->with('accounts')->ordered()->get()
                 ->map(fn (SavingsGoal $goal) => [
@@ -76,6 +80,8 @@ class GlanceSnapshot
                     'name' => $goal->name,
                     'target' => Money::plain($goal->target_amount),
                     'saved' => Money::plain($goal->currentAmount()),
+                    'remaining' => Money::plain($goal->remainingAmount()),
+                    'percent' => $goal->progressSegments()['percent'],
                     'target_date' => $goal->target_date?->toDateString(),
                     'status' => $goal->status()->value,
                     'status_label' => $goal->status()->label(),

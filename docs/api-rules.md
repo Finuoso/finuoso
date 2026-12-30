@@ -261,10 +261,17 @@ before changing any of it.
     v1's `months_elapsed`, `expense_expected`, `income_expected` and `top_over_budget` keep the
     calendar meaning they shipped with, from its `calendar` block. The tracked reading it draws is
     published beside them under names of its own (`months_tracked`, `untracked_months`,
-    `expense_expected_tracked`, `income_expected_tracked`, `top_over_budget_tracked`), and the
+    `expense_expected_tracked`, `income_expected_tracked`, `top_over_budget_tracked`,
+    `expense_percent_tracked`, `expense_tone_tracked`), and the
     spec and the MCP output schema label each figure *calendar year so far* or *tracked months*.
     **Not:** moving the old names to the tracked meaning, which an installed build would have read
     as a sudden jump in its gauge with nothing to tell it why.
+  - **Send the figure or the judgment, not the parts to work it out from.** When the web app states
+    something a client would otherwise derive, publish it: a goal's `remaining` and `percent`, and
+    the spending bar's `expense_percent_tracked` and `expense_tone_tracked`
+    (`App\Support\BudgetProgress`, the bar's own rule). **Not:** leaving the client to compare
+    `expense_actual` with `expense_expected_tracked`, which had the phone showing red a cent over
+    budget while the web stayed green to 100% and amber to 110%.
   - **One implementation per act.** Where the web app already answers JSON for the same write —
     a row's category, memo, cleared status; a nudge's dismiss/snooze — the API route points at
     that controller method, which authorizes through `CurrentUser` and so works under either

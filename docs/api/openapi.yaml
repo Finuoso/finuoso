@@ -713,15 +713,16 @@ components:
             `expense_expected`, `income_expected`, `top_over_budget`) prorate the budget over every
             month begun, tracked or not, so an untracked month counts as nothing spent. The
             **tracked months** fields (`months_tracked`, `expense_expected_tracked`,
-            `income_expected_tracked`, `top_over_budget_tracked`) prorate it over the months that
-            hold tracking, as the web dashboard draws it, and `untracked_months` names the gap.
+            `income_expected_tracked`, `top_over_budget_tracked`, `expense_percent_tracked`,
+            `expense_tone_tracked`) prorate it over the months that hold tracking, as the web dashboard draws it, and `untracked_months` names the gap.
             The tracked fields were added after v1 shipped; older servers omit them.
           oneOf:
             - type: "null"
             - type: object
               required:
                 [year, months_elapsed, expense_actual, expense_expected, income_actual, income_expected, top_over_budget,
-                 months_tracked, untracked_months, expense_expected_tracked, income_expected_tracked, top_over_budget_tracked]
+                 months_tracked, untracked_months, expense_expected_tracked, income_expected_tracked, top_over_budget_tracked,
+                 expense_percent_tracked, expense_tone_tracked]
               properties:
                 year: { type: integer }
                 months_elapsed:
@@ -760,17 +761,34 @@ components:
                   description: "Tracked months: up to three spending lines furthest over their budget for `months_tracked` months."
                   type: array
                   items: { $ref: "#/components/schemas/GlanceOverBudget" }
+                expense_percent_tracked:
+                  type: integer
+                  description: >
+                    Tracked months: `expense_actual` as a whole percentage of `expense_expected_tracked`.
+                    Over 100 when over budget, below 0 for a net credit, and 0 when nothing is budgeted.
+                    Added after v1 shipped; older servers omit it.
+                expense_tone_tracked:
+                  type: string
+                  enum: [good, warning, danger]
+                  description: >
+                    Tracked months: how to color `expense_percent_tracked`, as the web dashboard does.
+                    `good` up to 100, `warning` up to 110, `danger` past that. Draw an unknown value in a
+                    neutral color. Added after v1 shipped; older servers omit it.
         savings_goals:
           type: array
           description: Open goals, in the user's order.
           items:
             type: object
-            required: [id, name, target, saved, target_date, status, status_label]
+            required: [id, name, target, saved, remaining, percent, target_date, status, status_label]
             properties:
               id: { $ref: "#/components/schemas/Id" }
               name: { type: string }
               target: { $ref: "#/components/schemas/Money" }
               saved: { $ref: "#/components/schemas/Money" }
+              remaining:
+                description: What is still needed to reach `target`; `0.00` once funded. Added after v1 shipped; older servers omit it.
+                $ref: "#/components/schemas/Money"
+              percent: { type: integer, description: "`saved` as a whole percentage of `target`; over 100 when past it. Added after v1 shipped; older servers omit it." }
               target_date:
                 description: Null for an ongoing goal.
                 oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Date" }]
@@ -811,7 +829,7 @@ components:
 
     Transaction:
       type: object
-      required: [id, account_id, date, payee, memo, amount, status, source, category_id, split, transfer, editable, editable_category]
+      required: [id, account_id, date, payee, memo, amount, status, status_label, source, category_id, split, transfer, editable, editable_category]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         account_id: { $ref: "#/components/schemas/Id" }
@@ -819,7 +837,8 @@ components:
         payee: { type: string }
         memo: { type: [string, "null"] }
         amount: { $ref: "#/components/schemas/Money" }
-        status: { type: string, enum: [pending, uncleared, cleared] }
+        status: { type: string, enum: [pending, uncleared, cleared], description: "Unknown values fall back to `status_label`." }
+        status_label: { type: string, description: "Added after v1 shipped; older servers omit it." }
         source: { type: string, enum: [manual, import, sync], description: "`sync` rows came from a bank connection." }
         category_id:
           description: Null when uncategorized, and always null on a split row.

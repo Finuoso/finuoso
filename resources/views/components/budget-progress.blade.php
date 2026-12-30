@@ -14,14 +14,13 @@
     bar (Cash In, where under-plan is not the warning it is for spending).
 --}}
 @props(['label' => null, 'actual', 'expected', 'months', 'verb' => 'budgeted', 'bar' => true, 'ariaLabel' => null])
-@php($pct = $expected > 0 ? round(100 * $actual / $expected) : 0)
-@php($tone = $pct <= 100 ? 'bg-success' : ($pct <= 110 ? 'bg-warning' : 'bg-danger'))
+@php($progress = \App\Support\BudgetProgress::of((float) $actual, (float) $expected))
 {{-- Clamped at both ends now that a year can net a credit: a negative would
      give an invalid width and an aria-valuenow outside this bar's own declared
      minimum. The clamp is on the *paint* only — the label keeps printing the
      true percentage, the convention the money component and the worksheet's
-     Over/Under rows both follow. --}}
-@php($barPct = max(0, min($pct, 100)))
+     Over/Under rows both follow. The percentage and the color are
+     BudgetProgress's, shared with the client API. --}}
 <div {{ $attributes }}>
     <p class="mb-0">
         @if ($label)<strong>{{ $label }}</strong>@endif
@@ -34,8 +33,8 @@
     <p class="small text-body-secondary mb-1">{{ $verb }} for {{ $months }}&nbsp;tracked {{ Str::plural('month', $months) }}</p>
     @if ($bar)
         <div class="progress" role="progressbar" aria-label="{{ $ariaLabel ?? $label }}"
-             aria-valuenow="{{ $barPct }}" aria-valuemin="0" aria-valuemax="100">
-            <div class="progress-bar {{ $tone }}" style="width: {{ $barPct }}%">{{ $pct }}%</div>
+             aria-valuenow="{{ $progress->barPercent() }}" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar {{ $progress->tone->barClass() }}" style="width: {{ $progress->barPercent() }}%">{{ $progress->percent }}%</div>
         </div>
     @endif
 </div>

@@ -36,6 +36,7 @@ class TransactionResource extends JsonResource
             'memo' => $this->memo,
             'amount' => Money::plain($this->amount),
             'status' => Str::snake($this->status->name),
+            'status_label' => $this->status->label(),
             'source' => Str::snake($this->source->name),
             'category_id' => $split ? null : $this->category_id,
             'split' => $split,

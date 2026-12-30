@@ -23,6 +23,7 @@
             "memo": null,
             "amount": "-61.07",
             "status": "cleared",
+            "status_label": "Cleared",
             "source": "sync",
             "category_id": 2,
             "split": false,

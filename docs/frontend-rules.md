@@ -937,5 +937,6 @@ tallest suggestion; with Bootstrap's own `display:none` slides it changed height
 through `h-100` so did its whole row. The hidden slides' buttons are out of the tab order because
 `visibility: hidden` removes them from it. `components/budget-progress.blade.php` is the one
 definition of "$X of $Y budgeted through N months" and its bar: figures first, the qualifier
-beneath in small type, the bar clamped at **both** ends. The category spotlight's own copy had
+beneath in small type, the bar clamped at **both** ends. Its percentage and color come from
+`App\Support\BudgetProgress`, which `/api/v1/glance` publishes too. The category spotlight's own copy had
 clamped at 100% only and painted a negative width for a net credit.

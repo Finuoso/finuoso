@@ -42,12 +42,13 @@ class FinancialSnapshot extends Tool
         measured two ways. The calendar fields (months_elapsed, expense_expected,
         income_expected, top_over_budget) prorate the budget over every calendar month
         so far, tracked or not. The tracked fields (months_tracked,
-        expense_expected_tracked, income_expected_tracked, top_over_budget_tracked)
-        prorate it over only the months that hold tracking, as Finuoso's dashboard
-        does, and untracked_months lists the earlier months they leave out. An untracked
-        month counts as nothing spent in the calendar fields and is left out of the
-        tracked ones. Actuals are the same for both. Amounts are decimal strings in the
-        user's currency. A section is null when the user has not set that feature up.
+        expense_expected_tracked, income_expected_tracked, top_over_budget_tracked,
+        expense_percent_tracked, expense_tone_tracked) prorate it over only the months
+        that hold tracking, as Finuoso's dashboard does, and untracked_months lists the
+        earlier months they leave out. An untracked month counts as nothing spent in the
+        calendar fields and is left out of the tracked ones. Actuals are the same for
+        both. Amounts are decimal strings in the user's currency. A section is null when
+        the user has not set that feature up.
     MARKDOWN;
 
     public function shouldRegister(Request $request): bool
@@ -93,12 +94,16 @@ class FinancialSnapshot extends Tool
                 'income_expected_tracked' => $schema->string()->description('Tracked months: the income budget for months_tracked months.'),
                 'top_over_budget_tracked' => $schema->array()->items($this->overBudgetRow($schema))
                     ->description('Tracked months: up to three spending categories furthest over their budget for months_tracked months.'),
+                'expense_percent_tracked' => $schema->integer()->description('Tracked months: expense_actual as a whole percentage of expense_expected_tracked. Over 100 when over budget, below 0 for a net credit, 0 when nothing is budgeted.'),
+                'expense_tone_tracked' => $schema->string()->description('Tracked months: good up to 100 percent, warning up to 110, danger past that.'),
             ])->nullable()->description('Null when the user has no budget for the current year.'),
             'savings_goals' => $schema->array()->items($schema->object([
                 'id' => $schema->integer(),
                 'name' => $schema->string(),
                 'target' => $schema->string(),
                 'saved' => $schema->string(),
+                'remaining' => $schema->string()->description('What is still needed to reach the target; 0.00 once funded.'),
+                'percent' => $schema->integer()->description('saved as a whole percentage of target. Over 100 when past the target.'),
                 'target_date' => $schema->string()->nullable(),
                 'status' => $schema->string()->description('fully_funded, on_track or behind for a goal with a date; fully_funded or not_fully_funded for an ongoing one, which has no date to be behind.'),
                 'status_label' => $schema->string(),

@@ -195,7 +195,20 @@ class ApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.savings_goals.0.target_date', null)
             ->assertJsonPath('data.savings_goals.0.status', 'not_fully_funded')
-            ->assertJsonPath('data.savings_goals.0.status_label', 'Not fully funded');
+            ->assertJsonPath('data.savings_goals.0.status_label', 'Not fully funded')
+            ->assertJsonPath('data.savings_goals.0.remaining', '350.00')
+            ->assertJsonPath('data.savings_goals.0.percent', 65);
+    }
+
+    public function test_the_glance_says_how_far_past_its_target_a_goal_is(): void
+    {
+        SavingsGoal::factory()->create(['user_id' => $this->user->id, 'target_amount' => 1000, 'current_amount' => 1270]);
+
+        $this->api('GET', '/glance')
+            ->assertOk()
+            ->assertJsonPath('data.savings_goals.0.status', 'fully_funded')
+            ->assertJsonPath('data.savings_goals.0.remaining', '0.00')
+            ->assertJsonPath('data.savings_goals.0.percent', 127);
     }
 
     /**
@@ -227,7 +240,9 @@ class ApiTest extends TestCase
             ->assertJsonPath('data.budget.income_expected_tracked', '0.00')
             ->assertJsonPath('data.budget.top_over_budget_tracked', [[
                 'category_id' => $groceries->id, 'name' => 'Groceries', 'actual' => '2000.00', 'expected' => '1000.00',
-            ]]);
+            ]])
+            ->assertJsonPath('data.budget.expense_percent_tracked', 200)
+            ->assertJsonPath('data.budget.expense_tone_tracked', 'danger');
     }
 
     public function test_guidance_lists_nudges_and_takes_an_answer(): void

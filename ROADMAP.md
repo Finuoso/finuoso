@@ -256,13 +256,103 @@ See `docs/budget-planner-rules.md`.
 
 ## Budget report
 
-- **Recurring charges:** a stored item-to-merchant link (the schema change the first pass avoided);
-  the charges in the Planner's CSV; an explainer for the cadence test if asked; DemoSeeder history
-  long enough to show one. A guidance rule for a charge that stopped must pass the honesty test.
+- **Recurring charges:** the charges in the Planner's CSV, and an explainer for the cadence test if
+  asked. The stored link and the rule for a charge that stopped are part of "Bills & Subscriptions".
 - **Forecast:** a cumulative left-over chart; a savings-goal figure on *Where it could go* that
   follows goal status.
 - **Plan Accuracy and Month in Review:** a typical-miss chart; top payees for the month; year
   arrows that carry the month.
+
+## Bills & Subscriptions
+
+Agreed 2026-12-29. **Phase 1 is 0.6.0**, started on master once 0.5.0 is out and `0.5.x` is cut from it.
+**Phase 2 is a later 0.6.x.** It extends the recurring-charge rule (`docs/budget-planner-rules.md`), which
+reads what repeats in one budget line and stores nothing. Its rules go in `docs/bills-rules.md`, written
+with step 1. The page is *Bills & Subscriptions* and its menu entry may shorten to *Bills*.
+
+**A bill is an expectation, never a transaction.** It holds an amount, a frequency, a next date, a
+category and optionally an account; real transactions are matched to it. **Not:** future rows in the
+ledger, because every balance and worksheet total counts every status, so an unpaid bill would read as
+spent, and bank sync would bring the same payment in again. **Not:** a read-only list drawn from the
+ledger, which has no date to correct and nothing for a reader without a ledger.
+
+### Phase 1 (0.6.0), in build order
+
+1. **The page and its records.** Core, not a module, since the budget reports will read it and nothing in
+   the core may need a module. Outside `accounts-enabled`: a bill typed by hand works with Accounts off,
+   and only suggestions and matching need the ledger.
+   - Name, amount, whether the amount varies, frequency, next date, optional end date, category, optional
+     account and note. Pause and end keep the record. The page shows what each costs a year and in total.
+   - The record can hold money coming in from the start, though Phase 1 offers only bills.
+   - Due dates are worked out from the frequency, not stored ahead; a row is stored only for a date that
+     was paid, skipped or changed. "Due today" is the reader's day (`UserClock`).
+   - Export, restore, account deletion, a row quota, a help topic, demo data, and a section in
+     `docs/tool-ownership.md`.
+2. **Suggestions from the ledger.** `RecurringChargeObserver` reads the lines it is handed and skips
+   uncategorized rows, so a merchant filed under two lines, or none, is missed. Read a merchant across the
+   whole ledger, keeping one cadence test for both callers.
+   - Add twice a year (car insurance). Add weekly and every two weeks only where the amount holds steady,
+     or every grocery store becomes a bill.
+   - **Add**, **Not now**, or **Don't suggest again**, kept per merchant and frequency so a yearly charge
+     refused does not silence a monthly one, and listed in Settings → Import Memory with Forget. It needs
+     its own table, since `dismissed_suggestions` requires a category.
+3. **Matching.** Merchant, a window of days around the due date, and the amount (loosely where it varies)
+   mark a date paid, due or not seen. A match can be undone, and one transaction pays one bill. On an
+   account kept by hand, **Record payment** opens the transaction form filled in. An Upcoming dashboard
+   widget.
+4. **The budget link.** An itemized line's item can point at a bill: the stored link the recurring-charge
+   rule left out. Both writers that copy items (`YearNavigationService`, `NextYearPlan::write()`) carry it.
+   A changed price **offers** the new figure and never moves the budget by itself (the charge-basis rule's
+   explicit act), and the line's *Everything else* item keeps its total honest.
+5. **The budget by month.** One shared service answers what a line's budget is in a given month: its bills
+   in the months they fall due, the rest of the budget spread evenly. It lands alone, because it moves
+   figures on most reports.
+   - Every reader that divides a budget by 12 to judge a month moves to it together, or two reports
+     disagree about one line: `BudgetSummaryService`, `BudgetProjectionService`, `BudgetFocusService`,
+     `BudgetVarianceService` (and so `OverBudgetRule`), `BudgetMonthReviewService`,
+     `BudgetCategoryReportService`, `BudgetAccuracyService`, `BudgetSeasonalityService`,
+     `BudgetReportService`, `BackfillEstimator` (Fill from budget), the worksheet's `_grid` and the
+     "Budget / 12" CSV headings. A reader that wants a monthly *rate* (`PaymentCapacityService`, the debt,
+     goal and retirement reconcilers) keeps 12.
+   - The projection reads what is paid plus the dates still to come. That fixes two limits of *Paid a few
+     times a year* (`categories.irregular`): it stops `pace` and nothing else, so the line still reads as
+     over budget for months, and a premium that moved from October to March is counted twice, once as paid
+     and once from last year. **Keep the checkbox** for lines with no fixed dates, such as travel; a line's
+     bills win over it.
+
+Three more things ship in 0.6.0:
+
+- **Price increases and "not seen since".** Guidance about bills the reader saved, never about a merchant
+  the ledger merely repeats, which is what lets it pass the honesty test. "Not seen" speaks only once the
+  account holds newer transactions than the due date, so a stopped sync raises nothing, and it never says
+  "cancelled" (the recurring-charge rule). A bill whose amount varies raises no price increase.
+- **Setting aside for a big bill.** A `GoalTargetSource` that takes a savings goal's target and date from
+  an annual bill. A recipe like the others (the derived-target rule): when the bill changes, the goal
+  offers the new figure.
+- **Renewal and trial-end reminders**, ahead of the date by a choice kept on the bill. Next Steps carries
+  them. `Channel::Email` adds the weekly digest, which reaches only a reader who has gone quiet
+  (`docs/prompt-rules.md`), so it is a backstop and not the reminder. Copy must not promise an email.
+
+### Phase 2 (a later 0.6.x)
+
+- **Paychecks and a low-balance warning.** Income as scheduled dates, suggested from what repeats (never
+  from the merchant table, which is declined below), then the lowest an account will reach before the next
+  payday. Paydays are the data the candidate guidance rules lack. Settle first what it says when an
+  account's spending is mostly unscheduled: bills alone understate what leaves, so the figure must say
+  what it leaves out.
+- **Debt payments as bills.** A debt has a minimum payment and a budget line but no due day. The debt
+  stays the owner of the amount. A synced card payment is two rows until pairing is built ("Pairing a card
+  payment"), so build on that and do not match around it.
+- **A connector tool** listing upcoming bills: read-only, with its bounds, in `docs/mcp-rules.md`.
+- **Client API endpoints** for the mobile app: upcoming bills, and marking one paid or skipped. Additive,
+  under a scope (`docs/api-rules.md`). Push reminders wait for the app's `PushChannel`.
+
+### Its own decision, not scheduled
+
+- **Posting a bill to the ledger automatically.** Opt-in per bill, for an account kept by hand, and never
+  for one a bank feed writes to. Posted **on** the due date, not before, since totals count every status,
+  and marked so it can be told from a typed row. Settle first what a later CSV import does with it: the
+  near-match tier looks three days either side, and a bill paid a week late falls outside that.
 
 ## Tracking worksheet and import
 

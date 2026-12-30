@@ -64,7 +64,7 @@ class Transaction extends Model
      */
     public function settleFingerprint(): void
     {
-        $tracksEdits = ! in_array($this->source, [TransactionSource::Import, TransactionSource::Sync], true);
+        $tracksEdits = ! $this->isStatedBySource();
 
         if ($this->fingerprint === null
             || ($tracksEdits && $this->isDirty(['date', 'amount', 'payee']))) {
@@ -111,6 +111,33 @@ class Transaction extends Model
     public function isTransfer(): bool
     {
         return $this->transfer_id !== null;
+    }
+
+    /** Whether a bank feed or a file wrote this row, rather than a person. */
+    private function isStatedBySource(): bool
+    {
+        return in_array($this->source, [TransactionSource::Import, TransactionSource::Sync], true);
+    }
+
+    /**
+     * Whether this row is a bank's or a file's own record of the money: one it
+     * wrote, or a hand-entered one a held bank row was matched to (HeldReview::
+     * same() gives that row the bank's id and leaves its source alone).
+     */
+    public function isBankRecord(): bool
+    {
+        return $this->isStatedBySource() || $this->external_id !== null;
+    }
+
+    /**
+     * "Transfer to Savings", from the other side's account as it is named now.
+     * The payee may say something else entirely. Null when not a transfer.
+     */
+    public function transferLabel(): ?string
+    {
+        $other = $this->transferPeer?->account?->name;
+
+        return $other === null ? null : 'Transfer '.((float) $this->amount < 0 ? 'to ' : 'from ').$other;
     }
 
     /**

@@ -64,14 +64,15 @@ class BulkActionTest extends TestCase
         $this->assertNotContains('required', $rules);
     }
 
-    public function test_only_the_two_actions_that_can_skip_rows_declare_skips(): void
+    public function test_only_categorizing_can_skip_rows(): void
     {
         $this->assertSame(
             [BulkSkipReason::Transfer->value, BulkSkipReason::Split->value],
             array_keys(BulkAction::SetCategory->skips()),
         );
-        $this->assertSame([BulkSkipReason::Transfer->value], array_keys(BulkAction::SetPayee->skips()));
 
+        // A transfer's name is only where it starts, so a rename reaches one.
+        $this->assertSame([], BulkAction::SetPayee->skips());
         // Clearing is a fact about a row whatever kind it is, and a delete that
         // refused transfers could not undo a bad import.
         $this->assertSame([], BulkAction::SetCleared->skips());

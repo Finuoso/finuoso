@@ -215,14 +215,29 @@ class TransactionController extends Controller
     {
         $this->authorizeTransaction($transaction);
 
-        if ($transaction->isTransfer()) {
-            $this->transfers->delete($transaction);
-        } else {
+        if (! $transaction->isTransfer()) {
             DB::transaction(fn () => $transaction->delete());
+            $status = 'Transaction deleted.';
+        } else {
+            $other = $transaction->transferPeer?->account?->name;
+            $status = $this->transfers->delete($transaction)
+                ? 'Transfer deleted.'
+                : 'Transaction deleted. The other side stays in '.$other.'.';
         }
 
+        return redirect()->route('ledger.index', $transaction->account_id)->with('status', $status);
+    }
+
+    /** Take a transfer's link away and leave two ordinary rows. */
+    public function unlink(Transaction $transaction): RedirectResponse
+    {
+        $this->authorizeTransaction($transaction);
+        abort_unless($transaction->isTransfer(), 404);
+
+        $this->transfers->unlink($transaction);
+
         return redirect()->route('ledger.index', $transaction->account_id)
-            ->with('status', $transaction->isTransfer() ? 'Transfer deleted.' : 'Transaction deleted.');
+            ->with('status', 'Unlinked. Both transactions are still in their accounts.');
     }
 
     public function status(Request $request, Transaction $transaction): JsonResponse
@@ -319,9 +334,12 @@ class TransactionController extends Controller
     }
 
     /**
-     * Transfer legs have derived payees and an implicit direction, so they
-     * validate a narrower set. `transfer_account_id` is the other side of the
-     * pair and can never be the ledger the form was submitted from.
+     * A new transfer names its own sides and an existing one has a fixed
+     * direction, so transfers validate a set of their own. `transfer_account_id`
+     * is the other side and can never be the ledger the form was submitted from;
+     * an edit may leave it out, which keeps the other side where it is (the
+     * dialog's picker is disabled over a bank record). `change_peer` absent
+     * means yes, as every edit did before the choice existed.
      */
     private function validatedTransfer(Request $request, Account $account, bool $forUpdate = false): array
     {
@@ -329,6 +347,8 @@ class TransactionController extends Controller
 
         return $request->validate([
             'date' => ['required', 'date'],
+            'payee' => ['nullable', 'string', 'max:120'],
+            'change_peer' => ['sometimes', 'boolean'],
             'memo' => ['nullable', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'gt:0', 'max:999999999'],
             'direction' => [$forUpdate ? 'nullable' : 'required', Rule::in(['inflow', 'outflow'])],
@@ -337,7 +357,7 @@ class TransactionController extends Controller
                 Rule::exists('categories', 'id')->where('user_id', CurrentUser::id()),
             ],
             'transfer_account_id' => [
-                'required', 'integer', Rule::notIn([$account->id]),
+                $forUpdate ? 'nullable' : 'required', 'integer', Rule::notIn([$account->id]),
                 Rule::exists('accounts', 'id')->where('user_id', CurrentUser::id()),
             ],
         ]);

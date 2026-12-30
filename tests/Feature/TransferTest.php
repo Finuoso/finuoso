@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\TransactionSource;
 use App\Models\Account;
 use App\Models\Transaction;
 use App\Models\User;
@@ -107,5 +108,63 @@ class TransferTest extends TestCase
             'is_transfer' => 1,
             'transfer_account_id' => $foreign->id,
         ])->assertSessionHasErrors('transfer_account_id');
+    }
+
+    /** The dialog's two states: the hidden 0 beside the tick is what makes an untick a decision. */
+    public function test_the_change_the_other_side_tick_is_a_decision_only_when_posted(): void
+    {
+        $out = app(TransferService::class)->create($this->checking, $this->savings, ['date' => '2026-04-01', 'amount' => 100]);
+        $body = ['date' => '2026-04-05', 'amount' => 100, 'payee' => 'Transfer to Savings', 'transfer_account_id' => $this->savings->id];
+
+        $this->put("/transactions/{$out->id}", $body + ['change_peer' => 0])->assertSessionHasNoErrors();
+        $this->assertSame('2026-04-01', $out->transferPeer->fresh()->date->toDateString());
+
+        $this->put("/transactions/{$out->id}", ['date' => '2026-04-06'] + $body)->assertSessionHasNoErrors();
+        $this->assertSame('2026-04-06', $out->transferPeer->fresh()->date->toDateString());
+    }
+
+    public function test_deleting_a_bank_side_names_what_stays(): void
+    {
+        $out = app(TransferService::class)->create($this->checking, $this->savings, ['date' => '2026-04-01', 'amount' => 100]);
+        $in = $out->transferPeer;
+        $in->forceFill(['source' => TransactionSource::Sync])->save();
+
+        $this->get("/accounts/{$this->checking->id}/ledger")->assertOk()
+            ->assertSee('data-transfer-locked="1"', false)
+            ->assertSee('data-transfer-account-locked="1"', false)
+            ->assertSee('The one in Savings stays');
+
+        $this->delete("/transactions/{$out->id}")
+            ->assertSessionHas('status', 'Transaction deleted. The other side stays in Savings.');
+        $this->assertNull($in->fresh()->transfer_id);
+    }
+
+    public function test_unlink_is_the_owners_and_only_for_a_transfer(): void
+    {
+        $out = app(TransferService::class)->create($this->checking, $this->savings, ['date' => '2026-04-01', 'amount' => 100]);
+
+        $this->post("/transactions/{$out->id}/unlink")->assertRedirect("/accounts/{$this->checking->id}/ledger");
+        $this->assertNull($out->fresh()->transfer_id);
+        $this->assertSame(2, Transaction::query()->count());
+        $this->post("/transactions/{$out->id}/unlink")->assertNotFound();
+
+        $other = Account::factory()->create();
+        $theirs = app(TransferService::class)->create($other, Account::factory()->for($other->user)->create(), ['date' => '2026-04-01', 'amount' => 5]);
+        $this->post("/transactions/{$theirs->id}/unlink")->assertNotFound();
+        $this->assertNotNull($theirs->fresh()->transfer_id);
+    }
+
+    /** The title follows the account's name; the payee is whatever a bank or a reader wrote. */
+    public function test_the_row_says_which_account_whatever_the_payee_reads(): void
+    {
+        $out = app(TransferService::class)->create($this->checking, $this->savings, ['date' => '2026-04-01', 'amount' => 100]);
+        $out->update(['payee' => 'Online Transfer to SAV 1234']);
+        $this->savings->update(['name' => 'Rainy Day']);
+
+        $this->get("/accounts/{$this->checking->id}/ledger")->assertOk()
+            ->assertSee('title="Transfer to Rainy Day"', false)
+            ->assertSee('Online Transfer to SAV 1234');
+        $this->get("/accounts/{$this->savings->id}/ledger")->assertOk()
+            ->assertSee('title="Transfer from Checking"', false);
     }
 }

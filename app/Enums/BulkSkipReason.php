@@ -11,9 +11,8 @@ use Illuminate\Support\Str;
  * asked (see BulkEditResult): the rows that cannot take an action are counted
  * under one of these and named back to the reader. This enum owns only the
  * *copy* — which rows a reason covers is the action's business, since the same
- * word means different rows for different actions. A transfer is un-renameable
- * on both legs but un-categorizable only on the inflow one, and splitting that
- * into two cases would name the same fact twice. See BulkAction::skips().
+ * word may mean different rows for different actions: a transfer is refused a
+ * category on its inflow leg only. See BulkAction::skips().
  */
 enum BulkSkipReason: string
 {

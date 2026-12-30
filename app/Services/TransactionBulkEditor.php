@@ -167,8 +167,8 @@ final class TransactionBulkEditor
 
     /**
      * Delete partitions rather than loops: transfer legs go one at a time
-     * through TransferService (which removes both sides), everything else goes
-     * in one statement. That skips Transaction's `deleting` hook, so the one
+     * through TransferService (which decides whether the other side goes too),
+     * everything else goes in one statement. That skips Transaction's `deleting` hook, so the one
      * thing the hook does (the opening-balance rule) is asked for here, once for
      * the whole batch. `transaction_splits` cascades at the database level, so a
      * split row's allocations go with it untouched.
@@ -197,16 +197,17 @@ final class TransactionBulkEditor
                 continue;
             }
 
+            $peerId = $leg->transfer_id;
             $seen[$leg->id] = true;
-            $seen[$leg->transfer_id] = true;
+            $seen[$peerId] = true;
 
             // A peer the reader did not select is a row disappearing from a
-            // ledger they are not looking at. Counted so the sentence can say so.
-            if (! $ids->contains($leg->transfer_id)) {
+            // ledger they are not looking at. Counted so the sentence can say
+            // so. A peer that is kept is an ordinary row now, so one that was
+            // selected goes with the rest below.
+            if ($this->transfers->delete($leg) && ! $ids->contains($peerId)) {
                 $peersOutsideSelection++;
             }
-
-            $this->transfers->delete($leg);
         }
 
         // Whatever is left is an ordinary row (or an orphaned leg whose peer was

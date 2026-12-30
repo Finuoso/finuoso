@@ -28,7 +28,14 @@
                             <tbody>
                                 @foreach ($year['rows'] as $row)
                                     <tr>
-                                        <th scope="row" class="fw-normal">{{ $row['name'] }}@if ($row['premiums']) <span class="text-muted">(premiums)</span>@endif</th>
+                                        <th scope="row" class="fw-normal">
+                                            {{ $row['name'] }}
+                                            @if ($row['premiums'] === null)
+                                                <span class="text-muted">(excluded from totals &mdash; track health premiums separately as Health Insurance)</span>
+                                            @elseif ($row['premiums'])
+                                                <span class="text-muted">(premiums)</span>
+                                            @endif
+                                        </th>
                                         <td class="text-end"><x-money :amount="$row['amount']" :precision="0" /></td>
                                     </tr>
                                 @endforeach

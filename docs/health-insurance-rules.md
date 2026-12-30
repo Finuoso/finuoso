@@ -223,7 +223,10 @@ calculator.
   worksheet records what was paid under the plan held then, after its deductible and copays, not
   billed costs or visit counts. Categories are chosen **by meaning**: an expense category whose name
   or group normalizes to the healthcare or pharmacy concept (`CategorySynonyms`), with insurance-named
-  categories reported apart as premiums.
+  categories reported apart as premiums. Insurance labels that also name something other than health
+  cover (such as Insurance and Property Tax) stay visible but contribute to neither total because their
+  health share is unknown. Those words are matched whole on the name as typed. **Not:** on the
+  normalized name, where "Health Care Insurance" contains "car".
 - **Curve-drivers rule**: the Overview's first chart is each choice's year as **one thing grows**
   (`HealthCostCurveSampler`, `HealthCurveQuery`, value object `HealthCostCurve`). Every point is the
   calculator's own figure for a year built for that point (the one-engine rule applied to a chart).

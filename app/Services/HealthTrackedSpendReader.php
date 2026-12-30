@@ -25,15 +25,22 @@ use App\Support\UserClock;
  * default category set's Health group qualifies, and so does a renamed
  * "Medical" or "Healthcare". A category whose name says insurance is reported
  * as premiums, apart from care, since it compares with premiums and not with
- * anything the household paid for a visit.
+ * anything the household paid for a visit. One that also names something other
+ * than health cover is listed and counted in neither.
  */
 class HealthTrackedSpendReader
 {
     private const CONCEPTS = ['healthcare', 'pharmacy'];
 
+    /** Words that say an insurance line pays for something besides health cover. */
+    private const NOT_HEALTH = [
+        'property', 'tax', 'home', 'homeowners', 'house', 'car', 'auto', 'vehicle',
+        'life', 'renters', 'umbrella', 'pet', 'escrow', 'mortgage',
+    ];
+
     /**
-     * @return list<array{year: int, months: int, care: float, premiums: float, rows: list<array{name: string, amount: float, premiums: bool}>}>
-     *                                                                                                                                           the two years before the plan year that have any tracked health spending, newest first
+     * @return list<array{year: int, months: int, care: float, premiums: float, rows: list<array{name: string, amount: float, premiums: ?bool}>}>
+     *                                                                                                                                            the two years before the plan year that have any tracked health spending, newest first
      */
     public function for(HealthComparison $comparison): array
     {
@@ -66,7 +73,7 @@ class HealthTrackedSpendReader
                 ->map(fn ($row) => [
                     'name' => (string) $row->name,
                     'amount' => round((float) $row->total, 2),
-                    'premiums' => str_contains(CategoryMatcher::normalize((string) $row->name), 'insurance'),
+                    'premiums' => $this->premiumStatus((string) $row->name),
                 ])
                 ->filter(fn (array $line) => abs($line['amount']) >= 0.005)
                 ->sortByDesc('amount')
@@ -80,13 +87,29 @@ class HealthTrackedSpendReader
             $out[] = [
                 'year' => (int) $year,
                 'months' => (int) ($months[$year] ?? 0),
-                'care' => round(array_sum(array_column(array_filter($lines, fn ($l) => ! $l['premiums']), 'amount')), 2),
-                'premiums' => round(array_sum(array_column(array_filter($lines, fn ($l) => $l['premiums']), 'amount')), 2),
+                'care' => round(array_sum(array_column(array_filter($lines, fn ($l) => $l['premiums'] === false), 'amount')), 2),
+                'premiums' => round(array_sum(array_column(array_filter($lines, fn ($l) => $l['premiums'] === true), 'amount')), 2),
                 'rows' => $lines,
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * True for premiums, false for care, and null for a line whose health share
+     * is unknown, which stays visible without its full cost being assigned.
+     */
+    private function premiumStatus(string $name): ?bool
+    {
+        $name = mb_strtolower($name);
+        if (! str_contains($name, 'insurance')) {
+            return false;
+        }
+
+        // Whole words of the name as typed: normalized, "Health Care Insurance"
+        // runs together and "care" contains "car".
+        return preg_match('/\b('.implode('|', self::NOT_HEALTH).')\b/u', $name) ? null : true;
     }
 
     private function isHealth(string $name, string $group): bool

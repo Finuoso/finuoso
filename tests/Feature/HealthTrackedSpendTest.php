@@ -18,6 +18,21 @@ class HealthTrackedSpendTest extends TestCase
 
     private User $user;
 
+    public function test_mixed_insurance_is_visible_but_excluded_from_both_totals(): void
+    {
+        $this->track($this->category('Insurance and Property Tax', 'Health'), 2026, 1, 11457.36);
+        $this->track($this->category('Health Insurance', 'Health'), 2026, 1, 800);
+        $this->track($this->category('Medical', 'Health'), 2026, 1, 90);
+
+        [$year] = $this->read(2027);
+        $this->assertSame(800.0, $year['premiums']);
+        $this->assertSame(90.0, $year['care']);
+        $this->assertCount(3, $year['rows']);
+        $comparison = HealthComparison::where('user_id', $this->user->id)->firstOrFail();
+        $this->get("/health-insurance/{$comparison->id}/care")->assertOk()
+            ->assertSee('Insurance and Property Tax')->assertSee('excluded from totals');
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -70,6 +85,20 @@ class HealthTrackedSpendTest extends TestCase
         $this->assertSame(545.0, $year['care']);
         $this->assertSame(800.0, $year['premiums']);
         $this->assertSame(['Health Insurance', 'Medical & Dental', 'Prescriptions'], array_column($year['rows'], 'name'));
+    }
+
+    public function test_insurance_that_names_nothing_but_health_counts_as_premiums(): void
+    {
+        $this->track($this->category('Insurance', 'Health'), 2026, 1, 500);
+        $this->track($this->category('Dental & Vision Insurance', 'Health'), 2026, 1, 60);
+        // "Care" contains "car", which must not read as car insurance.
+        $this->track($this->category('Health Care Insurance', 'Health'), 2026, 1, 800);
+
+        [$year] = $this->read(2027);
+
+        $this->assertSame(1360.0, $year['premiums']);
+        $this->assertSame(0.0, $year['care']);
+        $this->assertSame([true, true, true], array_column($year['rows'], 'premiums'));
     }
 
     public function test_income_named_like_health_is_not_spending(): void

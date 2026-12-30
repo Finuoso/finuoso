@@ -93,18 +93,36 @@ class BackfillController extends Controller
 
         abort_if($categories->isEmpty(), 404);
 
+        $coverage = TrackingCoverage::byYear();
+
         return view('backfill.estimate', [
             'year' => $year,
             'sections' => $this->sections($categories),
             'seeds' => $this->estimator->seeds(
                 $year,
-                $this->report->actualsByCategoryYear(),
+                $this->annualHistory($year, $coverage),
                 $this->currentBudgets(),
                 $this->existingMonths($year),
             ),
             'entered' => $request->isMethod('post') ? $this->validatedRows($request) : [],
-            'coverage' => TrackingCoverage::forYear($year),
+            'coverage' => $coverage[$year] ?? TrackingCoverage::none($categories->count()),
         ]);
+    }
+
+    /**
+     * Preserve the target year's entries for editing. Only compare against whole
+     * years, otherwise a single December paycheck becomes a year's income.
+     *
+     * @param  array<int, array{months: int}>  $coverage
+     * @return array<int, array<int, float>>
+     */
+    private function annualHistory(int $year, array $coverage): array
+    {
+        $whole = array_filter($coverage, fn (array $row) => $row['months'] === 12);
+        $allowed = $whole + [$year => true];
+
+        return array_map(fn (array $totals) => array_intersect_key($totals, $allowed),
+            $this->report->actualsByCategoryYear());
     }
 
     /**
@@ -120,10 +138,7 @@ class BackfillController extends Controller
         $categories = Category::forUser()->ordered()->get();
         $annual = $this->estimator->annualTotals($rows);
 
-        // One fetch of each matrix, shared by the flags below and by the seeds
-        // the estimate screen rendered — the reason both services take them as
-        // arguments rather than querying for themselves.
-        $actuals = $this->report->actualsByCategoryYear();
+        $actuals = $this->annualHistory($year, TrackingCoverage::byYear());
         $existingMonths = $this->existingMonths($year);
         $stored = collect($existingMonths)->map(fn (array $months) => round(array_sum($months), 2))->all();
 

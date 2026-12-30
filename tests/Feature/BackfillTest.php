@@ -129,7 +129,9 @@ class BackfillTest extends TestCase
     public function test_the_grid_seeds_a_row_from_a_tracked_year(): void
     {
         $category = $this->category('Groceries');
-        $this->entry($category, $this->year + 1, 1, 500);
+        foreach (range(1, 12) as $month) {
+            $this->entry($category, $this->year + 1, $month, $month === 1 ? 500 : 0);
+        }
 
         $response = $this->get(route('backfill.estimate', $this->year));
 
@@ -138,6 +140,24 @@ class BackfillTest extends TestCase
         // What lets the browser convert the figure when the row's grain changes.
         $response->assertSee('data-estimate-seed="500"', false);
         $response->assertSee('came to');
+    }
+
+    public function test_a_single_december_is_not_an_annual_estimate_or_a_benchmark(): void
+    {
+        $pay = $this->category('Paycheck', CashFlow::Income);
+        $target = $this->year - 2;
+        $this->entry($pay, $target + 1, 12, 7451.50);
+        $this->get(route('backfill.estimate', $target))->assertOk()
+            ->assertDontSee('data-estimate-seed="7451.5"', false);
+        $this->post(route('backfill.review', $target), [
+            'rows' => [$pay->id => ['mode' => 'annual', 'amount' => '89418']],
+        ])->assertOk()->assertDontSee('Higher than usual');
+
+        foreach (range(1, 12) as $month) {
+            $this->entry($pay, $target + 2, $month, 7451.50);
+        }
+        $this->get(route('backfill.estimate', $target))->assertOk()
+            ->assertSee('data-estimate-seed="89418"', false);
     }
 
     public function test_a_fully_entered_row_defaults_to_skip_and_is_tagged(): void
@@ -210,7 +230,9 @@ class BackfillTest extends TestCase
     {
         $category = $this->category('Dining Out');
         // Every other year runs $1,200; the user types $200.
-        $this->entry($category, $this->year + 1, 1, 1200);
+        foreach (range(1, 12) as $month) {
+            $this->entry($category, $this->year + 1, $month, 100);
+        }
 
         $response = $this->post(route('backfill.review', $this->year), [
             'rows' => [$category->id => ['mode' => 'annual', 'amount' => '200']],

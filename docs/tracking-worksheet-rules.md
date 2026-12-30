@@ -20,7 +20,8 @@ Read this before changing anything it covers.
     approximating 2023 can answer one of those for any category and rarely the same one twice.
     `App\Services\BackfillEstimator` turns them into cells and holds the **seeds** that make it
     twenty-four figures to adjust rather than twenty-four blank boxes: stored figure → nearest tracked
-    year (ties to the later) → this year's budget → no seed, and a row with no seed defaults to Skip.
+    year with all twelve months tracked (ties to the later) → this year's budget → no seed, and a row with no seed defaults to Skip.
+    The same full-year filter applies to comparisons on Review. A partial target year keeps its stored entries.
     **A seed is a yearly figure, so switching the row's grain converts it** (÷ 12 to a typical month, and
     back) while the box still holds it (`resources/js/backfill-estimate.js`). Left alone, a year's income
     read as a typical month came out twelve times too large. A figure the reader typed is never converted.

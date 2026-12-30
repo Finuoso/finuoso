@@ -1268,9 +1268,11 @@ class LifeInsurancePageTest extends TestCase
         // Two features read one account: the retirement page's pot at
         // retirement and the insurance grid's linked asset in the same year.
         // A pre-tax account counts after the retirement tax on both, or the
-        // insurance need comes out short by the tax.
+        // insurance need comes out short by the tax. Born on January 1, because
+        // the grid values a year on that day and the page on the birthday: any
+        // later birthday is a month apart on some days of the month.
         $plan = RetirementPlan::factory()->for($this->user)->create([
-            'birth_date' => '1986-01-15',
+            'birth_date' => '1986-01-01',
             'target_retirement_age' => 65,
             'life_expectancy' => 90,
             'retirement_spend_monthly' => 4200,

@@ -70,6 +70,13 @@ Those strategies become Custom and go on using the accounts' own rates, and Loan
 Other, which is what a loan was before. It is safe to run twice, and does nothing where neither was
 used. Both stay that way when you return to 0.5, until their owner changes them.
 
+**If anybody has connected a bank through Plaid, turn bank sync off before you roll back.** 0.4.x does
+not know Plaid: the Accounts page of anyone with a Plaid connection stops opening, and the scheduled
+sync stops for everyone, SimpleFIN users included. So set `BANK_SYNC_ENABLED=false` in `.env`, then
+deploy the older release. Every connection is kept but none syncs, SimpleFIN's included. Set it back to
+`true` once you are on 0.5 again, and run `docker compose up -d`. An install that never switched Plaid
+on needs none of this.
+
 **If you run bank sync and switch it to another provider**, such as from SimpleFIN to Plaid, do it
 in this order. An install that never switches needs none of this: everyone stays on SimpleFIN.
 

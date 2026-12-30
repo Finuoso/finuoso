@@ -296,6 +296,9 @@ class InsuranceNeedsStarterTest extends TestCase
      */
     public function test_tracked_childcare_is_taken_at_the_rate_the_household_figure_uses(): void
     {
+        // February has to be behind the reader, or in January its figures are in the future.
+        $this->travelTo(now()->setDate(2026, 6, 15));
+
         $food = Category::factory()->create([
             'user_id' => $this->user->id, 'cash_flow' => CashFlow::Expense, 'group_name' => 'Food', 'name' => 'Groceries',
         ]);

@@ -91,6 +91,25 @@ class MerchantNormalizerTest extends TestCase
         $this->assertSame('verizon', MerchantNormalizer::key('AUTOMATIC PAYMENT - VERIZON'));
     }
 
+    /** Wordings isCardPayment() is too strict to claim, and pairing has the other side to check against. */
+    public function test_pairing_reads_a_card_payment_more_loosely(): void
+    {
+        foreach (['DISCOVER E-PAYMENT 4465', 'AMEX EPAYMENT ACH PMT', 'CAPITAL ONE MOBILE PYMT', 'CITI AUTOPAY PAYMENT', 'CARDMEMBER SERV WEB PYMT',
+            'APPLECARD GSBANK PAYMENT', 'CHASE CREDIT CRD AUTOPAY', 'Visa payment'] as $raw) {
+            $this->assertTrue(MerchantNormalizer::paysACard($raw), $raw);
+        }
+        foreach (['CHASE MORTGAGE PAYMENT', 'DISCOVER STUDENT LOANS PAYMENT', 'CAPITAL ONE AUTO FINANCE PYMT', 'CREDIT CARD PURCHASE VERIZON AUTOPAY',
+            'CITY WATER PAYMENT', 'DISCOVER THE FOREST GIFTS', 'CARDINAL HEALTH PAYMENT'] as $raw) {
+            $this->assertFalse(MerchantNormalizer::paysACard($raw), $raw);
+        }
+        foreach (['PAYMENT THANK YOU', 'AUTOPAY 1234', 'ELECTRONIC PYMT', 'E-PAYMENT', 'INTERNET PMT'] as $raw) {
+            $this->assertTrue(MerchantNormalizer::isPaymentReceived($raw), $raw);
+        }
+        foreach (['CORNER GROCER', 'REFUND PAYMENT ADJUSTMENT', 'PAYLESS SHOES RETURN'] as $raw) {
+            $this->assertFalse(MerchantNormalizer::isPaymentReceived($raw), $raw);
+        }
+    }
+
     public function test_it_tolerates_a_direction_prefix_already_present(): void
     {
         $this->assertSame('valero', MerchantNormalizer::key('[debit] VALERO'));

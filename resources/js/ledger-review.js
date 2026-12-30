@@ -40,7 +40,7 @@ export function initLedgerReview(
 ) {
     // A "Filed automatically" line has no answers to pick between — it stays
     // as filed unless changed — so its picker behaves as if Use were chosen.
-    const groups = [...root.querySelectorAll('[data-suggestion-group], [data-filed-group], [data-remember-group]')];
+    const groups = [...root.querySelectorAll('[data-suggestion-group], [data-filed-group], [data-remember-group], [data-payment-group]')];
     const source = root.querySelector('#txnCategory');
 
     groups.forEach((group) => wireGroup(group, source));

@@ -71,7 +71,7 @@
      the rest and only ever spoke for the page on screen. It also counts what a sync
      filed *by itself* since the ledger was last reviewed, so a silent decision is
      seen at least once (the review checkpoint). --}}
-@if ($suggestionGroups->isNotEmpty() || $autoFiled->isNotEmpty())
+@if ($suggestionGroups->isNotEmpty() || $autoFiled->isNotEmpty() || $payments->isNotEmpty())
     @php($suggestedRows = $suggestionGroups->sum('count'))
     @php($filedRows = $autoFiled->sum('count'))
     <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 py-2" id="suggestionsBanner">
@@ -86,9 +86,13 @@
                 @if ($filedRows > 0)
                     <strong>{{ $filedRows }}</strong> automatically since you last looked.
                 @endif
-            @else
+            @elseif ($filedRows > 0)
                 Finuoso filed <strong>{{ $filedRows }} {{ Str::plural('transaction', $filedRows) }}</strong>
                 in this ledger automatically since you last looked.
+            @endif
+            @if ($payments->isNotEmpty())
+                <strong>{{ $payments->count() }} card {{ Str::plural('payment', $payments->count()) }}</strong>
+                here {{ $payments->count() === 1 ? 'looks' : 'look' }} like the other side of one in another account.
             @endif
         </span>
         <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#suggestionsModal">
@@ -98,7 +102,7 @@
 @endif
 {{-- A manual run draws the review even when it found nothing, so pressing the link
      always answers. --}}
-@if ($suggestionGroups->isNotEmpty() || $autoFiled->isNotEmpty() || $reviewRun)
+@if ($suggestionGroups->isNotEmpty() || $autoFiled->isNotEmpty() || $payments->isNotEmpty() || $reviewRun)
     @include('ledger.partials._suggestions-modal')
 @endif
 

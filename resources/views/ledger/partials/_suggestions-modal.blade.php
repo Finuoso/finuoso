@@ -17,6 +17,7 @@
      same groups. --}}
 <div class="modal fade" id="suggestionsModal" tabindex="-1" aria-labelledby="suggestionsTitle" aria-hidden="true"
      @if ($reviewRun) data-auto-open @endif>
+    @php($noCategoryLines = $suggestionGroups->isEmpty() && $autoFiled->isEmpty() && $proposals->isEmpty())
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <form class="modal-content" method="post" data-modal-form id="suggestionsForm"
               action="{{ route('ledger.suggestions', $account) }}">
@@ -25,14 +26,58 @@
                 <input type="hidden" name="scan" value="1">
             @endif
             <div class="modal-header">
-                <h5 class="modal-title" id="suggestionsTitle">{{ $reviewRun ? 'Review categories' : 'Category suggestions' }}</h5>
+                <h5 class="modal-title" id="suggestionsTitle">{{ $reviewRun ? 'Review categories' : ($noCategoryLines ? 'Card payments' : 'Category suggestions') }}</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             {{-- When this review was drawn: saving it moves the ledger's review checkpoint
                  here, so a row a sync files while the dialog is open waits for the next. --}}
             <input type="hidden" name="reviewed_through" value="{{ now()->toIso8601String() }}">
             <div class="modal-body">
-                @if ($reviewRun && $suggestionGroups->isEmpty() && $autoFiled->isEmpty() && $proposals->isEmpty())
+                {{-- One payment, two rows: the card-payment rule in docs/transfer-rules.md. A line
+                     that would clear a category waits for the reader to choose it. --}}
+                @if ($payments->isNotEmpty())
+                    @unless ($noCategoryLines && ! $reviewRun)
+                        <h6 class="mb-2">Card payments</h6>
+                    @endunless
+                    <p class="text-body-secondary">
+                        Each of these looks like one payment recorded in two accounts.
+                        <strong>Same payment</strong> links the two as a transfer. Dates and names stay as they are.
+                    </p>
+                    <ul @class(['list-group list-group-flush suggestion-list', 'mb-4' => ! $noCategoryLines || $reviewRun])>
+                        @foreach ($payments as $payment)
+                            <li class="list-group-item px-0 suggestion-group" data-payment-group>
+                                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                                    <div class="suggestion-what">
+                                        <div class="fw-semibold"><x-money :amount="$payment->in->amount" />
+                                            from {{ $payment->out->account->name }} to {{ $payment->in->account->name }}</div>
+                                        @foreach ([$payment->out, $payment->in] as $side)
+                                            <div class="small text-body-secondary text-break">{{ $side->account->name }}: {{ $side->payee }}, {{ $side->date->format('M j, Y') }}</div>
+                                        @endforeach
+                                    </div>
+                                    <div class="btn-group btn-group-sm flex-shrink-0" role="group"
+                                         aria-label="Is {{ $payment->out->payee }} the same payment as {{ $payment->in->payee }}?">
+                                        @foreach ([\App\BankSync\SuggestionReview::USE => 'Same payment', \App\BankSync\SuggestionReview::SKIP => 'Not now', \App\BankSync\SuggestionReview::DISMISS => 'Never'] as $value => $label)
+                                            <input type="radio" class="btn-check" autocomplete="off"
+                                                   name="payments[{{ $payment->token }}][action]" value="{{ $value }}"
+                                                   id="payment-{{ $payment->token }}-{{ $value }}"
+                                                   @checked($value === ($payment->cleared() ? \App\BankSync\SuggestionReview::SKIP : \App\BankSync\SuggestionReview::USE))>
+                                            <label class="btn {{ $loop->first ? 'btn-outline-primary' : 'btn-outline-secondary' }}" for="payment-{{ $payment->token }}-{{ $value }}">{{ $label }}</label>
+                                        @endforeach
+                                    </div>
+                                </div>
+                                @if ($payment->clearsBoth())
+                                    <div class="small">Linking clears {{ $payment->cleared()->name }} from both, since the two cancel out.</div>
+                                @elseif ($payment->cleared())
+                                    <div class="small">Linking clears {{ $payment->cleared()->name }} from the {{ $payment->in->account->name }} side{{ $payment->kept() ? ' and keeps '.$payment->kept()->name.' on the other' : '' }}.</div>
+                                @endif
+                                <div class="small text-body-secondary mt-1 d-none" data-suggestion-never>
+                                    Finuoso will not offer these two again. Settings → Import Memory can undo that.
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+                @if ($reviewRun && $noCategoryLines)
                     <p class="mb-0" data-review-empty>
                         Nothing to suggest. Finuoso looked again at the
                         {{ $awaitingCategory }} uncategorized {{ Str::plural('transaction', $awaitingCategory) }}
@@ -46,7 +91,7 @@
                         </p>
                     @endif
                 @else
-                    @if ($autoFiled->isNotEmpty())
+                    @if ($autoFiled->isNotEmpty() || $payments->isNotEmpty())
                         <h6 class="mb-2">Suggestions</h6>
                     @endif
                     <p class="text-body-secondary">
@@ -247,11 +292,11 @@
                 @endif
             </div>
             <div class="modal-footer">
-                @if ($suggestionGroups->isEmpty() && $autoFiled->isEmpty() && $proposals->isEmpty())
+                @if ($noCategoryLines && $payments->isEmpty())
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
                 @else
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">{{ $suggestionGroups->isEmpty() && $proposals->isEmpty() ? 'Mark as seen' : 'Save' }}</button>
+                    <button type="submit" class="btn btn-primary">{{ $suggestionGroups->isEmpty() && $proposals->isEmpty() && $payments->isEmpty() ? 'Mark as seen' : 'Save' }}</button>
                 @endif
             </div>
         </form>

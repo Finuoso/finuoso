@@ -9,6 +9,7 @@ use App\Models\CategoryAlias;
 use App\Models\CategoryRule;
 use App\Models\DismissedSuggestion;
 use App\Models\ImportLayout;
+use App\Models\RefusedTransferPair;
 use App\Support\CurrentUser;
 use App\Support\Data\MerchantLexicon;
 use Illuminate\Contracts\View\View;
@@ -53,6 +54,11 @@ class CategoryAliasController extends Controller
             ->sortBy(fn (ImportLayout $layout) => [$layout->account?->name, $layout->id])
             ->values();
         $dismissals = DismissedSuggestion::forUser()->with('category')->orderBy('payee')->get();
+        // Through Account::visible() for the layouts' reason.
+        $refusedPairs = RefusedTransferPair::forUser()
+            ->whereHas('in', fn ($q) => $q->whereIn('account_id', Account::visible()->select('id')))
+            ->with(['out.account', 'in.account'])
+            ->latest('id')->get();
         $matchFields = RuleMatchField::cases();
         // The provenance of the merchant half of this list. It used to sit under
         // the standing merchant card; retiring that left no screen naming the
@@ -64,7 +70,7 @@ class CategoryAliasController extends Controller
         $merchantCount = MerchantLexicon::count();
 
         return view('settings.import-mappings', compact(
-            'aliases', 'rules', 'layouts', 'dismissals', 'categories', 'matchFields',
+            'aliases', 'rules', 'layouts', 'dismissals', 'refusedPairs', 'categories', 'matchFields',
             'merchantSource', 'merchantAsOf', 'merchantCount',
         ));
     }

@@ -38,6 +38,7 @@ use App\Models\InsurancePolicyPlan;
 use App\Models\InsuranceScenario;
 use App\Models\InsuranceYearOverride;
 use App\Models\InsuredPerson;
+use App\Models\RefusedTransferPair;
 use App\Models\RemoteAccount;
 use App\Models\RemoteTransaction;
 use App\Models\RetirementAccount;
@@ -87,6 +88,8 @@ trait SeedsUserData
         $out = Transaction::factory()->create($mine + ['id' => $id(), 'account_id' => $account->id, 'payee' => 'Transfer out', 'amount' => -50]);
         $in = Transaction::factory()->create($mine + ['id' => $id(), 'account_id' => $savings->id, 'payee' => 'Transfer in', 'amount' => 50, 'transfer_id' => $out->id]);
         $out->forceFill(['transfer_id' => $in->id])->save();
+
+        (new RefusedTransferPair)->forceFill($mine + ['id' => $id(), 'out_transaction_id' => $out->id, 'in_transaction_id' => $in->id])->save();
 
         $budget = Budget::factory()->create($mine + ['id' => $id(), 'category_id' => $category->id]);
         BudgetItem::factory()->create(['id' => $id(), 'budget_id' => $budget->id]);

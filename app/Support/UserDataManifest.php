@@ -39,6 +39,7 @@ use App\Models\InsurancePolicyPlan;
 use App\Models\InsuranceScenario;
 use App\Models\InsuranceYearOverride;
 use App\Models\InsuredPerson;
+use App\Models\RefusedTransferPair;
 use App\Models\RemoteAccount;
 use App\Models\RemoteTransaction;
 use App\Models\RetirementAccount;
@@ -189,6 +190,8 @@ final class UserDataManifest
                             : [],
                     ],
                 ]),
+            new UserDataSection('refused-transfer-pairs', 'refused-pair', $own(RefusedTransferPair::class),
+                refs: ['out_transaction_id' => 'transactions', 'in_transaction_id' => 'transactions']),
             new UserDataSection('bank-connections', 'bank-connection', $own(BankConnection::class),
                 keep: ['provider', 'label', 'status', 'last_synced_at', 'fetched_from', 'last_error', 'last_error_at', 'failing_since', 'attention_mailed_at'],
                 omit: [

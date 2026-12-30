@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\CategoryRule;
 use App\Models\RemoteAccount;
 use App\Models\Transaction;
+use App\Services\CardPaymentPairing;
 use App\Support\CategoryRuleMatcher;
 use App\Support\CurrentUser;
 use App\Support\LedgerFilter;
@@ -96,6 +97,11 @@ class LedgerController extends Controller
                 ? $account->transactions()->needsCategory()->count()
                 : 0,
             'suggestionGroups' => $suggestionGroups,
+            // Card payments recorded on both sides and not yet linked, for the
+            // same banner and review (the card-payment rule in
+            // docs/transfer-rules.md). Not a bank-sync feature: two imported or
+            // hand-entered rows pair as well as two synced ones.
+            'payments' => app(CardPaymentPairing::class)->offers($account),
             // Habits worth a rule ("Remember these?") — only on the manual run,
             // since finding them walks the ledger's history.
             'proposals' => $runReview

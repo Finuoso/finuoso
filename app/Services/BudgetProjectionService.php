@@ -58,8 +58,9 @@ use Illuminate\Support\Collection;
  * months for `pace`, a twelfth of the budget for `budget`, last year's same
  * month for `seasonal`, or what is entered already when that is more. A line
  * with nothing entered yet this month is then projected to reach its usual
- * month rather than $0. With no finished month to take a rate from, `pace`
- * reads the month as before.
+ * month rather than $0. An entry of $0 is an entry: that line is finished for
+ * the month. With no finished month to take a rate from, `pace` reads the
+ * month as before.
  */
 class BudgetProjectionService
 {
@@ -125,8 +126,11 @@ class BudgetProjectionService
             // The month under way, entered so far, and everything before it.
             $now = $partial === null ? 0.0 : (float) ($current[$id][$partial] ?? 0);
             $done = $actual - $now;
-            // The month under way comes to at least what a method expects of it.
-            $rest = fn (float $expected): float => $partial === null ? 0.0 : max($now, $expected);
+            // The month under way comes to at least what a method expects of it,
+            // unless the reader entered $0 for it: that is an answer, and a card
+            // paid off in August owes nothing more in December.
+            $answeredZero = $partial !== null && isset($current[$id][$partial]) && $now === 0.0;
+            $rest = fn (float $expected): float => $partial === null || $answeredZero ? 0.0 : max($now, $expected);
 
             $budgetWay = $budget > 0
                 ? round($done + $rest($budget / 12) + $budget / 12 * count($untracked), 2)

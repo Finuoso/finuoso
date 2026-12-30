@@ -390,6 +390,9 @@ the finished months (`pace`), a twelfth of the budget (`budget`), last year's sa
 or what is already entered when that is more. `pace` is then `rate × 11 + max(entered, rate)`, and
 `seasonal` needs last year to have tracked the month under way too. A line with nothing entered yet
 this month is projected to reach its usual month, not $0, and `open.partial` says so in the wording.
+A line **entered** as $0 this month stays at $0: an entry of $0 is an entry, and without this a card
+paid off in August was projected to charge its usual month in December
+(`BudgetPlannerReportTest::test_a_zero_budget_is_distinct_from_no_budget_after_a_payoff`).
 **Not:** dividing it as a whole month, which read groceries entered through the 9th as a month of
 groceries and pulled every pace down; **nor** prorating it by the day, which read rent paid on the 2nd
 as a fifteenth of a month and pushed it up. With no finished month before it (January), `pace`

@@ -53,10 +53,24 @@ deploy a changed host file anyway, add `--allow-local-changes`.
 
 **Before you deploy:** nothing. The one migration adds a table that 0.5.0 never reads.
 
-**Rolling back to 0.5.0 needs no command and no restore, but be careful with transfers while you are
-there.** 0.5.1 can link a card payment your bank recorded in both accounts. 0.5.0 treats every transfer
-as one you typed: editing either side changes the date and name on both, and deleting either side
-deletes both. Leave linked bank transactions alone until you are back on 0.5.1.
+**Rolling back to 0.5.0 breaks no page and loses nothing by itself, but editing or deleting a transfer
+there can.** 0.5.1 can link a card payment your bank recorded in both accounts, and 0.5.0 treats every
+transfer as one you typed. Deleting either side deletes both bank transactions, and a sync does not bring
+them back. Editing either side gives both the same date and memo and replaces the bank's names. So as
+soon as 0.5.0 is running, take those links away:
+
+```bash
+docker compose exec -T app php artisan tinker --execute='
+$rows = DB::table("transactions")->whereNotNull("transfer_id")->where("source", "!=", App\Enums\TransactionSource::Manual->value)->get(["id", "transfer_id"]);
+echo DB::table("transactions")->whereIn("id", $rows->pluck("id")->merge($rows->pluck("transfer_id")))->update(["transfer_id" => null]);'
+```
+
+Both transactions stay as they are, which is how 0.5.0 would have had them, and 0.5.1 offers to link them
+again when you return. It is safe to run twice.
+
+One thing the command does not cover: on 0.5.0, leave a transfer alone if you filed it as income, or as
+money coming back from savings. 0.5.0 keeps a transfer's category on the paying side only, so editing one
+can drop the category or count it the wrong way round.
 
 ## 0.5.0
 

@@ -461,7 +461,7 @@
                                             {{-- What ledger-transfers.js locks: the amount when either side is
                                                  a bank's or a file's, the other account when that side is. --}}
                                             @if ($transaction->isTransfer())
-                                                data-transfer-card="{{ $transaction->transferPeer?->account?->type === \App\Enums\AccountType::CreditCard ? '1' : '' }}"
+                                                data-transfer-kind="{{ $transaction->transferPeer?->account?->type->transferKind() }}"
                                                 data-transfer-name="{{ $transaction->transferPeer?->account?->name }}"
                                                 data-transfer-locked="{{ \App\Services\TransferService::hasBankRecord($transaction) ? '1' : '' }}"
                                                 data-transfer-account-locked="{{ $transaction->transferPeer?->isBankRecord() ? '1' : '' }}"
@@ -633,7 +633,7 @@
                     <select class="form-select" id="txnTransferAccount" name="transfer_account_id">
                         @foreach ($accounts as $other)
                             @continue($other->is($account))
-                            <option value="{{ $other->id }}" @if ($other->type === \App\Enums\AccountType::CreditCard) data-card="1" @endif>{{ $other->name }}</option>
+                            <option value="{{ $other->id }}" data-kind="{{ $other->type->transferKind() }}">{{ $other->name }}</option>
                         @endforeach
                     </select>
                     <div class="form-text d-none" id="txnTransferAccountLocked">That side came from a bank or a file, so it stays in its account.</div>
@@ -662,9 +662,11 @@
                             </select>
                             <button type="button" class="btn btn-outline-secondary" id="txnSplitBtn">Split</button>
                         </div>
-                        <div class="form-text d-none" id="txnCardSpendNote"
-                             data-this-card="{{ $account->type === \App\Enums\AccountType::CreditCard ? '1' : '' }}"
-                             data-expense-categories="{{ $categories->where('cash_flow', \App\Enums\CashFlow::Expense)->pluck('id')->values()->toJson() }}">This card’s purchases already count as spending.</div>
+                        {{-- Worded by ledger-transfers.js, which knows the other account and the pick. --}}
+                        <div class="form-text d-none" id="txnCategoryNote"
+                             data-this-kind="{{ $account->type->transferKind() }}"
+                             data-expense-categories="{{ $categories->where('cash_flow', \App\Enums\CashFlow::Expense)->pluck('id')->values()->toJson() }}"
+                             data-income-categories="{{ $categories->where('cash_flow', \App\Enums\CashFlow::Income)->pluck('id')->values()->toJson() }}"></div>
                     </div>
                 </div>
                 {{-- The split editor. Its rows are fields of this form and post with it, so

@@ -168,18 +168,25 @@ class TransferService
 
     /**
      * A transfer has at most one category, on the side where the worksheet's
-     * signs read it correctly, so nobody has to know there are sides. Income is
-     * what arrived. Spending is what left. A Transfer-section category is read
-     * from the everyday account when exactly one side is one, which is what
-     * makes money coming back from savings count against To Savings rather than
-     * toward it.
+     * signs read it correctly, so nobody has to know there are sides. That is
+     * the everyday account's when exactly one side is one, whatever the
+     * category: money leaving it is spent or saved, and money coming back takes
+     * away from the same line. With no such side, income is what arrived and
+     * anything else is what left.
+     *
+     * Cash drawn from savings is the exception for spending. It was taken out
+     * to be spent, not put back.
      */
     private static function placeCategory(Transaction $out, Transaction $in, ?Category $category): void
     {
-        $onIncoming = match ($category?->cash_flow) {
-            CashFlow::Income => true,
-            CashFlow::Transfer => $in->account->type->isEveryday() && ! $out->account->type->isEveryday(),
-            default => false,
+        $from = $out->account->type;
+        $to = $in->account->type;
+
+        $onIncoming = match (true) {
+            $category === null => false,
+            $category->cash_flow === CashFlow::Expense && $to === AccountType::Cash => false,
+            $from->isEveryday() !== $to->isEveryday() => $to->isEveryday(),
+            default => $category->cash_flow === CashFlow::Income,
         };
 
         $out->category_id = $onIncoming ? null : $category?->id;

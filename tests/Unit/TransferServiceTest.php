@@ -214,8 +214,8 @@ class TransferServiceTest extends TestCase
 
     /**
      * The reader picks a category and never a side, so what matters is what the
-     * worksheet then reads: income that arrived is income, and money brought
-     * back from savings takes away from To Savings instead of adding to it.
+     * worksheet then reads: income that arrived is income, and money coming
+     * back to checking takes away from the line it left under.
      */
     #[DataProvider('placements')]
     public function test_a_category_lands_where_the_worksheet_reads_it_right(AccountType $from, AccountType $to, CashFlow $flow, bool $incoming, string $reads): void
@@ -239,9 +239,15 @@ class TransferServiceTest extends TestCase
         return [
             'income from an IRA' => [$ira, $checking, CashFlow::Income, true, '100.00'],
             'a card payment' => [$checking, $card, CashFlow::Expense, false, '100.00'],
-            'an expense drawn from savings' => [$savings, $checking, CashFlow::Expense, false, '100.00'],
+            'an HSA paying back a doctor bill' => [AccountType::Other, $checking, CashFlow::Expense, true, '-100.00'],
+            'cash drawn from savings to spend' => [$savings, $cash, CashFlow::Expense, false, '100.00'],
+            'a loan paid from savings' => [$savings, AccountType::Loan, CashFlow::Expense, false, '100.00'],
+            'income sent back to an IRA' => [$checking, $ira, CashFlow::Income, false, '-100.00'],
+            'income between two that are not everyday' => [$ira, $savings, CashFlow::Income, true, '100.00'],
+            'income between two everyday accounts' => [$checking, $cash, CashFlow::Income, true, '100.00'],
             'into savings' => [$checking, $savings, CashFlow::Transfer, false, '100.00'],
             'back from savings' => [$savings, $checking, CashFlow::Transfer, true, '-100.00'],
+            'back from savings, as cash' => [$savings, $cash, CashFlow::Transfer, true, '-100.00'],
             'between two everyday accounts' => [$checking, $cash, CashFlow::Transfer, false, '100.00'],
             'between two that are not' => [$savings, $ira, CashFlow::Transfer, false, '100.00'],
         ];
@@ -253,7 +259,13 @@ class TransferServiceTest extends TestCase
         $this->actingAs($this->user);
         $expense = Category::factory()->for($this->user)->create(['cash_flow' => CashFlow::Expense]);
         $income = Category::factory()->for($this->user)->create(['cash_flow' => CashFlow::Income]);
-        $out = $this->pair();
+        // Neither side everyday, so the two categories belong on different sides.
+        [$savings, $ira] = [AccountType::Savings, AccountType::Investment];
+        $out = $this->service->create(
+            Account::factory()->for($this->user)->create(['type' => $savings]),
+            Account::factory()->for($this->user)->create(['type' => $ira]),
+            ['date' => '2026-03-15', 'amount' => 250],
+        );
         $in = $out->transferPeer;
 
         $this->service->categorize($out, $expense);

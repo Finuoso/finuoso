@@ -35,14 +35,31 @@ Most do not. Moving money to savings or paying off a card is neither income nor 
 **Add category** when you want one counted in your budget:
 
 - **Income**, for money that is new to you, such as a withdrawal from an IRA.
-- **A transfer category**, such as To Savings, to track how much you put away. Money you bring back
-  is subtracted.
-- **Spending**, when the payment is the only place the cost shows up.
+- **A transfer category**, such as To Savings or To Retirement, to track how much you put away.
+- **Spending**, when the payment is the only place the cost shows up, such as a car loan.
 
-You pick the category once, from either account, and Finuoso works out which side it belongs on.
+You pick the category once, from either account. It counts the way it looks from your Checking or
+Cash account: money leaving adds to what you spent or saved, and money coming back takes away from it.
+So when a health savings account pays you back for a doctor bill, file that transfer under the same
+category as the bill, and the two cancel out.
 
-Be careful with spending categories on a payment to a credit card. If that card is one of your
-accounts here, its purchases already count as spending, and the payment would count them again.
+Money you put into an IRA can be a transfer or spending, and what is left over is the same either way.
+A transfer category is usually the better fit: as spending, it lowers your savings rate and
+makes the estimate of what retirement will cost too high.
+
+### Paying a credit card
+
+If the card is one of your accounts here, its purchases already count as spending, so most payments
+need no category. A spending category would count those purchases again.
+
+If you are paying off a balance you carried, only part of the payment is paydown. Say you pay $500 and
+$350 of that is this month's purchases: the other $150 is paydown. To track it, leave the payment
+without a category and type the $150 on that line of your
+[tracking worksheet](/help/tracking-worksheet).
+
+A paydown line is usually **spending**, because it uses this year's income, and a debt can only be
+linked to a spending line. If you think of paying down debt as a kind of saving, a **transfer** line
+keeps it out of your savings rate instead.
 
 ## Linking a card payment
 

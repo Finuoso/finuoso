@@ -68,8 +68,8 @@ echo DB::table("transactions")->whereIn("id", $rows->pluck("id")->merge($rows->p
 Both transactions stay as they are, which is how 0.5.0 would have had them, and 0.5.1 offers to link them
 again when you return. It is safe to run twice.
 
-One thing the command does not cover: on 0.5.0, leave a transfer alone if you filed it as income, or as
-money coming back from savings. 0.5.0 keeps a transfer's category on the paying side only, so editing one
+One thing the command does not cover: on 0.5.0, leave a transfer alone if you filed it as income, or if
+it brought money back to checking under a savings or spending category. 0.5.0 keeps a transfer's category on the paying side only, so editing one
 can drop the category or count it the wrong way round.
 
 ## 0.5.0

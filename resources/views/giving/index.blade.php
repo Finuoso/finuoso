@@ -24,7 +24,7 @@
 
 @if ($plan)
     <div class="row g-4">
-        <div @class(['col-lg-5' => $giving->lines->isSimple(), 'col-12' => ! $giving->lines->isSimple()])>
+        <div class="col-12">
             <div class="card h-100">
                 <div class="card-header">Your plan</div>
                 <div class="card-body">
@@ -35,7 +35,7 @@
                                 {{ rtrim(rtrim(number_format($plan->pct(), 2), '0'), '.') }}% of your {{ strtolower($plan->incomeBase()->label()) }}.
                                 @break
                             @case(\App\Enums\GivingPoolSource::Budget)
-                                what your budget gives {{ collect($giving->lines->lines)->map(fn ($line) => $line->category->name)->join(', ', ' and ') ?: 'the linked line' }}.
+                                what your budget gives {{ collect($giving->lines->lines)->map(fn ($line) => $line->category()->name)->join(', ', ' and ') ?: 'the linked line' }}.
                                 @break
                             @default
                                 a fixed amount.
@@ -54,51 +54,18 @@
                 </div>
             </div>
         </div>
-        @unless ($giving->lines->isSimple())
         <div class="col-12">
             <div class="card">
                 <div class="card-header">Your plan and your budget</div>
-                @include('giving.partials._lines')
-            </div>
-        </div>
-        @else
-        @php($budgetRow = $budgetRows->get($plan->category_id))
-        <div class="col-lg-7">
-            <div class="card h-100">
-                <div class="card-header">Your plan and your budget</div>
-                <div class="card-body">
-                    @if ($plan->category === null)
+                @if ($giving->lines->lines === [])
+                    <div class="card-body">
                         <p class="mb-0">This plan is not linked to a budget line. <a href="{{ route('giving.amount', $year) }}">Choose the line your giving comes out of</a> to see the two side by side.</p>
-                    @else
-                        <dl class="row mb-2">
-                            <dt class="col-7 fw-normal text-muted">Giving plan</dt>
-                            <dd class="col-5 text-end mb-1"><x-money :amount="$plan->pool_amount" :precision="0" /></dd>
-                            <dt class="col-7 fw-normal text-muted">{{ $plan->category->name }} in your {{ $year }} budget</dt>
-                            <dd class="col-5 text-end mb-1">@if ($budgetRow)<x-money :amount="$budgetRow->amount" :precision="0" />@else&mdash;@endif</dd>
-                        </dl>
-                        @php($gap = round((float) $plan->pool_amount - (float) ($budgetRow?->amount ?? 0), 2))
-                        @if (abs($gap) < 0.01)
-                            <p class="mb-0 text-success">Your budget and your plan agree.</p>
-                        @elseif ($plan->pool_source === \App\Enums\GivingPoolSource::Budget)
-                            <p class="mb-0 small text-muted">Your plan follows this line, so it moves when the line does.</p>
-                        @else
-                            <p class="mb-2">Your plan is <x-money :amount="abs($gap)" :precision="0" /> {{ $gap > 0 ? 'more' : 'less' }} than your budget sets aside.</p>
-                            @if ($budgetRow?->items_exists)
-                                <p class="mb-0 small text-muted">{{ $plan->category->name }} is itemized in your budget, so its amount is the sum of its items.
-                                    <a href="{{ route('budget.index', $year) }}">Change the items in the planner</a>.</p>
-                            @else
-                                <form method="post" action="{{ route('giving.budget', $year) }}"
-                                      data-confirm="Set {{ $plan->category->name }} in your {{ $year }} budget to {{ \Illuminate\Support\Number::currency((float) $plan->pool_amount, precision: 0) }}? Your Budget Remaining will change by the difference.">
-                                    @csrf @method('PUT')
-                                    <button type="submit" class="btn btn-sm btn-outline-primary">Set as my budget</button>
-                                </form>
-                            @endif
-                        @endif
-                    @endif
-                </div>
+                    </div>
+                @else
+                    @include('giving.partials._lines')
+                @endif
             </div>
         </div>
-        @endunless
     </div>
 @endif
 

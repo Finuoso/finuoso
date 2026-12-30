@@ -2,18 +2,19 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * A giving plan over more than one budget line — the lines rule in
- * docs/giving-rules.md.
+ * The budget lines a giving plan comes out of, one row each and none of them the
+ * main one — the lines rule in docs/giving-rules.md.
  *
- * `giving_plans.category_id` stays the main line, which takes whatever the others
- * leave, so a plan with one line needs no row here and every existing plan reads
- * as it did. A row is an extra line, or the main line once it has been limited.
+ * Each linked plan's one line moves here from `giving_plans.category_id`, and its
+ * causes that year point at it. A null `giving_allocations.category_id` is money
+ * on no line.
  *
- * On an allocation, a null `category_id` is the main line, and `off_line` is
- * money the reader keeps off every line on purpose.
+ * `giving_plans.category_id` is left in place and read by nothing, so a rollback
+ * to 0.5 still works. ROADMAP.md has dropping it in 0.7.0.
  */
 return new class extends Migration
 {
@@ -34,15 +35,29 @@ return new class extends Migration
 
         Schema::table('giving_allocations', function (Blueprint $table) {
             $table->foreignId('category_id')->nullable()->after('cadence')->constrained()->nullOnDelete();
-            $table->boolean('off_line')->default(false)->after('category_id');
         });
+
+        // A plan read off its budget line keeps following it; any other gives the line all of the plan.
+        DB::table('giving_plan_lines')->insertUsing(
+            ['user_id', 'giving_plan_id', 'category_id', 'source', 'amount', 'created_at', 'updated_at'],
+            DB::table('giving_plans')->whereNotNull('category_id')->select([
+                'user_id', 'id', 'category_id',
+                DB::raw("case when pool_source = 'budget' then 'budget' else 'rest' end"),
+                DB::raw("case when pool_source = 'budget' then pool_amount end"),
+                'created_at', 'updated_at',
+            ]),
+        );
+
+        DB::table('giving_allocations')->update(['category_id' => DB::raw(
+            '(select giving_plans.category_id from giving_plans
+              where giving_plans.user_id = giving_allocations.user_id and giving_plans.year = giving_allocations.year)'
+        )]);
     }
 
     public function down(): void
     {
         Schema::table('giving_allocations', function (Blueprint $table) {
             $table->dropConstrainedForeignId('category_id');
-            $table->dropColumn('off_line');
         });
         Schema::dropIfExists('giving_plan_lines');
     }

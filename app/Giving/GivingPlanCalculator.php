@@ -65,10 +65,10 @@ final class GivingPlanCalculator
     }
 
     /**
-     * How the plan falls across its budget lines (the lines rule). The extra
-     * lines take their own shares, and the main line takes what they leave: all
-     * of it, or no more than its own setting, with the rest on no line. Causes
-     * are counted against the line each comes out of.
+     * How the plan falls across its budget lines (the lines rule). Each takes its
+     * own share, one of them may take whatever the others leave, and anything
+     * still over is on no line. Causes are counted against the line each comes
+     * out of.
      *
      * @param  iterable<GivingAllocation>  $allocations
      */
@@ -79,49 +79,30 @@ final class GivingPlanCalculator
         }
 
         $pool = (float) $plan->pool_amount;
-        $planned = [];
-        $extras = 0.0;
-        foreach ($plan->extraLines() as $line) {
-            $planned[$line->category_id] = $this->lineAmount($line, $pool);
-            $extras += $planned[$line->category_id];
-        }
-
-        $left = max(0.0, round($pool - $extras, 2));
-        $setting = $plan->mainSetting();
-        $wanted = $setting === null ? $left : $this->lineAmount($setting, $pool);
-        if ($plan->category_id !== null) {
-            $planned = [$plan->category_id => min($left, $wanted)] + $planned;
-        }
+        $taken = round($plan->lines->sum(fn (GivingPlanLine $line) => $this->lineAmount($line, $pool)), 2);
 
         $used = [];
         $offLineUsed = 0.0;
+        $ids = array_flip($plan->lineIds());
         foreach ($allocations as $allocation) {
-            $annual = $this->annual($allocation, $pool);
-            $id = $allocation->off_line ? null
-                : (isset($planned[$allocation->category_id ?? 0]) ? $allocation->category_id : $plan->category_id);
-            if ($id === null) {
-                $offLineUsed += $annual;
+            $id = $allocation->category_id ?? 0;
+            if (isset($ids[$id])) {
+                $used[$id] = ($used[$id] ?? 0.0) + $this->annual($allocation, $pool);
             } else {
-                $used[$id] = ($used[$id] ?? 0.0) + $annual;
+                $offLineUsed += $this->annual($allocation, $pool);
             }
         }
 
-        $lines = [];
-        foreach ($planned as $id => $amount) {
-            $isMain = $id === $plan->category_id;
-            $row = $isMain ? $setting : $plan->extraLines()->firstWhere('category_id', $id);
-            $lines[] = new GivingLine(
-                category: $isMain ? $plan->category : $row->category,
-                isMain: $isMain,
-                setting: $row,
-                planned: $amount,
-                used: round($used[$id] ?? 0.0, 2),
-            );
-        }
+        $lines = $plan->lines->map(fn (GivingPlanLine $line) => new GivingLine(
+            setting: $line,
+            planned: $line->source === GivingLineSource::Rest
+                ? max(0.0, round($pool - $taken, 2))
+                : $this->lineAmount($line, $pool),
+            used: round($used[$line->category_id] ?? 0.0, 2),
+        ))->all();
 
-        $offLine = round($pool - array_sum($planned), 2);
-        // The rest of the plan asks for nothing, so only the settings can come up short.
-        $short = round($extras + ($setting === null ? 0.0 : $wanted) - $pool, 2);
+        $offLine = round($pool - array_sum(array_column($lines, 'planned')), 2);
+        $short = round($taken - $pool, 2);
 
         return new GivingLines(
             lines: $lines,
@@ -131,12 +112,17 @@ final class GivingPlanCalculator
         );
     }
 
-    /** One line's share over the year. A share of the plan is worked out here, since it moves with the plan. */
+    /**
+     * What one line asks for over the year. A share of the plan is worked out
+     * here, since it moves with the plan, and the rest of the plan asks for nothing.
+     */
     public function lineAmount(GivingPlanLine $line, float $pool): float
     {
-        return $line->source === GivingLineSource::PlanShare
-            ? round($pool * (float) $line->pct / 100, 2)
-            : (float) $line->amount;
+        return match ($line->source) {
+            GivingLineSource::Rest => 0.0,
+            GivingLineSource::PlanShare => round($pool * (float) $line->pct / 100, 2),
+            default => (float) $line->amount,
+        };
     }
 
     /**

@@ -5243,7 +5243,7 @@ body[data-demo] {
 // column of prose and controls, so it is capped to a readable measure rather
 // than the container; the grid's value column is wide enough for six figures.
 .giving-amount {
-    max-width: 44rem;
+    max-width: 52rem;
 }
 
 .giving-narrow {
@@ -5254,16 +5254,8 @@ body[data-demo] {
     width: 7rem;
 }
 
-.giving-category {
-    max-width: 28rem;
-}
-
-.giving-line-source {
-    width: 14rem;
-}
-
-.giving-line-value {
-    width: 9rem;
+.giving-lines th {
+    white-space: nowrap;
 }
 
 .giving-grid .giving-line-col {

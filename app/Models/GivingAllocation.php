@@ -14,15 +14,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * percentage of that year's pool. The annual figure is never stored — it is
  * GivingPlanCalculator's, because a percentage row moves whenever the pool does.
  *
- * `category_id` is the budget line it comes out of that year, null for the plan's
- * main line, and `off_line` keeps it on none. Read both through
- * GivingLines::lineFor(), never on their own.
+ * `category_id` is the budget line it comes out of that year, or null for none.
+ * Read it through GivingLines::lineFor(), since the plan may no longer have it.
  */
 class GivingAllocation extends Model
 {
     use BelongsToUser, HasFactory;
 
-    protected $fillable = ['giving_cause_id', 'year', 'mode', 'value', 'cadence', 'category_id', 'off_line'];
+    protected $fillable = ['giving_cause_id', 'year', 'mode', 'value', 'cadence', 'category_id'];
 
     protected function casts(): array
     {
@@ -31,7 +30,6 @@ class GivingAllocation extends Model
             'mode' => GivingAllocationMode::class,
             'value' => 'decimal:2',
             'cadence' => GivingCadence::class,
-            'off_line' => 'boolean',
         ];
     }
 

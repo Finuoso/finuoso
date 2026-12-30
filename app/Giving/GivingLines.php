@@ -10,7 +10,7 @@ use App\Models\GivingAllocation;
  */
 final class GivingLines
 {
-    /** @param  list<GivingLine>  $lines  the main line first */
+    /** @param  list<GivingLine>  $lines  in the order they were added */
     public function __construct(
         public readonly array $lines,
         /** Planned money on no line: over and above what is budgeted, which is fine to leave. */
@@ -21,17 +21,26 @@ final class GivingLines
         public readonly float $short,
     ) {}
 
-    /** No line, or one taking the whole plan: the pages then say nothing about lines. */
-    public function isSimple(): bool
+    /**
+     * Whether a cause has more than one place to come out of: several lines, or
+     * one and money that is not on it. Otherwise the pages do not ask.
+     */
+    public function hasChoice(): bool
     {
-        return $this->lines === []
-            || (count($this->lines) === 1 && $this->lines[0]->setting === null && $this->offLineUsed <= 0);
+        return count($this->lines) > 1
+            || ($this->lines !== [] && ($this->offLine > 0 || $this->offLineUsed > 0));
+    }
+
+    /** The plan's one line, or null when it has none or several. */
+    public function only(): ?GivingLine
+    {
+        return count($this->lines) === 1 ? $this->lines[0] : null;
     }
 
     public function find(int $categoryId): ?GivingLine
     {
         foreach ($this->lines as $line) {
-            if ($line->category->id === $categoryId) {
+            if ($line->setting->category_id === $categoryId) {
                 return $line;
             }
         }
@@ -39,23 +48,10 @@ final class GivingLines
         return null;
     }
 
-    public function main(): ?GivingLine
-    {
-        return ($this->lines[0]->isMain ?? false) ? $this->lines[0] : null;
-    }
-
-    /**
-     * The line an allocation comes out of, or null for none. A stored line the
-     * plan no longer has reads as the main line, so removing one never strands
-     * its causes.
-     */
+    /** The line an allocation comes out of, or null for none, as for a line the plan no longer has. */
     public function lineFor(?GivingAllocation $allocation): ?GivingLine
     {
-        if ($allocation?->off_line) {
-            return null;
-        }
-
-        return ($allocation?->category_id ? $this->find($allocation->category_id) : null) ?? $this->main();
+        return $allocation?->category_id === null ? null : $this->find($allocation->category_id);
     }
 
     public function toArray(): array

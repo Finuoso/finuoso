@@ -27,13 +27,12 @@ class GivingFigures
             'year' => $year,
             'has_plan' => $summary->hasPlan(),
             'plan' => $summary->pool === null ? null : Money::plain($summary->pool),
-            // The main line alone, as it was before a plan could have more than one.
-            'budget_line' => $giving->plan?->category?->name,
+            // As it was before a plan could have more than one, so only for a plan with one.
+            'budget_line' => $lines->only()?->category()->name,
             'budget_lines' => array_map(fn (GivingLine $line) => [
-                'name' => $line->category->name,
-                'main' => $line->isMain,
+                'name' => $line->category()->name,
                 'planned' => Money::plain($line->planned),
-                'budgeted' => $budgets->has($line->category->id) ? Money::plain((float) $budgets->get($line->category->id)->amount) : null,
+                'budgeted' => $budgets->has($line->setting->category_id) ? Money::plain((float) $budgets->get($line->setting->category_id)->amount) : null,
                 'allocated' => Money::plain($line->used),
             ], $lines->lines),
             'not_on_a_line' => $giving->plan === null ? null : Money::plain($lines->offLine),
@@ -50,7 +49,7 @@ class GivingFigures
                     'kind' => $cause->kind->label(),
                     'year_amount' => $row === null ? null : Money::plain($row['annual']),
                     'share_of_plan_pct' => $row['share'] ?? null,
-                    'budget_line' => $row === null ? null : $lines->lineFor($giving->allocationFor($cause))?->category->name,
+                    'budget_line' => $row === null ? null : $lines->lineFor($giving->allocationFor($cause))?->category()->name,
                 ];
             })->values()->all(),
         ];

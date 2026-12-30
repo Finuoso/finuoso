@@ -9,7 +9,6 @@ namespace App\Enums;
  */
 enum GivingCauseKind: string
 {
-    case Worship = 'worship';
     case Charity = 'charity';
     case Person = 'person';
     case Cause = 'cause';
@@ -18,7 +17,6 @@ enum GivingCauseKind: string
     public function label(): string
     {
         return match ($this) {
-            self::Worship => 'Place of worship',
             self::Charity => 'Charity or nonprofit',
             self::Person => 'A person',
             self::Cause => 'A cause or campaign',

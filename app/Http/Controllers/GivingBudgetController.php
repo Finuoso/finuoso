@@ -17,8 +17,8 @@ use Illuminate\Http\Request;
  * docs/giving-rules.md). Everywhere else the plan and its budget lines are
  * *reconciled* — shown side by side — and neither recomputes from the other.
  *
- * It writes one line at a time: `category_id`, or the main line without one. A
- * line that is read off its own budget has nothing to write back.
+ * It writes one line at a time, named by `category_id`. A line that is read off
+ * its own budget has nothing to write back.
  *
  * An itemized line is refused for the reason BudgetEntryController refuses it:
  * its amount is the sum of its items, and overwriting it would leave the two
@@ -30,14 +30,12 @@ class GivingBudgetController extends Controller
     {
         abort_if($year < YearParam::MIN || $year > YearParam::max(), 404);
         $giving = GivingYear::load($year);
-        $line = $request->filled('category_id')
-            ? $giving->lines->find((int) $request->input('category_id'))
-            : $giving->lines->main();
+        $line = $giving->lines->find((int) $request->input('category_id'));
 
         abort_if($line === null || $giving->plan->pool_source === GivingPoolSource::Budget
-            || $line->setting?->source === GivingLineSource::Budget, 404);
+            || $line->setting->source === GivingLineSource::Budget, 404);
 
-        $category = $line->category;
+        $category = $line->category();
         $budget = $advisor->budgetRows([$category->id], $year)->first();
 
         if ($budget?->items_exists) {

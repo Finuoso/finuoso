@@ -1,14 +1,13 @@
 {{--
-    The plan across its budget lines, when there is more to say than "one line
-    takes all of it" (the lines rule in docs/giving-rules.md). Each line stands
-    beside its own budget and is written to it alone. Money on no line is over
+    The plan across its budget lines (the lines rule in docs/giving-rules.md): one
+    row for most people. Each line stands beside its own budget and is written to
+    it alone. Money on no line is over
     and above what is budgeted: a plain row, never a warning, with nothing to do.
 --}}
 @php($readOffBudget = $plan->pool_source === \App\Enums\GivingPoolSource::Budget)
-@php($main = $giving->lines->main())
 @if ($giving->lines->short > 0)
     <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 m-3 mb-0 py-2">
-        <span class="small">Your budget lines add up to <x-money :amount="$giving->lines->short" :precision="0" /> more than your plan{{ $main ? ', so '.$main->category->name.' gets what is left: ' : '.' }}@if ($main)<x-money :amount="$main->planned" :precision="0" />.@endif</span>
+        <span class="small">Your budget lines add up to <x-money :amount="$giving->lines->short" :precision="0" /> more than your plan.</span>
         <a href="{{ route('giving.amount', $year) }}" class="btn btn-sm btn-outline-primary">Change the lines</a>
     </div>
 @endif
@@ -25,15 +24,15 @@
         </thead>
         <tbody>
             @foreach ($giving->lines->lines as $line)
-                @php($row = $budgetRows->get($line->category->id))
+                @php($row = $budgetRows->get($line->setting->category_id))
                 @php($gap = round($line->planned - (float) ($row?->amount ?? 0), 2))
-                @php($moved = $readOffBudget && $drift !== null ? null : ($lineDrift[$line->category->id] ?? null))
+                @php($moved = $readOffBudget && $drift !== null ? null : ($lineDrift[$line->setting->category_id] ?? null))
                 <tr>
                     <td>
-                        {{ $line->category->name }}
+                        {{ $line->category()->name }}
                         @unless ($readOffBudget)
                             <span class="text-muted small d-block">
-                                @switch($line->setting?->source)
+                                @switch($line->setting->source)
                                     @case(\App\Enums\GivingLineSource::PlanShare)
                                         {{ (float) $line->setting->pct }}% of the plan
                                         @break
@@ -47,7 +46,7 @@
                                         Held to its budget
                                         @break
                                     @default
-                                        The rest of the plan
+                                        {{ count($giving->lines->lines) === 1 ? 'All of the plan' : 'The rest of the plan' }}
                                 @endswitch
                             </span>
                         @endunless
@@ -62,13 +61,13 @@
                         @if ($moved !== null)
                             <form method="post" action="{{ route('giving.plan.refresh', $year) }}">
                                 @csrf @method('PUT')
-                                <input type="hidden" name="category_id" value="{{ $line->category->id }}">
+                                <input type="hidden" name="category_id" value="{{ $line->setting->category_id }}">
                                 <span class="small d-block mb-1">Your budget has changed since you set this.</span>
                                 <button type="submit" class="btn btn-sm btn-outline-primary">Update to <x-money :amount="$moved" :precision="0" /></button>
                             </form>
                         @elseif (abs($gap) < 0.01)
                             <span class="small text-success">Matches your budget</span>
-                        @elseif ($readOffBudget || $line->setting?->source === \App\Enums\GivingLineSource::Budget)
+                        @elseif ($readOffBudget || $line->setting->source === \App\Enums\GivingLineSource::Budget)
                             <span class="small text-muted">Follows this budget line</span>
                         @else
                             <span class="small d-block mb-1"><x-money :amount="abs($gap)" :precision="0" /> {{ $gap > 0 ? 'more' : 'less' }} than your budget</span>
@@ -76,9 +75,9 @@
                                 <span class="small text-muted">It is itemized, so <a href="{{ route('budget.index', $year) }}">change the items in the planner</a>.</span>
                             @else
                                 <form method="post" action="{{ route('giving.budget', $year) }}"
-                                      data-confirm="Set {{ $line->category->name }} in your {{ $year }} budget to {{ \Illuminate\Support\Number::currency($line->planned, precision: 0) }}? Your Budget Remaining will change by the difference.">
+                                      data-confirm="Set {{ $line->category()->name }} in your {{ $year }} budget to {{ \Illuminate\Support\Number::currency($line->planned, precision: 0) }}? Your Budget Remaining will change by the difference.">
                                     @csrf @method('PUT')
-                                    <input type="hidden" name="category_id" value="{{ $line->category->id }}">
+                                    <input type="hidden" name="category_id" value="{{ $line->setting->category_id }}">
                                     <button type="submit" class="btn btn-sm btn-outline-primary">Set as my budget</button>
                                 </form>
                             @endif

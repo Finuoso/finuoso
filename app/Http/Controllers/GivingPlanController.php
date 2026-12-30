@@ -36,7 +36,7 @@ use Illuminate\View\View;
  */
 class GivingPlanController extends Controller
 {
-    /** Extra budget lines one plan may hold. */
+    /** Budget lines one plan may hold. */
     private const MAX_LINES = 20;
 
     public function amount(GivingPoolAdvisor $advisor, int $year): View
@@ -45,12 +45,12 @@ class GivingPlanController extends Controller
         $giving = GivingYear::load($year);
         $plan = $giving->plan;
         $categories = $this->linkableCategories();
-        $category = $plan?->category ?? $this->guessCategory($categories, $plan?->lineIds() ?? []);
-        $lineIds = array_values(array_unique(array_filter([$category?->id, ...($plan?->lineIds() ?? [])])));
+        $rows = $this->rows($plan, $categories);
 
         // Last year is read over its own plan's lines as well, since a line added
         // now is one whose giving last year would otherwise go uncounted.
         $lastPlan = GivingPlan::forUser()->where('year', $year - 1)->with('lines')->first();
+        $trackedIds = array_values(array_unique([...array_filter(array_column($rows, 'category_id')), ...($lastPlan?->lineIds() ?? [])]));
 
         return view('giving.amount', [
             'year' => $year,
@@ -58,12 +58,12 @@ class GivingPlanController extends Controller
             'plan' => $plan,
             'giving' => $giving,
             'categories' => $categories,
-            'category' => $category,
+            'rows' => $rows,
             'budgetIncome' => $advisor->budgetIncome($year),
             'budgetRemaining' => $advisor->budgetRemaining($year),
             // Each line's amount, so the live preview can answer for whichever lines are chosen.
             'budgets' => Budget::forUser()->where('year', $year)->pluck('amount', 'category_id')->map(fn ($a) => (float) $a),
-            'lastYear' => $advisor->trackedYear(array_values(array_unique([...$lineIds, ...($lastPlan?->lineIds() ?? [])])), $year - 1),
+            'lastYear' => $advisor->trackedYear($trackedIds, $year - 1),
             'benchmarks' => [
                 'typical' => GivingBenchmarks::TYPICAL_SHARE_PCT,
                 'typicalYear' => GivingBenchmarks::TYPICAL_SHARE_YEAR,
@@ -87,34 +87,27 @@ class GivingPlanController extends Controller
             'base' => [$incomeNeeded, 'required', Rule::enum(GivingIncomeBase::class)],
             'gross' => [$incomeNeeded, 'exclude_unless:base,gross', 'required', 'numeric', 'min:0', 'max:999999999'],
             'amount' => ['exclude_unless:pool_source,fixed', 'required', 'numeric', 'min:0', 'max:999999999'],
-            'category_id' => ['nullable', 'integer'],
             'lines' => ['array', 'max:'.self::MAX_LINES],
-            'lines.*.category_id' => ['required', 'integer', 'distinct', 'different:category_id'],
-            // A plan read off the budget reads every line off it, so neither the
-            // extra lines nor the main one has a share of its own to state.
+            'lines.*.category_id' => ['required', 'integer', 'distinct'],
+            // A plan read off the budget reads every line off it, so none has a share of its own to state.
             'lines.*.source' => ['exclude_if:pool_source,budget', 'required', Rule::enum(GivingLineSource::class)],
             'lines.*.value' => ['exclude_if:pool_source,budget', 'nullable', 'numeric', 'min:0', 'max:999999999'],
-            'main_source' => ['exclude_if:pool_source,budget', 'nullable', Rule::enum(GivingLineSource::class)],
-            'main_value' => ['exclude_if:pool_source,budget', 'nullable', 'numeric', 'min:0', 'max:999999999'],
         ], [
             'pct.required' => 'Choose what share of income to give.',
             'gross.required' => 'Enter your gross income, or base the share on your budget instead.',
             'amount.required' => 'Enter how much you would like to give.',
             'lines.*.category_id.required' => 'Choose a budget line, or remove this one.',
             'lines.*.category_id.distinct' => 'Each budget line can be listed once.',
-            'lines.*.category_id.different' => 'Each budget line can be listed once.',
         ]);
 
         $source = GivingPoolSource::from($data['pool_source']);
-        $category = $this->ownedCategory($data['category_id'] ?? null, 'category_id');
-        $extras = [];
+        $lineIds = [];
         foreach ($data['lines'] ?? [] as $i => $line) {
-            $extras[$i] = $this->ownedCategory((int) $line['category_id'], "lines.{$i}.category_id")->id;
+            $lineIds[$i] = $this->ownedCategory((int) $line['category_id'], "lines.{$i}.category_id")->id;
         }
-        $lineIds = array_values(array_filter([$category?->id, ...$extras]));
 
         if ($source === GivingPoolSource::Budget && $lineIds === []) {
-            throw ValidationException::withMessages(['category_id' => 'Choose the budget line that holds your giving.']);
+            throw ValidationException::withMessages(['lines' => 'Choose the budget line that holds your giving.']);
         }
 
         $derivation = array_filter([
@@ -127,41 +120,48 @@ class GivingPlanController extends Controller
 
         if ($pool === null) {
             throw ValidationException::withMessages([
-                $source === GivingPoolSource::Budget ? 'category_id' : 'base' => $source === GivingPoolSource::Budget
+                $source === GivingPoolSource::Budget ? 'lines' : 'base' => $source === GivingPoolSource::Budget
                     ? (count($lineIds) > 1 ? "Those budget lines have no amounts for {$year} yet." : "That budget line has no amount for {$year} yet.")
                     : "Your {$year} budget has no income yet. Add it in the planner, or base the share on your gross income.",
             ]);
         }
 
         $settings = [];
-        foreach ($extras as $i => $id) {
+        foreach ($lineIds as $i => $id) {
             $settings[] = $source === GivingPoolSource::Budget
                 ? ['category_id' => $id, 'source' => GivingLineSource::Budget, 'pct' => null, 'amount' => $advisor->budgeted([$id], $year) ?? 0.0]
                 : $this->setting($advisor, GivingLineSource::from($data['lines'][$i]['source']), $data['lines'][$i]['value'] ?? null, $id, $derivation ?? [], $year, "lines.{$i}.");
         }
-        if ($category !== null && isset($data['main_source'])) {
-            $settings[] = $this->setting($advisor, GivingLineSource::from($data['main_source']), $data['main_value'] ?? null, $category->id, $derivation ?? [], $year, 'main_');
+        if (count(array_filter($settings, fn (array $line) => $line['source'] === GivingLineSource::Rest)) > 1) {
+            throw ValidationException::withMessages(['lines' => 'Only one budget line can take the rest of the plan.']);
         }
         $this->ensureLinesFit($calculator, $settings, $pool);
 
         $existed = GivingPlan::forUser()->where('year', $year)->exists();
 
-        DB::transaction(function () use ($year, $pool, $source, $derivation, $category, $settings, $lineIds) {
+        DB::transaction(function () use ($year, $pool, $source, $derivation, $settings) {
             $plan = GivingPlan::forUser()->updateOrCreate(['year' => $year], [
                 'pool_amount' => $pool,
                 'pool_source' => $source,
                 'pool_derivation' => $derivation,
-                'category_id' => $category?->id,
             ]);
+            $before = $plan->lineIds();
+            $now = array_column($settings, 'category_id');
 
-            $plan->lines()->whereNotIn('category_id', array_column($settings, 'category_id'))->delete();
+            $plan->lines()->whereNotIn('category_id', $now)->delete();
             foreach ($settings as $setting) {
                 $plan->lines()->updateOrCreate(['category_id' => $setting['category_id']], $setting);
             }
 
-            // A removed line's causes go back to the main line, and stay there if it is added again.
-            GivingAllocation::forUser()->where('year', $year)->whereNotNull('category_id')
-                ->whereNotIn('category_id', $lineIds)->update(['category_id' => null]);
+            // A removed line's causes go to the one line left, or to none when that
+            // would be a guess. Causes on no line stay there, unless until now the
+            // plan had no line for them to be on.
+            $only = count($now) === 1 ? $now[0] : null;
+            GivingAllocation::forUser()->where('year', $year)
+                ->where(fn ($q) => $q
+                    ->where(fn ($q) => $q->whereNotNull('category_id')->whereNotIn('category_id', $now))
+                    ->when($before === [], fn ($q) => $q->orWhereNull('category_id')))
+                ->update(['category_id' => $only]);
         });
 
         return redirect()->route($existed ? 'giving.index' : 'giving.causes', $year)
@@ -245,7 +245,7 @@ class GivingPlanController extends Controller
     public function copy(GivingPoolAdvisor $advisor, int $year): RedirectResponse
     {
         $year = $this->writableYear($year);
-        $from = GivingPlan::forUser()->where('year', $year - 1)->with(['category', 'lines'])->first();
+        $from = GivingPlan::forUser()->where('year', $year - 1)->with('lines')->first();
         abort_if($from === null, 404);
 
         if (GivingPlan::forUser()->where('year', $year)->exists()
@@ -264,7 +264,6 @@ class GivingPlanController extends Controller
                 'pool_amount' => $pool ?? (float) $from->pool_amount,
                 'pool_source' => $from->pool_source,
                 'pool_derivation' => $from->pool_derivation,
-                'category_id' => $from->category_id,
             ]);
 
             // Each line's recipe is re-read too, unless the plan itself kept last
@@ -279,7 +278,7 @@ class GivingPlanController extends Controller
                 ->whereHas('cause', fn ($q) => $q->whereNull('archived_at'))
                 ->get()
                 ->each(fn (GivingAllocation $a) => GivingAllocation::query()->create(
-                    ['year' => $year] + $a->only(['giving_cause_id', 'mode', 'value', 'cadence', 'category_id', 'off_line'])
+                    ['year' => $year] + $a->only(['giving_cause_id', 'mode', 'value', 'cadence', 'category_id'])
                 ));
         });
 
@@ -295,10 +294,10 @@ class GivingPlanController extends Controller
 
     private function ownedPlan(int $year): GivingPlan
     {
-        return GivingPlan::forUser()->where('year', $year)->with(['category', 'lines'])->firstOrFail();
+        return GivingPlan::forUser()->where('year', $year)->with('lines')->firstOrFail();
     }
 
-    /** Pasted $, commas and % signs cleaned, and an untouched extra row dropped. */
+    /** Pasted $, commas and % signs cleaned, and an untouched row dropped. */
     private function tidy(Request $request): void
     {
         $lines = collect($request->input('lines'))
@@ -306,10 +305,7 @@ class GivingPlanController extends Controller
             ->map(fn (array $line) => NumericInput::sanitizeFields($line, ['value']))
             ->values()->all();
 
-        // With no main line there is nothing for its share to be of.
-        $main = blank($request->input('category_id')) ? ['main_source' => null, 'main_value' => null] : [];
-
-        $request->merge(['lines' => $lines] + $main + NumericInput::sanitizeFields($request->all(), ['amount', 'gross', 'pct', 'main_value']));
+        $request->merge(['lines' => $lines] + NumericInput::sanitizeFields($request->all(), ['amount', 'gross', 'pct']));
     }
 
     /** Whether the plan, or any line of a plan not read off the budget, is a share of income. */
@@ -319,7 +315,7 @@ class GivingPlanController extends Controller
 
         return $request->input('pool_source') === $share
             || ($request->input('pool_source') === GivingPoolSource::Fixed->value
-                && in_array($share, [$request->input('main_source'), ...array_column($request->input('lines'), 'source')], true));
+                && in_array($share, array_column($request->input('lines'), 'source'), true));
     }
 
     /**
@@ -330,7 +326,7 @@ class GivingPlanController extends Controller
      */
     private function setting(GivingPoolAdvisor $advisor, GivingLineSource $source, mixed $value, int $categoryId, array $derivation, int $year, string $field): array
     {
-        if ($source !== GivingLineSource::Budget && $value === null) {
+        if ($source->takesFigure() && $value === null) {
             throw ValidationException::withMessages([$field.'value' => $source->isPercent() ? 'Enter a percentage for this line.' : 'Enter an amount for this line.']);
         }
         if ($source->isPercent() && $value > 100) {
@@ -340,7 +336,7 @@ class GivingPlanController extends Controller
         $pct = $source->isPercent() ? (float) $value : null;
         $amount = $source === GivingLineSource::Fixed ? (float) $value : $advisor->lineAmount($source, $pct, $categoryId, $derivation, $year);
 
-        if ($amount === null && $source !== GivingLineSource::PlanShare) {
+        if ($amount === null && in_array($source, [GivingLineSource::IncomeShare, GivingLineSource::Budget], true)) {
             throw ValidationException::withMessages([$field.'source' => $source === GivingLineSource::Budget
                 ? "That budget line has no amount for {$year} yet."
                 : "Your {$year} budget has no income yet. Add it in the planner, or base the share on your gross income."]);
@@ -371,18 +367,41 @@ class GivingPlanController extends Controller
         }
     }
 
-    private function ownedCategory(?int $id, string $field): ?Category
+    private function ownedCategory(int $id, string $field): Category
     {
-        if ($id === null) {
-            return null;
-        }
-
         $category = $this->linkableCategories()->firstWhere('id', $id);
         if ($category === null) {
             throw ValidationException::withMessages([$field => 'Choose one of your own spending or transfer lines.']);
         }
 
         return $category;
+    }
+
+    /**
+     * The How much step's table: the plan's lines, or one row offering the line
+     * whose name says giving. A plan read off the budget stores every line as
+     * its budget, so its first offers the rest, in case the reader sets it
+     * another way.
+     *
+     * @return list<array{category_id: int|null, source: string, value: string}>
+     */
+    private function rows(?GivingPlan $plan, $categories): array
+    {
+        if ($plan === null || $plan->lines->isEmpty()) {
+            return [['category_id' => $this->guessCategory($categories)?->id, 'source' => GivingLineSource::Rest->value, 'value' => '']];
+        }
+
+        $offBudget = $plan->pool_source === GivingPoolSource::Budget;
+
+        return $plan->lines->values()->map(fn (GivingPlanLine $line, int $i) => [
+            'category_id' => $line->category_id,
+            'source' => ($offBudget && $i === 0 ? GivingLineSource::Rest : $line->source)->value,
+            'value' => match (true) {
+                $line->source->isPercent() => (string) (float) $line->pct,
+                $line->source === GivingLineSource::Fixed => (string) (float) $line->amount,
+                default => '',
+            },
+        ])->all();
     }
 
     /** Giving leaves the budget as spending or a transfer; an income line is never one. */
@@ -395,8 +414,8 @@ class GivingPlanController extends Controller
     }
 
     /** A first visit offers the line whose name says giving, never picks one silently on save. */
-    private function guessCategory($categories, array $taken): ?Category
+    private function guessCategory($categories): ?Category
     {
-        return $categories->first(fn (Category $c) => ! in_array($c->id, $taken, true) && preg_match('/giv|charit|donat|tith|offering/i', $c->name) === 1);
+        return $categories->first(fn (Category $c) => preg_match('/giv|charit|donat|tith|offering/i', $c->name) === 1);
     }
 }

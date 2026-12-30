@@ -8,7 +8,7 @@
 @php($year = $giving->year)
 @php($plan = $giving->plan)
 @php($summary = $giving->summary)
-@php($hasLines = ! $giving->lines->isSimple())
+@php($hasLines = $giving->lines->hasChoice())
 @include('giving.partials._header')
 
 <x-flash-errors />
@@ -40,10 +40,10 @@
             {{-- What each line's causes come to against its share, repainted by giving.js on every save. --}}
             <div class="card-body py-2 border-bottom small d-flex flex-wrap gap-3">
                 @foreach ($giving->lines->lines as $line)
-                    <span @class(['text-warning-emphasis' => $line->over() > 0]) data-giving-line-used="{{ $line->category->id }}">{{ $line->category->name }}:
+                    <span @class(['text-warning-emphasis' => $line->over() > 0]) data-giving-line-used="{{ $line->setting->category_id }}">{{ $line->category()->name }}:
                         <span class="fw-semibold" data-giving-line-figures><x-money :amount="$line->used" :precision="0" /> of <x-money :amount="$line->planned" :precision="0" /></span></span>
                 @endforeach
-                @if ($giving->offersOffLine())
+                @if ($giving->lines->offLine > 0 || $giving->lines->offLineUsed > 0)
                     <span data-giving-line-used="{{ \App\Giving\GivingYear::OFF_LINE }}">Not on a line:
                         <span class="fw-semibold" data-giving-line-figures><x-money :amount="$giving->lines->offLineUsed" :precision="0" /> of <x-money :amount="$giving->lines->offLine" :precision="0" /></span></span>
                 @endif
@@ -106,13 +106,12 @@
                             @if ($hasLines)
                                 @php($choice = $giving->lineChoice($cause))
                                 <td>
-                                    <select class="form-select form-select-sm giving-line-col" aria-label="{{ $cause->name }}: budget line" data-giving-line>
+                                    <select class="form-select form-select-sm giving-line-col" aria-label="{{ $cause->name }}: budget line" data-giving-line
+                                            data-default="{{ $giving->lines->only()?->setting->category_id ?? \App\Giving\GivingYear::OFF_LINE }}">
                                         @foreach ($giving->lines->lines as $line)
-                                            <option value="{{ $line->category->id }}" @selected($choice === (string) $line->category->id)>{{ $line->category->name }}</option>
+                                            <option value="{{ $line->setting->category_id }}" @selected($choice === (string) $line->setting->category_id)>{{ $line->category()->name }}</option>
                                         @endforeach
-                                        @if ($giving->offersOffLine() || $giving->lines->main() === null)
-                                            <option value="{{ \App\Giving\GivingYear::OFF_LINE }}" @selected($choice === \App\Giving\GivingYear::OFF_LINE)>Not on a line</option>
-                                        @endif
+                                        <option value="{{ \App\Giving\GivingYear::OFF_LINE }}" @selected($choice === \App\Giving\GivingYear::OFF_LINE)>Not on a line</option>
                                     </select>
                                 </td>
                             @endif

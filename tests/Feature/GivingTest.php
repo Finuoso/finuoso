@@ -17,6 +17,7 @@ use App\Models\GivingPlanLine;
 use App\Models\TrackingEntry;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -50,6 +51,12 @@ class GivingTest extends TestCase
         return GivingPlan::factory()->create(['user_id' => $user->id, 'year' => $this->year, 'pool_amount' => $pool] + $extra);
     }
 
+    /** A line taking all of a plan, or whatever the plan's others leave. */
+    private function onLine(GivingPlan $plan, Category $category): GivingPlanLine
+    {
+        return GivingPlanLine::factory()->create(['giving_plan_id' => $plan->id, 'category_id' => $category->id, 'source' => 'rest', 'amount' => null]);
+    }
+
     public function test_every_page_renders_without_a_plan_and_with_one(): void
     {
         [$user] = $this->budgetedUser();
@@ -74,7 +81,7 @@ class GivingTest extends TestCase
         [$user, $giving] = $this->budgetedUser(80000);
 
         $this->put("/giving/{$this->year}/plan", [
-            'pool_source' => 'income_share', 'base' => 'budget', 'pct' => '8', 'category_id' => $giving->id,
+            'pool_source' => 'income_share', 'base' => 'budget', 'pct' => '8', 'lines' => [['category_id' => $giving->id, 'source' => 'rest']],
             // A posted pool figure is never trusted for a recipe the server can read.
             'pool_amount' => 1,
         ])->assertRedirect(route('giving.causes', $this->year));
@@ -83,7 +90,7 @@ class GivingTest extends TestCase
         $this->assertSame(6400.0, (float) $plan->pool_amount);
         $this->assertSame(GivingPoolSource::IncomeShare, $plan->pool_source);
         $this->assertEquals(['pct' => 8, 'base' => 'budget'], $plan->pool_derivation);
-        $this->assertSame($giving->id, $plan->category_id);
+        $this->assertSame([$giving->id], $plan->lineIds());
     }
 
     public function test_a_share_of_gross_and_a_fixed_amount(): void
@@ -108,7 +115,7 @@ class GivingTest extends TestCase
         $this->put("/giving/{$this->year}/plan", ['pool_source' => 'income_share', 'base' => 'budget', 'pct' => '5'])
             ->assertSessionHasErrors('base');
         $this->put("/giving/{$this->year}/plan", ['pool_source' => 'budget'])
-            ->assertSessionHasErrors('category_id');
+            ->assertSessionHasErrors('lines');
         $this->assertSame(0, GivingPlan::query()->count());
     }
 
@@ -119,10 +126,10 @@ class GivingTest extends TestCase
         $foreign = Category::factory()->create();
 
         foreach ([$income->id, $foreign->id] as $id) {
-            $this->put("/giving/{$this->year}/plan", ['pool_source' => 'fixed', 'amount' => '100', 'category_id' => $id])
-                ->assertSessionHasErrors('category_id');
+            $this->put("/giving/{$this->year}/plan", ['pool_source' => 'fixed', 'amount' => '100', 'lines' => [['category_id' => $id, 'source' => 'rest']]])
+                ->assertSessionHasErrors('lines.0.category_id');
         }
-        $this->put("/giving/{$this->year}/plan", ['pool_source' => 'fixed', 'amount' => '100', 'category_id' => $giving->id])
+        $this->put("/giving/{$this->year}/plan", ['pool_source' => 'fixed', 'amount' => '100', 'lines' => [['category_id' => $giving->id, 'source' => 'rest']]])
             ->assertSessionHasNoErrors();
     }
 
@@ -186,17 +193,17 @@ class GivingTest extends TestCase
     {
         [$user] = $this->budgetedUser();
 
-        $this->post('/giving-causes', ['name' => 'Parish', 'kind' => 'worship'])->assertRedirect();
-        $this->post('/giving-causes', ['name' => 'Parish', 'kind' => 'worship'])->assertSessionHasErrors('name');
+        $this->post('/giving-causes', ['name' => 'Youth Club', 'kind' => 'charity'])->assertRedirect();
+        $this->post('/giving-causes', ['name' => 'Youth Club', 'kind' => 'charity'])->assertSessionHasErrors('name');
         $cause = GivingCause::query()->sole();
         $this->assertSame($user->id, $cause->user_id);
 
         // Archived with nothing this year: gone from the year's list. With an
         // amount this year: still listed, so archiving never hides money.
         $this->put("/giving-causes/{$cause->id}", ['archived' => 1])->assertRedirect();
-        $this->get("/giving/{$this->year}/causes")->assertOk()->assertDontSee('Parish');
+        $this->get("/giving/{$this->year}/causes")->assertOk()->assertDontSee('Youth Club');
         GivingAllocation::factory()->create(['giving_cause_id' => $cause->id, 'year' => $this->year]);
-        $this->get("/giving/{$this->year}/causes")->assertOk()->assertSee('Parish')->assertSee('archived');
+        $this->get("/giving/{$this->year}/causes")->assertOk()->assertSee('Youth Club')->assertSee('archived');
 
         $this->delete("/giving-causes/{$cause->id}")->assertRedirect();
         $this->assertSame(0, GivingAllocation::query()->count());
@@ -205,20 +212,20 @@ class GivingTest extends TestCase
     public function test_set_as_my_budget_writes_the_line_and_refuses_an_itemized_one(): void
     {
         [$user, $giving] = $this->budgetedUser();
-        $this->plan($user, 3000, ['category_id' => $giving->id]);
+        $this->onLine($this->plan($user, 3000), $giving);
         $line = Budget::factory()->create(['user_id' => $user->id, 'category_id' => $giving->id, 'year' => $this->year, 'amount' => 1200, 'note' => 'kept']);
 
         $this->get('/giving/'.$this->year)->assertOk()->assertSee('Set as my budget')->assertSee('$1,800', false);
 
-        $this->put("/giving/{$this->year}/budget")->assertRedirect();
+        $this->put("/giving/{$this->year}/budget", ['category_id' => $giving->id])->assertRedirect();
         $this->assertSame(3000.0, (float) $line->fresh()->amount);
         $this->assertSame('kept', $line->fresh()->note);
-        $this->get('/giving/'.$this->year)->assertOk()->assertSee('Your budget and your plan agree');
+        $this->get('/giving/'.$this->year)->assertOk()->assertSee('Matches your budget');
 
-        BudgetItem::query()->create(['budget_id' => $line->id, 'name' => 'Parish', 'amount' => 3000]);
+        BudgetItem::query()->create(['budget_id' => $line->id, 'name' => 'Youth Club', 'amount' => 3000]);
         $line->update(['amount' => 3000]);
         GivingPlan::query()->sole()->update(['pool_amount' => 3500]);
-        $this->put("/giving/{$this->year}/budget")->assertSessionHasErrors('budget');
+        $this->put("/giving/{$this->year}/budget", ['category_id' => $giving->id])->assertSessionHasErrors('budget');
         $this->assertSame(3000.0, (float) $line->fresh()->amount);
     }
 
@@ -264,7 +271,7 @@ class GivingTest extends TestCase
         [$user, $giving] = $this->budgetedUser(80000);
         $last = $this->year - 1;
         GivingPlan::factory()->create(['user_id' => $user->id, 'year' => $last, 'pool_amount' => 3000,
-            'pool_source' => GivingPoolSource::IncomeShare, 'pool_derivation' => ['pct' => 5, 'base' => 'budget'], 'category_id' => $giving->id]);
+            'pool_source' => GivingPoolSource::IncomeShare, 'pool_derivation' => ['pct' => 5, 'base' => 'budget']]);
         $kept = GivingCause::factory()->create(['user_id' => $user->id, 'name' => 'Kept']);
         $gone = GivingCause::factory()->create(['user_id' => $user->id, 'name' => 'Gone', 'archived_at' => now()]);
         GivingAllocation::factory()->create(['giving_cause_id' => $kept->id, 'year' => $last, 'value' => 40, 'cadence' => GivingCadence::Monthly]);
@@ -296,14 +303,14 @@ class GivingTest extends TestCase
         $this->assertSame(0, GivingPlan::query()->count());
     }
 
-    /** @return array{User, Category, Category} a user with Tithe (main) and Donations, budgeted at 4,000 and 1,200 */
+    /** @return array{User, Category, Category} a user with two lines, Community and Donations, budgeted at 4,000 and 1,200 */
     private function twoLines(): array
     {
         $user = $this->signIn();
         $paycheck = Category::factory()->income()->create(['user_id' => $user->id, 'name' => 'Paycheck']);
         Budget::factory()->create(['user_id' => $user->id, 'category_id' => $paycheck->id, 'year' => $this->year, 'amount' => 60000]);
         $lines = [];
-        foreach (['Tithe' => 4000, 'Donations' => 1200] as $name => $amount) {
+        foreach (['Community' => 4000, 'Donations' => 1200] as $name => $amount) {
             $lines[] = $line = Category::factory()->create(['user_id' => $user->id, 'name' => $name]);
             Budget::factory()->create(['user_id' => $user->id, 'category_id' => $line->id, 'year' => $this->year, 'amount' => $amount]);
         }
@@ -311,11 +318,14 @@ class GivingTest extends TestCase
         return [$user, ...$lines];
     }
 
-    private function savePlan(Category $main, array $lines, array $extra = []): TestResponse
+    private function row(Category $category, string $source = 'rest', string $value = ''): array
     {
-        return $this->put("/giving/{$this->year}/plan", $extra + [
-            'pool_source' => 'fixed', 'amount' => '6000', 'category_id' => $main->id, 'lines' => $lines,
-        ]);
+        return ['category_id' => $category->id, 'source' => $source, 'value' => $value];
+    }
+
+    private function savePlan(array $lines, array $extra = []): TestResponse
+    {
+        return $this->put("/giving/{$this->year}/plan", $extra + ['pool_source' => 'fixed', 'amount' => '6000', 'lines' => $lines]);
     }
 
     /** @return array<string, float> the year's lines by name, with what is on none under '' */
@@ -324,12 +334,17 @@ class GivingTest extends TestCase
         $lines = GivingYear::load($this->year)->lines;
 
         return array_filter(['' => $lines->offLine])
-            + array_combine(array_map(fn ($l) => $l->category->name, $lines->lines), array_map(fn ($l) => $l->planned, $lines->lines));
+            + array_combine(array_map(fn ($l) => $l->category()->name, $lines->lines), array_map(fn ($l) => $l->planned, $lines->lines));
     }
 
-    public function test_an_extra_line_takes_its_share_and_the_main_line_the_rest(): void
+    private function budgeted(Category $category): float
     {
-        [, $tithe, $donations] = $this->twoLines();
+        return (float) Budget::query()->where('category_id', $category->id)->sole()->amount;
+    }
+
+    public function test_each_line_takes_its_share_and_one_may_take_the_rest(): void
+    {
+        [, $community, $donations] = $this->twoLines();
 
         foreach ([
             ['fixed', '$1,000', 1000.0],
@@ -337,23 +352,50 @@ class GivingTest extends TestCase
             ['income_share', '2', 1200.0],
             ['budget', '', 1200.0],
         ] as [$source, $value, $expected]) {
-            $this->savePlan($tithe, [['category_id' => $donations->id, 'source' => $source, 'value' => $value]], ['base' => 'budget'])
-                ->assertSessionHasNoErrors();
-            $this->assertEquals(['Tithe' => 6000 - $expected, 'Donations' => $expected], $this->planned(), $source);
+            // Which row takes the rest makes no difference: no line is the main one.
+            foreach ([[$community, $donations], [$donations, $community]] as [$rest, $other]) {
+                if ($source === 'budget' && $other === $community) {
+                    $expected = 4000.0;
+                }
+                $this->savePlan([$this->row($other, $source, $value), $this->row($rest)], ['base' => 'budget'])->assertSessionHasNoErrors();
+                $this->assertEquals([$other->name => $expected, $rest->name => 6000 - $expected], $this->planned(), $source);
+            }
         }
 
-        $this->assertSame(1, GivingPlanLine::query()->count());
-        $this->get('/giving/'.$this->year)->assertOk()->assertSee('Donations')->assertSee('Held to its budget')->assertDontSee('Not on a line');
-        $this->get("/giving/{$this->year}/amount")->assertOk()->assertSee('Add another line');
+        $this->assertSame(2, GivingPlanLine::query()->count());
+        $this->savePlan([$this->row($community), $this->row($donations)])->assertSessionHasErrors('lines');
+    }
+
+    public function test_every_line_is_a_row_of_one_table_even_when_there_is_only_one(): void
+    {
+        [$user, $community, $donations] = $this->twoLines();
+        GivingCause::factory()->create(['user_id' => $user->id]);
+        $this->savePlan([$this->row($community)])->assertSessionHasNoErrors();
+
+        $this->get('/giving/'.$this->year)->assertOk()->assertSee('Budget line')->assertSee('All of the plan')->assertDontSee('Not on a line');
+        // With one line taking everything there is nothing to choose between.
+        $this->get("/giving/{$this->year}/causes")->assertOk()->assertDontSee('Comes out of');
+        $page = $this->get("/giving/{$this->year}/amount")->assertOk()->assertSee('Add a budget line')->getContent();
+        $this->assertSame(2, substr_count($page, 'data-giving-line-row'), 'one row, and the template');
+
+        $this->savePlan([$this->row($community), $this->row($donations, 'fixed', '1000')]);
+        $this->get('/giving/'.$this->year)->assertOk()->assertSee('The rest of the plan');
+        $this->get("/giving/{$this->year}/causes")->assertOk()->assertSee('Comes out of');
+
+        // No line at all is a plan the budget is not compared with, and causes are not asked about one.
+        $this->savePlan([['category_id' => '', 'source' => 'rest', 'value' => '']])->assertSessionHasNoErrors();
+        $this->assertSame(0, GivingPlanLine::query()->count());
+        $this->get('/giving/'.$this->year)->assertOk()->assertSee('not linked to a budget line');
+        $this->get("/giving/{$this->year}/causes")->assertOk()->assertDontSee('Comes out of');
     }
 
     public function test_a_line_can_be_a_share_of_gross_income_under_a_fixed_plan(): void
     {
-        [, $tithe, $donations] = $this->twoLines();
-        $line = [['category_id' => $donations->id, 'source' => 'income_share', 'value' => '2']];
+        [, $community, $donations] = $this->twoLines();
+        $lines = [$this->row($community), $this->row($donations, 'income_share', '2')];
 
-        $this->savePlan($tithe, $line, ['base' => 'gross'])->assertSessionHasErrors('gross');
-        $this->savePlan($tithe, $line, ['base' => 'gross', 'gross' => '100,000'])->assertSessionHasNoErrors();
+        $this->savePlan($lines, ['base' => 'gross'])->assertSessionHasErrors('gross');
+        $this->savePlan($lines, ['base' => 'gross', 'gross' => '100,000'])->assertSessionHasNoErrors();
         $this->assertEquals(2000.0, $this->planned()['Donations']);
         $this->assertEquals(['base' => 'gross', 'gross' => 100000], GivingPlan::query()->sole()->pool_derivation);
 
@@ -364,155 +406,138 @@ class GivingTest extends TestCase
 
     public function test_the_lines_cannot_come_to_more_than_the_plan(): void
     {
-        [, $tithe, $donations] = $this->twoLines();
+        [, $community, $donations] = $this->twoLines();
 
-        $this->savePlan($tithe, [['category_id' => $donations->id, 'source' => 'fixed', 'value' => '6500']])->assertSessionHasErrors('lines');
-        $this->savePlan($tithe, [['category_id' => $donations->id, 'source' => 'fixed', 'value' => '2500']],
-            ['main_source' => 'budget'])->assertSessionHasErrors('lines');
-        $this->savePlan($tithe, [['category_id' => $donations->id, 'source' => 'plan_share', 'value' => '140']])->assertSessionHasErrors('lines.0.value');
-        $this->savePlan($tithe, [['category_id' => $donations->id, 'source' => 'fixed', 'value' => '']])->assertSessionHasErrors('lines.0.value');
+        $this->savePlan([$this->row($community), $this->row($donations, 'fixed', '6500')])->assertSessionHasErrors('lines');
+        $this->savePlan([$this->row($community, 'budget'), $this->row($donations, 'fixed', '2500')])->assertSessionHasErrors('lines');
+        $this->savePlan([$this->row($community), $this->row($donations, 'plan_share', '140')])->assertSessionHasErrors('lines.1.value');
+        $this->savePlan([$this->row($community), $this->row($donations, 'fixed')])->assertSessionHasErrors('lines.1.value');
         $this->assertSame(0, GivingPlan::query()->count());
 
-        $this->savePlan($tithe, [['category_id' => $donations->id, 'source' => 'plan_share', 'value' => '100']])->assertSessionHasNoErrors();
-        $this->assertEquals(['Tithe' => 0, 'Donations' => 6000], $this->planned());
+        $this->savePlan([$this->row($community), $this->row($donations, 'plan_share', '100')])->assertSessionHasNoErrors();
+        $this->assertEquals(['Community' => 0, 'Donations' => 6000], $this->planned());
     }
 
     public function test_a_line_is_the_users_own_and_listed_once(): void
     {
-        [, $tithe, $donations] = $this->twoLines();
+        [, $community, $donations] = $this->twoLines();
         $paycheck = Category::query()->where('name', 'Paycheck')->sole();
-        $foreign = Category::factory()->create();
-        $row = fn (Category $c) => ['category_id' => $c->id, 'source' => 'fixed', 'value' => '10'];
 
-        foreach ([$paycheck, $foreign, $tithe] as $bad) {
-            $this->savePlan($tithe, [$row($bad)])->assertSessionHasErrors('lines.0.category_id');
+        foreach ([$paycheck, Category::factory()->create()] as $bad) {
+            $this->savePlan([$this->row($community), $this->row($bad, 'fixed', '10')])->assertSessionHasErrors('lines.1.category_id');
         }
-        $this->savePlan($tithe, [$row($donations), $row($donations)])->assertSessionHasErrors('lines.0.category_id');
-        // A row added and left alone is not a line.
-        $this->savePlan($tithe, [['category_id' => '', 'source' => 'plan_share', 'value' => '']])->assertSessionHasNoErrors();
+        $this->savePlan([$this->row($donations), $this->row($donations, 'fixed', '10')])->assertSessionHasErrors('lines.0.category_id');
         $this->assertSame(0, GivingPlanLine::query()->count());
     }
 
-    public function test_limiting_the_main_line_leaves_the_rest_on_no_line(): void
+    public function test_money_no_line_takes_is_on_none_and_is_not_a_warning(): void
     {
-        [$user, $tithe, $donations] = $this->twoLines();
-        $this->savePlan($tithe, [['category_id' => $donations->id, 'source' => 'fixed', 'value' => '1000']], ['main_source' => 'budget'])
-            ->assertSessionHasNoErrors();
+        [$user, $community, $donations] = $this->twoLines();
+        $this->savePlan([$this->row($community, 'budget'), $this->row($donations, 'fixed', '1000')])->assertSessionHasNoErrors();
 
-        $this->assertEquals(['' => 1000, 'Tithe' => 4000, 'Donations' => 1000], $this->planned());
-        $this->get('/giving/'.$this->year)->assertOk()->assertSee('Not on a line')
-            ->assertSee('Over and above what you budgeted')->assertDontSee('text-warning-emphasis small');
+        $this->assertEquals(['' => 1000, 'Community' => 4000, 'Donations' => 1000], $this->planned());
+        $this->get('/giving/'.$this->year)->assertOk()->assertSee('Not on a line')->assertSee('Over and above what you budgeted');
 
-        // A cause can be given to from that money, and says so on the grid.
+        // A new cause is on no line until one is chosen, since either would be a guess.
         $cause = GivingCause::factory()->create(['user_id' => $user->id]);
-        $this->putJson("/giving/{$this->year}/allocations/{$cause->id}", ['value' => '700', 'line' => 'none'])->assertOk()
+        $this->putJson("/giving/{$this->year}/allocations/{$cause->id}", ['value' => '700'])->assertOk()
             ->assertJsonPath('allocation.line', 'none')
             ->assertJsonPath('lines.off_line', 1000)
             ->assertJsonPath('lines.off_line_used', 700);
-        $this->get("/giving/{$this->year}/causes")->assertOk()->assertSee('Comes out of')->assertSee('Not on a line');
 
-        // One limited line on its own says so too.
-        $this->savePlan($tithe, [], ['main_source' => 'budget'])->assertSessionHasNoErrors();
-        $this->assertEquals(['' => 2000, 'Tithe' => 4000], $this->planned());
-    }
-
-    public function test_one_line_taking_the_whole_plan_says_nothing_about_lines(): void
-    {
-        [$user, $tithe] = $this->twoLines();
-        GivingCause::factory()->create(['user_id' => $user->id]);
-        $this->savePlan($tithe, [])->assertSessionHasNoErrors();
-
-        $this->get('/giving/'.$this->year)->assertOk()->assertDontSee('Allocated to causes')->assertSee('Set as my budget');
-        $this->get("/giving/{$this->year}/causes")->assertOk()->assertDontSee('Comes out of');
-
-        // Nor does a plan with no line at all, whatever its causes come to.
-        GivingPlan::query()->update(['category_id' => null]);
-        GivingAllocation::factory()->create(['giving_cause_id' => GivingCause::query()->sole()->id, 'year' => $this->year]);
-        $this->get('/giving/'.$this->year)->assertOk()->assertSee('not linked to a budget line');
-        $this->get("/giving/{$this->year}/causes")->assertOk()->assertDontSee('Comes out of');
+        // One line that takes less than the plan leaves a choice too.
+        $this->savePlan([$this->row($community, 'budget')])->assertSessionHasNoErrors();
+        $this->assertEquals(['' => 2000, 'Community' => 4000], $this->planned());
+        $this->get("/giving/{$this->year}/causes")->assertOk()->assertSee('Comes out of');
     }
 
     public function test_a_plan_read_off_the_budget_is_the_sum_of_its_lines(): void
     {
-        [, $tithe, $donations] = $this->twoLines();
+        [, $community, $donations] = $this->twoLines();
         // Whatever a line was set to does not count: the budget says it all.
-        $this->savePlan($tithe, [['category_id' => $donations->id, 'source' => 'fixed', 'value' => '9999']], ['pool_source' => 'budget', 'main_source' => 'fixed', 'main_value' => '1'])
-            ->assertSessionHasNoErrors();
+        $this->savePlan([$this->row($community), $this->row($donations, 'fixed', '9999')], ['pool_source' => 'budget'])->assertSessionHasNoErrors();
         $this->assertSame(5200.0, (float) GivingPlan::query()->sole()->pool_amount);
-        $this->assertEquals(['Tithe' => 4000, 'Donations' => 1200], $this->planned());
+        $this->assertEquals(['Community' => 4000, 'Donations' => 1200], $this->planned());
 
         Budget::query()->where('category_id', $donations->id)->update(['amount' => 1500]);
         $this->get('/giving/'.$this->year)->assertOk()->assertSee('Update to')->assertSee('$5,500', false);
         $this->put("/giving/{$this->year}/plan/refresh")->assertRedirect();
-        $this->assertEquals(['Tithe' => 4000, 'Donations' => 1500], $this->planned());
+        $this->assertEquals(['Community' => 4000, 'Donations' => 1500], $this->planned());
 
         $this->put("/giving/{$this->year}/budget", ['category_id' => $donations->id])->assertNotFound();
     }
 
     public function test_each_line_is_set_as_its_own_budget(): void
     {
-        [, $tithe, $donations] = $this->twoLines();
-        $this->savePlan($tithe, [['category_id' => $donations->id, 'source' => 'fixed', 'value' => '1000']]);
-        $amount = fn (Category $c) => (float) Budget::query()->where('category_id', $c->id)->sole()->amount;
+        [, $community, $donations] = $this->twoLines();
+        $this->savePlan([$this->row($community), $this->row($donations, 'fixed', '1000')]);
 
         $this->put("/giving/{$this->year}/budget", ['category_id' => $donations->id])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertSame([4000.0, 1000.0], [$amount($tithe), $amount($donations)]);
-        $this->put("/giving/{$this->year}/budget", ['category_id' => $tithe->id])->assertRedirect();
-        $this->assertSame(5000.0, $amount($tithe));
+        $this->assertSame([4000.0, 1000.0], [$this->budgeted($community), $this->budgeted($donations)]);
+        $this->put("/giving/{$this->year}/budget", ['category_id' => $community->id])->assertRedirect();
+        $this->assertSame(5000.0, $this->budgeted($community));
 
-        $other = Category::query()->where('name', 'Paycheck')->sole();
-        $this->put("/giving/{$this->year}/budget", ['category_id' => $other->id])->assertNotFound();
+        $this->put("/giving/{$this->year}/budget", ['category_id' => Category::query()->where('name', 'Paycheck')->sole()->id])->assertNotFound();
+        $this->put("/giving/{$this->year}/budget")->assertNotFound();
 
         BudgetItem::query()->create(['budget_id' => Budget::query()->where('category_id', $donations->id)->sole()->id, 'name' => 'Shelter', 'amount' => 1000]);
-        GivingPlanLine::query()->sole()->update(['amount' => 1100]);
+        GivingPlanLine::query()->where('category_id', $donations->id)->update(['amount' => 1100]);
         $this->get('/giving/'.$this->year)->assertOk()->assertSee('It is itemized');
         $this->put("/giving/{$this->year}/budget", ['category_id' => $donations->id])->assertSessionHasErrors('budget');
-        $this->assertSame(1000.0, $amount($donations));
+        $this->assertSame(1000.0, $this->budgeted($donations));
     }
 
-    public function test_causes_count_against_the_line_they_come_out_of(): void
+    public function test_causes_follow_the_plans_lines_as_they_change(): void
     {
-        [$user, $tithe, $donations] = $this->twoLines();
-        $this->savePlan($tithe, [['category_id' => $donations->id, 'source' => 'fixed', 'value' => '1000']]);
-        $cause = GivingCause::factory()->create(['user_id' => $user->id, 'name' => 'Shelter']);
+        [$user, $community, $donations] = $this->twoLines();
+        $cause = GivingCause::factory()->create(['user_id' => $user->id]);
         $url = "/giving/{$this->year}/allocations/{$cause->id}";
+        $line = fn () => GivingAllocation::query()->sole()->category_id;
 
+        // Given before there is a plan, it goes on the plan's first line once there is one.
+        $this->putJson($url, ['value' => '1200'])->assertOk();
+        $this->assertNull($line());
+        $this->savePlan([$this->row($community)]);
+        $this->assertSame($community->id, $line());
+
+        // A second line leaves it where it is, and a new amount on one line goes there by itself.
+        $this->savePlan([$this->row($community), $this->row($donations, 'fixed', '1000')]);
         $this->putJson($url, ['value' => '1200'])->assertOk()
-            ->assertJsonPath('allocation.line', (string) $tithe->id)
+            ->assertJsonPath('allocation.line', (string) $community->id)
             ->assertJsonPath('lines.lines.0.used', 1200);
 
-        // Over a line is a save like any other, and reads amber.
+        // Over a line is a save like any other.
         $this->putJson($url, ['line' => (string) $donations->id])->assertOk()
-            ->assertJsonPath('allocation.line', (string) $donations->id)
             ->assertJsonPath('allocation.value', '1200.00')
             ->assertJsonPath('lines.lines.0.used', 0)
             ->assertJsonPath('lines.lines.1.over', 200);
-        $this->get('/giving/'.$this->year)->assertOk()->assertSee('$200', false);
+        $this->putJson($url, ['line' => (string) Category::query()->where('name', 'Paycheck')->sole()->id])->assertUnprocessable();
 
-        $paycheck = Category::query()->where('name', 'Paycheck')->sole();
-        $this->putJson($url, ['line' => (string) $paycheck->id])->assertUnprocessable();
+        // Its line removed with one left, it moves there. With several left, or none, it is on no line.
+        $third = Category::factory()->create(['user_id' => $user->id]);
+        $this->savePlan([$this->row($community)]);
+        $this->assertSame($community->id, $line());
+        $this->savePlan([$this->row($donations), $this->row($third, 'fixed', '10')]);
+        $this->assertNull($line());
 
-        // A removed line gives its causes back to the main line, and does not take them again.
-        $this->savePlan($tithe, []);
-        $this->assertNull(GivingAllocation::query()->sole()->category_id);
+        // And there it stays: only a plan's first line gathers up causes on none.
+        $this->savePlan([$this->row($donations)]);
+        $this->assertNull($line());
+
+        $this->putJson($url, ['value' => null])->assertOk();
+        $this->putJson($url, ['value' => '5'])->assertOk()->assertJsonPath('allocation.line', (string) $donations->id);
     }
 
     public function test_deleting_a_category_keeps_the_plan_and_its_causes(): void
     {
-        [$user, $tithe, $donations] = $this->twoLines();
-        $this->savePlan($tithe, [['category_id' => $donations->id, 'source' => 'fixed', 'value' => '1000']]);
+        [$user, $community, $donations] = $this->twoLines();
+        $this->savePlan([$this->row($community), $this->row($donations, 'fixed', '1000')]);
         $cause = GivingCause::factory()->create(['user_id' => $user->id]);
-        $allocation = GivingAllocation::factory()->create(['giving_cause_id' => $cause->id, 'year' => $this->year, 'category_id' => $donations->id]);
+        $allocation = GivingAllocation::factory()->create(['giving_cause_id' => $cause->id, 'year' => $this->year, 'category_id' => $community->id]);
 
-        $donations->delete();
-        $this->assertEquals(['Tithe' => 6000], $this->planned());
+        $community->delete();
+        $this->assertEquals(['' => 5000, 'Donations' => 1000], $this->planned());
         $this->assertNull($allocation->fresh()->category_id);
-
-        // Losing the main line leaves its money on none, and the pages still answer.
-        $second = Category::factory()->create(['user_id' => $user->id, 'name' => 'Second']);
-        $this->savePlan($tithe, [['category_id' => $second->id, 'source' => 'fixed', 'value' => '1000']])->assertSessionHasNoErrors();
-        $tithe->delete();
-        $this->assertEquals(['' => 5000, 'Second' => 1000], $this->planned());
         foreach (['', '/amount', '/causes'] as $page) {
             $this->get("/giving/{$this->year}{$page}")->assertOk();
         }
@@ -520,26 +545,26 @@ class GivingTest extends TestCase
 
     public function test_a_plan_that_shrinks_under_its_lines_says_so(): void
     {
-        [, $tithe, $donations] = $this->twoLines();
-        $this->savePlan($tithe, [['category_id' => $donations->id, 'source' => 'fixed', 'value' => '2500']],
+        [, $community, $donations] = $this->twoLines();
+        $this->savePlan([$this->row($community), $this->row($donations, 'fixed', '2500')],
             ['pool_source' => 'income_share', 'base' => 'budget', 'pct' => '10'])->assertSessionHasNoErrors();
 
         Budget::query()->where('amount', 60000)->update(['amount' => 20000]);
         $this->put("/giving/{$this->year}/plan/refresh")->assertRedirect();
-        $this->assertEquals(['Tithe' => 0, 'Donations' => 2500], $this->planned());
+        $this->assertEquals(['Community' => 0, 'Donations' => 2500], $this->planned());
         $this->get('/giving/'.$this->year)->assertOk()->assertSee('Your budget lines add up to')->assertSee('$500', false);
     }
 
     public function test_a_line_offers_its_own_recipe_again(): void
     {
-        [, $tithe, $donations] = $this->twoLines();
-        $this->savePlan($tithe, [['category_id' => $donations->id, 'source' => 'budget']]);
+        [, $community, $donations] = $this->twoLines();
+        $this->savePlan([$this->row($community), $this->row($donations, 'budget')]);
 
         Budget::query()->where('category_id', $donations->id)->update(['amount' => 1800]);
         $this->get('/giving/'.$this->year)->assertOk()->assertSee('Your budget has changed since you set this')->assertSee('$1,800', false);
         $this->assertEquals(1200.0, $this->planned()['Donations']);
         $this->put("/giving/{$this->year}/plan/refresh", ['category_id' => $donations->id])->assertRedirect();
-        $this->assertEquals(['Tithe' => 4200, 'Donations' => 1800], $this->planned());
+        $this->assertEquals(['Community' => 4200, 'Donations' => 1800], $this->planned());
 
         // Past the plan it is refused, as the form refuses it, and nothing is written.
         Budget::query()->where('category_id', $donations->id)->update(['amount' => 7000]);
@@ -549,16 +574,17 @@ class GivingTest extends TestCase
 
     public function test_a_new_year_copies_the_lines_and_reads_them_again(): void
     {
-        [$user, $tithe, $donations] = $this->twoLines();
+        [$user, $community, $donations] = $this->twoLines();
         $last = $this->year - 1;
-        $plan = GivingPlan::factory()->create(['user_id' => $user->id, 'year' => $last, 'pool_amount' => 3000, 'category_id' => $tithe->id]);
+        $plan = GivingPlan::factory()->create(['user_id' => $user->id, 'year' => $last, 'pool_amount' => 3000]);
+        $this->onLine($plan, $community);
         GivingPlanLine::factory()->create(['giving_plan_id' => $plan->id, 'category_id' => $donations->id, 'source' => 'budget', 'amount' => 900]);
         $cause = GivingCause::factory()->create(['user_id' => $user->id]);
         GivingAllocation::factory()->create(['giving_cause_id' => $cause->id, 'year' => $last, 'category_id' => $donations->id]);
 
         $this->post("/giving/{$this->year}/copy")->assertRedirect(route('giving.index', $this->year));
 
-        $this->assertEquals(['Tithe' => 1800, 'Donations' => 1200], $this->planned());
+        $this->assertEquals(['Community' => 1800, 'Donations' => 1200], $this->planned());
         $copied = GivingAllocation::query()->where('year', $this->year)->sole();
         $this->assertSame($donations->id, $copied->category_id);
 
@@ -569,13 +595,39 @@ class GivingTest extends TestCase
 
     public function test_last_years_giving_adds_up_every_line(): void
     {
-        [$user, $tithe, $donations] = $this->twoLines();
-        $this->savePlan($tithe, [['category_id' => $donations->id, 'source' => 'fixed', 'value' => '1000']]);
-        foreach ([[Category::query()->where('name', 'Paycheck')->sole(), 50000], [$tithe, 3000], [$donations, 1000]] as [$category, $amount]) {
+        [$user, $community, $donations] = $this->twoLines();
+        $this->savePlan([$this->row($community), $this->row($donations, 'fixed', '1000')]);
+        foreach ([[Category::query()->where('name', 'Paycheck')->sole(), 50000], [$community, 3000], [$donations, 1000]] as [$category, $amount]) {
             TrackingEntry::factory()->create(['user_id' => $user->id, 'category_id' => $category->id, 'year' => $this->year - 1, 'month' => 1, 'amount' => $amount]);
         }
 
         $this->get("/giving/{$this->year}/amount")->assertOk()->assertSee('data-giving-ref="8"', false);
-        $this->assertEquals(6000 * -1 + 60000 - 5200 + 5200, app(GivingPoolAdvisor::class)->remainingAfter($this->year, 6000, [$tithe->id, $donations->id]));
+        // 60,000 in, 5,200 of it already budgeted to the two lines, and 6,000 given.
+        $this->assertEquals(54000.0, app(GivingPoolAdvisor::class)->remainingAfter($this->year, 6000, [$community->id, $donations->id]));
+    }
+
+    public function test_the_migration_moves_each_plans_one_line(): void
+    {
+        [$user, $community, $donations] = $this->twoLines();
+        $migration = require database_path('migrations/2026_12_30_000001_create_giving_plan_lines_table.php');
+        $migration->down();
+
+        $cause = DB::table('giving_causes')->insertGetId(['user_id' => $user->id, 'name' => 'Community Fund', 'kind' => 'worship']);
+        foreach ([[2024, 'fixed', $community->id], [2025, 'budget', $donations->id], [2026, 'fixed', null]] as [$year, $source, $line]) {
+            DB::table('giving_plans')->insert(['user_id' => $user->id, 'year' => $year, 'pool_amount' => 1200, 'pool_source' => $source, 'category_id' => $line]);
+            DB::table('giving_allocations')->insert(['user_id' => $user->id, 'giving_cause_id' => $cause, 'year' => $year, 'mode' => 'amount', 'value' => 100, 'cadence' => 'annual']);
+        }
+        $migration->up();
+        (require database_path('migrations/2026_12_30_000002_fold_worship_into_charity_on_giving_causes.php'))->up();
+
+        $this->assertEquals(
+            [[$community->id, 'rest', null], [$donations->id, 'budget', 1200.0]],
+            DB::table('giving_plan_lines')->orderBy('id')->get()->map(fn ($l) => [$l->category_id, $l->source, $l->amount === null ? null : (float) $l->amount])->all(),
+        );
+        $this->assertEquals([$community->id, $donations->id, null], GivingAllocation::query()->orderBy('year')->pluck('category_id')->all());
+        $this->assertSame('charity', DB::table('giving_causes')->value('kind'));
+        foreach ([2024, 2025, 2026] as $year) {
+            $this->get("/giving/{$year}")->assertOk();
+        }
     }
 }

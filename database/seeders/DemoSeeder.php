@@ -220,7 +220,7 @@ class DemoSeeder extends Seeder
             ]],
             // The giving plan's second line, so its Overview shows a plan split
             // across two (the lines rule in docs/giving-rules.md).
-            ['Church Offering', 'Giving', CashFlow::Expense, SpendingStyle::Fixed, 1.0, [
+            ['Community Giving', 'Giving', CashFlow::Expense, SpendingStyle::Fixed, 1.0, [
                 'level' => $steps([-1 => 80, 80, 70, 70, 60, 60]),
             ]],
             // The budget line the two cards are paid from, so the debt advisor's
@@ -463,7 +463,7 @@ class DemoSeeder extends Seeder
         $this->seedImportMemory($user, $byName);
         $this->seedDashboard($user, $byName['Groceries']);
         $this->seedHealthInsurance($user, $year);
-        $this->seedGiving($user, $year, $byName['Charitable Giving'], $byName['Church Offering']);
+        $this->seedGiving($user, $year, $byName['Charitable Giving'], $byName['Community Giving']);
         $this->seedBills($user, $byName);
     }
 
@@ -473,12 +473,12 @@ class DemoSeeder extends Seeder
      * the lines table, the over-plan state and both of its moves
      * (docs/giving-rules.md).
      */
-    private function seedGiving(User $user, int $year, Category $line, Category $offering): void
+    private function seedGiving(User $user, int $year, Category $line, Category $community): void
     {
         $plan = GivingPlan::query()->firstOrCreate(
             ['user_id' => $user->id, 'year' => $year],
             ['pool_amount' => 0, 'pool_source' => GivingPoolSource::IncomeShare,
-                'pool_derivation' => ['pct' => 3, 'base' => 'budget'], 'category_id' => $line->id],
+                'pool_derivation' => ['pct' => 3, 'base' => 'budget']],
         );
         // 3% of the year's budgeted income, worked out here rather than through
         // GivingPoolAdvisor, which reads through the signed-in user a seeder lacks.
@@ -488,14 +488,18 @@ class DemoSeeder extends Seeder
         $plan->update(['pool_amount' => $income > 0 ? round($income * 0.03, 2) : 1500]);
 
         GivingPlanLine::query()->firstOrCreate(
-            ['giving_plan_id' => $plan->id, 'category_id' => $offering->id],
+            ['giving_plan_id' => $plan->id, 'category_id' => $line->id],
+            ['user_id' => $user->id, 'source' => GivingLineSource::Rest],
+        );
+        GivingPlanLine::query()->firstOrCreate(
+            ['giving_plan_id' => $plan->id, 'category_id' => $community->id],
             ['user_id' => $user->id, 'source' => GivingLineSource::PlanShare, 'pct' => 40],
         );
 
         $causes = [
-            ['Neighborhood Food Bank', GivingCauseKind::Charity, GivingAllocationMode::Amount, 50, GivingCadence::Monthly, null],
-            ['Community Church', GivingCauseKind::Worship, GivingAllocationMode::Percent, 40, GivingCadence::Annual, $offering->id],
-            ['Library Building Fund', GivingCauseKind::Cause, GivingAllocationMode::Amount, 750, GivingCadence::Once, null],
+            ['Neighborhood Food Bank', GivingCauseKind::Charity, GivingAllocationMode::Amount, 50, GivingCadence::Monthly, $line->id],
+            ['Community Fund', GivingCauseKind::Charity, GivingAllocationMode::Percent, 40, GivingCadence::Annual, $community->id],
+            ['Library Building Fund', GivingCauseKind::Cause, GivingAllocationMode::Amount, 750, GivingCadence::Once, $line->id],
         ];
         foreach ($causes as $i => [$name, $kind, $mode, $value, $cadence, $lineId]) {
             $cause = GivingCause::query()->firstOrCreate(

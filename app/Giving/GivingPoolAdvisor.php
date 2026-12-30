@@ -134,15 +134,15 @@ final class GivingPoolAdvisor
 
     /**
      * One line's recipe turned back into its amount, from the same income the
-     * plan names. Null when it cannot be read, and for the two that have nothing
-     * to read: a typed amount, and a share of the plan, which stores none.
+     * plan names. Null when it cannot be read, and for those with nothing to read:
+     * a typed amount, and the two that move with the plan.
      */
     public function lineAmount(GivingLineSource $source, ?float $pct, int $categoryId, array $derivation, int $year): ?float
     {
         return match ($source) {
             GivingLineSource::IncomeShare => $this->shareOf($pct ?? 0.0, $derivation, $year),
             GivingLineSource::Budget => $this->budgeted([$categoryId], $year),
-            GivingLineSource::Fixed, GivingLineSource::PlanShare => null,
+            GivingLineSource::Rest, GivingLineSource::Fixed, GivingLineSource::PlanShare => null,
         };
     }
 

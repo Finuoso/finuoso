@@ -4,6 +4,9 @@ namespace App\Services;
 
 use App\Dashboard\WidgetRegistry;
 use App\Enums\BankConnectionStatus;
+use App\Enums\GivingCauseKind;
+use App\Enums\GivingLineSource;
+use App\Enums\GivingPoolSource;
 use App\Enums\RemoteTransactionState;
 use App\Models\Transaction;
 use App\Models\User;
@@ -424,13 +427,13 @@ class UserDataRestorer
     /**
      * What an older file needs to restore as its account would stand today.
      *
-     * Version 1 is the only format so far, and most change since v0.3.3 only
-     * added a section or a field, which the missing-means-default rule reads.
-     * Two changes did more: a migration rewrote existing rows rather than
-     * taking a column default, so a file from before it must be rewritten the
-     * same way. Each is keyed on what marks a file as older: a section it
-     * lacks, or failing that the app version it records. A later change of
-     * this kind bumps FORMAT_VERSION instead, and keys its shim on that.
+     * Most change since v0.3.3 only added a section or a field, which the
+     * missing-means-default rule reads. The rest had a migration that rewrote
+     * existing rows rather than taking a column default, so a file from before
+     * it must be rewritten the same way. Two reached version 1, each keyed on
+     * what marks a file as older: a section it lacks, or failing that the app
+     * version it records. A change of this kind bumps FORMAT_VERSION instead,
+     * and keys its shim on that, as version 2's does.
      */
     private function upgrade(array $file): array
     {
@@ -468,9 +471,55 @@ class UserDataRestorer
             unset($comparison);
         }
 
+        if ($file['format_version'] < 2) {
+            $this->upgradeGiving($data);
+        }
+
         unset($data);
 
         return $file;
+    }
+
+    /**
+     * What version 2 changed, as 2026_12_30_000001_create_giving_plan_lines_table
+     * and 2026_12_30_000002_fold_worship_into_charity_on_giving_causes did it: a
+     * plan's one budget line became a row of its own with that year's causes on
+     * it, and a place of worship became a charity.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function upgradeGiving(array &$data): void
+    {
+        $lineByYear = [];
+        foreach (is_array($data['giving-plans'] ?? null) ? $data['giving-plans'] : [] as $i => $plan) {
+            if (! is_array($plan) || ! is_string($plan['category'] ?? null)) {
+                continue;
+            }
+
+            $offBudget = ($plan['pool_source'] ?? null) === GivingPoolSource::Budget->value;
+            $lineByYear[(int) ($plan['year'] ?? 0)] = $plan['category'];
+            $data['giving-plan-lines'][] = [
+                'ref' => 'giving-plan-line-'.($i + 1),
+                'giving_plan' => $plan['ref'] ?? null,
+                'category' => $plan['category'],
+                'source' => ($offBudget ? GivingLineSource::Budget : GivingLineSource::Rest)->value,
+                'pct' => null,
+                'amount' => $offBudget ? ($plan['pool_amount'] ?? null) : null,
+            ];
+        }
+
+        foreach (['giving-allocations', 'giving-causes'] as $section) {
+            foreach (is_array($data[$section] ?? null) ? $data[$section] : [] as $i => $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+                if ($section === 'giving-allocations') {
+                    $data[$section][$i]['category'] = $lineByYear[(int) ($row['year'] ?? 0)] ?? null;
+                } elseif (($row['kind'] ?? null) === 'worship') {
+                    $data[$section][$i]['kind'] = GivingCauseKind::Charity->value;
+                }
+            }
+        }
     }
 
     /**

@@ -41,8 +41,11 @@ class UserDataExportService
      * changed enum value or a migration that rewrites existing rows does, with
      * a shim in `UserDataRestorer::upgrade()` (the restore rule in
      * docs/user-accounts.md).
+     *
+     * 2 (0.6.0): a giving plan's budget line moved to `giving-plan-lines`, and
+     * the `worship` kind of cause became `charity`.
      */
-    public const FORMAT_VERSION = 1;
+    public const FORMAT_VERSION = 2;
 
     public function json(User $user): StreamedResponse
     {

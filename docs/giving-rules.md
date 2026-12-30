@@ -40,8 +40,8 @@ silently move what someone decided to give.
 
 ## The lines rule
 
-A plan can come out of more than one budget line: a tithe and donations budgeted apart are still
-one year of giving. There is **one plan and one total**, split across lines, and each line stands
+A plan can come out of more than one budget line: donations and community giving budgeted apart
+are still one year of giving. There is **one plan and one total**, split across lines, and each line stands
 beside its own budget. `GivingPlanCalculator::lines()` is the one statement of the split and
 answers with a `GivingLines`. Not:
 
@@ -52,30 +52,37 @@ answers with a `GivingLines`. Not:
 
 How the split works:
 
-- **The main line is `giving_plans.category_id`, and it takes whatever the others leave.** That is
-  why a plan is on its lines in full by default, why a plan with one line has no
-  `giving_plan_lines` row, and why plans from before the table read as they did. A row is an extra
-  line, or the main line once the reader has limited it.
+- **Every line is a `giving_plan_lines` row and none is the main one.** The How much tab and the
+  Overview each draw them as one table, which for most people has one row. **Not:** one line on the
+  plan and the others in a table, which was built first and made the reader keep track of which
+  line was which. `giving_plans.category_id` is what held the one line before 0.6. Nothing reads or
+  writes it, and it stays until 0.7.0 so that a rollback to 0.5 still works (`ROADMAP.md`).
+- **One line at most takes the rest of the plan** (`GivingLineSource::Rest`), and a plan's first line
+  starts that way, which is why a plan is on its lines in full by default. The form greys the
+  choice out on the others and the save refuses a second. **Not:** several splitting what is left
+  evenly, which leaves the reader working out where a figure came from.
 - **A line's share** (`App\Enums\GivingLineSource`) is a percentage of the plan, a percentage of
-  income, a fixed amount, or what its own budget holds. `amount` is authoritative with the recipe
+  income, a fixed amount, what its own budget holds, or the rest. `amount` is authoritative with the recipe
   beside it, as the pool's is, so a budget change is offered on that line (*Update to $X*) and never
-  applied. The exception is a share of the plan, which stores no amount because it moves with the
-  plan. A share of income uses the plan's one income choice, so a fixed plan keeps `base` and
+  applied. The exceptions are the rest and a share of the plan, which store no amount because they
+  move with the plan. A share of income uses the plan's one income choice, so a fixed plan keeps `base` and
   `gross` in its derivation while a line needs them.
 - **Lines may not come to more than the plan** (`ensureLinesFit()`), on a save and on a line's own
   update. This is the opposite of the over-plan rule on purpose: lines are how the plan is divided,
   while causes are what the reader hopes to give. A plan that later shrinks under its lines is not
-  refused. The main line gets what is left, down to nothing, and the Overview says so.
-- **Money on no line is fine to leave.** It appears only once the main line is limited (or its
-  category is deleted), and reads as "over and above what you budgeted", in plain text: no amber, no
+  refused. The line taking the rest gets what is left, down to nothing, and the Overview says so.
+- **Money on no line is fine to leave.** It appears only when no line takes the rest, and reads as "over and above what you budgeted", in plain text: no amber, no
   move offered. It still counts in the plan and in Budget Remaining.
 - **A plan that is "what my budget says" is the sum of its lines' budgets**, so its lines state no
   shares, and refreshing the plan refreshes them together.
-- **A cause picks its line per year**, on the allocation. Null is the main line and `off_line` is a
-  choice of none, so read them through `GivingLines::lineFor()`. A line the plan no longer has
-  reads as the main line. Causes may run past their line, in amber, like the plan.
-- **One line taking the whole plan says nothing about lines** (`GivingLines::isSimple()`): no
-  table, no *Comes out of* column.
+- **A cause picks its line per year**, on the allocation, and null is on no line. Read it through
+  `GivingLines::lineFor()`. Causes may run past their line, in amber, like the plan.
+- **The app picks a cause's line only when there is one to pick.** With a single line a new amount
+  goes on it, and with several it starts on none, since either would be a guess. A removed line's
+  causes go to the one line left, or to none. A plan's first line gathers up the causes that were
+  waiting for it; after that, a cause on none stays there.
+- **The Causes tab asks only when there is a choice** (`GivingLines::hasChoice()`): several lines, or
+  one and money that is not on it.
 
 ## The percent-of-pool rule
 

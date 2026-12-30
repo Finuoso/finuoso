@@ -12,13 +12,8 @@
 @php($pct = old('pct', $plan?->pct() ?? ($lastYear['share'] ?? 5)))
 @php($gross = old('gross', $plan?->gross()))
 @php($fixed = old('amount', $plan && $plan->pool_source === \App\Enums\GivingPoolSource::Fixed ? (float) $plan->pool_amount : null))
-@php($categoryId = (int) old('category_id', $category?->id))
-@php($mainSetting = $plan?->mainSetting())
-@php($figure = fn ($line) => $line === null ? '' : (string) ($line->source->isPercent() ? (float) $line->pct : ($line->source === \App\Enums\GivingLineSource::Fixed ? (float) $line->amount : '')))
-@php($mainSource = (string) old('main_source', $mainSetting?->source->value ?? ''))
-@php($mainValue = old('main_value', $figure($mainSetting)))
 {{-- A refused save comes back with its own lines, even when that is none. --}}
-@php($lines = session()->hasOldInput('pool_source') ? array_values((array) old('lines', [])) : ($plan ? $plan->extraLines()->map(fn ($line) => ['category_id' => $line->category_id, 'source' => $line->source->value, 'value' => $figure($line)])->all() : []))
+@php($rows = session()->hasOldInput('pool_source') ? array_values((array) old('lines', [])) : $rows)
 
 {{-- The reference points are facts set side by side, never ranked and never a
      recommendation (the neutral reference rule). Each names the base it is a
@@ -98,34 +93,31 @@
                 </div>
             </div>
 
-            {{-- The budget lines. One line takes the whole plan; more split it (the lines rule). --}}
-            <div class="mt-3">
-                <label class="form-label fw-bold" for="givingCategory">The budget line your giving comes out of</label>
-                <select class="form-select giving-category" name="category_id" id="givingCategory" data-giving-category>
-                    <option value="">Not linked</option>
-                    @include('giving.partials._line-options', ['selected' => $categoryId])
-                </select>
-                <div class="d-flex flex-wrap align-items-center gap-2 mt-2" data-giving-main>
-                    <span class="small text-muted">This line takes</span>
-                    @include('giving.partials._line-share', [
-                        'rest' => true, 'label' => 'Main line',
-                        'sourceName' => 'main_source', 'valueName' => 'main_value',
-                        'source' => $mainSource, 'value' => $mainValue,
-                    ])
-                    <span class="ms-auto fw-semibold" data-giving-main-amount>&mdash;</span>
+            {{-- The budget lines, all alike: usually one that takes all of it (the lines rule). --}}
+            <div class="mt-4">
+                <div class="fw-bold" id="givingLinesTitle">Budget lines your giving comes out of</div>
+                <div class="form-text mt-0 mb-2">The Overview sets each line beside its budget. Nothing in your budget changes unless you ask it to.</div>
+                <table class="table table-stack align-middle mb-2 giving-lines" aria-labelledby="givingLinesTitle">
+                    <thead>
+                        <tr>
+                            <th>Budget line</th>
+                            <th data-giving-takes>Takes</th>
+                            <th class="text-end">In your budget</th>
+                            <th class="text-end">Planned</th>
+                            <th class="position-relative"><span class="visually-hidden">Remove</span></th>
+                        </tr>
+                    </thead>
+                    <tbody data-giving-lines data-next="{{ count($rows) }}">
+                        @foreach ($rows as $i => $row)
+                            @include('giving.partials._line-row')
+                        @endforeach
+                    </tbody>
+                </table>
+                <template id="givingLineTemplate">@include('giving.partials._line-row', ['i' => '__i__', 'row' => []])</template>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-giving-line-add>Add a budget line</button>
+                    <span class="small" data-giving-lines-status></span>
                 </div>
-                <div class="form-text">Linking a line lets the Overview set your plan and your budget side by side. Nothing in your budget changes unless you ask it to.</div>
-
-                <div class="mt-3" data-giving-lines data-next="{{ count($lines) }}">
-                    @foreach ($lines as $i => $line)
-                        @include('giving.partials._line-row')
-                    @endforeach
-                </div>
-                <template id="givingLineTemplate">
-                    @include('giving.partials._line-row', ['i' => '__i__', 'line' => []])
-                </template>
-                <button type="button" class="btn btn-sm btn-outline-primary" data-giving-line-add>Add another line</button>
-                <p class="small mt-2 mb-0" data-giving-lines-status></p>
             </div>
         </div>
     </div>

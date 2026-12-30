@@ -47,7 +47,7 @@ class GivingAllocationController extends Controller
         ]);
 
         if (isset($data['line'])) {
-            $data = $this->chosenLine($data['line'], $year) + $data;
+            $data['category_id'] = $this->chosenLine($data['line'], $year);
             unset($data['line']);
         }
 
@@ -68,6 +68,8 @@ class GivingAllocationController extends Controller
                     'mode' => $existing?->mode ?? GivingAllocationMode::Amount,
                     'value' => $existing?->value ?? 0,
                     'cadence' => $existing?->cadence ?? GivingCadence::Annual,
+                    // With one line there is nothing to ask, so a new amount comes out of it.
+                    'category_id' => $existing ? $existing->category_id : GivingYear::load($year)->lines->only()?->setting->category_id,
                 ],
             );
         }
@@ -86,25 +88,15 @@ class GivingAllocationController extends Controller
         ]);
     }
 
-    /**
-     * The Comes out of picker's answer as columns: one of the plan's lines, or
-     * GivingYear::OFF_LINE. The main line is stored as null, so the cause follows
-     * it if the plan's main line changes.
-     *
-     * @return array{category_id: int|null, off_line: bool}
-     */
-    private function chosenLine(string $choice, int $year): array
+    /** The Comes out of picker's answer: one of the plan's lines, or null for GivingYear::OFF_LINE. */
+    private function chosenLine(string $choice, int $year): ?int
     {
         if ($choice === GivingYear::OFF_LINE) {
-            return ['category_id' => null, 'off_line' => true];
+            return null;
         }
 
-        $line = GivingYear::load($year)->lines->find((int) $choice);
-        if ($line === null) {
-            throw ValidationException::withMessages(['line' => 'That budget line is not part of this plan.']);
-        }
-
-        return ['category_id' => $line->isMain ? null : $line->category->id, 'off_line' => false];
+        return GivingYear::load($year)->lines->find((int) $choice)?->setting->category_id
+            ?? throw ValidationException::withMessages(['line' => 'That budget line is not part of this plan.']);
     }
 
     /** @return array{value: float, cadence?: string} */

@@ -33,7 +33,7 @@ final class GivingYear
 
     public static function load(int $year): self
     {
-        $plan = GivingPlan::forUser()->where('year', $year)->with(['category', 'lines.category'])->first();
+        $plan = GivingPlan::forUser()->where('year', $year)->with('lines.category')->first();
 
         $causes = GivingCause::forUser()->shownIn($year)
             ->orderBy('sort_order')->orderBy('name')->get();
@@ -54,22 +54,16 @@ final class GivingYear
         return $this->allocations->get($cause->id);
     }
 
-    /** The Comes out of picker's value for a cause: a category id, or OFF_LINE. */
+    /**
+     * The Comes out of picker's value for a cause: a category id, or OFF_LINE. A
+     * cause with nothing this year answers with where its first amount would go.
+     */
     public function lineChoice(GivingCause $cause): string
     {
-        $line = $this->lines->lineFor($this->allocationFor($cause));
+        $allocation = $this->allocationFor($cause);
+        $line = $allocation === null ? $this->lines->only() : $this->lines->lineFor($allocation);
 
-        return $line === null ? self::OFF_LINE : (string) $line->category->id;
-    }
-
-    /**
-     * Whether the picker offers "Not on a line": when the plan has money there,
-     * or a cause already is, so a choice made earlier is never hidden.
-     */
-    public function offersOffLine(): bool
-    {
-        return $this->lines->offLine > 0 || $this->lines->offLineUsed > 0
-            || $this->allocations->contains(fn (GivingAllocation $a) => $a->off_line);
+        return $line === null ? self::OFF_LINE : (string) $line->setting->category_id;
     }
 
     /** Years the switcher offers: every year with a plan, this one, and the current year. */

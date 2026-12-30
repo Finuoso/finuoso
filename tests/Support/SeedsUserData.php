@@ -191,10 +191,11 @@ trait SeedsUserData
         HealthCoverageAssignment::factory()->create($mine + ['option_id' => $option->id, 'member_id' => $member->id, 'plan_id' => $healthPlan->id]);
 
         $cause = GivingCause::factory()->create($mine + ['name' => 'Food bank']);
-        $givingPlan = GivingPlan::factory()->create($mine + ['year' => 2026, 'category_id' => $category->id]);
-        $tithe = Category::factory()->create($mine + ['name' => 'Tithe']);
-        GivingPlanLine::factory()->create($mine + ['giving_plan_id' => $givingPlan->id, 'category_id' => $tithe->id, 'source' => 'income_share', 'pct' => 2.5, 'amount' => 250]);
-        GivingAllocation::factory()->create($mine + ['year' => 2026, 'giving_cause_id' => $cause->id, 'category_id' => $tithe->id]);
+        $givingPlan = GivingPlan::factory()->create($mine + ['year' => 2026]);
+        GivingPlanLine::factory()->create($mine + ['giving_plan_id' => $givingPlan->id, 'category_id' => $category->id, 'source' => 'rest', 'amount' => null]);
+        $community = Category::factory()->create($mine + ['name' => 'Community']);
+        GivingPlanLine::factory()->create($mine + ['giving_plan_id' => $givingPlan->id, 'category_id' => $community->id, 'source' => 'income_share', 'pct' => 2.5, 'amount' => 250]);
+        GivingAllocation::factory()->create($mine + ['year' => 2026, 'giving_cause_id' => $cause->id, 'category_id' => $community->id]);
 
         (new UserPrompt)->forceFill($mine + ['key' => 'welcome', 'occurrence' => '', 'shown_at' => '2026-11-02 10:00:00', 'shown_count' => 1])->save();
 

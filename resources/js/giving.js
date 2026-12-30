@@ -86,9 +86,9 @@ export function repaintRow(row, data) {
         row.querySelector('[data-giving-mode]').value = allocation.mode;
         row.querySelector('[data-giving-cadence]').value = allocation.cadence;
     }
-    // An emptied row is gone from the year, so its next save starts on the main line.
+    // An emptied row is gone from the year, so its next save starts where a new cause does.
     const line = row.querySelector('[data-giving-line]');
-    if (line) line.value = allocation ? allocation.line : line.options[0].value;
+    if (line) line.value = allocation ? allocation.line : line.dataset.default;
     row.querySelector('[data-giving-cadence]').disabled = row.querySelector('[data-giving-mode]').value === 'percent';
 }
 
@@ -181,11 +181,12 @@ export function previewPool({ source, base, pct, gross, fixed, budgetIncome, lin
 const round2 = (n) => Math.round(n * 100) / 100;
 
 /**
- * One line's share for the preview, or null when it cannot be worked out yet.
- * GivingPoolAdvisor::lineAmount() and GivingPlanCalculator::lineAmount() are the
- * server's half.
+ * What one line asks for in the preview, or null when it cannot be worked out
+ * yet. The rest of the plan asks for nothing. GivingPoolAdvisor::lineAmount() and
+ * GivingPlanCalculator::lineAmount() are the server's half.
  */
 export function previewShare({ source, value, budget }, pool, income) {
+    if (source === 'rest') return 0;
     if (source === 'budget') return budget;
     if (value === null) return null;
     if (source === 'fixed') return value;
@@ -195,26 +196,22 @@ export function previewShare({ source, value, budget }, pool, income) {
 
 /**
  * How the plan falls across its lines, mirroring GivingPlanCalculator::lines():
- * the extra lines take their shares, and the main line takes what they leave or
- * no more than its own. `main` is null with no main line, and its source is ''
- * while it takes the rest.
+ * each takes its share, and the one that takes the rest gets what they leave.
  *
- * @returns {{main: number|null, extras: (number|null)[], offLine: number, over: number}|null}
+ * @returns {{amounts: (number|null)[], offLine: number, over: number}|null}
  */
-export function previewLines({ pool, income, main, extras }) {
+export function previewLines({ pool, income, lines }) {
     if (pool === null) return null;
 
-    const shares = extras.map((line) => previewShare(line, pool, income));
+    const shares = lines.map((line) => previewShare(line, pool, income));
     const taken = round2(shares.reduce((sum, share) => sum + (share ?? 0), 0));
     const left = Math.max(0, round2(pool - taken));
-    const own = main && main.source !== '' ? previewShare(main, pool, income) : null;
-    const mainAmount = main === null ? null : Math.min(left, own ?? left);
+    const amounts = lines.map((line, i) => (line.source === 'rest' ? left : shares[i]));
 
     return {
-        main: mainAmount,
-        extras: shares,
-        offLine: Math.max(0, round2(pool - taken - (mainAmount ?? 0))),
-        over: Math.max(0, round2(taken + (own ?? 0) - pool)),
+        amounts,
+        offLine: lines.some((line) => line.source === 'rest') ? 0 : left,
+        over: Math.max(0, round2(taken - pool)),
     };
 }
 
@@ -228,47 +225,61 @@ function initAmountForm(root) {
     };
     const range = form.querySelector('[data-giving-pct-range]');
     const pctInput = form.querySelector('[data-giving-pct]');
-    const category = form.querySelector('[data-giving-category]');
     const remainingNow = Number(form.dataset.remaining);
 
     const list = form.querySelector('[data-giving-lines]');
-    const mainBox = form.querySelector('[data-giving-main]');
     const status = form.querySelector('[data-giving-lines-status]');
+    const money = (amount) => (amount === null || amount === undefined ? '—' : dollars.format(amount));
 
-    /** One line's controls as previewShare() wants them, showing the unit its source takes. */
-    const readLine = (box, picker) => {
-        const lineSource = box.querySelector('[data-giving-line-source]').value;
+    /** One row's controls as previewShare() wants them, showing the unit its source takes. */
+    const readLine = (row) => {
+        const lineSource = row.querySelector('[data-giving-line-source]').value;
         const percent = lineSource === 'plan_share' || lineSource === 'income_share';
-        box.querySelector('[data-giving-line-figure]').classList.toggle('d-none', !percent && lineSource !== 'fixed');
-        box.querySelector('[data-giving-unit="percent"]').classList.toggle('d-none', !percent);
-        box.querySelector('[data-giving-unit="fixed"]').classList.toggle('d-none', percent);
+        const picker = row.querySelector('[data-giving-line-category]');
+        row.querySelector('[data-giving-line-figure]').classList.toggle('d-none', !percent && lineSource !== 'fixed');
+        row.querySelector('[data-giving-unit="percent"]').classList.toggle('d-none', !percent);
+        row.querySelector('[data-giving-unit="fixed"]').classList.toggle('d-none', percent);
 
         return {
+            category: picker.value,
             source: lineSource,
-            value: number(box.querySelector('[data-giving-line-value]').value),
+            value: number(row.querySelector('[data-giving-line-value]').value),
             budget: number(picker.selectedOptions[0]?.dataset.budget),
         };
     };
 
-    const paintLines = ({ source, pool, income, main, rows, extras }) => {
-        const readOffBudget = source === 'budget';
-        const lines = readOffBudget
-            ? { main: main?.budget ?? null, extras: extras.map((line) => line.budget), offLine: 0, over: 0 }
-            : previewLines({ pool, income, main, extras });
-        const money = (amount) => (amount === null || amount === undefined ? '—' : dollars.format(amount));
+    /** A category is listed once, and one line takes the rest, so neither is offered again. */
+    const limitChoices = (rows, lines) => rows.forEach((row, i) => {
+        const others = lines.filter((_, j) => j !== i);
+        row.querySelectorAll('[data-giving-line-category] option').forEach((option) => {
+            option.disabled = option.value !== '' && others.some((line) => line.category === option.value);
+        });
+        row.querySelector('[data-giving-line-source] option[value="rest"]').disabled = others.some((line) => line.source === 'rest');
+    });
+
+    const paintLines = ({ source, pool, income, rows, lines }) => {
+        const offBudget = source === 'budget';
+        // A row with no line chosen yet is dropped on save, so it takes nothing here.
+        const chosen = lines.map((line) => (line.category === '' ? { ...line, source: 'fixed', value: null } : line));
+        const split = offBudget
+            ? { amounts: lines.map((line) => line.budget), offLine: 0, over: 0 }
+            : previewLines({ pool, income, lines: chosen });
 
         // A plan read off the budget reads every line off it, so no line has a share to set.
-        form.querySelectorAll('[data-giving-line-share]').forEach((box) => box.classList.toggle('d-none', readOffBudget));
-        mainBox.classList.toggle('d-none', main === null || readOffBudget);
-        form.querySelector('[data-giving-main-amount]').textContent = money(lines?.main);
-        rows.forEach((row, i) => { row.querySelector('[data-giving-line-amount]').textContent = money(lines?.extras[i]); });
+        form.querySelectorAll('[data-giving-takes]').forEach((cell) => cell.classList.toggle('d-none', offBudget));
+        rows.forEach((row, i) => {
+            row.querySelector('[data-giving-line-budget]').textContent = money(lines[i].budget);
+            row.querySelector('[data-giving-line-amount]').textContent = money(split?.amounts[i]);
+        });
 
         // Half a dollar is GivingSummary::TOLERANCE: under it, the figures agree.
-        const over = (lines?.over ?? 0) >= 0.5;
-        const spare = (lines?.offLine ?? 0) >= 0.5 && (main !== null || extras.length > 0);
-        status.textContent = over
-            ? `These lines come to ${dollars.format(lines.over)} more than your plan. Lower a line or raise the plan.`
-            : (spare ? `${dollars.format(lines.offLine)} is not on a line: over and above what you budgeted.` : '');
+        const over = (split?.over ?? 0) >= 0.5;
+        const spare = (split?.offLine ?? 0) >= 0.5;
+        const linked = lines.some((line) => line.category !== '');
+        if (over) status.textContent = `These lines come to ${dollars.format(split.over)} more than your plan. Lower a line or raise the plan.`;
+        else if (!linked || !pool) status.textContent = '';
+        else if (spare) status.textContent = `${dollars.format(pool - split.offLine)} of ${dollars.format(pool)} is on a line. The other ${dollars.format(split.offLine)} is over and above what you budgeted.`;
+        else status.textContent = `All ${dollars.format(pool)} is on ${lines.filter((line) => line.category !== '').length === 1 ? 'this line' : 'these lines'}.`;
         status.classList.toggle('text-warning-emphasis', over);
         status.classList.toggle('text-muted', !over);
     };
@@ -285,14 +296,13 @@ function initAmountForm(root) {
         });
 
         const rows = [...list.querySelectorAll('[data-giving-line-row]')];
-        const extras = rows.map((row) => readLine(row, row.querySelector('[data-giving-line-category]')));
-        const mainLine = readLine(mainBox, category);
-        const main = category.value === '' ? null : mainLine;
-        const budgeted = [main, ...extras].map((line) => line?.budget ?? null).filter((amount) => amount !== null);
+        const lines = rows.map(readLine);
+        limitChoices(rows, lines);
+        const budgeted = lines.map((line) => line.budget).filter((amount) => amount !== null);
 
         // A line can be a share of income when the plan is not, and still needs to know which.
         const sharesIncome = source === 'income_share'
-            || (source !== 'budget' && [main, ...extras].some((line) => line?.source === 'income_share'));
+            || (source !== 'budget' && lines.some((line) => line.source === 'income_share'));
         form.querySelector('[data-giving-income]').classList.toggle('d-none', !sharesIncome);
         const budgetIncome = number(form.dataset.budgetIncome);
         const gross = number(form.querySelector('[name="gross"]').value);
@@ -307,7 +317,7 @@ function initAmountForm(root) {
             lineBudget: budgeted.length ? round2(budgeted.reduce((sum, amount) => sum + amount, 0)) : null,
             remaining: remainingNow,
         });
-        paintLines({ source, pool, income: base === 'gross' ? gross : budgetIncome, main, rows, extras });
+        paintLines({ source, pool, income: base === 'gross' ? gross : budgetIncome, rows, lines });
 
         const out = (key) => root.querySelector(`[data-giving-preview="${key}"]`);
         out('pool').textContent = pool === null ? '—' : dollars.format(pool);
@@ -329,10 +339,11 @@ function initAmountForm(root) {
         update();
     }));
     form.querySelector('[data-giving-line-add]').addEventListener('click', () => {
-        const holder = root.createElement('div');
-        holder.innerHTML = root.getElementById('givingLineTemplate').innerHTML.replaceAll('__i__', list.dataset.next);
+        const row = root.getElementById('givingLineTemplate').content.firstElementChild.cloneNode(true);
+        row.querySelectorAll('[name]').forEach((field) => { field.name = field.name.replace('__i__', list.dataset.next); });
         list.dataset.next = String(Number(list.dataset.next) + 1);
-        const row = holder.firstElementChild;
+        const restTaken = [...list.querySelectorAll('[data-giving-line-source]')].some((select) => select.value === 'rest');
+        row.querySelector('[data-giving-line-source]').value = restTaken ? 'plan_share' : 'rest';
         list.append(row);
         update();
         row.querySelector('[data-giving-line-category]').focus();

@@ -617,19 +617,21 @@ class McpToolsTest extends TestCase
     public function test_giving_plan_names_every_budget_line(): void
     {
         $user = User::factory()->create();
-        $tithe = Category::factory()->create(['user_id' => $user->id, 'name' => 'Tithe']);
+        $community = Category::factory()->create(['user_id' => $user->id, 'name' => 'Community']);
         $donations = Category::factory()->create(['user_id' => $user->id, 'name' => 'Donations']);
-        $plan = GivingPlan::factory()->create(['user_id' => $user->id, 'pool_amount' => 1000, 'category_id' => $tithe->id]);
+        $plan = GivingPlan::factory()->create(['user_id' => $user->id, 'pool_amount' => 1000]);
+        GivingPlanLine::factory()->create(['giving_plan_id' => $plan->id, 'category_id' => $community->id, 'source' => 'rest', 'amount' => null]);
+        $this->assertSame('Community', $this->tool($user, 'giving_plan')['budget_line']);
         GivingPlanLine::factory()->create(['giving_plan_id' => $plan->id, 'category_id' => $donations->id, 'amount' => 300]);
         $cause = GivingCause::factory()->create(['user_id' => $user->id]);
         GivingAllocation::factory()->create(['giving_cause_id' => $cause->id, 'value' => 100, 'category_id' => $donations->id]);
 
         $giving = $this->tool($user, 'giving_plan');
 
-        $this->assertSame('Tithe', $giving['budget_line']);
+        $this->assertNull($giving['budget_line'], 'It names the one line of a plan with one.');
         $this->assertSame([
-            ['name' => 'Tithe', 'main' => true, 'planned' => '700.00', 'budgeted' => null, 'allocated' => '0.00'],
-            ['name' => 'Donations', 'main' => false, 'planned' => '300.00', 'budgeted' => null, 'allocated' => '100.00'],
+            ['name' => 'Community', 'planned' => '700.00', 'budgeted' => null, 'allocated' => '0.00'],
+            ['name' => 'Donations', 'planned' => '300.00', 'budgeted' => null, 'allocated' => '100.00'],
         ], $giving['budget_lines']);
         $this->assertSame('0.00', $giving['not_on_a_line']);
         $this->assertSame('Donations', $giving['causes'][0]['budget_line']);

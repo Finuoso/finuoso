@@ -334,7 +334,9 @@ The JSON export comes back in through the same page (`UserDataRestoreController`
   existed, and `upgrade()` replays each on a file from before it: a file with no `tools` section
   (before 0.4.0) gets both insurance tools, as `create_user_modules_table` gave every account
   then, and a file from before 0.4.2 has a health comparison's 0 and 0 tax rates read as never
-  answered, as `make_health_tax_rates_nullable` did. `tests/Fixtures/user-data-export-v1.json`,
+  answered, as `make_health_tax_rates_nullable` did. **Version 2** (0.6.0) moved a giving plan's
+  budget line into its own section and folded one kind of cause into another.
+  `tests/Fixtures/user-data-export-v1.json`,
   in v0.3.3's shape, is never regenerated: if it stops restoring, the change that broke it needs
   the bump.
 - **Size.** PHP's stock 2M upload limit refused most real exports, so `docker/php/conf.d/uploads.ini`

@@ -256,7 +256,7 @@ class UserDataExportTest extends TestCase
         $payload = $this->exportJson();
 
         $this->assertSame('finuoso-export', $payload['format']);
-        $this->assertSame(1, $payload['format_version']);
+        $this->assertSame(2, $payload['format_version']);
         $this->assertSame($user->email, $payload['data']['profile'][0]['email']);
         $this->assertSame('Corner Shop', $payload['data']['transactions'][0]['payee']);
         $this->assertSame('New roof', $payload['data']['savings-goals'][0]['name']);

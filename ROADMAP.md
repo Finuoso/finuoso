@@ -234,6 +234,12 @@ See `docs/module-rules.md` and `docs/giving-rules.md`.
 - **Giving:** what was actually given per cause (needs a payee-match field on `giving_causes`); pace
   through the year; a year-end summary with a deductible flag and CSV; a widget, guidance rules and
   an explainer, each tagged `module()`; causes as sub-items of the linked line.
+- **Drop `giving_plans.category_id` (0.7.0).** It held a plan's one budget line until 0.6 gave every
+  line a `giving_plan_lines` row, and nothing has read or written it since. It waited because a
+  rollback moves code and not schema: 0.5 selects and saves the column, so dropping it in 0.6 would
+  have broken giving after a rollback. A 0.7.0 rolls back to 0.6, which does not use it.
+  - **To build:** a migration dropping the foreign key and the column, and the `omit` entry for it in
+    `UserDataManifest`. Version 1 exports still convert, since the shim reads the file.
 - **Delete a tool's stored data**, the `LedgerDataPurger` counterpart. Deferred: visibility-only is
   the safe default and account deletion covers "forget everything".
 

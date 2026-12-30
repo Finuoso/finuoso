@@ -4,11 +4,12 @@ namespace App\Enums;
 
 /**
  * How one budget line's share of a giving plan is set (the lines rule in
- * docs/giving-rules.md). The main line taking whatever the others leave is not a
- * case: it is the default, and it is stored as no row at all.
+ * docs/giving-rules.md).
  */
 enum GivingLineSource: string
 {
+    /** Whatever the other lines leave. One line at most, and what a plan's first line starts as. */
+    case Rest = 'rest';
     /** A percentage of the plan. It moves with the plan, so its dollars are never stored. */
     case PlanShare = 'plan_share';
     /** A percentage of the income the plan names (the budget's, or a typed gross). */
@@ -21,6 +22,7 @@ enum GivingLineSource: string
     public function label(): string
     {
         return match ($this) {
+            self::Rest => 'The rest of the plan',
             self::PlanShare => 'A share of the plan',
             self::IncomeShare => 'A share of income',
             self::Fixed => 'A fixed amount',
@@ -28,9 +30,15 @@ enum GivingLineSource: string
         };
     }
 
-    /** Whether the reader types a percentage. A fixed amount types dollars, and a budget types nothing. */
+    /** Whether the reader types a percentage. */
     public function isPercent(): bool
     {
         return $this === self::PlanShare || $this === self::IncomeShare;
+    }
+
+    /** Whether the reader types a figure at all, a percentage or dollars. */
+    public function takesFigure(): bool
+    {
+        return $this->isPercent() || $this === self::Fixed;
     }
 }

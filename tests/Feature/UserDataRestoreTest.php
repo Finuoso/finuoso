@@ -9,6 +9,9 @@ use App\Models\BankConnection;
 use App\Models\BankConsent;
 use App\Models\Category;
 use App\Models\DashboardWidget;
+use App\Models\GivingAllocation;
+use App\Models\GivingCause;
+use App\Models\GivingPlanLine;
 use App\Models\RemoteAccount;
 use App\Models\RemoteTransaction;
 use App\Models\RetirementPlan;
@@ -394,6 +397,30 @@ class UserDataRestoreTest extends TestCase
 
         $transfer = Transaction::query()->where('user_id', $to->id)->where('payee', 'Transfer out')->sole();
         $this->assertSame('Transfer in', Transaction::query()->findOrFail($transfer->transfer_id)->payee);
+    }
+
+    public function test_a_version_1_giving_plan_keeps_its_budget_line(): void
+    {
+        $to = User::factory()->create();
+        $file = json_decode(file_get_contents(base_path('tests/Fixtures/user-data-export-v1.json')), true);
+        $line = $file['data']['categories'][0]['ref'];
+        $file['data']['giving-causes'] = [['ref' => 'giving-cause-1', 'name' => 'Community Fund', 'kind' => 'worship', 'sort_order' => 0]];
+        $file['data']['giving-plans'] = [
+            ['ref' => 'giving-plan-1', 'year' => 2025, 'pool_amount' => '900.00', 'pool_source' => 'fixed', 'category' => $line],
+            ['ref' => 'giving-plan-2', 'year' => 2026, 'pool_amount' => '1200.00', 'pool_source' => 'budget', 'category' => $line],
+        ];
+        $file['data']['giving-allocations'] = array_map(fn (int $year) => [
+            'ref' => "giving-allocation-{$year}", 'giving_cause' => 'giving-cause-1', 'year' => $year, 'mode' => 'amount', 'value' => '50.00', 'cadence' => 'annual',
+        ], [2024, 2025, 2026]);
+
+        $this->restorer()->restore($to, $this->restorer()->read(json_encode($file)));
+
+        $category = Category::query()->where('user_id', $to->id)->sole()->id;
+        $lines = GivingPlanLine::query()->where('user_id', $to->id)->orderBy('id')->get();
+        $this->assertSame([[$category, 'rest', null], [$category, 'budget', '1200.00']],
+            $lines->map(fn ($l) => [$l->category_id, $l->source->value, $l->amount])->all());
+        $this->assertSame([null, $category, $category], GivingAllocation::query()->where('user_id', $to->id)->orderBy('year')->pluck('category_id')->all());
+        $this->assertSame('charity', GivingCause::query()->where('user_id', $to->id)->sole()->kind->value);
     }
 
     public function test_a_file_from_before_tools_restores_with_the_two_every_account_then_was_given(): void

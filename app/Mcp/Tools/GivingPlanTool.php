@@ -50,10 +50,9 @@ class GivingPlanTool extends ReadTool
             'year' => $schema->integer()->required(),
             'has_plan' => $schema->boolean()->required(),
             'plan' => $schema->string()->nullable(),
-            'budget_line' => $schema->string()->nullable()->description('The main budget line; budget_lines has every one'),
+            'budget_line' => $schema->string()->nullable()->description('The budget line, when there is exactly one; budget_lines has every one'),
             'budget_lines' => $schema->array()->items($schema->object([
                 'name' => $schema->string(),
-                'main' => $schema->boolean(),
                 'planned' => $schema->string(),
                 'budgeted' => $schema->string()->nullable(),
                 'allocated' => $schema->string()->description('What the causes on this line come to'),

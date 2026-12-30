@@ -169,6 +169,11 @@ a reason not to try the planning half. Export (ledger CSV and QIF) and remembere
     (`MerchantNormalizer::isCardPayment()`) and suggests nothing. Pairing needs a match across two
     ledgers (amount, a few days' window, one candidate or none), a side that arrives days later or was
     never linked, and a way to undo a wrong pair. Offered and never applied, like a suggestion.
+    - **Built on `0.5.x` once 0.5.0 is out,** the one feature agreed for a line that otherwise takes bug
+      fixes only (2026-12-29). Its table for refused pairs is new and additive, so 0.5.0's code still runs
+      against the migrated database.
+    - **What it corrects:** `MonthlyCashFlowWidget` leaves out transfers by `transfer_id`, so an unpaired
+      payment counts as both income and spending. The net and the account balances are right.
     - **No schema change for the link itself:** `transactions.transfer_id` holds it, and rows synced under
       0.5.0 can be paired later. A refused pair needs its own small table, since `dismissed_suggestions`
       holds a payee and a category, not two transactions.

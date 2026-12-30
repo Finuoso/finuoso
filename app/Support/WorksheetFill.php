@@ -59,19 +59,28 @@ class WorksheetFill
      * typed or brought in outranks one we summed, which is the rule this
      * widens and does not break.
      *
+     * A `Ledger` cell the ledger no longer has a total for is **cleared**: its
+     * transactions were moved to another line, and the line they moved to is
+     * filled by this same plan, so keeping both counts the money twice. Only in
+     * a month the ledger still has some total for. A month with none at all is
+     * a ledger that was deleted or never reached back that far, which says
+     * nothing about a figure it once gave.
+     *
      * @param  array<string, string>  $cells  the ledger's cells, "{categoryId}_{month}" => plain amount
-     * @return array{write: array<string, string>, estimates: array<string, string>, refresh: array<string, string>}
+     * @return array{write: array<string, string>, estimates: array<string, string>, refresh: array<string, string>, cleared: array<string, ?string>} cleared holds each cell's note
      */
     public static function ledgerPlan(array $cells, int $year): array
     {
-        $held = TrackingEntry::forUser()->where('year', $year)->get(['category_id', 'month', 'amount', 'source'])
+        $held = TrackingEntry::forUser()->where('year', $year)->get(['category_id', 'month', 'amount', 'source', 'note'])
             ->mapWithKeys(fn (TrackingEntry $entry) => [$entry->category_id.'_'.$entry->month => $entry])
             ->all();
 
-        $plan = ['write' => [], 'estimates' => [], 'refresh' => []];
+        $plan = ['write' => [], 'estimates' => [], 'refresh' => [], 'cleared' => []];
+        $known = [];
 
         foreach ($cells as $key => $amount) {
             $entry = $held[$key] ?? null;
+            $known[(int) explode('_', $key)[1]] = true;
 
             if ($entry === null) {
                 $plan['write'][$key] = $amount;
@@ -82,24 +91,34 @@ class WorksheetFill
             }
         }
 
+        foreach (array_diff_key($held, $cells) as $key => $entry) {
+            if ($entry->source === TrackingSource::Ledger && isset($known[$entry->month])) {
+                $plan['cleared'][$key] = $entry->note;
+            }
+        }
+
         return $plan;
     }
 
     /**
      * Fill from ledger's confirm: impact()'s shape, with the replaced
      * estimates and refreshed ledger figures counted apart from the empty
-     * cells, since each is a different thing to agree to. `occupied` is what
-     * is left alone: typed or imported figures, and ledger figures that
-     * already match.
+     * cells, since each is a different thing to agree to. `cleared` is the
+     * cells the ledger no longer has a total for, and `notes` how many of those
+     * carry a note, which goes with its cell. `occupied` is what is left alone:
+     * typed or imported figures, and ledger figures that already match.
+     * `changes` is all of it together, what the confirm button asks: any one
+     * kind alone is still something to do.
      *
      * @param  array<int, int>|null  $months
      * @param  array<string, string>  $scoped
-     * @param  array{write: array<string, string>, estimates: array<string, string>, refresh: array<string, string>}  $plan
-     * @return array{year: int, months: ?array<int, int>, cells: int, estimates: int, refreshed: int, categories: int, occupied: int}
+     * @param  array{write: array<string, string>, estimates: array<string, string>, refresh: array<string, string>, cleared: array<string, ?string>}  $plan
+     * @return array{year: int, months: ?array<int, int>, cells: int, estimates: int, refreshed: int, cleared: int, notes: int, changes: int, categories: int, occupied: int}
      */
     public static function ledgerImpact(int $year, ?array $months, array $scoped, array $plan): array
     {
-        $changed = $plan['write'] + $plan['estimates'] + $plan['refresh'];
+        $filled = $plan['write'] + $plan['estimates'] + $plan['refresh'];
+        $changed = $filled + $plan['cleared'];
 
         return [
             'year' => $year,
@@ -107,11 +126,14 @@ class WorksheetFill
             'cells' => count($plan['write']),
             'estimates' => count($plan['estimates']),
             'refreshed' => count($plan['refresh']),
+            'cleared' => count($plan['cleared']),
+            'notes' => count(array_filter($plan['cleared'], fn (?string $note) => $note !== null)),
+            'changes' => count($changed),
             'categories' => count(array_unique(array_map(
                 fn (string $key) => explode('_', $key)[0],
                 array_keys($changed),
             ))),
-            'occupied' => count($scoped) - count($changed),
+            'occupied' => count($scoped) - count($filled),
         ];
     }
 

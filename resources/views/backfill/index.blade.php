@@ -135,7 +135,8 @@ async function openAdoptModal(year) {
             return li;
         }));
         // Nothing to write is not an error, but it is not a button either.
-        confirmBtn.disabled = impact.cells === 0;
+        // `changes`, not `cells`: replacing an estimate is something to write too.
+        confirmBtn.disabled = impact.changes === 0;
     } catch (err) {
         scope.textContent = '';
         const errorEl = document.getElementById('adoptLedgerError');
@@ -148,8 +149,9 @@ function describeImpact(impact) {
     const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     const estimates = impact.estimates ?? 0;
     const refreshed = impact.refreshed ?? 0;
+    const cleared = impact.cleared ?? 0;
 
-    if (impact.cells + estimates + refreshed === 0) {
+    if (impact.cells + estimates + refreshed + cleared === 0) {
         return [
             impact.occupied > 0
                 ? `Every ${impact.year} figure your ledger covers is already on the worksheet — there is nothing to add.`
@@ -169,6 +171,17 @@ function describeImpact(impact) {
 
     if (refreshed > 0) {
         lines.push(`${plural(refreshed, 'cell', 'cells')} filled from your ledger earlier will be updated to match it now.`);
+    }
+
+    if (cleared > 0) {
+        lines.push(`${plural(cleared, 'cell', 'cells')} filled from your ledger earlier will be cleared, because your ledger `
+            + 'no longer has a total there.');
+    }
+
+    if (impact.notes > 0) {
+        lines.push(impact.notes === 1
+            ? 'A note written on one of those cells goes with it.'
+            : `${impact.notes} notes written on those cells go with them.`);
     }
 
     lines.push(`Across ${plural(impact.categories, 'category', 'categories')}.`);

@@ -266,7 +266,9 @@ class BackfillController extends Controller
      * because the worksheet is the source of truth and a figure the user typed
      * outranks a figure we summed. An estimate and an earlier ledger sum are not
      * figures anybody typed, and leaving them standing against fresher bank data
-     * is how a report kept a guess or a stale sum.
+     * is how a report kept a guess or a stale sum. An earlier ledger figure whose
+     * transactions have since moved to another line is cleared, or the money
+     * would be on both.
      *
      * A whole year from the backfill hub, or the months the worksheet's month
      * actions ticked. The scoping happens *before* WorksheetFill::emptyOnly(), and
@@ -309,27 +311,60 @@ class BackfillController extends Controller
                     ->where('category_id', (int) $categoryId)->where('year', $year)->where('month', (int) $month)
                     ->update(['amount' => $amount, 'source' => TrackingSource::Ledger]);
             }
+
+            foreach (array_keys($plan['cleared']) as $key) {
+                [$categoryId, $month] = explode('_', $key);
+
+                TrackingEntry::forUser()
+                    ->where('category_id', (int) $categoryId)->where('year', $year)->where('month', (int) $month)
+                    ->where('source', TrackingSource::Ledger)
+                    ->delete();
+            }
         });
 
         $guidance->forget($request->user());
 
-        $count = count($plan['write']) + count($plan['estimates']) + count($plan['refresh']);
         // The unscoped sentences are unchanged, deliberately — the hub's flow is
         // untouched by any of this. A scoped call names the months instead of
         // the year, since "every 2026 cell" would be a claim about eleven months
         // nobody asked about.
         $where = $months === null ? "{$year}" : MonthParam::list($months)." {$year}";
 
-        return redirect()->route('tracking.index', ['year' => $year])->with(
-            'status',
-            $count === 0
-                ? "Nothing to adopt — every {$where} cell your ledger covers already has a figure."
-                : ($count === count($plan['write'])
-                    ? "Filled in {$count} ".Str::plural('cell', $count)." for {$where} from your ledger."
-                    : "Updated {$count} ".Str::plural('cell', $count)." for {$where} from your ledger, replacing "
-                        .count($plan['estimates']).' '.Str::plural('estimate', count($plan['estimates']))
-                        .' and '.count($plan['refresh']).' earlier ledger '.Str::plural('figure', count($plan['refresh'])).'.'),
-        );
+        return redirect()->route('tracking.index', ['year' => $year])
+            ->with('status', $this->adoptedMessage($plan, $where));
+    }
+
+    /**
+     * What Fill from ledger did, naming only the kinds of change it made.
+     *
+     * @param  array{write: array<string, string>, estimates: array<string, string>, refresh: array<string, string>, cleared: array<string, ?string>}  $plan
+     */
+    private function adoptedMessage(array $plan, string $where): string
+    {
+        $estimates = count($plan['estimates']);
+        $refreshed = count($plan['refresh']);
+        $cleared = count($plan['cleared']);
+        $filled = count($plan['write']) + $estimates + $refreshed;
+
+        if ($filled + $cleared === 0) {
+            return "Nothing to adopt — every {$where} cell your ledger covers already has a figure.";
+        }
+
+        $replaced = array_filter([
+            $estimates > 0 ? "{$estimates} ".Str::plural('estimate', $estimates) : null,
+            $refreshed > 0 ? "{$refreshed} earlier ledger ".Str::plural('figure', $refreshed) : null,
+        ]);
+
+        return implode(' ', array_filter([
+            $filled > 0
+                ? ($replaced === [] ? 'Filled in' : 'Updated')." {$filled} ".Str::plural('cell', $filled)
+                    ." for {$where} from your ledger"
+                    .($replaced === [] ? '' : ', replacing '.implode(' and ', $replaced)).'.'
+                : null,
+            $cleared > 0
+                ? "Cleared {$cleared} earlier ledger ".Str::plural('figure', $cleared)." for {$where} that your ledger no longer has a total for."
+                : null,
+        ]));
     }
 
     /**

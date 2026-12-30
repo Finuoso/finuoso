@@ -138,7 +138,8 @@ export function initTrackingMonths(
             checking: 'Checking what this would fill in…',
             impact: `/backfill/${year}/ledger-impact`,
             describe: describeFill,
-            count: (impact) => impact.cells,
+            // Not `cells`: replacing an estimate is something to write too.
+            count: (impact) => impact.changes,
         },
         '#fillBudgetModal': {
             title: (where) => `Fill ${where} from your budget?`,
@@ -283,8 +284,9 @@ export function describeFill(impact) {
     const where = monthNames(impact.months ?? []);
     const estimates = impact.estimates ?? 0;
     const refreshed = impact.refreshed ?? 0;
+    const cleared = impact.cleared ?? 0;
 
-    if (impact.cells + estimates + refreshed === 0) {
+    if (impact.cells + estimates + refreshed + cleared === 0) {
         return [impact.occupied > 0
             ? `Every ${where} figure your ledger covers is already on the worksheet — there is nothing to add.`
             : `Your ledger has no categorized ${where} transactions to add.`];
@@ -302,6 +304,17 @@ export function describeFill(impact) {
 
     if (refreshed > 0) {
         lines.push(`${plural(refreshed, 'cell', 'cells')} filled from your ledger earlier will be updated to match it now.`);
+    }
+
+    if (cleared > 0) {
+        lines.push(`${plural(cleared, 'cell', 'cells')} filled from your ledger earlier will be cleared, because your ledger `
+            + 'no longer has a total there.');
+    }
+
+    if (impact.notes > 0) {
+        lines.push(impact.notes === 1
+            ? 'A note written on one of those cells goes with it.'
+            : `${impact.notes} notes written on those cells go with them.`);
     }
 
     lines.push(`Across ${plural(impact.categories, 'category', 'categories')}.`);

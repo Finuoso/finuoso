@@ -666,6 +666,54 @@ class BackfillTest extends TestCase
         $this->assertSame(TrackingSource::Manual, $cells[$fuel->id]->source);
     }
 
+    /**
+     * A charge moved to another line leaves its old line with no ledger total.
+     * Filling only the line it moved to would count the money on both.
+     */
+    public function test_a_ledger_figure_whose_transactions_moved_away_is_cleared(): void
+    {
+        $misc = $this->category('Misc');
+        $gym = $this->category('Gym');
+        $fuel = $this->category('Fuel');
+        $account = Account::factory()->for($this->user)->create();
+        Transaction::factory()->for($this->user)->for($account)->for($gym)
+            ->create(['date' => $this->year.'-04-11', 'amount' => -50]);
+
+        $this->entry($misc, $this->year, 4, 50)->update(['source' => TrackingSource::Ledger, 'note' => 'gym?']);
+        $this->entry($misc, $this->year, 5, 50)->update(['source' => TrackingSource::Ledger]);
+        $this->entry($fuel, $this->year, 4, 300);
+
+        $this->getJson(route('backfill.ledger.impact', $this->year))
+            ->assertOk()
+            ->assertJson(['cells' => 1, 'cleared' => 1, 'notes' => 1, 'changes' => 2, 'categories' => 2, 'occupied' => 0]);
+
+        $this->post(route('backfill.adopt', $this->year))->assertSessionHas('status',
+            "Filled in 1 cell for {$this->year} from your ledger. Cleared 1 earlier ledger figure for {$this->year} that your ledger no longer has a total for.");
+
+        $cells = TrackingEntry::where('year', $this->year)->get()
+            ->mapWithKeys(fn (TrackingEntry $entry) => [$entry->category->name.' '.$entry->month => $entry->amount])->all();
+
+        // May has no ledger total at all, which says nothing about its figure,
+        // and Fuel was typed by the user.
+        $this->assertEquals(['Gym 4' => '50.00', 'Misc 5' => '50.00', 'Fuel 4' => '300.00'], $cells);
+    }
+
+    public function test_clearing_a_moved_figure_stays_inside_the_chosen_months(): void
+    {
+        $misc = $this->category('Misc');
+        $gym = $this->category('Gym');
+        $account = Account::factory()->for($this->user)->create();
+        foreach ([4, 5] as $month) {
+            Transaction::factory()->for($this->user)->for($account)->for($gym)
+                ->create(['date' => "{$this->year}-0{$month}-11", 'amount' => -50]);
+            $this->entry($misc, $this->year, $month, 50)->update(['source' => TrackingSource::Ledger]);
+        }
+
+        $this->post(route('backfill.adopt', $this->year), ['months' => [4]]);
+
+        $this->assertSame([5], TrackingEntry::where('category_id', $misc->id)->pluck('month')->all());
+    }
+
     public function test_a_ledger_figure_that_still_matches_is_left_alone(): void
     {
         $category = $this->category('Groceries');

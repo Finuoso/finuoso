@@ -1,7 +1,7 @@
 name: Audit
 
 # Known-vulnerability check of the locked PHP and JS dependencies, on every
-# maintained line, not only the default branch.
+# maintained line, not only the default branch, and of the newest released images.
 #
 # Why this exists beside Dependabot: GitHub's security updates and tests.yml's
 # scheduled run both see only the default branch (master). A patch line such as
@@ -67,3 +67,32 @@ jobs:
       - name: npm audit
         if: ${{ !cancelled() }}
         run: npm audit --package-lock-only
+
+  # The images people run, against this week's advisories. release.yml scans an
+  # image once, as it is built, so a flaw published later in one that has been
+  # running for weeks was reported by nobody. A red leg here is not cured by a
+  # rebuild, since a released tag never changes: it means cutting a patch
+  # release, or accepting the finding in .trivyignore.yaml with a reason.
+  images:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [finuoso-app, finuoso-web, finuoso-backup]
+
+    name: released image (${{ matrix.image }})
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Scan the newest release
+        env:
+          IMAGE: ghcr.io/finuoso/${{ matrix.image }}
+        run: |
+          tag=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/||' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          echo "Newest release: ${tag:?no release tag found}"
+          docker pull --quiet "$IMAGE:$tag"
+          .github/scan-image.sh "$IMAGE:$tag"

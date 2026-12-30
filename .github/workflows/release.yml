@@ -91,6 +91,12 @@ jobs:
             type=sha,prefix=sha-,format=short
             type=ref,event=tag
 
+      # Names the week, so the app image's Debian upgrade is redone in each new one
+      # rather than read from the layer cache (the comment in Dockerfile.prod).
+      - name: Name the week
+        id: week
+        run: echo "value=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
@@ -115,6 +121,7 @@ jobs:
           # the commit on a master push, so a sha- image links its own source.
           build-args: |
             SOURCE_REF=${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
+            DEBIAN_WEEK=${{ steps.week.outputs.value }}
           # Scoped per target so the app and web legs don't evict each other's
           # layers; web is built FROM app, so its scope is mostly a cheap re-use.
           cache-from: type=gha,scope=${{ matrix.target }}
@@ -127,22 +134,15 @@ jobs:
       # them. Run as a pinned container rather than aquasecurity/trivy-action or
       # setup-trivy: both had their tags replaced with an infostealer in March
       # 2026 (GHSA-69fq-xp46-6x23). Move the pin deliberately, never to latest.
-      # The image is read back through the runner's Docker, which the GHCR
-      # login above already authorized. .trivyignore.yaml lists the findings
-      # accepted on purpose, each with its reason, its file and a date it lapses.
+      # The script holds that pin, and audit.yml runs it weekly on the released
+      # images. .trivyignore.yaml lists the findings accepted on purpose, each
+      # with its reason, its file and a date it lapses.
       - name: Scan the image for known vulnerabilities
         env:
           IMAGE: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
         run: |
           docker pull "$IMAGE"
-          docker run --rm \
-            -v /var/run/docker.sock:/var/run/docker.sock \
-            -v "$PWD/.trivyignore.yaml:/trivyignore.yaml:ro" \
-            aquasec/trivy:0.73.0 image \
-            --ignorefile /trivyignore.yaml \
-            --scanners vuln --no-progress \
-            --severity CRITICAL --ignore-unfixed --exit-code 1 \
-            "$IMAGE"
+          .github/scan-image.sh "$IMAGE"
 
   # Names the tag this run actually published, on the run's own page. Only the
   # HEAD of each master push (and not a docs-only one) gets a sha- image, so

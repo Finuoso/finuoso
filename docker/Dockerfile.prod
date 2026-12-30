@@ -14,8 +14,19 @@ FROM php:8.4.29-fpm AS app
 # upgrade before install: the base image is pinned to a PHP patch release, not to
 # a Debian date, so it can carry Debian packages that already have security fixes.
 # The release scan (release.yml) fails on a critical one that has a fix, which is
-# how linux-libc-dev, pulled in by the -dev packages below, was found.
-RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+# how linux-libc-dev, a build dependency, was found.
+#
+# DEBIAN_WEEK is what makes the upgrade happen again. CI builds through a layer
+# cache, and this command never changes, so without it the step ran once and every
+# later image shipped that day's packages. A hand build may leave it blank.
+#
+# The compilers and headers go once the extensions are built: PHP's base image
+# keeps its own ($PHPIZE_DEPS) and nothing compiles after this. The libraries the
+# extensions load are marked as wanted first, or the autoremove takes them too.
+# PHP only warns about an extension it cannot load, so the last check reads for that.
+ARG DEBIAN_WEEK=""
+RUN echo "Debian packages as of week ${DEBIAN_WEEK:-unset}" \
+    && apt-get update && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
         git \
         unzip \
@@ -35,6 +46,14 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
         exif \
         intl \
         opcache \
+    && find /usr/local/bin /usr/local/sbin /usr/local/lib/php/extensions -type f -perm /111 -exec ldd {} + 2>/dev/null \
+        | awk '/=> \// { print $3 }' | sort -u | xargs -r realpath | sort -u \
+        | xargs -r dpkg-query --search 2>/dev/null | cut -d: -f1 | sort -u \
+        | xargs -r apt-mark manual > /dev/null \
+    && apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false \
+        $PHPIZE_DEPS linux-libc-dev \
+        libsqlite3-dev libzip-dev libpng-dev libonig-dev libxml2-dev libicu-dev \
+    && ! php -m 2>&1 | grep -i warning \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

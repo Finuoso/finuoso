@@ -101,6 +101,19 @@ class HealthTrackedSpendTest extends TestCase
         $this->assertSame([true, true, true], array_column($year['rows'], 'premiums'));
     }
 
+    public function test_an_apostrophe_does_not_make_home_cover_a_health_premium(): void
+    {
+        foreach (["Homeowner's Insurance", 'Homeowner’s Insurance', "Renter's Insurance", 'Renters Insurance'] as $name) {
+            $this->track($this->category($name, 'Health'), 2026, 1, 100);
+        }
+
+        [$year] = $this->read(2027);
+
+        $this->assertSame(0.0, $year['premiums']);
+        $this->assertSame(0.0, $year['care']);
+        $this->assertSame([null, null, null, null], array_column($year['rows'], 'premiums'));
+    }
+
     public function test_income_named_like_health_is_not_spending(): void
     {
         $this->track($this->category('Health', 'Health', CashFlow::Income), 2026, 1, 500);

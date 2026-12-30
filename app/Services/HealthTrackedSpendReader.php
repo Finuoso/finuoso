@@ -34,8 +34,8 @@ class HealthTrackedSpendReader
 
     /** Words that say an insurance line pays for something besides health cover. */
     private const NOT_HEALTH = [
-        'property', 'tax', 'home', 'homeowners', 'house', 'car', 'auto', 'vehicle',
-        'life', 'renters', 'umbrella', 'pet', 'escrow', 'mortgage',
+        'property', 'tax', 'home', 'homeowner', 'homeowners', 'house', 'car', 'auto', 'vehicle',
+        'life', 'renter', 'renters', 'umbrella', 'pet', 'escrow', 'mortgage',
     ];
 
     /**

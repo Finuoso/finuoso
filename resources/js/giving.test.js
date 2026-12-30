@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { previewPool, repaintRow, repaintSummary, sentence } from './giving';
+import { initGiving, previewLines, previewPool, repaintLines, repaintRow, repaintSummary, sentence } from './giving';
 
 function summaryCard() {
     document.body.innerHTML = `
@@ -106,5 +106,108 @@ describe('previewPool', () => {
     it('takes a fixed amount or the line itself as typed', () => {
         expect(previewPool({ ...base, source: 'fixed', fixed: 2500 }).pool).toBe(2500);
         expect(previewPool({ ...base, source: 'budget', lineBudget: 1800 })).toEqual({ pool: 1800, remaining: 9100 });
+    });
+});
+
+describe('previewLines', () => {
+    const line = (source, value = null, budget = null) => ({ source, value, budget });
+
+    it('gives the main line whatever the others leave', () => {
+        const lines = previewLines({ pool: 6000, income: 60000, main: line(''), extras: [line('fixed', 1000), line('plan_share', 25), line('income_share', 2)] });
+        expect(lines).toEqual({ main: 2300, extras: [1000, 1500, 1200], offLine: 0, over: 0 });
+    });
+
+    it('leaves the rest on no line once the main line is held to its budget', () => {
+        expect(previewLines({ pool: 6000, income: null, main: line('budget', null, 4000), extras: [line('fixed', 1000)] }))
+            .toEqual({ main: 4000, extras: [1000], offLine: 1000, over: 0 });
+    });
+
+    it('says how far the lines run past the plan', () => {
+        expect(previewLines({ pool: 3000, income: null, main: line(''), extras: [line('fixed', 3500)] }))
+            .toEqual({ main: 0, extras: [3500], offLine: 0, over: 500 });
+        expect(previewLines({ pool: 5000, income: null, main: line('budget', null, 4000), extras: [line('fixed', 2500)] }).over).toBe(1500);
+    });
+
+    it('answers nothing without a plan, and counts an unfinished line as nothing yet', () => {
+        expect(previewLines({ pool: null, income: null, main: line(''), extras: [] })).toBeNull();
+        expect(previewLines({ pool: 100, income: null, main: line(''), extras: [line('income_share', 2)] }).main).toBe(100);
+    });
+});
+
+describe('repaintLines', () => {
+    it('turns a line amber past its share, and never the money on no line', () => {
+        const used = (id) => `<span data-giving-line-used="${id}"><span data-giving-line-figures></span></span>`;
+        document.body.innerHTML = used(3) + used('none');
+        repaintLines(document, { lines: [{ id: 3, used: 1200, planned: 1000, over: 200 }], off_line: 500, off_line_used: 700 });
+
+        const node = (id) => document.querySelector(`[data-giving-line-used="${id}"]`);
+        expect(node(3).textContent).toBe('$1,200 of $1,000');
+        expect(node(3).classList.contains('text-warning-emphasis')).toBe(true);
+        expect(node('none').textContent).toBe('$700 of $500');
+        expect(node('none').classList.contains('text-warning-emphasis')).toBe(false);
+    });
+});
+
+describe('the How much form', () => {
+    const share = (name) => `<div data-giving-line-share><select data-giving-line-source name="${name}">
+        ${name === 'main_source' ? '<option value=""></option>' : ''}<option value="plan_share"></option><option value="income_share"></option>
+        <option value="fixed"></option><option value="budget"></option></select>
+        <div data-giving-line-figure><span data-giving-unit="fixed"></span><input data-giving-line-value><span data-giving-unit="percent"></span></div></div>`;
+    const options = '<option value=""></option><option value="1" data-budget="4000"></option><option value="2" data-budget="1200"></option>';
+    const row = `<div data-giving-line-row><select data-giving-line-category name="lines[__i__][category_id]">${options}</select>
+        <button type="button" data-giving-line-remove></button>${share('lines[__i__][source]')}<span data-giving-line-amount></span></div>`;
+
+    function mount() {
+        document.body.innerHTML = `<form id="givingAmountForm" data-budget-income="60000" data-remaining="9000">
+            <input type="radio" data-giving-source name="pool_source" value="fixed" checked>
+            <input type="radio" data-giving-source name="pool_source" value="budget">
+            <input type="radio" data-giving-base name="base" value="budget" checked>
+            <div data-giving-income><input name="gross"></div>
+            <input data-giving-pct-range type="range"><input data-giving-pct><input name="amount" value="6,000">
+            <select data-giving-category>${options}</select>
+            <div data-giving-main>${share('main_source')}<span data-giving-main-amount></span></div>
+            <div data-giving-lines data-next="0"></div><template id="givingLineTemplate">${row}</template>
+            <button type="button" data-giving-line-add></button><p data-giving-lines-status></p>
+        </form><i data-giving-preview="pool"></i><i data-giving-preview="monthly"></i><i data-giving-preview="remaining"></i>`;
+        initGiving(document);
+    }
+    const $ = (selector) => document.querySelector(selector);
+    const set = (node, value) => { node.value = value; node.dispatchEvent(new Event('input', { bubbles: true })); };
+
+    it('adds a line, splits the plan as it is typed, and takes the line away again', () => {
+        mount();
+        set($('[data-giving-category]'), '1');
+        expect($('[data-giving-main-amount]').textContent).toBe('$6,000');
+
+        $('[data-giving-line-add]').click();
+        const line = $('[data-giving-line-row]');
+        expect(line.querySelector('[data-giving-line-category]').name).toBe('lines[0][category_id]');
+        set(line.querySelector('[data-giving-line-category]'), '2');
+        set(line.querySelector('[data-giving-line-value]'), '25');
+        expect(line.querySelector('[data-giving-line-amount]').textContent).toBe('$1,500');
+        expect($('[data-giving-main-amount]').textContent).toBe('$4,500');
+        expect($('[data-giving-preview="remaining"]').textContent).toContain('$8,200');
+        expect($('[data-giving-income]').classList.contains('d-none')).toBe(true);
+
+        set(line.querySelector('[data-giving-line-source]'), 'income_share');
+        expect($('[data-giving-income]').classList.contains('d-none')).toBe(false);
+        expect($('[data-giving-lines-status]').textContent).toContain('$9,000 more than your plan');
+
+        line.querySelector('[data-giving-line-remove]').click();
+        set($('[name="main_source"]'), 'budget');
+        expect($('[data-giving-lines-status]').textContent).toBe('$2,000 is not on a line: over and above what you budgeted.');
+    });
+
+    it('sums the lines for a plan read off the budget, and hides their shares', () => {
+        mount();
+        set($('[data-giving-category]'), '1');
+        $('[data-giving-line-add]').click();
+        set($('[data-giving-line-category]'), '2');
+        $('[value="budget"][data-giving-source]').checked = true;
+        $('#givingAmountForm').dispatchEvent(new Event('change'));
+
+        expect($('[data-giving-preview="pool"]').textContent).toBe('$5,200');
+        expect($('[data-giving-line-amount]').textContent).toBe('$1,200');
+        expect($('[data-giving-line-row] [data-giving-line-share]').classList.contains('d-none')).toBe(true);
     });
 });

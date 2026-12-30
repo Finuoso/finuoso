@@ -26,16 +26,14 @@ class GivingController extends Controller
         $year = $this->year($year);
         $giving = GivingYear::load($year);
         $plan = $giving->plan;
-        $category = $plan?->category;
-
-        $budgetAmount = $category ? $advisor->budgetAmount($category, $year) : null;
 
         return view('giving.index', [
             'giving' => $giving,
             'years' => GivingYear::years($year),
             'drift' => $plan ? $advisor->drift($plan) : null,
-            'budgetAmount' => $budgetAmount,
-            'budgetItemized' => $category ? $advisor->isItemized($category, $year) : false,
+            // The plan's lines as the budget holds them, keyed by category id.
+            'budgetRows' => $plan ? $advisor->budgetRows($plan->lineIds(), $year) : collect(),
+            'lineDrift' => $plan ? $advisor->lineDrift($plan) : [],
             'hasPreviousPlan' => $this->hasPlan($year - 1),
             'fit' => $plan && $giving->summary->over() > 0
                 ? $calculator->scaledToFit((float) $plan->pool_amount, $giving->allocations->values())

@@ -2,7 +2,7 @@
 
 The giving tool (0.4.0) answers two questions a year at a time: how much to give, and how to
 split it. It is an optional tool (`App\Modules\GivingModule`, `docs/module-rules.md`). It covers
-`app/Giving/`, the three `giving_*` tables and `resources/views/giving/`.
+`app/Giving/`, the four `giving_*` tables and `resources/views/giving/`.
 
 ## The shape
 
@@ -38,6 +38,45 @@ silently move what someone decided to give.
   for the year (take-home for most people) or a typed gross figure, stored in the derivation.
   Every reference point names the base it is a share of.
 
+## The lines rule
+
+A plan can come out of more than one budget line: a tithe and donations budgeted apart are still
+one year of giving. There is **one plan and one total**, split across lines, and each line stands
+beside its own budget. `GivingPlanCalculator::lines()` is the one statement of the split and
+answers with a `GivingLines`. Not:
+
+- **several plans a year, one per line**, which gives each its own total, percentages and over-plan
+  state, and a plan picker on every page;
+- **a line on each cause and nothing on the plan**, which counts nothing until causes exist and
+  leaves unallocated money belonging nowhere.
+
+How the split works:
+
+- **The main line is `giving_plans.category_id`, and it takes whatever the others leave.** That is
+  why a plan is on its lines in full by default, why a plan with one line has no
+  `giving_plan_lines` row, and why plans from before the table read as they did. A row is an extra
+  line, or the main line once the reader has limited it.
+- **A line's share** (`App\Enums\GivingLineSource`) is a percentage of the plan, a percentage of
+  income, a fixed amount, or what its own budget holds. `amount` is authoritative with the recipe
+  beside it, as the pool's is, so a budget change is offered on that line (*Update to $X*) and never
+  applied. The exception is a share of the plan, which stores no amount because it moves with the
+  plan. A share of income uses the plan's one income choice, so a fixed plan keeps `base` and
+  `gross` in its derivation while a line needs them.
+- **Lines may not come to more than the plan** (`ensureLinesFit()`), on a save and on a line's own
+  update. This is the opposite of the over-plan rule on purpose: lines are how the plan is divided,
+  while causes are what the reader hopes to give. A plan that later shrinks under its lines is not
+  refused. The main line gets what is left, down to nothing, and the Overview says so.
+- **Money on no line is fine to leave.** It appears only once the main line is limited (or its
+  category is deleted), and reads as "over and above what you budgeted", in plain text: no amber, no
+  move offered. It still counts in the plan and in Budget Remaining.
+- **A plan that is "what my budget says" is the sum of its lines' budgets**, so its lines state no
+  shares, and refreshing the plan refreshes them together.
+- **A cause picks its line per year**, on the allocation. Null is the main line and `off_line` is a
+  choice of none, so read them through `GivingLines::lineFor()`. A line the plan no longer has
+  reads as the main line. Causes may run past their line, in amber, like the plan.
+- **One line taking the whole plan says nothing about lines** (`GivingLines::isSimple()`): no
+  table, no *Comes out of* column.
+
 ## The percent-of-pool rule
 
 A percentage allocation is a share of the **pool**, never of income. The pool is the decision
@@ -56,9 +95,9 @@ so the grid never has to.
 returns a `GivingSummary`. `GivingYear::load()` is the one loader, used by every page, the
 autosave endpoint and the fit-to-plan move. The autosave answers with the whole summary, and
 `resources/js/giving.js` only writes those figures into the page (the health care tab's
-arrangement). The one figure the browser computes is the How much step's **preview**: one
-multiplication standing in for a save that has not happened, mirroring
-`GivingPoolAdvisor::remainingAfter()`.
+arrangement). The one thing the browser computes is the How much step's **preview**, standing in
+for a save that has not happened: `previewPool()` mirrors `GivingPoolAdvisor::remainingAfter()`,
+and `previewLines()` mirrors `GivingPlanCalculator::lines()`.
 
 ## The over-plan rule
 
@@ -77,23 +116,23 @@ The percentages-past-100% case gets its own line, because it is the mistake peop
 
 ## The budget-write rule
 
-The plan and its linked budget line are **reconciled, not coupled**: the Overview shows them
-side by side, and neither recomputes from the other. *Set as my budget*
-(`GivingBudgetController`) is the one write the tool makes outside itself. It runs only on a
-confirmed press, and only when the plan is not itself read off that line.
+The plan and its budget lines are **reconciled, not coupled**: the Overview shows them side by
+side, and neither recomputes from the other. *Set as my budget* (`GivingBudgetController`) is the
+one write the tool makes outside itself. It writes one line at a time, only on a confirmed press,
+and only when that line is not itself read off its budget.
 
 - An **itemized** line is refused, as `BudgetEntryController` refuses it, because its amount is
   the sum of its items. The Overview sends the reader to the planner instead.
 - Only Cash Out and Transfer lines can be linked. Linking validates ownership and refuses an
   income line.
-- *Budget Remaining after* counts the linked line's current amount as giving the budget has
+- *Budget Remaining after* counts what the plan's lines already hold as giving the budget has
   already planned for, so only the difference moves it.
 
 ## The neutral reference rule
 
 The How much step shows three reference points as **facts set side by side**: what US
 households give (`GivingBenchmarks::TYPICAL_SHARE_PCT`), what the user gave last year (tracked
-giving on the linked line ÷ tracked Cash In), and a tithe. None is ranked, recommended or
+giving on the plan's lines, and on last year's plan's lines, ÷ tracked Cash In), and a tithe. None is ranked, recommended or
 highlighted. The tax note states the year's charitable-deduction rules
 (`GivingBenchmarks::taxYear()`) and computes nothing for the user's own return, which would need
 filing status, a marginal rate and the itemizing decision. Every figure is **bundled, dated and
@@ -103,8 +142,8 @@ newest bundled year forward and says so. An earlier, unbundled year says nothing
 ## Copying a year
 
 *Start {year} from {year − 1}* copies the plan's recipe, **re-read for the new year** (so 5% of
-next year's income, not last year's figure), and every allocation of a cause that is not
-archived. It is refused once the year holds a plan or any allocation, so it can never overwrite
+next year's income, not last year's figure), its budget lines the same way, and every allocation
+of a cause that is not archived, on the line it came out of. It is refused once the year holds a plan or any allocation, so it can never overwrite
 work. A recipe that cannot be read for the new year keeps last year's figure.
 
 ## Archiving

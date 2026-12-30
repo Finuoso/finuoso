@@ -4,13 +4,14 @@ namespace App\Giving;
 
 use App\Enums\CashFlow;
 use App\Enums\GivingIncomeBase;
+use App\Enums\GivingLineSource;
 use App\Enums\GivingPoolSource;
 use App\Models\Budget;
-use App\Models\Category;
 use App\Models\GivingPlan;
 use App\Models\TrackingEntry;
 use App\Services\BudgetSummaryService;
 use App\Support\BudgetRemaining;
+use Illuminate\Support\Collection;
 
 /**
  * What the "how much" step is seeded from, and the one place a pool recipe is
@@ -37,46 +38,58 @@ final class GivingPoolAdvisor
     }
 
     /**
-     * Budget Remaining once the pool is given. When the plan is linked to a
-     * budget line, whatever that line already holds is giving the budget has
-     * already counted, so only the difference moves the figure; otherwise the
-     * whole pool is new money leaving the budget.
+     * Budget Remaining once the pool is given. Whatever the plan's budget lines
+     * already hold is giving the budget has already counted, so only the
+     * difference moves the figure; with no line, the whole pool is new money
+     * leaving the budget.
+     *
+     * @param  list<int>  $lineIds
      */
-    public function remainingAfter(int $year, float $pool, ?Category $category): float
+    public function remainingAfter(int $year, float $pool, array $lineIds): float
     {
-        $alreadyBudgeted = $category ? ($this->budgetAmount($category, $year) ?? 0.0) : 0.0;
-
-        return round($this->budgetRemaining($year) + $alreadyBudgeted - $pool, 2);
-    }
-
-    /** One budget line's amount for a year, or null when the year has no row for it. */
-    public function budgetAmount(Category $category, int $year): ?float
-    {
-        $budget = Budget::query()->where('category_id', $category->id)->where('year', $year)->first();
-
-        return $budget === null ? null : (float) $budget->amount;
-    }
-
-    public function isItemized(Category $category, int $year): bool
-    {
-        return (bool) Budget::query()->where('category_id', $category->id)->where('year', $year)
-            ->first()?->isItemized();
+        return round($this->budgetRemaining($year) + ($this->budgeted($lineIds, $year) ?? 0.0) - $pool, 2);
     }
 
     /**
-     * What the worksheet says went to the linked line in a year, beside that
+     * The budget rows of the plan's lines for a year, keyed by category id, each
+     * with `items_exists`. A line with no row that year is absent.
+     *
+     * @param  list<int>  $lineIds
+     * @return Collection<int, Budget>
+     */
+    public function budgetRows(array $lineIds, int $year): Collection
+    {
+        return Budget::forUser()->whereIn('category_id', $lineIds)->where('year', $year)
+            ->withExists('items')->get()->keyBy('category_id');
+    }
+
+    /**
+     * What the lines are budgeted together, or null when none has a row.
+     *
+     * @param  list<int>  $lineIds
+     */
+    public function budgeted(array $lineIds, int $year): ?float
+    {
+        $rows = $this->budgetRows($lineIds, $year);
+
+        return $rows->isEmpty() ? null : round((float) $rows->sum('amount'), 2);
+    }
+
+    /**
+     * What the worksheet says went to the plan's lines in a year, beside that
      * year's tracked Cash In, so "you gave 6.1% last year" is a share of what
      * actually came in rather than of a budget. Null when either side is empty.
      *
+     * @param  list<int>  $lineIds
      * @return array{given: float, income: float, share: float}|null
      */
-    public function trackedYear(?Category $category, int $year): ?array
+    public function trackedYear(array $lineIds, int $year): ?array
     {
-        if ($category === null) {
+        if ($lineIds === []) {
             return null;
         }
 
-        $given = (float) TrackingEntry::forUser()->where('category_id', $category->id)
+        $given = (float) TrackingEntry::forUser()->whereIn('category_id', $lineIds)
             ->where('year', $year)->sum('amount');
 
         $income = (float) TrackingEntry::forUser()->where('tracking_entries.year', $year)
@@ -93,15 +106,17 @@ final class GivingPoolAdvisor
 
     /**
      * Turn a recipe back into a pool figure for a year. Null when it cannot be
-     * read: a share of a budget income that is empty, or a budget line that does
-     * not exist. A fixed pool has no recipe to re-read and answers its own figure.
+     * read: a share of a budget income that is empty, or budget lines that hold
+     * nothing. A fixed pool has no recipe to re-read and answers its own figure.
+     *
+     * @param  list<int>  $lineIds
      */
-    public function resolve(GivingPoolSource $source, array $derivation, ?Category $category, int $year, ?float $fixed = null): ?float
+    public function resolve(GivingPoolSource $source, array $derivation, array $lineIds, int $year, ?float $fixed = null): ?float
     {
         return match ($source) {
             GivingPoolSource::Fixed => $fixed,
-            GivingPoolSource::Budget => $category ? $this->budgetAmount($category, $year) : null,
-            GivingPoolSource::IncomeShare => $this->shareOf($derivation, $year),
+            GivingPoolSource::Budget => $this->budgeted($lineIds, $year),
+            GivingPoolSource::IncomeShare => $this->shareOf((float) ($derivation['pct'] ?? 0), $derivation, $year),
         };
     }
 
@@ -112,14 +127,46 @@ final class GivingPoolAdvisor
             return null;
         }
 
-        $now = $this->resolve($plan->pool_source, $plan->pool_derivation ?? [], $plan->category, $plan->year);
+        $now = $this->resolve($plan->pool_source, $plan->pool_derivation ?? [], $plan->lineIds(), $plan->year);
 
         return ($now !== null && abs($now - (float) $plan->pool_amount) >= 0.01) ? $now : null;
     }
 
-    private function shareOf(array $derivation, int $year): ?float
+    /**
+     * One line's recipe turned back into its amount, from the same income the
+     * plan names. Null when it cannot be read, and for the two that have nothing
+     * to read: a typed amount, and a share of the plan, which stores none.
+     */
+    public function lineAmount(GivingLineSource $source, ?float $pct, int $categoryId, array $derivation, int $year): ?float
     {
-        $pct = (float) ($derivation['pct'] ?? 0);
+        return match ($source) {
+            GivingLineSource::IncomeShare => $this->shareOf($pct ?? 0.0, $derivation, $year),
+            GivingLineSource::Budget => $this->budgeted([$categoryId], $year),
+            GivingLineSource::Fixed, GivingLineSource::PlanShare => null,
+        };
+    }
+
+    /**
+     * What each line's recipe gives today, for the lines where that has moved.
+     *
+     * @return array<int, float> category id => amount
+     */
+    public function lineDrift(GivingPlan $plan): array
+    {
+        $moved = [];
+        foreach ($plan->lines as $line) {
+            $now = $this->lineAmount($line->source, $line->pct === null ? null : (float) $line->pct,
+                $line->category_id, $plan->pool_derivation ?? [], $plan->year);
+            if ($now !== null && abs($now - (float) $line->amount) >= 0.01) {
+                $moved[$line->category_id] = $now;
+            }
+        }
+
+        return $moved;
+    }
+
+    private function shareOf(float $pct, array $derivation, int $year): ?float
+    {
         $base = GivingIncomeBase::tryFrom($derivation['base'] ?? '') ?? GivingIncomeBase::Budget;
         $income = $base === GivingIncomeBase::Gross
             ? (isset($derivation['gross']) ? (float) $derivation['gross'] : null)

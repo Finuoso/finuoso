@@ -20,10 +20,12 @@ class GivingPlanTool extends ReadTool
     protected string $title = 'Giving plan';
 
     protected string $description = <<<'MARKDOWN'
-        Returns the user's giving plan for a year: the amount planned, the budget line
-        it is reconciled against, how much is allocated to causes and how much is left
-        unallocated or over the plan, and each cause with its amount for the year and,
-        where it is set as one, its percentage of the plan.
+        Returns the user's giving plan for a year: the amount planned, the budget lines
+        it comes out of with what the plan puts on each beside what the budget holds,
+        how much is allocated to causes and how much is left unallocated or over the
+        plan, and each cause with its amount for the year, its share of the plan and
+        the budget line it comes out of. Planned money not on a line is over and above
+        what the user budgeted, by choice, and is not a problem to fix.
     MARKDOWN;
 
     public function answer(Request $request): array
@@ -48,7 +50,15 @@ class GivingPlanTool extends ReadTool
             'year' => $schema->integer()->required(),
             'has_plan' => $schema->boolean()->required(),
             'plan' => $schema->string()->nullable(),
-            'budget_line' => $schema->string()->nullable(),
+            'budget_line' => $schema->string()->nullable()->description('The main budget line; budget_lines has every one'),
+            'budget_lines' => $schema->array()->items($schema->object([
+                'name' => $schema->string(),
+                'main' => $schema->boolean(),
+                'planned' => $schema->string(),
+                'budgeted' => $schema->string()->nullable(),
+                'allocated' => $schema->string()->description('What the causes on this line come to'),
+            ])),
+            'not_on_a_line' => $schema->string()->nullable(),
             'allocated' => $schema->string(),
             'unallocated' => $schema->string(),
             'over_plan_by' => $schema->string(),
@@ -59,6 +69,7 @@ class GivingPlanTool extends ReadTool
                 'kind' => $schema->string(),
                 'year_amount' => $schema->string()->nullable(),
                 'share_of_plan_pct' => $schema->number()->nullable(),
+                'budget_line' => $schema->string()->nullable(),
             ]))->required(),
         ];
     }

@@ -14,6 +14,7 @@ use App\Models\EnactmentItem;
 use App\Models\GivingAllocation;
 use App\Models\GivingCause;
 use App\Models\GivingPlan;
+use App\Models\GivingPlanLine;
 use App\Models\HealthCareNeed;
 use App\Models\HealthComparison;
 use App\Models\HealthMember;
@@ -611,6 +612,27 @@ class McpToolsTest extends TestCase
         $this->assertSame('under', $giving['state']);
         $this->assertSame(['Food bank'], array_column($giving['causes'], 'name'));
         $this->assertSame('100.00', $giving['causes'][0]['year_amount']);
+    }
+
+    public function test_giving_plan_names_every_budget_line(): void
+    {
+        $user = User::factory()->create();
+        $tithe = Category::factory()->create(['user_id' => $user->id, 'name' => 'Tithe']);
+        $donations = Category::factory()->create(['user_id' => $user->id, 'name' => 'Donations']);
+        $plan = GivingPlan::factory()->create(['user_id' => $user->id, 'pool_amount' => 1000, 'category_id' => $tithe->id]);
+        GivingPlanLine::factory()->create(['giving_plan_id' => $plan->id, 'category_id' => $donations->id, 'amount' => 300]);
+        $cause = GivingCause::factory()->create(['user_id' => $user->id]);
+        GivingAllocation::factory()->create(['giving_cause_id' => $cause->id, 'value' => 100, 'category_id' => $donations->id]);
+
+        $giving = $this->tool($user, 'giving_plan');
+
+        $this->assertSame('Tithe', $giving['budget_line']);
+        $this->assertSame([
+            ['name' => 'Tithe', 'main' => true, 'planned' => '700.00', 'budgeted' => null, 'allocated' => '0.00'],
+            ['name' => 'Donations', 'main' => false, 'planned' => '300.00', 'budgeted' => null, 'allocated' => '100.00'],
+        ], $giving['budget_lines']);
+        $this->assertSame('0.00', $giving['not_on_a_line']);
+        $this->assertSame('Donations', $giving['causes'][0]['budget_line']);
     }
 
     public function test_life_insurance_need_is_asked_for_by_name_and_reads_the_projector(): void

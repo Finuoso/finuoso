@@ -14,10 +14,11 @@ use App\Support\YearParam;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * One cause's share of one year, written by the Causes grid's autosaving cell
- * and its $/% and cadence selects. Answers with the year recomputed by
+ * and its $/%, cadence and budget line selects. Answers with the year recomputed by
  * GivingPlanCalculator, so the page repaints the server's figures and never
  * works a total out for itself (the health care tab's arrangement).
  *
@@ -40,9 +41,15 @@ class GivingAllocationController extends Controller
             'value' => ['sometimes', 'nullable', 'numeric', 'min:0', $mode === GivingAllocationMode::Percent ? 'max:100' : 'max:999999999'],
             'mode' => ['sometimes', Rule::enum(GivingAllocationMode::class)],
             'cadence' => ['sometimes', Rule::enum(GivingCadence::class)],
+            'line' => ['sometimes', 'required', 'string'],
         ], [
             'value.max' => $mode === GivingAllocationMode::Percent ? 'A share of the plan is at most 100%.' : 'That amount is too large.',
         ]);
+
+        if (isset($data['line'])) {
+            $data = $this->chosenLine($data['line'], $year) + $data;
+            unset($data['line']);
+        }
 
         // Switching $ ↔ % without a new value keeps what the row comes to over the
         // year: $500 a year of a $2,000 plan becomes 25%, not 500%.
@@ -65,16 +72,39 @@ class GivingAllocationController extends Controller
             );
         }
 
-        $summary = GivingYear::load($year)->summary;
+        $giving = GivingYear::load($year);
 
         return response()->json([
             'allocation' => $existing ? [
                 'mode' => $existing->mode->value,
                 'value' => $existing->value,
                 'cadence' => $existing->cadence->value,
+                'line' => $giving->lineChoice($cause),
             ] : null,
-            'summary' => $summary->toArray(),
+            'summary' => $giving->summary->toArray(),
+            'lines' => $giving->lines->toArray(),
         ]);
+    }
+
+    /**
+     * The Comes out of picker's answer as columns: one of the plan's lines, or
+     * GivingYear::OFF_LINE. The main line is stored as null, so the cause follows
+     * it if the plan's main line changes.
+     *
+     * @return array{category_id: int|null, off_line: bool}
+     */
+    private function chosenLine(string $choice, int $year): array
+    {
+        if ($choice === GivingYear::OFF_LINE) {
+            return ['category_id' => null, 'off_line' => true];
+        }
+
+        $line = GivingYear::load($year)->lines->find((int) $choice);
+        if ($line === null) {
+            throw ValidationException::withMessages(['line' => 'That budget line is not part of this plan.']);
+        }
+
+        return ['category_id' => $line->isMain ? null : $line->category->id, 'off_line' => false];
     }
 
     /** @return array{value: float, cadence?: string} */

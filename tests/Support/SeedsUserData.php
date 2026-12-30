@@ -25,6 +25,7 @@ use App\Models\EnactmentItem;
 use App\Models\GivingAllocation;
 use App\Models\GivingCause;
 use App\Models\GivingPlan;
+use App\Models\GivingPlanLine;
 use App\Models\HealthCareNeed;
 use App\Models\HealthComparison;
 use App\Models\HealthCoverageAssignment;
@@ -190,8 +191,10 @@ trait SeedsUserData
         HealthCoverageAssignment::factory()->create($mine + ['option_id' => $option->id, 'member_id' => $member->id, 'plan_id' => $healthPlan->id]);
 
         $cause = GivingCause::factory()->create($mine + ['name' => 'Food bank']);
-        GivingPlan::factory()->create($mine + ['year' => 2026, 'category_id' => $category->id]);
-        GivingAllocation::factory()->create($mine + ['year' => 2026, 'giving_cause_id' => $cause->id]);
+        $givingPlan = GivingPlan::factory()->create($mine + ['year' => 2026, 'category_id' => $category->id]);
+        $tithe = Category::factory()->create($mine + ['name' => 'Tithe']);
+        GivingPlanLine::factory()->create($mine + ['giving_plan_id' => $givingPlan->id, 'category_id' => $tithe->id, 'source' => 'income_share', 'pct' => 2.5, 'amount' => 250]);
+        GivingAllocation::factory()->create($mine + ['year' => 2026, 'giving_cause_id' => $cause->id, 'category_id' => $tithe->id]);
 
         (new UserPrompt)->forceFill($mine + ['key' => 'welcome', 'occurrence' => '', 'shown_at' => '2026-11-02 10:00:00', 'shown_count' => 1])->save();
 

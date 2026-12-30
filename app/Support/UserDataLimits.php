@@ -58,6 +58,7 @@ final class UserDataLimits
         'health-comparisons' => ['federal_rate_pct' => [0, 50], 'state_rate_pct' => [0, 20]],
         'health-plans' => ['coinsurance_pct' => self::RATE, 'oon_coinsurance_pct' => self::RATE],
         'health-scenarios' => ['chance_pct' => self::RATE],
+        'giving-plan-lines' => ['pct' => self::RATE],
     ];
 
     /** Fields holding a budget year, bounded by YearParam rather than a constant. */

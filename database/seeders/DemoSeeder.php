@@ -13,6 +13,7 @@ use App\Enums\FsaKind;
 use App\Enums\GivingAllocationMode;
 use App\Enums\GivingCadence;
 use App\Enums\GivingCauseKind;
+use App\Enums\GivingLineSource;
 use App\Enums\GivingPoolSource;
 use App\Enums\GoalTargetSource;
 use App\Enums\HealthPlanType;
@@ -43,6 +44,7 @@ use App\Models\DebtPlanSetting;
 use App\Models\GivingAllocation;
 use App\Models\GivingCause;
 use App\Models\GivingPlan;
+use App\Models\GivingPlanLine;
 use App\Models\HealthCareNeed;
 use App\Models\HealthComparison;
 use App\Models\HealthCoverageAssignment;
@@ -214,7 +216,12 @@ class DemoSeeder extends Seeder
             // The line the giving tool's plan is linked to, with a tracked history
             // so its "what you gave last year" reference has something to read.
             ['Charitable Giving', 'Giving', CashFlow::Expense, SpendingStyle::Fixed, 1.0, [
-                'level' => $steps([-1 => 200, 200, 175, 175, 150, 150]),
+                'level' => $steps([-1 => 120, 120, 105, 105, 90, 90]),
+            ]],
+            // The giving plan's second line, so its Overview shows a plan split
+            // across two (the lines rule in docs/giving-rules.md).
+            ['Church Offering', 'Giving', CashFlow::Expense, SpendingStyle::Fixed, 1.0, [
+                'level' => $steps([-1 => 80, 80, 70, 70, 60, 60]),
             ]],
             // The budget line the two cards are paid from, so the debt advisor's
             // payment axis has a debt budget to draw above the minimums. Raised
@@ -456,16 +463,17 @@ class DemoSeeder extends Seeder
         $this->seedImportMemory($user, $byName);
         $this->seedDashboard($user, $byName['Groceries']);
         $this->seedHealthInsurance($user, $year);
-        $this->seedGiving($user, $year, $byName['Charitable Giving']);
+        $this->seedGiving($user, $year, $byName['Charitable Giving'], $byName['Church Offering']);
         $this->seedBills($user, $byName);
     }
 
     /**
-     * A plan that is a share of the budgeted income, linked to the giving line,
-     * and three causes that run a little past it, so the Overview shows the
-     * over-plan state and both of its moves (docs/giving-rules.md).
+     * A plan that is a share of the budgeted income, split across two budget
+     * lines, and three causes that run a little past it, so the Overview shows
+     * the lines table, the over-plan state and both of its moves
+     * (docs/giving-rules.md).
      */
-    private function seedGiving(User $user, int $year, Category $line): void
+    private function seedGiving(User $user, int $year, Category $line, Category $offering): void
     {
         $plan = GivingPlan::query()->firstOrCreate(
             ['user_id' => $user->id, 'year' => $year],
@@ -479,19 +487,24 @@ class DemoSeeder extends Seeder
             ->where('categories.cash_flow', CashFlow::Income->value)->sum('budgets.amount');
         $plan->update(['pool_amount' => $income > 0 ? round($income * 0.03, 2) : 1500]);
 
+        GivingPlanLine::query()->firstOrCreate(
+            ['giving_plan_id' => $plan->id, 'category_id' => $offering->id],
+            ['user_id' => $user->id, 'source' => GivingLineSource::PlanShare, 'pct' => 40],
+        );
+
         $causes = [
-            ['Neighborhood Food Bank', GivingCauseKind::Charity, GivingAllocationMode::Amount, 50, GivingCadence::Monthly],
-            ['Community Church', GivingCauseKind::Worship, GivingAllocationMode::Percent, 40, GivingCadence::Annual],
-            ['Library Building Fund', GivingCauseKind::Cause, GivingAllocationMode::Amount, 750, GivingCadence::Once],
+            ['Neighborhood Food Bank', GivingCauseKind::Charity, GivingAllocationMode::Amount, 50, GivingCadence::Monthly, null],
+            ['Community Church', GivingCauseKind::Worship, GivingAllocationMode::Percent, 40, GivingCadence::Annual, $offering->id],
+            ['Library Building Fund', GivingCauseKind::Cause, GivingAllocationMode::Amount, 750, GivingCadence::Once, null],
         ];
-        foreach ($causes as $i => [$name, $kind, $mode, $value, $cadence]) {
+        foreach ($causes as $i => [$name, $kind, $mode, $value, $cadence, $lineId]) {
             $cause = GivingCause::query()->firstOrCreate(
                 ['user_id' => $user->id, 'name' => $name],
                 ['kind' => $kind, 'sort_order' => $i],
             );
             GivingAllocation::query()->firstOrCreate(
                 ['giving_cause_id' => $cause->id, 'year' => $year],
-                ['user_id' => $user->id, 'mode' => $mode, 'value' => $value, 'cadence' => $cadence],
+                ['user_id' => $user->id, 'mode' => $mode, 'value' => $value, 'cadence' => $cadence, 'category_id' => $lineId],
             );
         }
     }

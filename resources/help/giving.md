@@ -19,7 +19,7 @@ The **How much** tab sets your giving plan for the year, in one of three ways:
   or your gross income before tax, which you type. Your budget's income is usually take-home pay,
   and giving is often talked about as a share of gross. Either is fine.
 - **A fixed amount** for the year.
-- **What my budget says**: whatever the budget line you choose already holds.
+- **What my budget says**: whatever the budget lines you choose already hold.
 
 Beside the slider are a few reference points: what US households give on average, what you gave
 last year (if you track giving on the worksheet), and a tithe. They are there for context. None
@@ -28,6 +28,27 @@ of them is a recommendation.
 As you move the slider, the page shows what your **Budget Remaining** would be once you give
 that amount. If you link the budget line your giving comes out of, whatever that line already
 holds is counted as giving the budget has planned for, so only the difference moves the figure.
+
+## Giving from more than one budget line
+
+If your budget keeps giving on several lines, such as a tithe and donations, press **Add another
+line** on the How much tab. Your plan stays one total, split across the lines. Each line you add
+takes one of:
+
+- **A share of the plan**, which moves when the plan does.
+- **A share of income**, using the income you chose for the plan.
+- **A fixed amount.**
+- **What its budget holds** for the year.
+
+The first line takes the rest of the plan, so all of it is on a line unless you say otherwise. The
+lines together can't come to more than the plan.
+
+You can limit the first line in the same ways, for example to what its budget holds. Anything then
+left over is shown as **Not on a line**: giving over and above what you budgeted. It is fine to
+leave it there.
+
+With more than one line, the Causes tab asks which line each cause comes out of, and shows how much
+of each line its causes use. The choice is for that year only.
 
 ## Splitting it across causes
 
@@ -52,8 +73,9 @@ you are, in amber, and offers two moves you can take or leave:
 
 ## Your plan and your budget
 
-If you link a budget line, the Overview shows your plan and that line side by side. **Set as my
-budget** writes your plan onto the line for that year, and only when you press it. If the line
+If you link a budget line, the Overview shows your plan and that line side by side. With several,
+each line has a row of its own. **Set as my budget** writes what you planned onto that line for the
+year, and only when you press it. If the line
 is itemized, its amount is the sum of its items, so change the items in the budget planner
 instead.
 
@@ -63,7 +85,7 @@ give now and offers to update the plan. It never changes on its own.
 ## Starting a new year
 
 A year with no plan offers to start from the year before: the same recipe, recalculated for the
-new year, and the same amounts for every cause you have not archived.
+new year, the same budget lines, and the same amounts for every cause you have not archived.
 
 ## Taxes
 

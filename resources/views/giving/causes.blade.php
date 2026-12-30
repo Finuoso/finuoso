@@ -8,6 +8,7 @@
 @php($year = $giving->year)
 @php($plan = $giving->plan)
 @php($summary = $giving->summary)
+@php($hasLines = ! $giving->lines->isSimple())
 @include('giving.partials._header')
 
 <x-flash-errors />
@@ -29,6 +30,19 @@
             No causes yet. Add the people, places and organizations you give to.
         </div>
     @else
+        @if ($hasLines)
+            {{-- What each line's causes come to against its share, repainted by giving.js on every save. --}}
+            <div class="card-body py-2 border-bottom small d-flex flex-wrap gap-3">
+                @foreach ($giving->lines->lines as $line)
+                    <span @class(['text-warning-emphasis' => $line->over() > 0]) data-giving-line-used="{{ $line->category->id }}">{{ $line->category->name }}:
+                        <span class="fw-semibold" data-giving-line-figures><x-money :amount="$line->used" :precision="0" /> of <x-money :amount="$line->planned" :precision="0" /></span></span>
+                @endforeach
+                @if ($giving->offersOffLine())
+                    <span data-giving-line-used="{{ \App\Giving\GivingYear::OFF_LINE }}">Not on a line:
+                        <span class="fw-semibold" data-giving-line-figures><x-money :amount="$giving->lines->offLineUsed" :precision="0" /> of <x-money :amount="$giving->lines->offLine" :precision="0" /></span></span>
+                @endif
+            </div>
+        @endif
         <div class="table-responsive">
             <table class="table mb-0 align-middle giving-grid">
                 <thead>
@@ -37,6 +51,7 @@
                         <th class="giving-value-col">Amount</th>
                         <th>How</th>
                         <th>How often</th>
+                        @if ($hasLines)<th>Comes out of</th>@endif
                         <th class="text-end">Over the year</th>
                         <th class="text-end">Share</th>
                         {{-- position-relative: a visually-hidden label is absolutely positioned, and with
@@ -76,6 +91,19 @@
                                     @endforeach
                                 </select>
                             </td>
+                            @if ($hasLines)
+                                @php($choice = $giving->lineChoice($cause))
+                                <td>
+                                    <select class="form-select form-select-sm giving-line-col" aria-label="{{ $cause->name }}: budget line" data-giving-line>
+                                        @foreach ($giving->lines->lines as $line)
+                                            <option value="{{ $line->category->id }}" @selected($choice === (string) $line->category->id)>{{ $line->category->name }}</option>
+                                        @endforeach
+                                        @if ($giving->offersOffLine() || $giving->lines->main() === null)
+                                            <option value="{{ \App\Giving\GivingYear::OFF_LINE }}" @selected($choice === \App\Giving\GivingYear::OFF_LINE)>Not on a line</option>
+                                        @endif
+                                    </select>
+                                </td>
+                            @endif
                             <td class="text-end" data-giving-annual>@if ($row)<x-money :amount="$row['annual']" :precision="0" />@else<span class="text-muted">&mdash;</span>@endif</td>
                             <td class="text-end" data-giving-share>@if ($row && $row['share'] !== null){{ $row['share'] }}%@else<span class="text-muted">&mdash;</span>@endif</td>
                             <td class="text-end text-nowrap">

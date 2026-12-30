@@ -283,11 +283,12 @@ class BankConnector
     /**
      * Which written rows would travel with a feed from $from to $to ($to null
      * when the target is a ledger not made yet, so nothing there can collide).
-     * Only rows this feed wrote and nobody has since re-sourced; a transfer's
-     * legs stay (each belongs to a different account and moving one would
-     * break the pair); and anything the target already holds — the same bank
-     * id, the same fingerprint, or a same-amount row within the near-match
-     * window — stays, by the same two dedupe tiers the importers use.
+     * Only rows this feed wrote and nobody has since re-sourced. A linked row
+     * goes with the rest, since each side is its own bank's record, unless its
+     * other side is already in the target: a transfer cannot be between a
+     * ledger and itself. Anything the target already holds — the same bank id,
+     * the same fingerprint, or a same-amount row within the near-match window —
+     * stays, by the same two dedupe tiers the importers use.
      */
     public function planMove(RemoteAccount $remote, ?Account $from, ?Account $to): MovePlan
     {
@@ -306,8 +307,12 @@ class BankConnector
             ->orderBy('date')->orderBy('id')
             ->get(['id', 'date', 'amount', 'fingerprint', 'external_id', 'transfer_id']);
 
-        $transfers = $rows->whereNotNull('transfer_id')->count();
-        $candidates = $rows->whereNull('transfer_id')->values();
+        $linked = $rows->pluck('transfer_id')->filter();
+        $inTarget = $to === null || $linked->isEmpty()
+            ? collect()
+            : $to->transactions()->whereIn('id', $linked)->pluck('id')->flip();
+        $candidates = $rows->reject(fn (Transaction $t) => $inTarget->has($t->transfer_id))->values();
+        $transfers = $rows->count() - $candidates->count();
 
         $keep = $candidates;
         $duplicates = 0;

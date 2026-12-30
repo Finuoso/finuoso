@@ -406,10 +406,10 @@ one without reading its paragraph first.
   the memo dialog finds its icon by `.note-btn[data-id]`. Cleared is set from bulk edit's **Mark**.
   **A dropped column's fact may come back as a subline inside a column that stays.** Below md the
   payee cell carries `.ledger-subline` (`d-md-none`) naming the category, *Uncategorized* in the
-  warning tint, or `Split · N categories`, and nothing on a transfer's inflow leg; it adds no cell. It
+  warning tint, or `Split · N categories`, and a transfer's category or *Add category* (nothing when the other side holds it); it adds no cell. It
   is **line-clamped, never `nowrap`**, since a nowrap line's min-content is the whole string. And it
   is a **doorway rather than a second picker**: a tap opens the bulk category dialog for that row (the
-  bulk-edit rule), and a split opens the split editor — an inline `<select>` would be another
+  bulk-edit rule), a split opens the split editor, and a transfer opens its own Edit on the picker — an inline `<select>` would be another
   category-options render per row, which `CategoryOptionsTest` counts.
 - **Table-stack rule**: a table with no `table-layout: fixed` is never narrower than the sum of
   its columns' *narrowest* widths, so one cell that cannot wrap — a `text-nowrap` row of buttons, a
@@ -633,15 +633,19 @@ one without reading its paragraph first.
   an empty ledger must not name a modal that was never rendered.
 - **Ledger transfer link and inline category rule**: a transfer's Payee is a link to the peer
   account's ledger, at `?highlight={peerId}` plus a `#txn-{peerId}` anchor, with a small muted `⇆` as
-  the only flag. **Not:** a Category badge, which only repeated the payee `TransferService` writes
-  onto both legs. `LedgerController::index()` resolves which page the target row is on (50 per page)
+  the only flag. Its title is *Transfer to/from* the other account's current name, since the payee may
+  be a bank's words or the reader's. **Not:** a Category badge, which only repeated the payee. `LedgerController::index()` resolves which page the target row is on (50 per page)
   by counting newer rows in that account's unfiltered set, since the link is always a fresh navigation;
   `highlight` is kept **out of** `$filters` so it never trips `$filtered` or the Clear link. The page's
   inline script scrolls the row into view and flashes it via `.row-highlight` (themed off
   `--bs-warning-bg-subtle`). The Category cell is a live `<x-category-options>` `<select>`
   (`.category-select`) for every editable leg, saving on `change` to `PUT /transactions/{id}/category`
   and reverting on failure (the money-cell rule says why it is not built on `money-cell.js`). A
-  transfer's inflow leg is locked to null server-side and renders a plain `—`.
+  transfer gets no picker: a quiet *Add category*, or the category's name, opens its Edit dialog on the
+  picker (`data-transfer-category`), and the side that does not hold it draws a `—`. The dialog keeps the
+  picker behind the same link. `ledger-transfers.js` owns what the dialog shows and locks for a transfer;
+  the rules are in `docs/transfer-rules.md`. **The amount is `readOnly`, never `disabled`**, when a bank
+  recorded it, since a disabled field is not posted and the server compares it.
 - **Split editor rule**: splitting a transaction happens **inside `#transactionModal`**, in the
   Category slot — a **Split** button beside the picker (Add *and* Edit), and a row already split
   opens straight into the editor. `resources/js/ledger-splits.js` owns the slot; the row's

@@ -343,8 +343,8 @@ the user's payee rules, then the merchant tier. The CSV preview and bank sync as
     wording of both sides ("AUTOMATIC PAYMENT - THANK", "CREDIT CARD 3333 PAYMENT"), and only the user's
     own history answers. **Why:** "payment -" was stripped as a lead-in, the merchant left was "thank", and
     the table's Transfer label put a $2,078.50 card payment under Transfer to Savings, with a rule for any
-    payee containing THANK offered beside it. The words now stay in the key. Pairing the two sides as one
-    transfer is on the ROADMAP.
+    payee containing THANK offered beside it. The words now stay in the key. Linking the two sides as one
+    transfer is the card-payment rule in `docs/transfer-rules.md`.
   - **The Transfer label does not mean savings.** `savings` is its own concept: the label covers loan apps
     and money sent to people, so it reaches a category called Transfers and never one called Savings.
   - **A structural limit**: the candidate walk only ever **shortens the descriptor**, so a table entry

@@ -23,7 +23,7 @@ describe('describeImpact', () => {
         expect(text.move.label).toContain('Move 10 transactions');
         expect(text.move.label).toContain('from Ledger A to Ledger B');
         expect(text.lines.join(' ')).toContain('Everyday Checking will feed Ledger B instead of Ledger A');
-        expect(text.lines.join(' ')).toContain('1 transfer leg stay');
+        expect(text.lines.join(' ')).toContain('1 transfer between Ledger A and Ledger B stay in Ledger A');
         expect(text.lines.join(' ')).toContain('1 transaction already in Ledger B');
     });
 

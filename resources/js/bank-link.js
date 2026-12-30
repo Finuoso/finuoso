@@ -79,7 +79,7 @@ export function describeImpact(impact, remoteName = 'This account') {
                 lines.push(`It has written ${count(impact.written, 'transaction', 'transactions')} into ${from}, and they stay there.`);
             }
             if (impact.transfers_left > 0) {
-                lines.push(`${count(impact.transfers_left, 'transfer leg', 'transfer legs')} stay in ${from} either way: a transfer belongs to two accounts.`);
+                lines.push(`${count(impact.transfers_left, 'transfer', 'transfers')} between ${from} and ${to} stay in ${from} either way.`);
             }
             if (impact.duplicates_left > 0) {
                 lines.push(`${count(impact.duplicates_left, 'transaction', 'transactions')} already in ${to}, or that look like ones that are, stay in ${from} so nothing is counted twice.`);

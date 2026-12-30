@@ -164,22 +164,19 @@ a reason not to try the planning half. Export (ledger CSV and QIF) and remembere
   - **MCC as a category hint** beside `category_hint` in `ImportCategoryResolver`.
   - **A queue worker of its own** (`queue:work --queue=bank-sync`, `onQueue()` on
     `SyncBankConnection`) once volume makes syncs delay mail.
-  - **Pairing a card payment (0.5.1).** The checking outflow and the card's inflow are one transfer, and
-    synced as two uncategorized rows. 0.5.0 recognizes the wording
-    (`MerchantNormalizer::isCardPayment()`) and suggests nothing. Pairing needs a match across two
-    ledgers (amount, a few days' window, one candidate or none), a side that arrives days later or was
-    never linked, and a way to undo a wrong pair. Offered and never applied, like a suggestion.
-    - **Built on `0.5.x` once 0.5.0 is out,** the one feature agreed for a line that otherwise takes bug
-      fixes only (2026-12-29). Its table for refused pairs is new and additive, so 0.5.0's code still runs
-      against the migrated database.
-    - **What it corrects:** `MonthlyCashFlowWidget` leaves out transfers by `transfer_id`, so an unpaired
-      payment counts as both income and spending. The net and the account balances are right.
-    - **No schema change for the link itself:** `transactions.transfer_id` holds it, and rows synced under
-      0.5.0 can be paired later. A refused pair needs its own small table, since `dismissed_suggestions`
-      holds a payee and a category, not two transactions.
-    - **`TransferService` assumes both legs were made by hand.** Its edit gives both legs one date and
-      renames them "Transfer to/from", which would overwrite the bank's own; its delete removes both,
-      and here each is a real bank row. A pair whose legs are both `source = Sync` needs its own rules.
+  - **Transfers, what 0.5.1 left.** Pairing a card payment grew into three things, built together: a looser
+    link between a transfer's two sides, one optional category on the side that counts it right, and the
+    offer itself (`docs/transfer-rules.md`). Still to do:
+    - **Linking two rows by hand,** for a pair the offer cannot see. `TransferService::link()` does the
+      write; what is missing is a way to choose the other row.
+    - **Pairing savings and loan transfers.** Their wording says less than a card payment's, so the check
+      needs real descriptors first.
+    - **Transfers in the phone app.** The API still refuses to edit or delete one, and sets a category on
+      the outgoing row only.
+    - **An IRA withdrawal on the Cash Flow card.** `MonthlyCashFlowWidget` leaves out every transfer, so one
+      filed as income shows on the worksheet and not there.
+    - **Whether the category's side is always right.** Automatic for now; revisit on reports, or if testing
+      turns one up.
   - **The drift notice on real feeds.** Built and tested on made-up feeds only (the drift-notice rule).
     Before a release carries it, watch a few live accounts for a week, a card with pending charges among
     them: it should name real differences and stay quiet otherwise. If it cries wolf, wait for a second
@@ -188,8 +185,7 @@ a reason not to try the planning half. Export (ledger CSV and QIF) and remembere
     Plaid grants production access, before the hosted instance offers it. The sandbox sends its card
     payment with the wrong sign (the Plaid adapter rule).
   - **Readiness-review leftovers:** posted dates are read as UTC dates, which is probably right (see
-    "Bank sync's dates on the reader's clock" before changing it); synced transfers are never paired;
-    staging is one SELECT per row.
+    "Bank sync's dates on the reader's clock" before changing it); staging is one SELECT per row.
 - **The worksheet's view of pending rows.** Bank sync keeps pending rows in staging, so nothing
   feeds the worksheet. If that changes, decide it once for the ghosts, the clear-impact count,
   `adoptLedger()` and `MonthlyCashFlowWidget`.
@@ -610,8 +606,8 @@ See `docs/frontend-rules.md`.
 ## Transaction ledger
 
 - **Inline editing of payee, memo and amount**, generalizing `money-cell.js`'s loop to text. An
-  amount must keep `TransactionController::update()`'s split guard, and a transfer row needs
-  `TransferService`'s dual write and category lock. Category is done, on a lighter path; do not fold
+  amount must keep `TransactionController::update()`'s split guard, and a transfer row goes
+  through `TransferService`, which locks an amount a bank recorded. Category is done, on a lighter path; do not fold
   it in.
 - **Reconciliation (0.6.0 or later)**, then gate inline and modal edits on it: statement by statement,
   locking what is reconciled, and finding the transaction behind a difference. No such concept exists yet.

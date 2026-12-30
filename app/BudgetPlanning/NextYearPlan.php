@@ -191,7 +191,8 @@ class NextYearPlan
      * Returns false and writes nothing when the year already has a budget — the
      * Manage Budgets rule's "a year that exists is not created again", checked
      * inside the transaction because a second tab may have made it meanwhile.
-     * A year of untouched setup placeholders is replaced (the placeholder rule).
+     * A year of untouched setup placeholders is replaced, and a note on one wins
+     * over the basis year's (the placeholder rule).
      *
      * @param  array<int, array{choice: PlanChoice, amount: ?float}>  $choices
      */
@@ -203,7 +204,9 @@ class NextYearPlan
             }
 
             // Placeholders only (checked just above, inside the transaction):
-            // the year is written again in full, as if it had no budget.
+            // the year is written again in full, as if it had no budget. A note
+            // leaves a row a placeholder, so any the reader added are kept.
+            $notes = Budget::forUser()->where('year', $this->year)->pluck('note', 'category_id');
             Budget::forUser()->where('year', $this->year)->delete();
 
             $basis = Budget::forUser()->where('year', $this->basisYear())->with('items')->get()->keyBy('category_id');
@@ -214,7 +217,7 @@ class NextYearPlan
                     'category_id' => $id,
                     'year' => $this->year,
                     'amount' => $this->amount($line, $choices[$id]),
-                    'note' => $source?->note,
+                    'note' => $notes->get($id) ?? $source?->note,
                 ]);
 
                 if ($choices[$id]['choice'] === PlanChoice::Items && $source !== null) {

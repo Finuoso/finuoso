@@ -122,4 +122,36 @@ class PartialYearPlanTest extends TestCase
             ->assertSee('2026 tracked in 3 months')
             ->assertDontSee('2026 actual');
     }
+
+    /** The walk-through's next-year screen, reached from December 2026. */
+    private function walkthroughNextYear()
+    {
+        return $this->get(route('reports.budget.walkthrough', ['year' => 2026, 'month' => 12, 'step' => 2]))
+            ->assertOk()
+            ->assertSee('What 2026 says about 2027');
+    }
+
+    public function test_the_walk_through_asks_for_the_missing_months(): void
+    {
+        // Three months are tracked, so "starts suggesting once 3 months are
+        // tracked" would ask for what the reader already has.
+        $this->walkthroughNextYear()
+            ->assertSee('2026 is over, but only 3 of its 12 months are tracked')
+            ->assertDontSee('too few tracked months')
+            ->assertDontSee('starts suggesting once');
+    }
+
+    public function test_the_walk_through_does_not_say_a_set_aside_year_was_read(): void
+    {
+        foreach (range(1, 12) as $month) {
+            TrackingEntry::factory()->for($this->user)->create([
+                'category_id' => $this->rent->id, 'year' => 2025, 'month' => $month, 'amount' => 1900,
+            ]);
+        }
+
+        $this->walkthroughNextYear()
+            ->assertSee('2026 is over, but only 3 of its 12 months are tracked')
+            ->assertSee('They read earlier full years, or the 2026 budget where a line has none.')
+            ->assertDontSee('They read 2026 as it ended.');
+    }
 }

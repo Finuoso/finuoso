@@ -282,6 +282,20 @@ class BudgetPlanWizardTest extends TestCase
         $this->assertFalse($rows->contains('placeholder', true), 'the plan writes ordinary figures');
     }
 
+    /** A note leaves a row a placeholder, so replacing the year must not lose it. */
+    public function test_replacing_placeholders_keeps_the_notes_added_to_them(): void
+    {
+        $this->placeholders();
+        Budget::forUser()->where('year', 2026)->where('category_id', $this->groceries->id)->firstOrFail()->update(['note' => 'From 2026']);
+        Budget::forUser()->where('year', 2027)->where('category_id', $this->groceries->id)->firstOrFail()->update(['note' => 'Costco run']);
+
+        $this->create()->assertRedirect(route('budget.index', 2027));
+
+        $rows = Budget::forUser()->where('year', 2027)->get()->keyBy('category_id');
+        $this->assertSame('Costco run', $rows[$this->groceries->id]->note);
+        $this->assertSame('After tax', $rows[$this->salary->id]->note, 'with none of its own, a line carries the 2026 note as a copy does');
+    }
+
     public function test_a_placeholder_year_with_one_figure_changed_is_a_budget_again(): void
     {
         $this->placeholders();

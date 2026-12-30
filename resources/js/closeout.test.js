@@ -215,6 +215,25 @@ describe('the preview', () => {
             .toContain('you have already made this payment');
     });
 
+    // The server reads a missing answer as "not yet", so leaving it out promised
+    // a follow-up whichever radio was picked.
+    test('asks again with the timing answer when it changes', async () => {
+        open();
+        pick('debt');
+        await vi.runAllTimersAsync();
+        expect(fetchMock.mock.lastCall[0]).toContain('already_paid=1');
+
+        document.querySelector('[data-closeout-paid][value="0"]').checked = true;
+        form().dispatchEvent(new Event('change', { bubbles: true }));
+        await vi.runAllTimersAsync();
+        expect(fetchMock.mock.lastCall[0]).toContain('already_paid=0');
+
+        // No debt named, so the question is not asked and no answer is sent.
+        pick('spent');
+        await vi.runAllTimersAsync();
+        expect(fetchMock.mock.lastCall[0]).not.toContain('already_paid');
+    });
+
     // A confirm quoting figures from a request that did not succeed is worse
     // than one quoting none.
     test('hides itself when the request fails', async () => {

@@ -187,6 +187,13 @@ function wire(form) {
         if (els.debt && !els.debt.disabled && els.debt.value) params.set('debt_id', els.debt.value);
         if (els.goal && els.goal.value) params.set('goal_id', els.goal.value);
 
+        // Whether a follow-up is written turns on this answer alone, and the
+        // server reads a missing one as "not yet". Disabled means the question
+        // was not asked, so there is no answer to send.
+        const paid = [...form.querySelectorAll('[data-closeout-paid]')]
+            .find((input) => input.checked && !input.disabled);
+        if (paid) params.set('already_paid', paid.value);
+
         const leftoverSelect = els.leftoverField?.querySelector('select');
         if (leftoverSelect && !leftoverSelect.disabled && leftoverSelect.value) {
             params.set('leftover_to', leftoverSelect.value);

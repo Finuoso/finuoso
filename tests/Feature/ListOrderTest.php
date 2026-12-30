@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\AccountType;
+use App\Giving\GivingYear;
 use App\Models\Account;
 use App\Models\Asset;
 use App\Models\DebtAccount;
+use App\Models\GivingCause;
 use App\Models\User;
 use App\Models\UserSetting;
 use App\Support\PlanningMenu;
@@ -187,6 +189,36 @@ class ListOrderTest extends TestCase
             array_values(array_diff(array_keys(app(PlanningMenu::class)->for($this->user->fresh())), ['retirement'])),
         );
         $this->get('/dashboard')->assertOk();
+    }
+
+    public function test_causes_keep_one_order_for_every_year_and_the_overview_follows_it(): void
+    {
+        $year = (int) now()->year;
+        $make = fn (string $name, int $at, array $more = []) => GivingCause::factory()
+            ->create($more + ['user_id' => $this->user->id, 'name' => $name, 'sort_order' => $at]);
+        $a = $make('Alpha', 0);
+        $gone = $make('Bygone', 1, ['archived_at' => now()]);
+        $older = $make('Ancient', 2, ['archived_at' => now()]);
+        $c = $make('Charlie', 3);
+
+        // The archived ones have nothing this year, so the page never listed them.
+        $this->putJson("/giving/{$year}/causes/order", ['ids' => [$c->id, $a->id]])->assertOk();
+
+        $this->assertSame(
+            ['Charlie', 'Alpha', 'Bygone', 'Ancient'],
+            GivingCause::forUser()->orderBy('sort_order')->pluck('name')->all(),
+        );
+        $this->get("/giving/{$year}/causes")->assertOk()
+            ->assertSeeInOrder(['data-reorder-id="'.$c->id.'"', 'data-reorder-id="'.$a->id.'"'], false)
+            ->assertSee('Back to my order');
+        $this->get('/giving')->assertSeeInOrder(['Charlie', 'Alpha'])
+            ->assertDontSee('data-sortable', false)->assertDontSee('drag-handle', false);
+        $this->assertSame(['Charlie', 'Alpha'], GivingYear::load($year - 1)->causes->pluck('name')->all());
+
+        foreach ([[$c->id], [$c->id, $c->id], [$c->id, $a->id, $gone->id], [$c->id, GivingCause::factory()->for(User::factory())->create()->id]] as $ids) {
+            $this->putJson("/giving/{$year}/causes/order", ['ids' => $ids])->assertUnprocessable();
+        }
+        $this->putJson('/giving/1800/causes/order', ['ids' => [$c->id, $a->id]])->assertNotFound();
     }
 
     public function test_the_asset_list_sorts_by_its_columns(): void

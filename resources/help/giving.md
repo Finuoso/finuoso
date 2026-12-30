@@ -62,6 +62,10 @@ every year is entered once. **Archive** a cause you no longer give to: it stops 
 years it has nothing in and keeps every year it does. **Delete** removes it and every year's
 amount with it.
 
+Drag a cause by its handle to put the list in your own order, which is the same for every year. To
+look at it another way for a moment, click the **Cause**, **Over the year** or **Share** heading;
+**Back to my order** undoes that.
+
 ## Going over your plan
 
 You can allocate more than you planned, and nothing stops you. The Overview shows how far over

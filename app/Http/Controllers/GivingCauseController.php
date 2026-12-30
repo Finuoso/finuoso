@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Enums\GivingCauseKind;
 use App\Models\GivingCause;
 use App\Support\CurrentUser;
+use App\Support\YearParam;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -17,6 +19,8 @@ use Illuminate\Validation\Rule;
  */
 class GivingCauseController extends Controller
 {
+    use Concerns\SavesListOrder;
+
     public function store(Request $request): RedirectResponse
     {
         GivingCause::query()->create($this->validated($request) + [
@@ -39,6 +43,20 @@ class GivingCauseController extends Controller
         $cause->update($this->validated($request, $cause));
 
         return redirect()->back()->with('status', 'Cause updated.');
+    }
+
+    /**
+     * The causes in the reader's order, which is one order for every year. The year
+     * only says which causes the page listed: the archived ones it left out keep
+     * their order among themselves, after the rest.
+     */
+    public function order(Request $request, int $year): JsonResponse
+    {
+        abort_if($year < YearParam::MIN || $year > YearParam::max(), 404);
+
+        return $this->saveListOrder($request, GivingCause::forUser()->shownIn($year),
+            'The list of causes is out of date — reload the page.',
+            GivingCause::forUser()->orderBy('sort_order')->orderBy('name'));
     }
 
     public function destroy(GivingCause $cause): RedirectResponse

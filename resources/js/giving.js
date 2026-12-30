@@ -71,8 +71,14 @@ export function repaintRow(row, data) {
     const figures = data.summary.rows[row.dataset.givingRow] ?? null;
     const allocation = data.allocation;
 
-    row.querySelector('[data-giving-annual]').textContent = figures ? dollars.format(figures.annual) : '—';
-    row.querySelector('[data-giving-share]').textContent = figures && figures.share !== null ? `${figures.share}%` : '—';
+    // The sort value moves with the figure, but the row stays where it is: a sorted
+    // list that jumped as each amount was typed would lose the reader's place.
+    const paint = (cell, value, text) => {
+        cell.textContent = value === null ? '—' : text;
+        cell.dataset.sortValue = value ?? '';
+    };
+    paint(row.querySelector('[data-giving-annual]'), figures?.annual ?? null, dollars.format(figures?.annual ?? 0));
+    paint(row.querySelector('[data-giving-share]'), figures?.share ?? null, `${figures?.share}%`);
 
     const value = row.querySelector('[data-giving-value]');
     value.value = allocation ? cents.format(Number(allocation.value)) : '';

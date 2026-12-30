@@ -15,13 +15,19 @@
 
 @include('giving.partials._summary')
 
+{{-- One cause has no order to put it in. --}}
+@php($reorderable = $giving->causes->count() > 1)
+
 {{-- One row per cause. A cause is kept from year to year; what it gets is this
      year's alone. The value cell autosaves (money-cell.js) and an emptied cell
      removes the cause from this year without deleting it. A percentage is a
      share of the plan, so it carries no cadence. --}}
 <div class="card" id="givingGrid">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span>Causes in {{ $year }}</span>
+        <span>
+            Causes in {{ $year }}
+            <x-sort-restore for="givingCausesTable" manual class="ms-2" />
+        </span>
         <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#givingCauseModal"
                 data-mode="new">Add Cause</button>
     </div>
@@ -44,29 +50,35 @@
             </div>
         @endif
         <div class="table-responsive">
-            <table class="table mb-0 align-middle giving-grid">
+            <table class="table mb-0 align-middle giving-grid" id="givingCausesTable" data-sortable>
                 <thead>
                     <tr>
-                        <th>Cause</th>
+                        @if ($reorderable)
+                            <th class="position-relative"><span class="visually-hidden">Order</span></th>
+                        @endif
+                        <x-sort-th>Cause</x-sort-th>
                         <th class="giving-value-col">Amount</th>
                         <th>How</th>
                         <th>How often</th>
                         @if ($hasLines)<th>Comes out of</th>@endif
-                        <th class="text-end">Over the year</th>
-                        <th class="text-end">Share</th>
+                        <x-sort-th type="number" class="text-end">Over the year</x-sort-th>
+                        <x-sort-th type="number" class="text-end">Share</x-sort-th>
                         {{-- position-relative: a visually-hidden label is absolutely positioned, and with
                              no positioned ancestor it escapes the scrolling table and widens the page. --}}
                         <th class="text-end position-relative"><span class="visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody @if ($reorderable) data-reorder-url="{{ route('giving.causes.order', $year) }}" @endif>
                     @foreach ($giving->causes as $cause)
                         @php($allocation = $giving->allocationFor($cause))
                         @php($row = $summary->row($cause->id))
                         @php($mode = $allocation?->mode ?? \App\Enums\GivingAllocationMode::Amount)
                         @php($url = route('giving.allocations.update', [$year, $cause]))
-                        <tr data-giving-row="{{ $cause->id }}" data-url="{{ $url }}">
-                            <td>
+                        <tr data-giving-row="{{ $cause->id }}" data-url="{{ $url }}" @if ($reorderable) data-reorder-id="{{ $cause->id }}" @endif>
+                            @if ($reorderable)
+                                <td class="drag-cell"><x-drag-handle :label="$cause->name" /></td>
+                            @endif
+                            <td data-sort-value="{{ $cause->name }}">
                                 {{ $cause->name }}
                                 <span class="text-muted small d-block">{{ $cause->kind->label() }}@if ($cause->isArchived()) &middot; archived @endif</span>
                                 <x-note-badge :note="$cause->note" edit="#editGivingCause{{ $cause->id }}" :label="'note for '.$cause->name" />
@@ -104,8 +116,8 @@
                                     </select>
                                 </td>
                             @endif
-                            <td class="text-end" data-giving-annual>@if ($row)<x-money :amount="$row['annual']" :precision="0" />@else<span class="text-muted">&mdash;</span>@endif</td>
-                            <td class="text-end" data-giving-share>@if ($row && $row['share'] !== null){{ $row['share'] }}%@else<span class="text-muted">&mdash;</span>@endif</td>
+                            <td class="text-end" data-giving-annual data-sort-value="{{ $row['annual'] ?? '' }}">@if ($row)<x-money :amount="$row['annual']" :precision="0" />@else<span class="text-muted">&mdash;</span>@endif</td>
+                            <td class="text-end" data-giving-share data-sort-value="{{ $row['share'] ?? '' }}">@if ($row && $row['share'] !== null){{ $row['share'] }}%@else<span class="text-muted">&mdash;</span>@endif</td>
                             <td class="text-end text-nowrap">
                                 <button type="button" class="btn btn-sm btn-outline-primary" id="editGivingCause{{ $cause->id }}"
                                         data-bs-toggle="modal" data-bs-target="#givingCauseModal" data-mode="edit"

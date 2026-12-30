@@ -823,6 +823,7 @@ Route::middleware('auth')->group(function () {
         // JSON only: the Causes grid autosaves here and repaints from the answer.
         Route::put('/giving/{year}/allocations/{cause}', [GivingAllocationController::class, 'update'])
             ->whereNumber('year')->name('giving.allocations.update');
+        Route::put('/giving/{year}/causes/order', [GivingCauseController::class, 'order'])->whereNumber('year')->name('giving.causes.order');
         Route::post('/giving-causes', [GivingCauseController::class, 'store'])->name('giving.causes.store');
         Route::put('/giving-causes/{cause}', [GivingCauseController::class, 'update'])->name('giving.causes.update');
         Route::delete('/giving-causes/{cause}', [GivingCauseController::class, 'destroy'])->name('giving.causes.destroy');

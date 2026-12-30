@@ -146,6 +146,15 @@ next year's income, not last year's figure), its budget lines the same way, and 
 of a cause that is not archived, on the line it came out of. It is refused once the year holds a plan or any allocation, so it can never overwrite
 work. A recipe that cannot be read for the new year keeps last year's figure.
 
+## The cause order
+
+The Causes tab's rows are dragged into order (the list order rule in `docs/frontend-rules.md`), and the
+order is the **cause's**, one for every year, since a cause is a lasting record. The Overview and the MCP
+figures read it through `GivingYear` and have no sorting of their own: two orders for one list would be a
+second thing to set. A year's page leaves out archived causes it has nothing for, so a save puts those
+after the rest instead of refusing the list. Cause, Over the year and Share also sort by their headings;
+the columns of fields do not, and a saved amount updates its sort value without moving the row.
+
 ## Archiving
 
 Archiving a cause takes it off the grid only for years where it has nothing. A year with an

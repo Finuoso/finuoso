@@ -81,10 +81,13 @@ describe('repaintRow', () => {
         expect(row.querySelector('[data-giving-cadence]').disabled).toBe(true);
         expect(row.querySelector('[data-giving-annual]').textContent).toBe('$500');
         expect(row.querySelector('[data-giving-share]').textContent).toBe('25%');
+        expect(row.querySelector('[data-giving-annual]').dataset.sortValue).toBe('500');
+        expect(row.querySelector('[data-giving-share]').dataset.sortValue).toBe('25');
 
         repaintRow(row, { allocation: null, summary: { rows: {} } });
         expect(row.querySelector('[data-giving-value]').value).toBe('');
         expect(row.querySelector('[data-giving-annual]').textContent).toBe('—');
+        expect(row.querySelector('[data-giving-annual]').dataset.sortValue).toBe('');
     });
 });
 

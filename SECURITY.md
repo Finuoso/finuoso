@@ -16,8 +16,8 @@ public disclosure.
 ## Supported versions
 
 Security fixes land on the latest release. While the next minor version is in development on
-`master`, the current release line keeps receiving fixes on its own branch (today `0.4.x`, tagged
-`v0.4.N`). Self-hosters should stay on a current release tag; upgrade notes are in
+`master`, the current release line keeps receiving fixes on its own branch (today `0.5.x`, tagged
+`v0.5.N`). Self-hosters should stay on a current release tag; upgrade notes are in
 `docs/upgrade-notes.md`.
 
 ## Scope

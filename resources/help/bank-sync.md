@@ -102,7 +102,7 @@ date, unlinking it, or picking a ledger another account already feeds (listed un
 with the account feeding it named under the list) — asks you to confirm first, and says what will happen:
 
 - **The transactions it has already written stay put unless you move them.** Tick **Move** to
-  carry them to the new ledger. Transfers stay behind, since a transfer belongs to two accounts,
+  carry them to the new ledger. A transfer between the old ledger and the new one stays behind,
   and so does anything the new ledger already holds or appears to hold, so nothing is counted twice.
   The dialog tells you how many of each.
 - **A ledger another account feeds stops being fed by it** when you take it.

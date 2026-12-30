@@ -151,7 +151,7 @@ class BankFeedChangeTest extends TestCase
         $this->assertSame('790.00', $new->starting_balance);
     }
 
-    public function test_transfer_legs_and_rows_the_target_already_holds_stay_behind(): void
+    public function test_rows_the_target_already_holds_stay_behind(): void
     {
         $this->feedA();
         $payroll = Transaction::query()->where('account_id', $this->a->id)->where('payee', 'Payroll')->sole();
@@ -223,20 +223,34 @@ class BankFeedChangeTest extends TestCase
             ->assertJson(['needs_confirm' => false, 'movable' => 0]);
     }
 
-    public function test_a_transfer_leg_never_moves(): void
+    /** Each side is its own bank's record, so it goes where its bank account goes, link and all. */
+    public function test_a_linked_row_moves_with_its_feed_unless_its_other_side_is_already_there(): void
     {
         $this->feedA();
         $payroll = Transaction::query()->where('account_id', $this->a->id)->where('payee', 'Payroll')->sole();
         $grocer = Transaction::query()->where('account_id', $this->a->id)->where('payee', 'Corner Grocer')->sole();
-        $payroll->forceFill(['transfer_id' => $grocer->id])->save();
+        $peer = function (Account $account, Transaction $of) {
+            $row = Transaction::query()->forceCreate([
+                'user_id' => $this->user->id, 'account_id' => $account->id, 'date' => '2025-12-01',
+                'amount' => -$of->amount, 'payee' => 'Other side', 'transfer_id' => $of->id,
+            ]);
+            $of->forceFill(['transfer_id' => $row->id])->save();
+
+            return $row;
+        };
+        $elsewhere = $peer(Account::factory()->for($this->user)->create(), $payroll);
+        $peer($this->b, $grocer);
 
         $this->getJson("/remote-accounts/{$this->remote->id}/link/preview?account_id={$this->b->id}")
             ->assertJson(['written' => 2, 'movable' => 1, 'transfers_left' => 1]);
+        $this->getJson("/remote-accounts/{$this->remote->id}/link/preview?account_id=new")
+            ->assertJson(['movable' => 2, 'transfers_left' => 0]);
 
         $this->relink(['account_id' => $this->b->id, 'confirmed' => 1, 'move' => 1]);
 
-        $this->assertSame($this->a->id, $payroll->fresh()->account_id);
-        $this->assertSame($this->b->id, $grocer->fresh()->account_id);
+        $this->assertSame($this->b->id, $payroll->fresh()->account_id);
+        $this->assertSame($elsewhere->id, $payroll->fresh()->transfer_id);
+        $this->assertSame($this->a->id, $grocer->fresh()->account_id);
     }
 
     public function test_taking_a_ledger_from_another_live_feed_needs_confirming_and_releases_it(): void

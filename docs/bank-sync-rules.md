@@ -613,9 +613,9 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
   - **Move** carries the rows the feed has already written (`planMove()` → `MovePlan`, one plan both
     shown and obeyed), from the linked ledger or, for a feed unlinked earlier, from the ledger holding its
     newest written row (`lastWrittenLedger()`, derived from the staging rows' transaction links), which
-    is why a pending move is itself a reason to confirm. Never a transfer's leg, and nothing the target
-    already holds (same bank id, same fingerprint, or a same-amount row inside the near-match window),
-    which stays behind and is counted. The move is one `UPDATE` in the link's transaction, since nothing
+    is why a pending move is itself a reason to confirm. A linked row goes too, unless its other side is
+    already in the target; that one, and anything the target already holds (same bank id, same
+    fingerprint, or a same-amount row inside the near-match window), stays behind and is counted. The move is one `UPDATE` in the link's transaction, since nothing
     a fingerprint reads changes. A feed that moves rows keeps its own start date.
   - **Create new** opens the ledger at the bank's balance less the rows moving in; the staged rows
     then go through the opening-balance rule.

@@ -14,7 +14,7 @@ final readonly class MovePlan
      * @param  list<int>  $ids  ledger transactions that would move
      * @param  float  $sum  their signed total
      * @param  int  $written  every row this feed has written into the ledger it leaves
-     * @param  int  $transfers  left behind: a transfer's two legs belong to two accounts
+     * @param  int  $transfers  left behind: transfers whose other side is already in the target
      * @param  int  $duplicates  left behind: the target already holds them, or something that looks like them
      */
     public function __construct(

@@ -135,15 +135,16 @@ reads it (run their tests too), and its test filter. The JavaScript tests run wi
 
 - **Owns:** `Account`, `Ledger*`, `Transaction*`, `Import*`, `CsvImportService`, `app/Import/`,
   `CategoryRule*`, `CategoryAlias*`, `DismissedSuggestion`, `Merchant*`, `app/Support/Qif/`,
-  `TransferService`, `AccountLinkReleaser`, `LedgerDataPurger`, `EnsureAccountsEnabled`,
+  `TransferService`, `CardPayment*`, `RefusedTransferPair`, `AccountLinkReleaser`, `LedgerDataPurger`, `EnsureAccountsEnabled`,
   `AccountSpotlightWidget`, `FindTransactions`, the API's `AccountController` and
   `TransactionController`, views `accounts/` (except `partials/bank-connections`), `ledger/` and
-  `import/`, `ledger-*.js`, `import-preview.js`, help `import-*.md`, `docs/csv-import-rules.md`.
+  `import/`, `ledger-*.js`, `import-preview.js`, help `import-*.md`, `docs/csv-import-rules.md`,
+  `docs/transfer-rules.md`.
 - **Reads:** bank sync (the Accounts page draws `ConnectionsPanel`), and the records that link to an
   account when Accounts is turned off: debts, savings goals and life-insurance line items.
 - **Read by:** bank sync, budget and reports, tracking, debt advisor (the charge forecast),
   retirement, savings goals and life insurance.
-- **Tests:** `--filter='\b(Ledger|Import|Transaction|CategoryRule|CategoryAlias|Merchant|Qif|TransferService|CsvImport|AccountNumberHint)'`
+- **Tests:** `--filter='\b(Ledger|Import|Transaction|CategoryRule|CategoryAlias|Merchant|Qif|Transfer|CardPayment|CsvImport|AccountNumberHint)'`
 
 ### Bank sync
 

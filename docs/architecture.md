@@ -124,6 +124,7 @@ undo.
 | `docs/csv-import-rules.md` | the shared CSV seams, the tracking importer (sign convention, summed, kept and vacated cells), category resolution (rules, concepts, the merchant tier, aliases), remembered layouts, dedupe, importer asymmetry, the ledger export (CSV and QIF) |
 | `docs/api-rules.md` | the client API (the mobile app, and the OAuth server MCP shares): why Passport, signing keys, the two-part gate, consent on every sign-in, the consent page's form-action, scopes on every route, the api group, the per-token limiter, the token-endpoint rule, revocation, connections, endpoint shape, the server lookup, Google on an app's sign-in, the review queue, bank review and syncing, budget lines, the edge jails, both envelopes, idempotent capture, the compatibility rule |
 | `docs/mcp-rules.md` | the MCP server (0.4): laravel/mcp for the transport but not OAuth, the audience rule, narrowed and bounded self-registration, loopback redirects, the gate, the mcp group, the automated-client policy, the tools rule and each tool's bounds, the prompts rule |
+| `docs/transfer-rules.md` | transfers: what the two sides share and what is each side's own, bank records, unlinking, the category side rule, offering to link a card payment recorded in both accounts |
 | `docs/bank-sync-rules.md` | bank sync (SimpleFIN and Plaid): the provider contract and its conformance tests, offered vs served, per-user vs app credentials, connect flow and widgets, the Plaid adapter, reconnect and link, secrets and SSRF, linking a feed (first link, handover, import-from, opening balance, feed change), staging and promotion, held review, the uncategorized queue and suggestion review, failures, warnings and the attention mail |
 | `docs/debt-rules.md` | the payoff engine, debt plans and actions, plan-payment inheritance, the three tabs, strategy, promo charge dates, the offer analyzer, payoff constraints, the payment axis, the budget and account links, balance freshness, progress, the charge forecast, payment capacity, close-out, debt–savings contact |
 | `docs/module-rules.md` | optional tools (0.4.0): the module rule, the two-layer rule (operator offers, user enables), who starts with what, releasing what reads from a tool, adding a module, why the contract is internal |
@@ -481,7 +482,8 @@ Everything below this line is cross-cutting: it applies wherever you are working
   | `StaleFigureReview` | which stored figures have gone quiet; shared by `/balances` and `debt-balances-stale` | `debt-rules.md` (balance freshness) |
   | `InsuranceNeedsProjector` | the life-insurance need in every year, each one a candidate death year | `insurance-rules.md` |
   | `HealthPlanCostCalculator` | a health plan's year at each care level and in the worst case; query-free, `prepare()` once and `run()` many times | `health-insurance-rules.md` |
-  | `TransferService` | a transfer as two cross-linked transactions (`transfer_id`); a category on the outflow leg only | `csv-import-rules.md` |
+  | `TransferService` | a transfer as two cross-linked transactions (`transfer_id`) that share an amount, with one optional category on the side that counts it right | `transfer-rules.md` |
+  | `CardPaymentPairing` | which two rows look like one payment to a card, offered in the ledger's review and never applied | `transfer-rules.md` |
   | `CsvImportService` | bank CSV parse, mapping, preview and commit; its source-agnostic half is `app/Import/`, shared with bank sync | `csv-import-rules.md`, `bank-sync-rules.md` |
   | `LedgerRuleService` | what a payee rule written from the ledger would claim in the account, and saving it with the rows it files | `csv-import-rules.md` (ledger-rule rule) |
   | `TrackingCsvService` | worksheet CSV export and import | `csv-import-rules.md` |
@@ -507,12 +509,13 @@ Everything below this line is cross-cutting: it applies wherever you are working
     `payee`, so an `update()` of `category_id` or `status` skips a `saving()` hook with nothing to
     recompute, while a rename must reach it: it rehashes a manual row and leaves an imported row
     frozen on the bank's payee (the dedupe rule). Rename is therefore the one `lazyById()` loop.
-    Delete removes transfer legs one at a time through `TransferService`, which removes the peer
-    wherever it lives, and everything else in one statement. That skips `Transaction`'s `deleting`
+    A transfer's category goes through `TransferService` too, which picks the side. Delete removes
+    transfer legs one at a time through it, taking the peer with them unless a bank or a file
+    recorded either side, and everything else in one statement. That skips `Transaction`'s `deleting`
     hook, so the batch asks `OpeningBalance::release()` for what the hook does (the opening-balance rule
     in `docs/bank-sync-rules.md`); `transaction_splits` cascades in the database. Its `$seen` map keeps a
     selection holding both legs of one transfer safe, since `transfer_id` is `nullOnDelete`.
-  - **Partial application is normal and always named.** A transfer's inflow leg takes no category,
-    and a split row's own `category_id` is no longer the operative fact, so a batch reports
+  - **Partial application is normal and always named.** A transfer's receiving side is
+    left out of a category batch (`docs/transfer-rules.md`), and a split row's own `category_id` is no longer the operative fact, so a batch reports
     "Categorized 47 · skipped 3 (2 transfers, 1 split)" rather than refusing fifty rows over three.
     Eligibility is a **query scope**, not a per-row check, since `isSplit()` is a query per row.

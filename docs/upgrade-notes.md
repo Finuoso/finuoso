@@ -49,6 +49,15 @@ To change a compose setting, put only the change in a file of your own, such as
 the original with `git checkout -- compose.yaml`. `docker compose config` shows the result. To
 deploy a changed host file anyway, add `--allow-local-changes`.
 
+## 0.5.1
+
+**Before you deploy:** nothing. The one migration adds a table that 0.5.0 never reads.
+
+**Rolling back to 0.5.0 needs no command and no restore, but be careful with transfers while you are
+there.** 0.5.1 can link a card payment your bank recorded in both accounts. 0.5.0 treats every transfer
+as one you typed: editing either side changes the date and name on both, and deleting either side
+deletes both. Leave linked bank transactions alone until you are back on 0.5.1.
+
 ## 0.5.0
 
 **Before you deploy:** nothing is required. No compose file, `docker/deploy.sh` or Caddyfile

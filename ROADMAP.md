@@ -640,6 +640,17 @@ See `docs/frontend-rules.md`.
     into that period follows its status: "No" when cleared. A row already there shows how it is counted now,
     so editing its memo changes nothing, and a bank row that posted late keeps counting.
   - **Still open:** transfers. The client API keeps today's behaviour.
+- **A memo on each line of a split (0.7.0).** `transaction_splits.memo` exists, but the split editor offers
+  only a category and an amount, so nothing fills it in. No migration needed.
+  - **To build:** an optional memo per line in the split editor (`ledger-splits.js`), checked in
+    `TransactionController::validatedSplits()` and written by `TransactionSplitWriter`. The ledger's search
+    and the assistant's `find_transactions` look only at the transaction's own memo, so extend both.
+  - **Already reads it:** the CSV and QIF exports, and the tracking cell's transaction list. The CSV and the
+    list use the transaction's memo when a line has none; keep that. Splitting and *Remove split* leave the
+    transaction's own memo alone; keep that too.
+  - **Then the client API:** `memo` on each entry of a transaction's `splits`, null when blank. It is
+    additive, and replaces the "not published" rule in `docs/api-rules.md`. The phone app shows it in the
+    split's lines. **Not:** publishing it before the editor can write one.
 - **Bulk:** memo (nobody has asked); a date shift (relative, and moves rows out of the filter); across
   accounts (really a global search page); undo (needs soft deletes on `transactions`).
 - **Payee rules** (the ledger-rule rule in `docs/csv-import-rules.md`; writing one from a row, from a

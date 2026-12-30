@@ -208,6 +208,10 @@ line-item edit. Line-item writes redirect back here, never to the Overview.
     that side (`AccountType::canBeAsset()`/`canBeOwed()`, `Other` answering yes to both). The link cache
     key carries the **kind** as well as the target, or one account read both ways would answer its own
     other question.
+  - **The guided setup counts a linked card once.** `InsuranceNeedsStarter::liabilities()` leaves out a
+    ledger that an open debt is linked to, since the debt's own row already holds the balance and follows
+    its payoff schedule. A closed debt has no row, so its ledger is offered again. **Not:** both rows
+    ticked, which counted the card twice and overstated the need by its whole balance.
   - **Never `Rule::enum()->only([])`** for a kind no source serves: `Rule\Enum::isDesirable()` guards its
     whitelist with `! empty($only)`, so an empty one allows *everything*. `prohibited` is the rule there.
   - A pairing **outside** the matrix reads as a **broken link**: series null, fall back to `base_amount`,

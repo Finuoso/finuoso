@@ -133,8 +133,10 @@ class InsuranceNeedsStarter
             );
         }
 
+        // The open debt already represents this ledger and carries its payoff schedule.
+        $linked = $debts->pluck('account_id')->filter()->flip();
         foreach (Account::visible()->orderBy('name')->get() as $account) {
-            if (! $account->type->canBeOwed()) {
+            if (! $account->type->canBeOwed() || $linked->has($account->id)) {
                 continue;
             }
 

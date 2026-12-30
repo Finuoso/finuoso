@@ -35,6 +35,25 @@ class InsuranceNeedsStarterTest extends TestCase
 
     private User $user;
 
+    public function test_only_the_open_debt_represents_its_linked_card(): void
+    {
+        $card = ['type' => AccountType::CreditCard, 'starting_balance' => -10000];
+        $linked = Account::factory()->for($this->user)->create($card);
+        $other = Account::factory()->for($this->user)->create($card);
+        $debt = DebtAccount::factory()->for($this->user)->create([
+            'account_id' => $linked->id, 'balance' => 10000,
+        ]);
+
+        $rows = collect($this->rows(InsuranceLineItemKind::Liability))->where('checked', true);
+        $this->assertSame(20000.0, $rows->sum('amount'));
+        $this->assertSame([$debt->id], $rows->whereStrict('link', InsuranceLineItemLink::DebtAccount)->pluck('linkId')->all());
+        $this->assertSame([$other->id], $rows->whereStrict('link', InsuranceLineItemLink::Account)->pluck('linkId')->all());
+
+        $debt->update(['closed_at' => now()]);
+        $this->assertEqualsCanonicalizing([$linked->id, $other->id], collect($this->rows(InsuranceLineItemKind::Liability))
+            ->whereStrict('link', InsuranceLineItemLink::Account)->pluck('linkId')->all());
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

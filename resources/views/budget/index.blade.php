@@ -1977,8 +1977,22 @@ categoryTable.addEventListener('keydown', (e) => {
 });
 
 function setEditingVisibility(editing) {
-    categoryTable.querySelectorAll('.collapse').forEach((el) => {
-        bootstrap.Collapse.getOrCreateInstance(el, { toggle: false })[editing ? 'show' : 'hide']();
+    categoryTable.querySelectorAll('.collapse, .collapsing').forEach((el) => {
+        const group = bootstrap.Collapse.getOrCreateInstance(el, { toggle: false });
+        if (!el.classList.contains('collapsing')) {
+            group[editing ? 'show' : 'hide']();
+            return;
+        }
+
+        // Bootstrap ignores a reversal while animating. Follow the latest mode
+        // once the pending transition finishes, even after several quick clicks.
+        const sync = () => {
+            el.removeEventListener('shown.bs.collapse', sync);
+            el.removeEventListener('hidden.bs.collapse', sync);
+            group[categoryTable.classList.contains('editing') ? 'show' : 'hide']();
+        };
+        el.addEventListener('shown.bs.collapse', sync);
+        el.addEventListener('hidden.bs.collapse', sync);
     });
 }
 

@@ -48,6 +48,18 @@ class BudgetCategoryReportTest extends TestCase
         return $category;
     }
 
+    public function test_zero_does_not_mean_the_budget_is_missing(): void
+    {
+        $card = $this->line('Paid card', 0, array_fill(1, 7, 280) + [8 => 177.94] + array_fill(9, 4, 0));
+        Budget::factory()->for($this->user)->create(['category_id' => $card->id, 'year' => 2026, 'amount' => 0]);
+        $this->travelTo(Carbon::create(2026, 12, 29, 12));
+
+        $this->get('/reports/budget/2026/category/'.$card->id)->assertOk()
+            ->assertSee('$2,137.94')->assertSee('Nothing is budgeted for this line in 2026')
+            ->assertDontSee('has no budget')->assertDontSee('has no 2026 budget')
+            ->assertDontSee('no budget to share out');
+    }
+
     public function test_the_page_reads_one_line_month_by_month(): void
     {
         $groceries = $this->line('Groceries', 1200, [1 => 100, 2 => 400]);

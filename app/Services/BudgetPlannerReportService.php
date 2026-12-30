@@ -127,7 +127,8 @@ class BudgetPlannerReportService
                 $flags[] = $run;
             }
             if ($row->annual_budget <= 0 && $currentUsable && ($current ?? 0) > 0) {
-                $flags[] = ['key' => 'unbudgeted', 'label' => "No {$year} budget"];
+                $label = isset($budgets[$id][$year]) ? "{$year} budget was $0" : "No {$year} budget";
+                $flags[] = ['key' => 'unbudgeted', 'label' => $label];
             }
             // Read off what was tracked, not the projection: last year's
             // remaining months can project a figure onto a line that has in

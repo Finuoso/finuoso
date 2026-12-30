@@ -73,6 +73,17 @@ class BudgetPlannerReportTest extends TestCase
             ->assertSee('>Next-Year Planner</option>', false);
     }
 
+    public function test_a_zero_budget_is_distinct_from_no_budget_after_a_payoff(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 29, 12));
+        $payments = array_fill(1, 7, 280) + [8 => 177.94] + array_fill(9, 4, 0);
+        $this->line('Paid card', [2026 => 0, 2027 => 0], [2026 => $payments]);
+        $this->line('Unplanned', [], [2026 => $payments]);
+
+        $this->get('/reports/budget/2026/planner')->assertOk()
+            ->assertSeeInOrder(['Paid card', '$2,137.94', '$2,138', '2026 budget was $0', 'Unplanned', 'No 2026 budget']);
+    }
+
     public function test_columns_without_data_are_left_out(): void
     {
         $this->line('Groceries', [2026 => 7200], []);

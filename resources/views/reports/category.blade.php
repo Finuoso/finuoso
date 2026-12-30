@@ -100,7 +100,7 @@
                             <div class="text-secondary small">Tracked so far</div>
                             <div class="fs-3 fw-semibold"><x-money :amount="$detail['actual']" /></div>
                             <div class="small text-secondary">
-                                {{ $year }} has no budget for this line. Give it one on the
+                                Nothing is budgeted for this line in {{ $year }}. Review it on the
                                 <a href="{{ route('budget.index', ['year' => $year]) }}">Budget Planning page</a>.
                             </div>
                         @endif
@@ -116,7 +116,7 @@
                             <div class="small text-secondary">a month's share is <x-money :amount="$detail['share']" /></div>
                         @else
                             <div class="fs-3 fw-semibold text-muted">&mdash;</div>
-                            <div class="small text-secondary">there is no budget to share out</div>
+                            <div class="small text-secondary">no monthly amount budgeted</div>
                         @endif
                     </div>
                 </div>
@@ -139,7 +139,7 @@
                             <div class="text-secondary small">{{ $detail['inProgress'] ? 'Year to date' : 'The year' }}</div>
                             <div class="fs-3 fw-semibold"><x-money :amount="$detail['actual']" /></div>
                             <div class="small text-secondary">
-                                @if ($budgeted)against a budget of <x-money :amount="$detail['budget']" />@else no budget @endif
+                                @if ($budgeted)against a budget of <x-money :amount="$detail['budget']" />@else nothing budgeted @endif
                             </div>
                         @endif
                     </div>
@@ -164,7 +164,7 @@
                         A month's share of the <x-money :amount="$detail['budget']" /> budget is
                         <strong class="text-body"><x-money :amount="$detail['share']" /></strong>.
                     @else
-                        {{ $year }} has no budget for this line, so there is no monthly share to measure against.
+                        No monthly amount is budgeted for comparison.
                     @endif
                     Darker months carried more of the line; hover or tap a month for its difference and running total.
                 </p>
@@ -226,7 +226,7 @@
                 <div class="card-body">
                     @if ($detail['items'] === [] && $detail['recurring'] === [])
                         <p class="text-secondary mb-0">
-                            {{ $budgeted ? "Its {$year} budget lists no items" : "It has no {$year} budget" }}{{ $detail['payees'] !== null ? ', and the ledger shows no charge repeating in it' : '' }}.
+                            {{ $budgeted ? "Its {$year} budget lists no items" : "Nothing is budgeted for {$year}" }}{{ $detail['payees'] !== null ? ', and the ledger shows no charge repeating in it' : '' }}.
                         </p>
                     @else
                         @include('reports.partials.category-makeup', [

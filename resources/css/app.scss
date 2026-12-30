@@ -2089,8 +2089,11 @@ td:focus-within > .cell-ledger-btn,
 
 // The tracking grid's ledger popover (resources/js/ledger-cell-popover.js): at
 // most 25 rows, so it scrolls past a dozen rather than outgrowing the screen.
+// Wide enough that a bank's long payee and an account name mostly keep to one
+// line each. It is a cap: a short list still draws small, and a phone's screen
+// caps it sooner.
 .popover.ledger-popover {
-    --bs-popover-max-width: 22rem;
+    --bs-popover-max-width: 32rem;
 }
 
 .ledger-popover .ledger-popover-header {

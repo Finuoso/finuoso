@@ -593,6 +593,9 @@ Three details that were wrong once each:
   projection's count, so a group with no entry in a tracked month spent nothing in it. **Not:** each
   group's own months, which read three $3,000 trips as $3,000 a month and planned retirement at four
   times what Travel costs (`RetirementSpendTest::test_a_group_that_spends_in_a_few_months_is_spread_over_the_tracked_year`).
+  The month under way counts as at least the group's rate over the finished months, as in the year-end
+  projection. **Not:** as a whole month, which planned for too little until it ended, nor left out,
+  which drops a premium paid this week.
 - **A source has to carry money, not merely be non-empty.** `BudgetSummaryService` `COALESCE`s a
   missing budget to zero and answers with *every* group, so an untouched budget year was briefly the
   source of an estimate of nothing. A group losing that fight is dropped from `rows` rather than shown

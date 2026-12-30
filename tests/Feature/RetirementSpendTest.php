@@ -128,6 +128,41 @@ class RetirementSpendTest extends TestCase
         $this->assertSame(750.0, (float) $rows['Travel']['today']);
     }
 
+    /**
+     * The month under way is still filling, so it counts as at least a usual
+     * month: read as a whole one, $300 entered by the 10th pulled a $2,000
+     * rate down until the month ended. A payment above the usual still counts.
+     */
+    public function test_the_month_under_way_counts_as_at_least_a_usual_month(): void
+    {
+        $this->travelTo('2026-05-10 12:00:00');
+        $housing = $this->category('Housing');
+        $insurance = $this->category('Insurance');
+        $card = $this->category('Card');
+
+        foreach ([1, 2, 3, 4] as $month) {
+            TrackingEntry::factory()->for($this->user)->create([
+                'category_id' => $card->id, 'year' => 2026, 'month' => $month, 'amount' => 100,
+            ]);
+            TrackingEntry::factory()->for($this->user)->create([
+                'category_id' => $housing->id, 'year' => 2026, 'month' => $month, 'amount' => 2000,
+            ]);
+        }
+        foreach ([[$housing, 300], [$insurance, 1500], [$card, 0]] as [$category, $amount]) {
+            TrackingEntry::factory()->for($this->user)->create([
+                'category_id' => $category->id, 'year' => 2026, 'month' => 5, 'amount' => $amount,
+            ]);
+        }
+
+        $rows = collect($this->getJson('/retirement/spend/estimate')->assertOk()->json('rows'))
+            ->keyBy('group');
+
+        $this->assertSame(2000.0, (float) $rows['Housing']['today']);
+        $this->assertSame(300.0, (float) $rows['Insurance']['today']);
+        // An entry of $0 is an answer: nothing more is expected of it this month.
+        $this->assertSame(80.0, (float) $rows['Card']['today']);
+    }
+
     public function test_the_estimate_falls_back_to_the_budget_when_nothing_is_tracked(): void
     {
         $food = $this->category('Food');

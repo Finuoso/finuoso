@@ -175,8 +175,15 @@ a reason not to try the planning half. Export (ledger CSV and QIF) and remembere
       the outgoing row only.
     - **An IRA withdrawal on the Cash Flow card.** `MonthlyCashFlowWidget` leaves out every transfer, so one
       filed as income shows on the worksheet and not there.
-    - **Whether the category's side is always right.** Automatic for now; revisit on reports, or if testing
-      turns one up.
+    - **Whether the category's side is always right.** Automatic for now; revisit on reports. Testing turned
+      one up, spending that comes back to checking, and it is fixed (the category side rule).
+    - **What a card payment paid down (0.6).** Pay $500 of which $350 is new purchases, and only $150 is
+      paydown. A category on the payment counts all $500, so the purchases count twice. The paydown is the
+      payment less that card's new purchases and interest, which its ledger already holds, and a debt can
+      name both its card (`account_id`) and its budget line (`category_id`). So the worksheet can suggest
+      the figure on that line and the payment stays without a category. **Open:** a calendar month is not a
+      statement, so someone who pays in full would see small ups and downs. No statement date is stored; it
+      needs one, or an average.
   - **The drift notice on real feeds.** Built and tested on made-up feeds only (the drift-notice rule).
     Before a release carries it, watch a few live accounts for a week, a card with pending charges among
     them: it should name real differences and stay quiet otherwise. If it cries wolf, wait for a second

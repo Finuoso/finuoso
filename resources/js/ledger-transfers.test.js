@@ -3,7 +3,7 @@
 // a reader sees, which are locked, and that a locked amount still posts.
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { initLedgerTransfers } from './ledger-transfers';
+import { categoryNote, initLedgerTransfers } from './ledger-transfers';
 
 const $ = (sel) => document.querySelector(sel);
 const hidden = (id) => $(`#${id}`).classList.contains('d-none');
@@ -19,13 +19,13 @@ beforeEach(() => {
             <div id="txnIsTransferField"><input type="checkbox" id="txnIsTransfer" name="is_transfer" value="1"></div>
             <div id="txnPayeeField"><input id="txnPayee" name="payee" required></div>
             <div id="txnTransferAccountField" class="d-none">
-                <select id="txnTransferAccount" name="transfer_account_id"><option value="2">Savings</option><option value="3" data-card="1">Card</option></select>
+                <select id="txnTransferAccount" name="transfer_account_id"><option value="2" data-kind="savings">Savings</option><option value="3" data-kind="card">Card</option></select>
                 <div id="txnTransferAccountLocked" class="d-none"></div><div id="txnTransferAccountHint"></div>
             </div>
             <div id="txnCategoryField"><button type="button" id="txnAddCategory" class="d-none"></button>
                 <div id="txnCategoryBody"><select id="txnCategory" name="category_id"><option value="">— Uncategorized —</option>
                     <option value="5">Card payment</option><option value="6">Pension</option></select>
-                    <div id="txnCardSpendNote" class="d-none" data-this-card="" data-expense-categories="[5]"></div></div></div>
+                    <div id="txnCategoryNote" class="d-none" data-this-kind="everyday" data-expense-categories="[5]" data-income-categories="[6]"></div></div></div>
             <div id="txnChangePeerField" class="d-none"><input type="hidden" name="change_peer" value="0">
                 <input type="checkbox" id="txnChangePeer" name="change_peer" value="1" checked></div>
             <button type="submit" id="txnUnlinkBtn" class="d-none" form="txnUnlinkForm"></button>
@@ -141,21 +141,45 @@ describe('category', () => {
         expect($('#txnCategory').options[0].textContent).toBe('— Uncategorized —');
     });
 
-    test('the note is for an expense on a payment to a card, and nothing else', () => {
+    test('the note follows the category, the other account and which way the money went', () => {
+        const note = () => (hidden('txnCategoryNote') ? '' : $('#txnCategoryNote').textContent);
         open(transfer({ category: '5' }));
-        expect(hidden('txnCardSpendNote')).toBe(false);
+        expect(note()).toContain('already count as spending');
 
-        pick('6');
-        expect(hidden('txnCardSpendNote')).toBe(true);
-        pick('5');
         $('#txnTransferAccount').value = '2';
         $('#txnTransferAccount').dispatchEvent(new Event('change'));
-        expect(hidden('txnCardSpendNote')).toBe(true);
+        expect(note()).toBe('');
+        pick('6');
+        expect(note()).toContain('takes away from your income');
+        pick('');
+        expect(note()).toBe('');
 
-        // Seen from the card's own ledger, the card is this account.
-        $('#txnCardSpendNote').dataset.thisCard = '1';
-        open(transfer({ category: '5', direction: 'inflow', transferAccount: '2' }));
-        expect(hidden('txnCardSpendNote')).toBe(false);
+        // The same move back, read from checking and then from savings' own ledger.
+        open(transfer({ category: '6', direction: 'inflow', transferAccount: '2' }));
+        expect(note()).toContain('already saved');
+        $('#txnCategoryNote').dataset.thisKind = 'savings';
+        open(transfer({ category: '6', direction: 'outflow', transferAccount: '7', transferKind: 'everyday' }));
+        expect(note()).toContain('already saved');
+
+        // Never on an ordinary row, which may hold any category.
+        open({ mode: 'edit', id: '4', transfer: '', direction: 'outflow', category: '6' });
+        expect(note()).toBe('');
+    });
+
+    test.each([
+        ['a card payment', 'expense', 'everyday', 'card', 'already count as spending'],
+        ['a card paid from savings', 'expense', 'savings', 'card', 'already count as spending'],
+        ['a mortgage payment', 'expense', 'everyday', '', ''],
+        ['an HSA paying back a bill', 'expense', '', 'everyday', ''],
+        ['a bonus moved to savings', 'income', 'everyday', 'savings', 'takes away from your income. Moving'],
+        ['an IRA withdrawal sent back', 'income', 'everyday', '', 'takes away from your income. Moving'],
+        ['income from savings', 'income', 'savings', 'everyday', 'adds to your income. Money you had already saved'],
+        ['income moved to cash', 'income', 'everyday', 'everyday', 'adds to your income. Moving'],
+        ['an IRA withdrawal', 'income', '', 'everyday', ''],
+        ['a transfer line', '', 'everyday', 'savings', ''],
+    ])('%s', (_, section, from, to, says) => {
+        const text = categoryNote({ section, from, to });
+        says === '' ? expect(text).toBe('') : expect(text).toContain(says);
     });
 
     test("the row's link opens that row's Edit on the picker, once", () => {

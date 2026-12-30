@@ -35,18 +35,28 @@ to tie a card payment a bank recorded on both sides. This covers `TransferServic
   `TransferService::placeCategory()` does, so that the worksheet's signs come out right
   (`TransactionSummaryService` sums raw amounts and flips them by cash flow):
 
-  | Category's section | Side it goes on | Why |
+  | The two accounts | Side it goes on | Why |
   |---|---|---|
-  | Income | receiving | an IRA withdrawal is money that arrived; on the paying side it counted as negative income |
-  | Expense | paying | spending is what left |
-  | Transfer | the Checking or Cash side when exactly one is, else paying | money back from savings has to take away from To Savings, not add to it |
+  | exactly one is Checking or Cash (`AccountType::isEveryday()`) | that one, whatever the category | a budget is kept from there. Money leaving is spent or saved, and money coming back takes away from the same line: savings brought back, or an HSA repaying a doctor bill filed under Medical. Income is the reverse, so a withdrawal returned to an IRA comes off income |
+  | both, or neither | receiving for Income, paying for the rest | there is no view from checking to take, so income is what arrived and the rest is what left |
+  | into Cash, under an Expense category | paying | cash drawn from savings was taken out to be spent, not put back |
+
+  **Not:** a side per section, which is what this did first. It put every Expense on the paying side, so
+  an HSA repayment counted a doctor bill twice instead of taking it off.
 
 - **Most transfers need none, so the page does not ask.** The dialog and the row show *Add category*
   rather than a picker reading "Uncategorized", and a transfer is never counted as awaiting one
   (`scopeAwaitingCategory()`). Once one side holds it, the other draws a dash whose title says where.
-- **One note, for one case.** An Expense category on a payment to a Credit Card account shows *This
-  card's purchases already count as spending.* It says so and allows it: a card whose purchases are not
-  tracked here is a fair reason. **Not:** any wording that calls a category on a transfer unusual.
+- **A note where a pick is likely a mistake, and it never blocks** (`categoryNote()` in
+  `ledger-transfers.js`, over `AccountType::transferKind()`). An Expense category on a payment to a
+  Credit Card: its purchases already count as spending, though a card whose purchases are not tracked
+  here is a fair reason. An Income category on money leaving Checking or Cash, or coming from Savings: it
+  says which way income moves, and that money already held usually needs no category. **An IRA or other
+  investment paying into checking gets none**, since that is how retirement income is recorded.
+  **Not:** any wording that calls a category on a transfer unusual in itself.
+- **A card's paydown is not worked out yet.** Paying $500 of which $350 is new purchases is $150 of
+  paydown, and a transfer takes one category for all of it. Until 0.6 (`ROADMAP.md`) the help page says to
+  leave the payment without a category and type the paydown on the worksheet.
 - **A category set before 0.5.1 stays on its side** until somebody edits that transfer. Moving them in a
   migration would change figures in years already read and closed.
 - **The client API is unchanged.** An app sets a transfer's category on its outgoing row only, and is

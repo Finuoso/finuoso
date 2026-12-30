@@ -39,14 +39,24 @@ enum AccountType: int
     }
 
     /**
-     * The money a budget is spent from day to day. A transfer's Transfer-section
-     * category is read from this side: To Savings goes up as money leaves
-     * checking and down as it comes back (the category side rule in
-     * docs/transfer-rules.md).
+     * The money a budget is spent from day to day. A transfer's category is read
+     * from this side: To Savings goes up as money leaves checking and down as it
+     * comes back (the category side rule in docs/transfer-rules.md).
      */
     public function isEveryday(): bool
     {
         return $this === self::Checking || $this === self::Cash;
+    }
+
+    /** What the transaction dialog has to know of an account to word its note on a transfer's category. */
+    public function transferKind(): string
+    {
+        return match (true) {
+            $this->isEveryday() => 'everyday',
+            $this === self::Savings => 'savings',
+            $this === self::CreditCard => 'card',
+            default => '',
+        };
     }
 
     /**

@@ -11,12 +11,31 @@
 // A transfer needs no category, so the picker waits behind "Add category"
 // until it is asked for or already holds one. Nothing here says which side a
 // category lands on: the server works that out, and asking would be the
-// question this layout exists to spare. The one note is for a payment to a
-// card whose purchases are already counted, under an expense category.
+// question this layout exists to spare. A note says so when a pick is likely
+// to be a mistake (categoryNote below), and never stops it.
 //
 // Like ledger-splits.js, the show.bs.modal handler reads the trigger's dataset
 // and never a field: this module binds before the page's inline script, so the
 // form still holds the previous row.
+
+/**
+ * The one line a transfer's category may need, or an empty string.
+ *
+ * Kinds are AccountType::transferKind(). An IRA paying into checking gets no
+ * note: that is how retirement income is meant to be recorded. The verb follows
+ * TransferService::placeCategory(), where income leaving an everyday account
+ * for any other counts against income.
+ *
+ * @param {{ section: string, from: string, to: string }} transfer
+ */
+export function categoryNote({ section, from, to }) {
+    if (section === 'expense' && to === 'card') return 'This card’s purchases already count as spending.';
+    if (section !== 'income') return '';
+    if (from === 'savings') return 'This adds to your income. Money you had already saved usually needs no category.';
+    if (from !== 'everyday') return '';
+    const verb = to === 'everyday' ? 'adds to' : 'takes away from';
+    return `This ${verb} your income. Moving money you already have usually needs no category.`;
+}
 
 /**
  * @param {Document|HTMLElement} root
@@ -45,8 +64,10 @@ export function initLedgerTransfers(
     const noneLabel = none?.textContent;
     const addCategory = el('txnAddCategory');
     const categoryBody = el('txnCategoryBody');
-    const cardNote = el('txnCardSpendNote');
-    const expenses = new Set(JSON.parse(cardNote?.dataset.expenseCategories || '[]').map(String));
+    const note = el('txnCategoryNote');
+    const ids = (json) => new Set(JSON.parse(json || '[]').map(String));
+    const expenses = ids(note?.dataset.expenseCategories);
+    const incomes = ids(note?.dataset.incomeCategories);
 
     const show = (node, on) => node?.classList.toggle('d-none', !on);
 
@@ -82,10 +103,13 @@ export function initLedgerTransfers(
     }
 
     function syncNote(value = picker?.value ?? '') {
-        const toCard = direction.value === 'outflow'
-            ? account.selectedOptions[0]?.dataset.card === '1'
-            : cardNote?.dataset.thisCard === '1';
-        show(cardNote, box.checked && toCard && expenses.has(String(value)));
+        if (!note) return;
+        const here = note.dataset.thisKind ?? '';
+        const there = account.selectedOptions[0]?.dataset.kind ?? '';
+        const [from, to] = direction.value === 'outflow' ? [here, there] : [there, here];
+        const section = expenses.has(String(value)) ? 'expense' : incomes.has(String(value)) ? 'income' : '';
+        note.textContent = box.checked ? categoryNote({ section, from, to }) : '';
+        show(note, note.textContent !== '');
     }
 
     let focusCategory = false;
@@ -102,7 +126,7 @@ export function initLedgerTransfers(
         // Which side is which is fixed once the two rows exist.
         direction.disabled = transfer;
         direction.value = editing ? data.direction : 'outflow';
-        if (transfer && data.transferAccount) selectAccount(data.transferAccount, data.transferName, data.transferCard);
+        if (transfer && data.transferAccount) selectAccount(data.transferAccount, data.transferName, data.transferKind);
         if (peerBox) peerBox.checked = true;
         if (unlinkForm && transfer) unlinkForm.action = `/transactions/${data.id}/unlink`;
 
@@ -144,13 +168,13 @@ export function initLedgerTransfers(
     });
 
     /** The picker lists active accounts only, and the other side may be a closed one. */
-    function selectAccount(id, name, card) {
+    function selectAccount(id, name, kind) {
         account.querySelector('[data-closed]')?.remove();
         account.value = id;
         if (account.value === id) return;
         const option = new Option(name || 'Closed account', id);
         option.dataset.closed = '';
-        if (card === '1') option.dataset.card = '1';
+        option.dataset.kind = kind ?? '';
         account.add(option);
         account.value = id;
     }

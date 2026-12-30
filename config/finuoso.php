@@ -612,7 +612,7 @@ return [
     ],
 
     'about' => [
-        'version' => env('APP_VERSION', '0.5.0-dev'),
+        'version' => env('APP_VERSION', '0.5.0'),
         // The Beta badge on About and the invitation's "in beta" paragraph.
         // On through every 0.x release, released or not; 1.0.0 turns it off.
         'beta' => true,
@@ -708,9 +708,16 @@ return [
 
         'changelog' => [
             [
-                'version' => '0.4.5',
+                'version' => '0.5.0',
                 'notes' => [
-                    'Fixed an error page that could come up now and then for no clear reason.',
+                    'Your Situation, in the menu under your name, keeps the facts several tools share, such as your household, your work and your taxes, so each is asked once. All of it is optional, and Don\'t ask stops a question coming up.',
+                    'You can restore an export into a new, empty account, from Settings → Your data. You see what the file holds before anything is written.',
+                    'Some suggestions can now do the job for you: close out a debt you have paid off, use the charges Finuoso measured on a card, or add a dashboard widget that suits what you track.',
+                    'Net worth and retirement figures are more accurate, so yours may change. A credit card linked to its debt now counts once in your net worth, and so does an investment account you link to the retirement planner. If you have used the retirement spending worksheet, open it again and check your figures.',
+                    'Importing older transactions from a file no longer changes an account\'s balance today. If an earlier import already threw one off, choose "Doesn\'t match your bank?" on its ledger and enter the bank\'s figure. No transactions change.',
+                    'Budget reports now go by the months you have tracked: monthly averages, Net Cash Flow, Biggest Movers and the yearly gauge leave out months with nothing entered, and the Year-End Forecast no longer reads the month under way as a finished one. Your figures may change.',
+                    'The privacy policy and terms have changed, so please read both again; they are linked at the foot of every page. If you have a bank connected, its card on the Accounts page asks you to review and agree to how your bank data is used. It keeps syncing in the meantime.',
+                    'Fixes and polish: a category can be marked as paid a few times a year, loans have their own account type, debt dates no longer skip a short month, card payments from your bank are no longer mistaken for transfers to savings, and security updates.',
                 ],
             ],
         ],

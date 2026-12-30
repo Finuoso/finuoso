@@ -127,7 +127,9 @@ class ImportTest extends TestCase
         $this->post("/accounts/{$this->account->id}/import/preview", [
             'file' => UploadedFile::fake()->createWithContent('bank.csv', $csv),
         ])->assertOk()
-            ->assertSee('Likely duplicate');
+            ->assertSee('Likely duplicate')
+            ->assertSee('duplicate flagged')
+            ->assertDontSee('duplicate unchecked');
     }
 
     public function test_a_possible_duplicate_is_named_and_left_unticked(): void

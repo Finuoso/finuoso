@@ -265,7 +265,7 @@
                 <span class="text-muted small">
                     {{ collect($preview)->where('duplicate', true)->count() }} likely ·
                     {{ collect($preview)->where('possible_duplicate', true)->count() }} possible
-                    {{ Str::plural('duplicate', collect($preview)->where('duplicate', true)->count() + collect($preview)->where('possible_duplicate', true)->count()) }} unchecked
+                    {{ Str::plural('duplicate', collect($preview)->where('duplicate', true)->count() + collect($preview)->where('possible_duplicate', true)->count()) }} flagged
                 </span>
             </div>
             <div class="card-body p-0">

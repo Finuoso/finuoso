@@ -139,6 +139,12 @@ class Account extends Model
     }
 
     /** The retirement account this ledger's balance feeds, if any: RetirementAccount::account(). */
+    /** The bank account whose feed writes here. At most one (remote_accounts.account_id is unique). */
+    public function bankFeed(): HasOne
+    {
+        return $this->hasOne(RemoteAccount::class);
+    }
+
     public function retirementAccount(): HasOne
     {
         return $this->hasOne(RetirementAccount::class);

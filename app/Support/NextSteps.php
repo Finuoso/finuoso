@@ -9,9 +9,9 @@ use App\Services\GuidanceEvaluator;
 
 /**
  * The nudges showing for a user, restated: the phone's `GET /api/v1/guidance`
- * and the assistant's `next_steps` tool, one field list for both (the
- * GlanceSnapshot move). The same list the dashboard's Next Steps card and the
- * banner read, uncapped.
+ * (which adds the words for answering one) and the assistant's `next_steps`
+ * tool, one field list for both (the GlanceSnapshot move). The same list the
+ * dashboard's Next Steps card and the banner read, uncapped.
  *
  * `cta_url` is a web URL: what a nudge asks for is done on a page. A nudge's
  * `context` (the figures its sentence was built from) is left out — the

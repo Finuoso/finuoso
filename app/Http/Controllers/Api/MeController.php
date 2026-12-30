@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Contracts\AccountAccess;
 use App\Enums\CashFlow;
 use App\Http\Controllers\Controller;
 use App\Support\CurrentUser;
+use App\Support\UserClock;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Number;
@@ -21,9 +23,10 @@ use Illuminate\Support\Number;
  */
 class MeController extends Controller
 {
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(Request $request, AccountAccess $access): JsonResponse
     {
         $user = $request->user();
+        $level = $access->levelFor($user);
         $terms = CurrentUser::cashFlowTerms();
 
         return response()->json(['data' => [
@@ -46,7 +49,19 @@ class MeController extends Controller
             'api' => [
                 'version' => '1',
                 'min_app_version' => config('finuoso.api.min_app_version'),
+                // How long an Idempotency-Key is remembered. After that a retry
+                // is a second transaction, so an app has to know when to ask.
+                'idempotency_minutes' => (int) config('finuoso.api.idempotency_minutes'),
             ],
+            // What EnsureAccountAccess would answer a write, so an app can say
+            // so before a transaction is typed rather than after.
+            'access' => [
+                'read_only' => $level->isReadOnly(),
+                'message' => $level->isReadOnly() ? $level->message : null,
+            ],
+            // The zone the user's day is read in (the reader's-day rule). Null
+            // until one is saved, when a device's own is the better guess.
+            'timezone' => $user->settings->timezone === null ? null : UserClock::zone($user),
         ]]);
     }
 }

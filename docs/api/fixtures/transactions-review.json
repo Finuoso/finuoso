@@ -26,6 +26,8 @@
                 "source": "sync",
                 "category_id": null,
                 "split": false,
+                "splits": [],
+                "split_unallocated": null,
                 "transfer": false,
                 "editable": true,
                 "editable_category": true
@@ -42,6 +44,8 @@
                 "source": "sync",
                 "category_id": null,
                 "split": false,
+                "splits": [],
+                "split_unallocated": null,
                 "transfer": false,
                 "editable": true,
                 "editable_category": true

@@ -110,7 +110,7 @@ is present on `validation_failed` only. Codes:
 | 401 | `invalid_token` | The token was issued to an AI assistant's MCP connection, not to an app. Sign in again through your own client id. |
 | 403 | `missing_scope` | The token lacks this route's scope. Do not retry; sign in asking for it. |
 | 403 | `forbidden`, `not_dismissible` | Refused for this user or this item. |
-| 403 | `read_only` | The account can read but not change its data; `message` says why. Every `GET` still works. Show the message and do not retry the write. |
+| 403 | `read_only` | The account can read but not change its data; `message` says why. Every `GET` still works. Show the message and do not retry the write. `/me.access` says so beforehand. |
 | 404 | `not_found` | No such record **for this user** — another user's id answers the same. Also every `/accounts` route while the user has the ledger turned off (`/me.accounts_enabled` false). |
 | 405 | `method_not_allowed` | A client bug. |
 | 409 | `request_in_progress` | The same idempotent request is still being handled; retry shortly. |
@@ -126,7 +126,8 @@ decimal type. Every figure is in `/me.currency` (ISO 4217, one per instance). Cr
 transaction is the one asymmetry: send a **positive** `amount` and a `direction` of `inflow` or
 `outflow`, and the server signs it.
 
-**Dates** are `YYYY-MM-DD` strings, in the household's calendar — there are no times.
+**Dates** are `YYYY-MM-DD` strings, in the household's calendar — there are no times. "Today" is the
+day in `/me.timezone`; while that is `null`, use the device's own.
 
 **Listings** are cursor-paginated, newest first, 50 rows a page:
 `{ data, links: { first, last, prev, next }, meta: { path, per_page, next_cursor, prev_cursor } }`.
@@ -136,11 +137,13 @@ page numbers because a ledger grows at the top while it is being read. Filters (
 
 **Retrying a create.** A client cannot tell a lost request from a lost answer. Send an
 `Idempotency-Key` header (1–255 printable characters; a UUID per user action) on
-`POST /accounts/{account}/transactions`, and send the *same* key when retrying: for a day the server
-answers the retry with **200**, `Idempotent-Replayed: true` and the row it already made, rather than
-writing a second one. The same key with a different body is 422 `idempotency_mismatch`. Without the
-header a retry creates a duplicate. The `PUT` writes say what the row should be and are safe
-to retry as they are. So is a `DELETE`: a 404 on the retry means the row is already gone.
+`POST /accounts/{account}/transactions`, and send the *same* key when retrying: for
+`/me.api.idempotency_minutes` (a day by default) the server answers the retry with **200**,
+`Idempotent-Replayed: true` and the row it already made, rather than writing a second one. The same
+key with a different body is 422 `idempotency_mismatch`. After that window the key is forgotten and a
+retry is a new transaction, so check with the user first. Without the header a retry creates a
+duplicate. The `PUT` writes say what the row should be and are safe to retry as they are. So is a
+`DELETE`: a 404 on the retry means the row is already gone.
 
 **App versions.** An app should send `X-Finuoso-App-Version: <major.minor.patch>` on every call. If
 the operator has set a minimum and the build is below it, every call but `DELETE /connection` answers
@@ -149,7 +152,8 @@ before it is enforced. A request without the header is never refused for its ver
 
 ## What v1 does not cover
 
-Splits and transfers (read-only here: `split` and `transfer` flag them, and `editable_category`
-says whether the category can be set; a transfer cannot be edited or deleted either, as `editable`
-says), bank connections and their review screens, and every planning surface (budgets, tracking, debt, retirement, insurance).
-Those are the web app's. Anything the API adds will arrive additively, under the rules above.
+Splits and transfers (read-only here: `split` and `transfer` flag them, `splits` lists a split's
+lines, and `editable_category` says whether the category can be set; a transfer cannot be edited or
+deleted either, as `editable` says), bank connections and their review screens, and every planning
+surface (budgets, tracking, debt, retirement, insurance). Those are the web app's. Anything the API
+adds will arrive additively, under the rules above.

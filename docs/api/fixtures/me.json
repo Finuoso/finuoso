@@ -50,8 +50,14 @@
             "currency": "USD",
             "api": {
                 "version": "1",
-                "min_app_version": null
-            }
+                "min_app_version": null,
+                "idempotency_minutes": 1440
+            },
+            "access": {
+                "read_only": false,
+                "message": null
+            },
+            "timezone": "America/New_York"
         }
     }
 }

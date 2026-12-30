@@ -20,8 +20,14 @@
                 "type_label": "Checking",
                 "institution": "First Example Bank",
                 "active": true,
-                "balance": "5128.56",
-                "cleared_balance": "5354.81"
+                "balance": "5028.56",
+                "cleared_balance": "5254.81",
+                "bank": {
+                    "status": "active",
+                    "status_label": "Active",
+                    "as_of": "2026-11-18",
+                    "stale": false
+                }
             },
             {
                 "id": 3,
@@ -31,7 +37,8 @@
                 "institution": "Example Card Co",
                 "active": true,
                 "balance": "-2090.00",
-                "cleared_balance": "-2090.00"
+                "cleared_balance": "-2090.00",
+                "bank": null
             },
             {
                 "id": 2,
@@ -41,7 +48,8 @@
                 "institution": "First Example Bank",
                 "active": true,
                 "balance": "8200.00",
-                "cleared_balance": "8000.00"
+                "cleared_balance": "8000.00",
+                "bank": null
             }
         ]
     }

@@ -479,10 +479,10 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     hand data out. Connecting pairs *the attacker's* token with the victim's ledger at worst, and no
     endpoint shows a credential.
   - The setup-token field carries `data-allow-digits` (a base64 string is digits and letters by design).
-  - A resting feed row's **Status** column (`ConnectionsPanel`'s `feedStatus`): Active / Not linked /
+  - A resting feed row's **Status** column (`App\BankSync\FeedFreshness`): Active / Not linked /
     Paused, and *Bank data as of* `remote_accounts.balance_as_of`, tinted once `STALE_AFTER_DAYS` old on
     an Active feed, the one per-account signal for a bank that stopped reporting while every sync
-    succeeds. The bank's balance is not on the card; it is the ledger's business.
+    succeeds. `/api/v1/accounts` publishes the same reading. The bank's balance is not on the card; it is the ledger's business.
   - The card ships **collapsed** and opens on its own only when something waits for its owner
     (`ConnectionsPanel`'s `expanded`): a connection in NeedsAttention or with `last_error`, or a bank
     account no ledger takes yet, which is where a fresh connection lands. A `#bankConnections` link (the

@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Contracts\AccountAccess;
 use App\Enums\AccountType;
+use App\Enums\BankConnectionStatus;
+use App\Enums\BankFeedStatus;
 use App\Enums\BudgetTone;
 use App\Enums\CashFlow;
 use App\Enums\LedgerStatusFilter;
@@ -13,9 +15,11 @@ use App\Enums\TransactionStatus;
 use App\Guidance\Severity;
 use App\Http\Middleware\EnsureSupportedAppVersion;
 use App\Models\Account;
+use App\Models\BankConnection;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\DebtAccount;
+use App\Models\RemoteAccount;
 use App\Models\RetirementAccount;
 use App\Models\SavingsGoal;
 use App\Models\TrackingEntry;
@@ -75,9 +79,10 @@ class ApiContractTest extends TestCase
 
         Carbon::setTestNow('2026-11-19 12:00:00');
         // A production error body carries no trace; debug's would be in the fixture.
-        config(['app.debug' => false]);
+        config(['app.debug' => false, 'finuoso.bank_sync.enabled' => true]);
 
         $this->user = User::factory()->create(['name' => 'Alex Example', 'email' => 'alex@example.test']);
+        $this->user->settings->fill(['timezone' => 'America/New_York'])->save();
         [, $this->token] = $this->apiToken($this->user);
         $this->seedAccount();
     }
@@ -93,6 +98,8 @@ class ApiContractTest extends TestCase
         $this->assertSame(['income', 'expense', 'transfer'], $snake(CashFlow::class));
         $this->assertSame(['fully_funded', 'on_track', 'behind', 'not_fully_funded'], $values(SavingsGoalStatus::class));
         $this->assertSame(['good', 'warning', 'danger'], $values(BudgetTone::class));
+        // `not_linked` is the Accounts page's alone; an account without a feed says null.
+        $this->assertSame(['active', 'paused', 'not_linked'], $values(BankFeedStatus::class));
         $this->assertSame(['info', 'warning'], $values(Severity::class));
         // Inputs a client sends.
         $this->assertSame(['all', 'cleared', 'uncleared'], $values(LedgerStatusFilter::class));
@@ -306,6 +313,22 @@ class ApiContractTest extends TestCase
             'amount' => 200, 'transfer_id' => $out->id,
         ]);
         $out->update(['transfer_id' => $in->id]);
+
+        // A split that leaves part of the amount unallocated, first in the listing.
+        $row(['date' => '2026-11-19', 'payee' => 'Corner Market', 'amount' => -100, 'status' => TransactionStatus::Cleared])
+            ->splits()->createMany([
+                ['category_id' => $groceries->id, 'amount' => 60, 'sort_order' => 0],
+                ['category_id' => $dining->id, 'amount' => 25, 'sort_order' => 1],
+            ]);
+
+        // The bank feed behind the checking account.
+        $connection = new BankConnection(['provider' => 'simplefin', 'label' => 'First Example Bank', 'status' => BankConnectionStatus::Active]);
+        $connection->credentials = ['token' => 'example'];
+        $connection->forceFill($owner)->save();
+        RemoteAccount::query()->forceCreate($owner + [
+            'bank_connection_id' => $connection->id, 'external_id' => 'ACT-1', 'name' => 'Everyday Checking',
+            'account_id' => $checking->id, 'balance' => 5000, 'balance_as_of' => '2026-11-18 09:00:00',
+        ]);
 
         // A card busy enough to page: 55 rows is one full page of 50 and a second.
         $card = Account::factory()->create($owner + [

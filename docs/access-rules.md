@@ -9,8 +9,8 @@ that adds no package runs all of it with the default and sees no difference.
 
 `AccountAccess::levelFor(User)` answers **full** or **read-only**, and nothing else. The app binds
 `OpenAccess`, which always answers full, with `singletonIf` in `AppServiceProvider::register()`, so
-a package's own binding wins whichever provider registers first. `EnsureAccountAccess` is the only
-caller on a request, and `finuoso:bank-sync` the only other.
+a package's own binding wins whichever provider registers first. `EnsureAccountAccess` asks it
+before a write, `/api/v1/me` reports it as `access`, and `finuoso:bank-sync` asks it on its schedule.
 
 **Why only two answers:** a third, "blocked", would let a package lock an owner out of their own
 figures, which the exit rule below forbids. Read-only covers what an operator needs (a lapsed paid
@@ -27,7 +27,8 @@ the **`api` group** right after it too, for the same reasons the suspension rule
 api group reads its bearer token only once `auth:api` has run.
 
 - **A read never asks.** GET, HEAD and OPTIONS pass first, so a read-only account loses nothing it
-  can see, and the default costs one call per write.
+  can see, and the default costs one call per write. `/api/v1/me` is the exception: it asks in order
+  to report the answer, so an app can say so before a transaction is typed.
 - **A refused write** that wants JSON (apiFetch, a modal form, the client API) gets a 403 with the
   package's sentence as `message` and the code `read_only` (on `/api/v1` only, as every code is).
   `resources/js/api.js` already shows a 4xx `message`, the way demo mode's refused writes appear, so

@@ -22,7 +22,17 @@
                     "severity": "info",
                     "cta_label": "Plan the 2027 budget",
                     "cta_url": "http://localhost/budget/manage/plan/2027",
-                    "dismissible": true
+                    "dismissible": true,
+                    "choices": {
+                        "snooze": {
+                            "title": "Not now — remind me Dec 19",
+                            "text": "You still mean to act on it. It's hidden until Dec 19, then comes back if it still applies."
+                        },
+                        "dismiss": {
+                            "title": "Got it — hide it for this year",
+                            "text": "You've handled it, or it doesn't fit your situation. It's checked fresh from Jan 1, 2027 and only shows again if it applies then."
+                        }
+                    }
                 },
                 {
                     "key": "retirement-no-plan",
@@ -31,7 +41,17 @@
                     "severity": "info",
                     "cta_label": "Set up your situation",
                     "cta_url": "http://localhost/retirement",
-                    "dismissible": true
+                    "dismissible": true,
+                    "choices": {
+                        "snooze": {
+                            "title": "Not now — remind me Dec 19",
+                            "text": "You still mean to act on it. It's hidden until Dec 19, then comes back if it still applies."
+                        },
+                        "dismiss": {
+                            "title": "Got it — don't show this again",
+                            "text": "You've handled it, or it doesn't fit your situation. It won't come back on its own; Suggestions can bring it back."
+                        }
+                    }
                 },
                 {
                     "key": "backfill-history",
@@ -40,7 +60,17 @@
                     "severity": "info",
                     "cta_label": "Add past years",
                     "cta_url": "http://localhost/backfill",
-                    "dismissible": true
+                    "dismissible": true,
+                    "choices": {
+                        "snooze": {
+                            "title": "Not now — remind me Feb 17, 2027",
+                            "text": "You still mean to act on it. It's hidden until Feb 17, 2027, then comes back if it still applies."
+                        },
+                        "dismiss": {
+                            "title": "Got it — hide it for this year",
+                            "text": "You've handled it, or it doesn't fit your situation. It's checked fresh from Jan 1, 2027 and only shows again if it applies then."
+                        }
+                    }
                 },
                 {
                     "key": "over-budget",
@@ -49,7 +79,17 @@
                     "severity": "warning",
                     "cta_label": "See Dining Out month by month",
                     "cta_url": "http://localhost/reports/budget/2026/category/3",
-                    "dismissible": true
+                    "dismissible": true,
+                    "choices": {
+                        "snooze": {
+                            "title": "Not now — remind me Nov 26",
+                            "text": "You still mean to act on it. It's hidden until Nov 26, then comes back if it still applies."
+                        },
+                        "dismiss": {
+                            "title": "Got it — hide it for this month",
+                            "text": "You've handled it, or it doesn't fit your situation. It's checked fresh from Dec 1 and only shows again if it applies then."
+                        }
+                    }
                 },
                 {
                     "key": "emergency-cushion",
@@ -58,7 +98,17 @@
                     "severity": "info",
                     "cta_label": "Go to savings goals",
                     "cta_url": "http://localhost/savings-goals",
-                    "dismissible": true
+                    "dismissible": true,
+                    "choices": {
+                        "snooze": {
+                            "title": "Not now — remind me Nov 26",
+                            "text": "You still mean to act on it. It's hidden until Nov 26, then comes back if it still applies."
+                        },
+                        "dismiss": {
+                            "title": "Got it — hide it for this month",
+                            "text": "You've handled it, or it doesn't fit your situation. It's checked fresh from Dec 1 and only shows again if it applies then. It comes back sooner if your emergency fund moves to another stage, or a different debt is the costly one."
+                        }
+                    }
                 }
             ]
         }

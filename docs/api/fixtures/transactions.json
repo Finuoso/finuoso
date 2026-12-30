@@ -15,6 +15,33 @@
     "body": {
         "data": [
             {
+                "id": 8,
+                "account_id": 1,
+                "date": "2026-11-19",
+                "payee": "Corner Market",
+                "memo": null,
+                "amount": "-100.00",
+                "status": "cleared",
+                "status_label": "Cleared",
+                "source": "manual",
+                "category_id": null,
+                "split": true,
+                "splits": [
+                    {
+                        "category_id": 2,
+                        "amount": "-60.00"
+                    },
+                    {
+                        "category_id": 3,
+                        "amount": "-25.00"
+                    }
+                ],
+                "split_unallocated": "-15.00",
+                "transfer": false,
+                "editable": true,
+                "editable_category": false
+            },
+            {
                 "id": 5,
                 "account_id": 1,
                 "date": "2026-11-18",
@@ -26,6 +53,8 @@
                 "source": "sync",
                 "category_id": null,
                 "split": false,
+                "splits": [],
+                "split_unallocated": null,
                 "transfer": false,
                 "editable": true,
                 "editable_category": true
@@ -42,22 +71,8 @@
                 "source": "sync",
                 "category_id": null,
                 "split": false,
-                "transfer": false,
-                "editable": true,
-                "editable_category": true
-            },
-            {
-                "id": 3,
-                "account_id": 1,
-                "date": "2026-11-10",
-                "payee": "Noodle Bar",
-                "memo": null,
-                "amount": "-23.50",
-                "status": "uncleared",
-                "status_label": "Uncleared",
-                "source": "manual",
-                "category_id": 3,
-                "split": false,
+                "splits": [],
+                "split_unallocated": null,
                 "transfer": false,
                 "editable": true,
                 "editable_category": true

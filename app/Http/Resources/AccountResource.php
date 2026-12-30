@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\BankSync\FeedFreshness;
 use App\Models\Account;
 use App\Support\Money;
 use Illuminate\Http\Request;
@@ -29,6 +30,29 @@ class AccountResource extends JsonResource
             'active' => (bool) $this->active,
             'balance' => Money::plain($this->currentBalance()),
             'cleared_balance' => Money::plain($this->clearedBalance()),
+            'bank' => $this->bank(),
+        ];
+    }
+
+    /**
+     * How fresh the feed that writes here is, as the Accounts page's Status
+     * column reads it. Null when none does, or while bank sync is off.
+     *
+     * @return array{status: string, status_label: string, as_of: ?string, stale: bool}|null
+     */
+    private function bank(): ?array
+    {
+        if (! config('finuoso.bank_sync.enabled') || $this->bankFeed === null) {
+            return null;
+        }
+
+        $feed = FeedFreshness::of($this->bankFeed);
+
+        return [
+            'status' => $feed->status->value,
+            'status_label' => $feed->status->label(),
+            'as_of' => $feed->asOf?->toDateString(),
+            'stale' => $feed->stale,
         ];
     }
 }

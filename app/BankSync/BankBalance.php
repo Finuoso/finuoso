@@ -134,7 +134,7 @@ final readonly class BankBalance
     {
         if ($feed === null || $feed->balance === null || $feed->balance_as_of === null
             || $feed->connection->status !== BankConnectionStatus::Active
-            || $feed->balance_as_of->lessThan(CarbonImmutable::now()->subDays(ConnectionsPanel::STALE_AFTER_DAYS))) {
+            || FeedFreshness::isStale($feed)) {
             return null;
         }
 

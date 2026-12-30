@@ -21,7 +21,7 @@
     },
     "body": {
         "data": {
-            "id": 63,
+            "id": 64,
             "account_id": 1,
             "date": "2026-11-19",
             "payee": "Corner Café",
@@ -32,6 +32,8 @@
             "source": "manual",
             "category_id": 3,
             "split": false,
+            "splits": [],
+            "split_unallocated": null,
             "transfer": false,
             "editable": true,
             "editable_category": true

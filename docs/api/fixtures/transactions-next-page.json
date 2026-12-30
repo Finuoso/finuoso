@@ -1,7 +1,7 @@
 {
     "request": {
         "method": "GET",
-        "path": "/api/v1/accounts/{card}/transactions?cursor=eyJkYXRlIjoiMjAyNi0wOS0wNyAwMDowMDowMCIsImlkIjoxMywiX3BvaW50c1RvTmV4dEl0ZW1zIjp0cnVlfQ",
+        "path": "/api/v1/accounts/{card}/transactions?cursor=eyJkYXRlIjoiMjAyNi0wOS0wNyAwMDowMDowMCIsImlkIjoxNCwiX3BvaW50c1RvTmV4dEl0ZW1zIjp0cnVlfQ",
         "headers": {
             "Authorization": "Bearer <access token>"
         }
@@ -15,7 +15,7 @@
     "body": {
         "data": [
             {
-                "id": 12,
+                "id": 13,
                 "account_id": 3,
                 "date": "2026-09-06",
                 "payee": "Card purchase 5",
@@ -26,12 +26,14 @@
                 "source": "manual",
                 "category_id": 2,
                 "split": false,
+                "splits": [],
+                "split_unallocated": null,
                 "transfer": false,
                 "editable": true,
                 "editable_category": true
             },
             {
-                "id": 11,
+                "id": 12,
                 "account_id": 3,
                 "date": "2026-09-05",
                 "payee": "Card purchase 4",
@@ -42,12 +44,14 @@
                 "source": "manual",
                 "category_id": 2,
                 "split": false,
+                "splits": [],
+                "split_unallocated": null,
                 "transfer": false,
                 "editable": true,
                 "editable_category": true
             },
             {
-                "id": 10,
+                "id": 11,
                 "account_id": 3,
                 "date": "2026-09-04",
                 "payee": "Card purchase 3",
@@ -58,6 +62,8 @@
                 "source": "manual",
                 "category_id": 2,
                 "split": false,
+                "splits": [],
+                "split_unallocated": null,
                 "transfer": false,
                 "editable": true,
                 "editable_category": true
@@ -66,14 +72,14 @@
         "links": {
             "first": null,
             "last": null,
-            "prev": "http://localhost/api/v1/accounts/3/transactions?cursor=eyJkYXRlIjoiMjAyNi0wOS0wNiAwMDowMDowMCIsImlkIjoxMiwiX3BvaW50c1RvTmV4dEl0ZW1zIjpmYWxzZX0",
+            "prev": "http://localhost/api/v1/accounts/3/transactions?cursor=eyJkYXRlIjoiMjAyNi0wOS0wNiAwMDowMDowMCIsImlkIjoxMywiX3BvaW50c1RvTmV4dEl0ZW1zIjpmYWxzZX0",
             "next": null
         },
         "meta": {
             "path": "http://localhost/api/v1/accounts/3/transactions",
             "per_page": 50,
             "next_cursor": null,
-            "prev_cursor": "eyJkYXRlIjoiMjAyNi0wOS0wNiAwMDowMDowMCIsImlkIjoxMiwiX3BvaW50c1RvTmV4dEl0ZW1zIjpmYWxzZX0"
+            "prev_cursor": "eyJkYXRlIjoiMjAyNi0wOS0wNiAwMDowMDowMCIsImlkIjoxMywiX3BvaW50c1RvTmV4dEl0ZW1zIjpmYWxzZX0"
         }
     }
 }

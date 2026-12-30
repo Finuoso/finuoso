@@ -655,7 +655,7 @@ components:
 
     Me:
       type: object
-      required: [name, email, accounts_enabled, cash_flow, scopes, currency, api]
+      required: [name, email, accounts_enabled, cash_flow, scopes, currency, api, access, timezone]
       properties:
         name: { type: string }
         email: { type: string, format: email }
@@ -676,10 +676,28 @@ components:
         currency: { type: string, description: "ISO 4217 code every Money value is in.", examples: [USD] }
         api:
           type: object
-          required: [version, min_app_version]
+          required: [version, min_app_version, idempotency_minutes]
           properties:
             version: { type: string, const: "1" }
             min_app_version: { type: [string, "null"], description: "The oldest app build served, or null for any." }
+            idempotency_minutes:
+              type: integer
+              description: >
+                How long an `Idempotency-Key` is remembered. Past it, a retried create is a second
+                transaction. Added after v1 shipped; read a missing one as 1440.
+        access:
+          type: object
+          description: Whether this account may change its data. Added after v1 shipped; older servers omit it.
+          required: [read_only, message]
+          properties:
+            read_only: { type: boolean, description: "True when every write but `deleteConnection` would answer 403 `read_only`." }
+            message: { type: [string, "null"], description: "Why, for a person. Null when the account is not read-only." }
+        timezone:
+          type: [string, "null"]
+          description: >
+            The IANA zone the user's calendar day is read in. Null until one is saved: use the device's
+            own. Added after v1 shipped; older servers omit it.
+          examples: [America/New_York]
 
     Glance:
       type: object
@@ -806,7 +824,7 @@ components:
 
     Account:
       type: object
-      required: [id, name, type, type_label, institution, active, balance, cleared_balance]
+      required: [id, name, type, type_label, institution, active, balance, cleared_balance, bank]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         name: { type: string }
@@ -816,6 +834,24 @@ components:
         active: { type: boolean }
         balance: { $ref: "#/components/schemas/Money" }
         cleared_balance: { $ref: "#/components/schemas/Money" }
+        bank:
+          description: >
+            The bank feed that writes into this account. Null when there is none, or when the server has
+            bank sync off. Added after v1 shipped; older servers omit it.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/AccountBank"
+
+    AccountBank:
+      type: object
+      required: [status, status_label, as_of, stale]
+      properties:
+        status: { type: string, enum: [active, paused], description: "`paused` until the user fixes the connection on the web. Unknown values fall back to `status_label`." }
+        status_label: { type: string }
+        as_of:
+          description: The day the bank last reported on this account. Null before its first report.
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Date" }]
+        stale: { type: boolean, description: "The feed is active and the bank has stopped reporting. False while `paused`." }
 
     Category:
       type: object
@@ -829,7 +865,7 @@ components:
 
     Transaction:
       type: object
-      required: [id, account_id, date, payee, memo, amount, status, status_label, source, category_id, split, transfer, editable, editable_category]
+      required: [id, account_id, date, payee, memo, amount, status, status_label, source, category_id, split, splits, split_unallocated, transfer, editable, editable_category]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         account_id: { $ref: "#/components/schemas/Id" }
@@ -844,9 +880,25 @@ components:
           description: Null when uncategorized, and always null on a split row.
           oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Id" }]
         split: { type: boolean, description: "The amount is divided across categories; read-only here." }
+        splits:
+          type: array
+          description: The lines of a split, in the user's order; empty otherwise. Added after v1 shipped; older servers omit it.
+          items: { $ref: "#/components/schemas/SplitLine" }
+        split_unallocated:
+          description: The part of `amount` no line covers, signed like it; `0.00` when they cover it all, null when not split. Added after v1 shipped; older servers omit it.
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Money" }]
         transfer: { type: boolean, description: "One leg of a transfer between two accounts; read-only here." }
         editable: { type: boolean, description: "Whether PUT and DELETE on the row itself will be accepted. Absent from a server older than those routes: read that as false." }
         editable_category: { type: boolean, description: "Whether PUT …/category will be accepted." }
+
+    SplitLine:
+      type: object
+      required: [category_id, amount]
+      properties:
+        category_id:
+          description: Null when this line is uncategorized.
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Id" }]
+        amount: { $ref: "#/components/schemas/Money" }
 
     TransactionEnvelope:
       type: object
@@ -895,7 +947,7 @@ components:
 
     Nudge:
       type: object
-      required: [key, title, body, severity, cta_label, cta_url, dismissible]
+      required: [key, title, body, severity, cta_label, cta_url, dismissible, choices]
       properties:
         key: { type: string, description: "Stable identifier of the rule; pass to PUT /guidance/{key}." }
         title: { type: string }
@@ -904,6 +956,24 @@ components:
         cta_label: { type: string }
         cta_url: { type: string, format: uri, description: "An absolute URL in the web app. Open it in the system browser." }
         dismissible: { type: boolean }
+        choices:
+          description: >
+            What to offer behind Dismiss, keyed by the `action` each sends to PUT /guidance/{key}, with the
+            words the web uses. Null when not dismissible. Added after v1 shipped; older servers omit it.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [snooze, dismiss]
+              properties:
+                snooze: { $ref: "#/components/schemas/NudgeChoice" }
+                dismiss: { $ref: "#/components/schemas/NudgeChoice" }
+
+    NudgeChoice:
+      type: object
+      required: [title, text]
+      properties:
+        title: { type: string, examples: ["Not now — remind me Dec 3"] }
+        text: { type: string }
 
     Guidance:
       type: object

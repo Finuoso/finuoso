@@ -33,6 +33,7 @@ use App\Services\RetirementProjector;
 use App\Support\Money;
 use App\Support\YearParam;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use ReflectionClass;
@@ -177,11 +178,14 @@ class McpToolsTest extends TestCase
         $steps = $this->tool($user, 'next_steps');
 
         app('auth')->forgetGuards();
-        $this->assertSame(
-            $this->withHeader('Authorization', 'Bearer '.$phone)->getJson('/api/v1/guidance')->json('data'),
-            $steps,
-            'the phone and the assistant read one field list',
-        );
+        $phoneReads = $this->withHeader('Authorization', 'Bearer '.$phone)->getJson('/api/v1/guidance')->json('data');
+        // The phone alone can answer a nudge, so it alone gets the words for that.
+        $phoneReads['nudges'] = array_map(function (array $nudge): array {
+            $this->assertArrayHasKey('choices', $nudge);
+
+            return Arr::except($nudge, 'choices');
+        }, $phoneReads['nudges']);
+        $this->assertSame($phoneReads, $steps, 'the phone and the assistant read one field list');
         $this->assertTrue($steps['enabled']);
     }
 

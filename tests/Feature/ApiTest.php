@@ -3,21 +3,26 @@
 namespace Tests\Feature;
 
 use App\Contracts\AccountAccess;
+use App\Enums\BankConnectionStatus;
 use App\Enums\RuleMatchField;
 use App\Enums\TransactionSource;
 use App\Models\Account;
+use App\Models\BankConnection;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\CategoryRule;
+use App\Models\RemoteAccount;
 use App\Models\SavingsGoal;
 use App\Models\TrackingEntry;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\GuidanceEvaluator;
 use App\Services\ThrottleStrikes;
 use App\Services\TransferService;
 use App\Support\AccessLevel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RouteDefinition;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -90,6 +95,88 @@ class ApiTest extends TestCase
             ->assertJsonPath('data.accounts_enabled', true)
             ->assertJsonPath('data.cash_flow.expense.heading', 'Cash Out')
             ->assertJsonPath('data.scopes', array_keys(config('finuoso.api.scopes')));
+    }
+
+    public function test_me_says_what_a_write_needs_to_know_first(): void
+    {
+        config(['finuoso.api.idempotency_minutes' => 90]);
+        $this->api('GET', '/me')->assertOk()
+            ->assertJsonPath('data.access', ['read_only' => false, 'message' => null])
+            ->assertJsonPath('data.timezone', null)
+            ->assertJsonPath('data.api.idempotency_minutes', 90);
+
+        $this->user->settings->fill(['timezone' => 'America/New_York'])->save();
+        $this->app->instance(AccountAccess::class, new class implements AccountAccess
+        {
+            public function levelFor(User $user): AccessLevel
+            {
+                return AccessLevel::readOnly('Paused.');
+            }
+        });
+        $this->api('GET', '/me')->assertOk()
+            ->assertJsonPath('data.access', ['read_only' => true, 'message' => 'Paused.'])
+            ->assertJsonPath('data.timezone', 'America/New_York');
+    }
+
+    public function test_an_account_says_how_fresh_its_bank_feed_is(): void
+    {
+        $this->travelTo('2026-03-20 12:00:00');
+        config(['finuoso.bank_sync.enabled' => true]);
+        $owner = ['user_id' => $this->user->id];
+        $fed = Account::factory()->create($owner + ['name' => 'A fed']);
+        Account::factory()->create($owner + ['name' => 'B by hand']);
+        $connection = new BankConnection(['provider' => 'simplefin', 'status' => BankConnectionStatus::Active]);
+        $connection->credentials = ['token' => 't'];
+        $connection->forceFill($owner)->save();
+        $remote = RemoteAccount::query()->forceCreate($owner + ['bank_connection_id' => $connection->id,
+            'external_id' => 'ACT-1', 'name' => 'Fed', 'account_id' => $fed->id]);
+        $bank = fn () => $this->api('GET', '/accounts')->assertOk()->assertJsonPath('data.1.bank', null)->json('data.0.bank');
+        $active = ['status' => 'active', 'status_label' => 'Active'];
+
+        $this->assertSame($active + ['as_of' => null, 'stale' => false], $bank());
+
+        $remote->forceFill(['balance_as_of' => '2026-03-19 08:00:00'])->save();
+        $this->assertSame($active + ['as_of' => '2026-03-19', 'stale' => false], $bank());
+
+        $remote->forceFill(['balance_as_of' => '2026-03-10 08:00:00'])->save();
+        $this->assertSame($active + ['as_of' => '2026-03-10', 'stale' => true], $bank());
+
+        $connection->forceFill(['status' => BankConnectionStatus::NeedsAttention])->save();
+        $this->assertSame(['status' => 'paused', 'status_label' => 'Paused', 'as_of' => '2026-03-10', 'stale' => false], $bank());
+
+        config(['finuoso.bank_sync.enabled' => false]);
+        $this->assertNull($bank());
+    }
+
+    public function test_the_feeds_are_read_in_one_query_however_many_accounts(): void
+    {
+        config(['finuoso.bank_sync.enabled' => true]);
+        Account::factory()->count(3)->create(['user_id' => $this->user->id]);
+        DB::enableQueryLog();
+
+        $this->api('GET', '/accounts')->assertOk()->assertJsonCount(3, 'data');
+
+        $this->assertCount(1, array_filter(DB::getQueryLog(), fn (array $q) => str_contains($q['query'], 'remote_accounts')));
+    }
+
+    public function test_a_split_lists_its_lines_signed_and_what_is_left_over(): void
+    {
+        $owner = ['user_id' => $this->user->id];
+        $food = Category::factory()->create($owner);
+        $account = Account::factory()->create($owner);
+        $row = fn (string $date, float $amount) => Transaction::factory()->create($owner + ['account_id' => $account->id, 'date' => $date, 'amount' => $amount]);
+        $lines = [['category_id' => $food->id, 'amount' => 30, 'sort_order' => 1], ['category_id' => null, 'amount' => 12.5, 'sort_order' => 0]];
+        $row('2026-03-03', -50)->splits()->createMany($lines);
+        $row('2026-03-02', 42.5)->splits()->createMany($lines);
+        $row('2026-03-01', -9);
+
+        $this->api('GET', "/accounts/{$account->id}/transactions")->assertOk()
+            ->assertJsonPath('data.0.splits', [['category_id' => null, 'amount' => '-12.50'], ['category_id' => $food->id, 'amount' => '-30.00']])
+            ->assertJsonPath('data.0.split_unallocated', '-7.50')
+            ->assertJsonPath('data.1.splits.1.amount', '30.00')
+            ->assertJsonPath('data.1.split_unallocated', '0.00')
+            ->assertJsonPath('data.2.splits', [])
+            ->assertJsonPath('data.2.split_unallocated', null);
     }
 
     public function test_the_ledger_is_the_users_own_and_another_users_is_404(): void
@@ -253,7 +340,26 @@ class ApiTest extends TestCase
             $this->api('PUT', '/guidance/'.$nudges[0]['key'], ['action' => 'snooze'])->assertOk();
         }
 
+        // Setup cannot be dismissed, so the web draws no Dismiss and there is nothing to offer.
+        $setup = collect($nudges)->firstWhere('key', 'set-up-categories');
+        $this->assertNotNull($setup);
+        $this->assertFalse($setup['dismissible']);
+        $this->assertNull($setup['choices']);
+
         $this->api('PUT', '/guidance/no-such-rule', ['action' => 'snooze'])->assertNotFound();
+    }
+
+    public function test_a_dismissible_suggestion_carries_the_web_choosers_words(): void
+    {
+        $category = Category::factory()->create(['user_id' => $this->user->id]);
+        Budget::factory()->create(['user_id' => $this->user->id, 'category_id' => $category->id, 'year' => now()->year, 'amount' => 1200]);
+
+        $nudge = collect($this->api('GET', '/guidance')->assertOk()->json('data.nudges'))->firstWhere('dismissible', true);
+        $this->assertNotNull($nudge);
+
+        $this->actingAs($this->user);
+        $web = app(GuidanceEvaluator::class)->suppressionChoices($nudge['key']);
+        $this->assertSame(['snooze' => $web['later'], 'dismiss' => $web['dismiss']], $nudge['choices']);
     }
 
     public function test_an_idempotency_key_makes_a_retried_capture_one_transaction(): void

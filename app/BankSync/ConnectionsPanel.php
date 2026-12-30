@@ -28,14 +28,6 @@ use Illuminate\Support\Number;
  */
 class ConnectionsPanel
 {
-    /**
-     * Days without a fresh report from the bank before a linked feed's
-     * "Bank data as of" is tinted. The Bridge refreshes from banks about
-     * daily, so three days quiet means the bank has stopped reporting even
-     * while every sync itself succeeds.
-     */
-    public const STALE_AFTER_DAYS = 3;
-
     public function __construct(private ProviderRegistry $providers, private BankConnector $connector, private WidgetNonces $nonces, private ProviderAssignment $assignment, private BankConsentTerms $consent) {}
 
     /**
@@ -143,7 +135,7 @@ class ConnectionsPanel
         $feedStatus = [];
         foreach ($connections as $connection) {
             foreach ($connection->remoteAccounts as $remote) {
-                $feedStatus[$remote->id] = $this->feedStatus($connection, $remote);
+                $feedStatus[$remote->id] = $this->feedStatus($remote->setRelation('connection', $connection));
             }
         }
 
@@ -275,31 +267,23 @@ class ConnectionsPanel
     }
 
     /**
-     * One feed's Status cell: how its connection stands, and how recently the
-     * bank itself reported on the account. The second is the per-account
-     * signal — a sync can succeed against a bank that has stopped updating.
+     * One feed's Status cell: how it stands and how fresh it is (FeedFreshness,
+     * shared with the client API), and what the bank warned about.
      *
      * @return array{label: string, tone: string, asOf: ?string, warning: ?string, currency: ?string, stale: bool}
      */
-    private function feedStatus(BankConnection $connection, RemoteAccount $remote): array
+    private function feedStatus(RemoteAccount $remote): array
     {
-        [$label, $tone] = match (true) {
-            $connection->status === BankConnectionStatus::NeedsAttention => ['Paused', 'warning'],
-            $remote->account_id === null => ['Not linked', 'secondary'],
-            default => ['Active', 'success'],
-        };
-        $asOf = $remote->balance_as_of;
+        $feed = FeedFreshness::of($remote);
 
         return [
-            'label' => $label,
-            'tone' => $tone,
-            // The provider's own date, never past the reader's day.
-            'asOf' => $asOf === null ? null : $asOf->copy()->startOfDay()->min(UserClock::today())->format('M j, Y'),
+            'label' => $feed->status->label(),
+            'tone' => $feed->status->tone(),
+            'asOf' => $feed->asOf?->format('M j, Y'),
             // What the provider said about this one account on its last report.
             'warning' => $remote->last_warning,
             'currency' => self::currencyNote($remote),
-            'stale' => $tone === 'success' && $asOf !== null
-                && $asOf->lessThan(CarbonImmutable::now()->subDays(self::STALE_AFTER_DAYS)),
+            'stale' => $feed->stale,
         ];
     }
 

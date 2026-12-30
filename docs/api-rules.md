@@ -269,9 +269,17 @@ before changing any of it.
   - **Send the figure or the judgment, not the parts to work it out from.** When the web app states
     something a client would otherwise derive, publish it: a goal's `remaining` and `percent`, and
     the spending bar's `expense_percent_tracked` and `expense_tone_tracked`
-    (`App\Support\BudgetProgress`, the bar's own rule). **Not:** leaving the client to compare
-    `expense_actual` with `expense_expected_tracked`, which had the phone showing red a cent over
-    budget while the web stayed green to 100% and amber to 110%.
+    (`App\Support\BudgetProgress`, the bar's own rule), an account's `bank`
+    (`App\BankSync\FeedFreshness`), a split's `split_unallocated`, and a suggestion's `choices` (the
+    web chooser's words, for the phone alone, since an assistant cannot answer one). **Not:** leaving
+    the client to compare `expense_actual` with `expense_expected_tracked`, which had the phone showing
+    red a cent over budget while the web stayed green to 100% and amber to 110%.
+  - **`/me` carries what a write needs to know first**: `access` (what `EnsureAccountAccess` would
+    answer), `api.idempotency_minutes` (past it, a retry is a second transaction) and `timezone` (the
+    zone the user's day is read in). `timezone` is null until one is saved, never UTC, because a
+    device's own zone is a better guess than the server's default.
+  - **A split row's memo is not published.** Nothing in the app writes one, and v1 can never take a
+    field back.
   - **One implementation per act.** Where the web app already answers JSON for the same write —
     a row's category, memo, cleared status; a nudge's dismiss/snooze — the API route points at
     that controller method, which authorizes through `CurrentUser` and so works under either

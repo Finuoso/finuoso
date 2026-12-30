@@ -2988,16 +2988,6 @@ td:focus-within > .memo-preview.memo-empty {
         font-size: 0.7rem;
     }
 
-    // Where a milestone changes the trajectory. A notch sitting on the x axis
-    // rather than a full-height rule: a plan can carry a dozen of these and
-    // twelve vertical lines would be a grid, not an annotation. The retirement
-    // date keeps the full rule, because there is one of it and it is the only
-    // date the whole chart bends around.
-    .viz-milestone {
-        fill: var(--bs-secondary-color);
-        opacity: 0.75;
-    }
-
     // The region where no course can be plotted at all.
     .viz-nopay {
         fill: url('#paymentCurveHatch');
@@ -3096,7 +3086,12 @@ $retirement-chart-height-sm: 234px;
     @include media-breakpoint-down(sm) {
         min-height: $retirement-chart-height-sm;
     }
+}
 
+// The key under a narrow chart draws its swatches with the chart's own marks,
+// so the two share one set of rules and cannot drift apart.
+.retirement-chart,
+.retirement-chart-key {
     // The "Age: xx" line under each year tick — smaller than the year itself
     // so it reads as an annotation rather than a second axis.
     .viz-tick-age {
@@ -3112,6 +3107,21 @@ $retirement-chart-height-sm: 234px;
     .viz-marker-label {
         fill: var(--bs-secondary-color);
         font-size: 0.7rem;
+    }
+
+    // Where a milestone changes the trajectory. A notch sitting on the x axis
+    // rather than a full-height rule: a plan can carry a dozen of these and
+    // twelve vertical lines would be a grid, not an annotation. The retirement
+    // date keeps the full rule, because there is one of it and it is the only
+    // date the whole chart bends around.
+    .viz-milestone {
+        opacity: 0.75;
+
+        // A strategy's own milestone carries its line's color as an attribute,
+        // which any fill stated here would override.
+        &:not([fill]) {
+            fill: var(--bs-secondary-color);
+        }
     }
 
     // The target is a standing figure to clear, not a series, so it is drawn
@@ -3151,6 +3161,25 @@ $retirement-chart-height-sm: 234px;
         stroke-width: 1.5;
         stroke-dasharray: 4 3;
         opacity: 0.75;
+    }
+}
+
+// Under the plot, at the chart's own type size, and only where the chart is too
+// narrow to name its marks on the drawing (buildKey() in retirement-chart.js).
+.retirement-chart-key {
+    gap: 0.2rem 0.9rem;
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+
+    // A long milestone note wraps inside its own entry, its swatch at full size
+    // and level with the first line.
+    .viz-legend-item {
+        align-items: flex-start;
+    }
+
+    svg {
+        flex: none;
+        margin-top: 0.2rem;
     }
 }
 

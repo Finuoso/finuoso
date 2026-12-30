@@ -4,7 +4,7 @@
 // as one smudge.
 
 import { describe, expect, test } from 'vitest';
-import { labelHeadroom, labelRows, placeLabels } from './viz';
+import { labelHeadroom, labelRows, packTicks, placeLabels } from './viz';
 
 /** Spans of the labels in each row, so overlap can be checked row by row. */
 function overlaps(items, placed, gap = 0) {
@@ -91,5 +91,30 @@ describe('labelHeadroom', () => {
         // one or two rows of labels draws exactly as tall a plot as before.
         expect(labelHeadroom(1)).toBeLessThanOrEqual(26);
         expect(labelHeadroom(2)).toBeLessThanOrEqual(30);
+    });
+});
+
+describe('packTicks', () => {
+    const at = (...xs) => xs.map((x) => ({ x, width: 40 }));
+
+    test('leaves ticks that fit exactly where they are', () => {
+        expect(packTicks(at(50, 150, 250), 0, 400)).toEqual([
+            { index: 0, center: 50 }, { index: 1, center: 150 }, { index: 2, center: 250 },
+        ]);
+    });
+
+    test('drops the step beside the last one, and never the last', () => {
+        expect(packTicks(at(50, 150, 250, 262), 0, 400).map((t) => t.index)).toEqual([0, 1, 3]);
+    });
+
+    test('holds the end labels inside the drawing', () => {
+        const packed = packTicks(at(10, 395), 0, 400);
+
+        expect(packed.map((t) => t.center)).toEqual([20, 380]);
+    });
+
+    test('keeps the first when only one fits', () => {
+        expect(packTicks(at(50, 60), 0, 400).map((t) => t.index)).toEqual([0]);
+        expect(packTicks([], 0, 400)).toEqual([]);
     });
 });

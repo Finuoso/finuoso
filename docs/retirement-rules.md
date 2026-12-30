@@ -897,7 +897,23 @@ zero-width measurement leaves Blade's stagger untouched.
 - **Each year tick carries the plan owner's age under it**, from `curve.birth_year` (in `build()`'s
   return for this alone), as a second, smaller `<text>` line, since beside the year would crowd labels
   `yearTicks()` already thinned. `geometry()`'s `height` and `margin.bottom` grew by 14px for it, and
-  `$retirement-chart-height`/`-sm` in `app.scss` must move with them.
+  `$retirement-chart-height`/`-sm` in `app.scss` must move with them. `yearTicks()` picks round steps
+  without knowing the width and always adds the last year, which can sit one year past the step before
+  it, so `packTicks()` in `viz.js` measures both lines and drops what does not fit, never the first or
+  last, and holds the end labels inside the drawing. **Not:** trusting the count alone, which printed
+  "Age: 70Age: 71" on a phone and cut the last one off.
+- **Every mark is named, on the chart or in the key.** Below 560px `geometry()` turns the marker labels
+  off, and `buildKey()` names each retirement date, milestone, target and *needs* line in
+  `#retirementChartKey` under the plot instead, as wide charts name them on the drawing. The year is in
+  the name, since every retirement line is the same dashed rule. The swatches use the chart's own
+  classes (`.retirement-chart, .retirement-chart-key` in `app.scss`), so they cannot drift from it.
+  *Money runs out* keeps its place while no course runs out, or the key would change height mid-drag
+  and move the slider under the thumb. **Not:** labels off and nothing in their place, which left a
+  phone with five unexplained marks; and **not** labels on the narrow plot, whose top margin holds one
+  row of them.
+- **A milestone's fill is stated only where it carries none.** A strategy's own notch has its line's
+  color as a `fill` attribute, which any CSS fill overrides. The rule once sat under `.payment-curve`,
+  where nothing draws a notch, so the neutral ones were black on a dark background.
 - **The course table's age sits beside *Money lasts until*, not Retires** — how old the owner is when
   a course runs dry. That cell is live-patched on every drag (`updateCourseTable()`), so the age is
   computed there from `curve.birth_year`. **Not:** a per-series `retirementAge`, which cannot follow a

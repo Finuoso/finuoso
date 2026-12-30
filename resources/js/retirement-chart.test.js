@@ -26,6 +26,7 @@ beforeEach(() => {
     document.body.innerHTML = `
         <div id="retirementChartLegend"></div>
         <div id="retirementChart"></div>
+        <div id="retirementChartKey" hidden></div>
         <span id="contributionValue"></span>
         <span id="spendValue"></span>
         <span data-contribution-tier hidden></span>
@@ -856,6 +857,140 @@ describe('the chart span', () => {
 
         expect(document.querySelectorAll('#retirementChart .viz-dot-empty')).toHaveLength(0);
         expect(label()).toContain('running out in 2054');
+    });
+});
+
+// A phone. The chart used to turn its marker labels off below 560px and name
+// nothing instead, and to print the last year on top of the step before it.
+describe('a narrow chart', () => {
+    // Two retirement dates, two Social Security dates, a strategy's own
+    // milestone, a target typed in below what the plan needs, and a span whose
+    // last year lands one past the step before it: 2026, 2032, ... 2050, 2051.
+    const busy = () => {
+        const years = Array.from({ length: 26 }, (_, i) => 2026 + i);
+        const flat = (value) => years.map(() => value);
+        const course = {
+            key: 'now', label: 'Current course', slot: 1, retirement_offset: 6.5, retirement_year: 2032,
+            a_at_retirement: 900000, b_at_retirement: 12,
+            a: years.map((_, k) => 900000 - 40000 * k), b: flat(0), d: flat(0),
+        };
+
+        return curve({
+            years,
+            birth_year: 1966,
+            stage: 'retired',
+            target_amount: 800000,
+            required_pot: 1000000,
+            milestones: [
+                { year: 2033, offset: 7, label: 'Social Security', slot: null },
+                { year: 2036, offset: 10, label: 'Social Security for Ray', slot: null },
+                { year: 2034, offset: 8.2, label: 'Sell the house', slot: 2 },
+                { year: 2070, offset: 44, label: 'Past the end', slot: null },
+            ],
+            series: [course, {
+                ...course, key: 'strategy-1', label: 'Retire at 70', slot: 2, retirement_offset: 9.9, retirement_year: 2036,
+            }],
+        });
+    };
+
+    const at = (width, spec = busy()) => {
+        Object.defineProperty(document.getElementById('retirementChart'), 'clientWidth', { configurable: true, value: width });
+        initRetirementChart(spec);
+    };
+    const all = (selector) => [...document.querySelectorAll(`#retirementChart ${selector}`)];
+    const key = () => [...document.querySelectorAll('#retirementChartKey .viz-legend-item')];
+    const names = () => key().filter((el) => !el.classList.contains('invisible')).map((el) => el.textContent);
+
+    // measureLabels() falls back to 6.3px a character without a layout engine.
+    const spans = (selector) => all(selector).map((el) => {
+        const half = (el.textContent.length * 6.3) / 2;
+
+        return [Number(el.getAttribute('x')) - half, Number(el.getAttribute('x')) + half];
+    });
+
+    // The bottom row's ticks are the ones centered on their year; the y axis's
+    // end against the plot.
+    const YEARS = '.viz-tick[text-anchor="middle"]:not(.viz-tick-age)';
+
+    test.each([280, 320, 375, 442, 500, 559, 560, 720, 1100])('no two tick labels overlap or leave the drawing at %ipx', (width) => {
+        for (const count of [3, 7, 11, 16, 26, 31, 46, 61]) {
+            const spec = busy();
+            spec.years = Array.from({ length: count }, (_, i) => 2026 + i);
+            spec.series.forEach((series) => {
+                for (const k of ['a', 'b', 'd']) series[k] = spec.years.map(() => 0);
+            });
+            at(width, spec);
+
+            for (const selector of [YEARS, '.viz-tick-age']) {
+                const row = spans(selector);
+
+                expect(row.length).toBeGreaterThan(1);
+                expect(row[0][0]).toBeGreaterThanOrEqual(0);
+                expect(row[row.length - 1][1]).toBeLessThanOrEqual(width);
+                row.slice(1).forEach(([from], i) => expect(from).toBeGreaterThan(row[i][1]));
+            }
+
+            // Thinned from the middle: the span itself is always readable.
+            const years = all(YEARS).map((el) => Number(el.textContent));
+            expect(years[0]).toBe(2026);
+            expect(years[years.length - 1]).toBe(2025 + count);
+        }
+    });
+
+    test.each([375, 500])('every line and marker drawn is named in the key at %ipx', (width) => {
+        at(width);
+
+        expect(all('.viz-marker-label')).toHaveLength(0);
+        expect(document.getElementById('retirementChartKey').hidden).toBe(false);
+        expect(names()).toEqual([
+            'Retirement 2032: Current course',
+            'Retirement 2036: Retire at 70',
+            '2033: Social Security',
+            '2036: Social Security for Ray',
+            '2034: Sell the house',
+            'Target $800K',
+            'Needs $1M',
+            'Money runs out',
+        ]);
+
+        // Mark for mark: as many entries as there are things drawn, each swatch
+        // in the class (and the color) the chart uses. The dot is one entry for
+        // however many courses run out.
+        for (const mark of ['.viz-marker', '.viz-milestone', '.viz-target', '.viz-target-secondary']) {
+            const swatches = [...document.querySelectorAll(`#retirementChartKey ${mark}`)];
+
+            expect(swatches).toHaveLength(all(mark).length);
+            expect(swatches.map((el) => el.getAttribute('fill'))).toEqual(all(mark).map((el) => el.getAttribute('fill')));
+        }
+        expect(all('.viz-dot-empty').length).toBeGreaterThan(0);
+        expect(document.querySelectorAll('#retirementChartKey .viz-dot-empty')).toHaveLength(1);
+    });
+
+    test('one retirement date needs no course beside it', () => {
+        const spec = busy();
+        spec.series.pop();
+        at(375, spec);
+
+        expect(names()[0]).toBe('Retirement 2032');
+    });
+
+    test('the running-out mark keeps its place in the key while no course runs out', () => {
+        const spec = busy();
+        spec.series.forEach((series) => { series.a = spec.years.map(() => 900000); });
+        at(375, spec);
+
+        expect(all('.viz-dot-empty')).toHaveLength(0);
+        expect(names()).not.toContain('Money runs out');
+        expect(key().map((el) => el.textContent)).toContain('Money runs out');
+    });
+
+    test('a wide chart names its lines on the drawing and shows no key', () => {
+        at(900);
+
+        expect(all('.viz-marker-label').map((el) => el.textContent))
+            .toEqual(['Needs $1M', 'Target $800K', 'Current course', 'Retire at 70']);
+        expect(document.getElementById('retirementChartKey').hidden).toBe(true);
+        expect(key()).toHaveLength(0);
     });
 });
 

@@ -749,8 +749,11 @@ one without reading its paragraph first.
   then ending at it. Higher rows prefer *starting* at the rule, so stacked labels form a staircase,
   each opening on its own rule. The rows come **off the top of the plot**, never onto the drawing,
   because the SVG's height is reserved in `app.scss`. The retirement chart is held to the **two**
-  rows its margin already had, because its spend slider is sized to the plot.
-  `viz.test.js` and `payment-curve.test.js` pin it.
+  rows its margin already had, because its spend slider is sized to the plot. Axis ticks are thinned
+  by `packTicks()` in the same file, which drops a label that does not fit and never moves one off
+  its place on the axis. Below 560px the retirement chart names its marks in a key under the plot
+  (`docs/retirement-rules.md`, "Chart details").
+  `viz.test.js`, `retirement-chart.test.js` and `payment-curve.test.js` pin it.
 
 - **Range-input rule**: the app has **four** `<input type="range">`s; three share one contract and
   the fourth is the stated exception. The health Overview's `#healthCurveReach` picks a zoom level

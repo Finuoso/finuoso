@@ -155,6 +155,9 @@
 <div class="retirement-axis">
     <div class="retirement-axis-plot">
         <div id="retirementChart" class="viz-chart retirement-chart"></div>
+        {{-- What each line and marker is, filled by retirement-chart.js only
+             where the chart is too narrow to name them on the drawing. --}}
+        <div id="retirementChartKey" class="viz-legend retirement-chart-key" hidden></div>
     </div>
 
     <div class="retirement-axis-spend">

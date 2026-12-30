@@ -52,7 +52,10 @@ export function measureLabels(host, className, texts) {
     const cache = widthCache.get(host) ?? new Map();
     widthCache.set(host, cache);
 
-    const missing = texts.filter((text) => !cache.has(text));
+    // One host measures more than one class (a tick and a marker label differ in
+    // size), so the class is part of what a width is remembered by.
+    const keyOf = (text) => `${className}\n${text}`;
+    const missing = texts.filter((text) => !cache.has(keyOf(text)));
     if (missing.length) {
         const probe = svgEl('svg', { width: 0, height: 0, style: 'position: absolute; visibility: hidden' });
         const nodes = missing.map((text) => {
@@ -64,12 +67,12 @@ export function measureLabels(host, className, texts) {
         host.appendChild(probe);
         nodes.forEach((node, i) => {
             const measured = typeof node.getComputedTextLength === 'function' ? node.getComputedTextLength() : 0;
-            cache.set(missing[i], measured > 0 ? measured : missing[i].length * 6.3);
+            cache.set(keyOf(missing[i]), measured > 0 ? measured : missing[i].length * 6.3);
         });
         probe.remove();
     }
 
-    return texts.map((text) => cache.get(text));
+    return texts.map((text) => cache.get(keyOf(text)));
 }
 
 /**
@@ -104,6 +107,35 @@ export function placeLabels(items, lo, hi, maxRows = MAX_LABEL_ROWS) {
     }
 
     return out;
+}
+
+/**
+ * Thin axis ticks to the ones whose labels fit on one row. `items` are
+ * `{ x, width }` in axis order, and what comes back is `{ index, center }` for
+ * each one kept. A tick is dropped rather than moved up a row or along the axis,
+ * the way placeLabels() moves a marker's name: a year printed away from its own
+ * place on the axis is the wrong year. The first and last are kept before any
+ * between them, since they say what the axis spans, and each is held inside
+ * `[lo, hi]` so an end label is never cut off by the edge of the drawing.
+ */
+export function packTicks(items, lo, hi) {
+    const labels = items.map(({ x, width }, index) => {
+        const center = Math.max(Math.min(x, hi - width / 2), lo + width / 2);
+
+        return { index, center, from: center - width / 2, to: center + width / 2 };
+    });
+    if (labels.length < 2) return labels.map(({ index, center }) => ({ index, center }));
+
+    const last = labels[labels.length - 1];
+    const kept = [labels[0]];
+    const clears = (a, b) => a.to + LABEL_GAP <= b.from;
+
+    for (const label of labels.slice(1, -1)) {
+        if (clears(kept[kept.length - 1], label) && clears(label, last)) kept.push(label);
+    }
+    if (clears(kept[kept.length - 1], last)) kept.push(last);
+
+    return kept.map(({ index, center }) => ({ index, center }));
 }
 
 /** How many rows a placement uses. */

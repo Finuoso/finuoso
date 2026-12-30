@@ -77,7 +77,7 @@
 // the model-commit and Monte Carlo rules in docs/retirement-rules.md.
 
 import {
-    compactMoney, labelBaseline, measureLabels, niceScale, placeLabels, svgEl,
+    compactMoney, labelBaseline, measureLabels, niceScale, packTicks, placeLabels, svgEl,
 } from './viz';
 
 const NARROW = 560;
@@ -100,6 +100,10 @@ const ANNOUNCE_DELAY = 400;
 // under each year, and both numbers moved together so plotH (the actual chart
 // area) stays what it was. $retirement-chart-height/-sm in app.scss reserve
 // these same totals, since the vertical spend slider is sized to match.
+//
+// Below NARROW there is no room to name a line where it is drawn, so
+// `markerLabels` goes off and buildKey() names every one of them under the
+// chart instead. The two are one switch: a mark is never left unnamed.
 function geometry(width) {
     return width < NARROW
         ? { height: 234, margin: { top: 18, right: 14, bottom: 54, left: 52 }, markerLabels: false }
@@ -642,11 +646,14 @@ function draw(el, curve, state) {
         svg.appendChild(label);
     }
 
+    const drawsTarget = curve.target_amount > 0 && curve.target_amount <= yMax;
+    const drawsNeeds = curve.required_pot > 0 && curve.required_pot <= yMax && curve.required_pot !== curve.target_amount;
+
     // 2a. The honest bar, when an override has moved the target line away
     //     from it — drawn first so the (visually dominant) target line below
     //     paints over it if the two ever sit close together. Absent whenever
     //     there is no override, since the two are then the same figure.
-    if (curve.required_pot > 0 && curve.required_pot <= yMax && curve.required_pot !== curve.target_amount) {
+    if (drawsNeeds) {
         svg.appendChild(svgEl('line', {
             class: 'viz-target-secondary', x1: margin.left, x2: margin.left + plotW,
             y1: y(curve.required_pot), y2: y(curve.required_pot),
@@ -664,7 +671,7 @@ function draw(el, curve, state) {
 
     // 2b. The target, as a line to clear rather than a series — it is a
     //    standing figure, not something that moves with the sliders.
-    if (curve.target_amount > 0 && curve.target_amount <= yMax) {
+    if (drawsTarget) {
         svg.appendChild(svgEl('line', {
             class: 'viz-target', x1: margin.left, x2: margin.left + plotW,
             y1: y(curve.target_amount), y2: y(curve.target_amount),
@@ -685,22 +692,34 @@ function draw(el, curve, state) {
         y1: margin.top + plotH, y2: margin.top + plotH,
     }));
 
-    for (const index of yearTicks(curve.years.slice(0, end + 1))) {
-        const year = curve.years[index];
+    // yearTicks() picks round steps without knowing the width, so the last year
+    // can land right beside the step before it. packTicks() then drops what does
+    // not fit, by the wider of the two lines each tick prints.
+    const candidates = yearTicks(curve.years.slice(0, end + 1)).map((index) => ({
+        index,
+        year: String(curve.years[index]),
+        age: `Age: ${curve.years[index] - curve.birth_year}`,
+    }));
+    const yearWidths = measureLabels(el, 'viz-tick', candidates.map((t) => t.year));
+    const ageWidths = measureLabels(el, 'viz-tick viz-tick-age', candidates.map((t) => t.age));
+    const packed = packTicks(candidates.map((t, i) => ({
+        x: x(t.index), width: Math.max(yearWidths[i], ageWidths[i]),
+    })), 2, width - 2);
 
+    for (const { index: i, center } of packed) {
         const label = svgEl('text', {
-            class: 'viz-tick', x: x(index), y: margin.top + plotH + 18, 'text-anchor': 'middle',
+            class: 'viz-tick', x: center, y: margin.top + plotH + 18, 'text-anchor': 'middle',
         });
-        label.textContent = year;
+        label.textContent = candidates[i].year;
         svg.appendChild(label);
 
         // A second line under the year rather than beside it — beside would
         // crowd two labels into the space yearTicks() already sized for one,
-        // since it thins the count to keep the survivors legible.
+        // and packTicks() has measured this one too.
         const age = svgEl('text', {
-            class: 'viz-tick viz-tick-age', x: x(index), y: margin.top + plotH + 30, 'text-anchor': 'middle',
+            class: 'viz-tick viz-tick-age', x: center, y: margin.top + plotH + 30, 'text-anchor': 'middle',
         });
-        age.textContent = `Age: ${year - curve.birth_year}`;
+        age.textContent = candidates[i].age;
         svg.appendChild(age);
     }
 
@@ -708,15 +727,16 @@ function draw(el, curve, state) {
     //     the top of the plot: a plan can carry a dozen of these, and twelve
     //     vertical lines would read as a grid rather than as annotations. The
     //     year and the label live in a <title>, which is what a hover and a
-    //     screen reader both get.
-    for (const milestone of curve.milestones || []) {
+    //     screen reader both get; a phone has no hover, so there the key says it.
+    const notches = (curve.milestones || [])
+        .map((milestone) => ({ ...milestone, at: milestone.offset ?? (milestone.year - curve.years[0]) }))
+        .filter(({ at }) => at >= 0 && at <= end);
+
+    for (const milestone of notches) {
         // The fractional offset, not the rounded year: the notch lands where the
         // milestone actually falls, the same way the retirement marker does,
         // while the year in the title is the one the axis labels.
-        const offset = milestone.offset ?? (milestone.year - curve.years[0]);
-        if (offset < 0 || offset > end) continue;
-
-        const cx = x(offset);
+        const cx = x(milestone.at);
         const base = margin.top + plotH;
 
         const notch = svgEl('polygon', {
@@ -729,7 +749,7 @@ function draw(el, curve, state) {
         if (milestone.slot) notch.setAttribute('fill', `var(--viz-s${milestone.slot})`);
 
         const title = svgEl('title', {});
-        title.textContent = `${milestone.year}: ${milestone.label}`;
+        title.textContent = milestoneName(milestone);
         notch.appendChild(title);
 
         svg.appendChild(notch);
@@ -826,6 +846,66 @@ function draw(el, curve, state) {
     });
 
     el.appendChild(svg);
+
+    buildKey(document.getElementById('retirementChartKey'), markerLabels ? [] : [
+        ...markers.map((marker) => ({
+            mark: 'retirement',
+            // Every one of these is the same dashed line, so the year is what
+            // ties a name to its place on the axis.
+            text: `Retirement ${marker.year}${marker.whose ? `: ${marker.whose}` : ''}`,
+        })),
+        ...notches.map((milestone) => ({
+            mark: 'milestone', slot: milestone.slot, text: milestoneName(milestone),
+        })),
+        ...(drawsTarget ? [{ mark: 'target', text: `Target ${compactMoney.format(curve.target_amount)}` }] : []),
+        ...(drawsNeeds ? [{ mark: 'needs', text: `Needs ${compactMoney.format(curve.required_pot)}` }] : []),
+        // The one mark a slider can add or remove. It keeps its place while it
+        // is not drawn, or the key would grow a line in the middle of a drag and
+        // push the slider out from under the thumb.
+        {
+            mark: 'depleted',
+            text: 'Money runs out',
+            absent: !composed.some(({ depleted, funded }) => funded && depleted !== null && depleted <= end),
+        },
+    ]);
+}
+
+function milestoneName(milestone) {
+    return `${milestone.year}: ${milestone.label}`;
+}
+
+/** A key entry's swatch: the mark itself, in the class the chart draws it with. */
+const KEY_MARKS = {
+    retirement: () => svgEl('line', { class: 'viz-marker', x1: 8, x2: 8, y1: 0, y2: 12 }),
+    milestone: () => svgEl('polygon', { class: 'viz-milestone', points: '8,2.5 4,9.5 12,9.5' }),
+    target: () => svgEl('line', { class: 'viz-target', x1: 0, x2: 16, y1: 6, y2: 6 }),
+    needs: () => svgEl('line', { class: 'viz-target-secondary', x1: 0, x2: 16, y1: 6, y2: 6 }),
+    depleted: () => svgEl('circle', { class: 'viz-dot viz-dot-empty', cx: 8, cy: 6, r: 4, fill: 'none' }),
+};
+
+/**
+ * Name every line and marker under the chart, where it is too narrow to name
+ * them on it. Real text rather than part of the drawing, so it wraps at the
+ * reader's own font size and a screen reader reads it.
+ */
+function buildKey(el, entries) {
+    if (!el) return;
+
+    el.hidden = entries.length === 0;
+    el.replaceChildren(...entries.map(({ mark, slot, text, absent }) => {
+        const item = document.createElement('span');
+        item.className = 'viz-legend-item';
+        item.classList.toggle('invisible', Boolean(absent));
+
+        const swatch = svgEl('svg', { width: 16, height: 12, viewBox: '0 0 16 12', 'aria-hidden': 'true' });
+        const shape = KEY_MARKS[mark]();
+        if (slot) shape.setAttribute('fill', `var(--viz-s${slot})`);
+        swatch.appendChild(shape);
+
+        item.append(swatch, document.createTextNode(text));
+
+        return item;
+    }));
 }
 
 /**
@@ -836,15 +916,16 @@ function retirementMarkers(composed) {
 
     for (const { series } of composed) {
         const offset = Math.round(series.retirement_offset * 10) / 10;
-        if (!seen.has(offset)) seen.set(offset, series.label);
+        if (!seen.has(offset)) seen.set(offset, series);
     }
 
     const markers = [];
-    for (const [offset, label] of seen) {
+    for (const [offset, { label, retirement_year: year }] of seen) {
         // The dashed line already says "retires", so a second date is named by
         // whose it is and nothing more — a strategy the user called "Retire at
         // 62" was otherwise labeled "Retire at 62 retires".
-        markers.push({ offset, label: seen.size === 1 ? 'Retires' : label });
+        const whose = seen.size === 1 ? null : label;
+        markers.push({ offset, year, whose, label: whose ?? 'Retires' });
     }
 
     return markers;

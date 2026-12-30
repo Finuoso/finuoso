@@ -7,6 +7,7 @@ use App\Models\DebtPlan;
 use App\Models\DebtPlanAction;
 use App\Models\DebtPlanSetting;
 use App\Models\User;
+use App\Services\DebtPayoffCalculator;
 use App\Services\DebtPlanApplier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -137,6 +138,26 @@ class DebtPlanApplierTest extends TestCase
         $preview = $this->applier->preview($this->plan(), collect([$visa]), $this->settings(), $this->today);
 
         $this->assertTrue($preview['empty']);
+    }
+
+    /** The transfer's end date and the calculator's month count are inverses, at a month end too. */
+    public function test_a_promo_offered_at_a_month_end_covers_the_months_it_was_offered_for(): void
+    {
+        $visa = $this->debt(['name' => 'Visa', 'balance' => 6000, 'apr_pct' => 22, 'minimum_payment' => 150]);
+        $plan = $this->plan([], [[
+            'type' => 'balance_transfer',
+            'params' => [
+                'sources' => [['debt_id' => $visa->id, 'amount' => null]], 'name' => 'Zero card', 'fee_pct' => 0,
+                'promo_months' => 14, 'promo_apr_pct' => 0, 'goto_apr_pct' => 19.99, 'minimum_payment' => 250,
+            ],
+        ]]);
+        $today = Carbon::create(2026, 12, 31);
+
+        $this->applier->apply($plan, collect([$visa]), $this->settings(), $today);
+
+        $card = DebtAccount::whereName('Zero card')->firstOrFail();
+        $this->assertSame('2028-02-29', $card->promo_ends_on->toDateString());
+        $this->assertSame(14, app(DebtPayoffCalculator::class)->payByRequirement($card, $today)['promo_months']);
     }
 
     public function test_applying_clears_debts_creates_the_new_card_and_adopts_the_settings(): void

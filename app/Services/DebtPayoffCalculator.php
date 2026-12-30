@@ -258,7 +258,7 @@ class DebtPayoffCalculator
 
             $schedule[] = [
                 'month' => $month,
-                'date' => $today->copy()->addMonths($month)->format('M Y'),
+                'date' => $today->copy()->addMonthsNoOverflow($month)->format('M Y'),
                 'payments' => array_map(fn ($p) => round($p, 2), $monthPayments),
                 'charges' => round($recurringCharge, 2),
             ];
@@ -288,7 +288,7 @@ class DebtPayoffCalculator
                 $payoffs[$debt->id] = [
                     'name' => $debt->name,
                     'month' => $month,
-                    'date' => $today->copy()->addMonths($month)->format('M Y'),
+                    'date' => $today->copy()->addMonthsNoOverflow($month)->format('M Y'),
                     'monthly_payment' => round($firstPayments[$debt->id] ?? $debt->committed, 2),
                     'target' => round($debt->target, 2),
                 ];
@@ -305,7 +305,7 @@ class DebtPayoffCalculator
 
         return $this->result($strategy, $pool, $committedTotal, [
             'months' => $month,
-            'debt_free_date' => $today->copy()->addMonths($month)->format('M Y'),
+            'debt_free_date' => $today->copy()->addMonthsNoOverflow($month)->format('M Y'),
             // What is still owed when the run ends: every debt with a balance target
             // finishes held at it (or at its own balance, if it started below), still
             // paying its committed amount. Non-zero means debt_free_date is the month
@@ -572,7 +572,24 @@ class DebtPayoffCalculator
             return 0;
         }
 
-        return (int) floor($today->copy()->startOfDay()->diffInMonths($debt->promo_ends_on));
+        return $this->chargesThrough($today, $debt->promo_ends_on);
+    }
+
+    /**
+     * How many monthly charge dates fall on or before `$end`: the largest m with
+     * today + m months ≤ end, counted without overflow as the schedule is.
+     *
+     * diffInMonths() alone is one short from the 29th, 30th or 31st to the last
+     * day of a shorter month. It reads December 29 to February 28 as under two
+     * months, though the second payment falls on February 28, which doubled the
+     * payment a pay-by date asked for.
+     */
+    private function chargesThrough(Carbon $today, Carbon $end): int
+    {
+        $from = $today->copy()->startOfDay();
+        $months = (int) floor($from->diffInMonths($end));
+
+        return $from->copy()->addMonthsNoOverflow($months + 1)->lte($end) ? $months + 1 : $months;
     }
 
     /** Annual rate (in %) in effect for the given simulation month. */
@@ -654,7 +671,7 @@ class DebtPayoffCalculator
             return null;
         }
 
-        $months = max(1, (int) floor($today->copy()->startOfDay()->diffInMonths($debt->pay_by_date)));
+        $months = max(1, $this->chargesThrough($today, $debt->pay_by_date));
 
         $growth = 1.0;
         $paySum = 0.0;

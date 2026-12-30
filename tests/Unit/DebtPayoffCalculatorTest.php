@@ -437,7 +437,7 @@ class DebtPayoffCalculatorTest extends TestCase
      */
     public function test_rollover_off_keeps_a_cleared_car_loan_off_the_mortgage(): void
     {
-        $today = Carbon::create(2026, 12, 28);
+        $today = Carbon::create(2026, 12, 29);
         $mortgage = $this->debt(['name' => 'Mortgage', 'balance' => 306312.57, 'apr_pct' => 4.625, 'minimum_payment' => 1840]);
         $minivan = $this->debt(['name' => 'Minivan', 'balance' => 11962.85, 'apr_pct' => 6.4, 'minimum_payment' => 498]);
         $debts = collect([$mortgage, $minivan]);
@@ -458,6 +458,46 @@ class DebtPayoffCalculatorTest extends TestCase
         $this->assertSame(134260.06, $on['total_interest']);
         $this->assertSame(194, $on['months']);
         $this->assertSame(1952.03, $on['schedule'][25]['payments'][$mortgage->id]);
+        $this->assertSame('Feb 2043', $on['debt_free_date']);
+
+        foreach ([$on, $off['avalanche'], $off['snowball']] as $plan) {
+            $expected = Carbon::create(2027, 1, 1);
+            foreach ($plan['schedule'] as $row) {
+                $this->assertSame($expected->format('M Y'), $row['date']);
+                $expected->addMonth();
+            }
+        }
+    }
+
+    public function test_month_end_payments_do_not_skip_shorter_months(): void
+    {
+        $debt = $this->debt(['balance' => 200, 'apr_pct' => 0, 'minimum_payment' => 100]);
+        foreach ([28, 29, 30, 31] as $day) {
+            $plan = $this->calculator->simulate(collect([$debt]), 'avalanche', today: Carbon::create(2026, 12, $day));
+            $this->assertSame(['Jan 2027', 'Feb 2027'], array_column($plan['schedule'], 'date'));
+            $this->assertSame('Feb 2027', $plan['payoffs'][0]['date']);
+            $this->assertSame('Feb 2027', $plan['debt_free_date']);
+        }
+    }
+
+    /** A deadline on a shorter month's last day covers the payment made that day. */
+    public function test_a_month_end_deadline_counts_the_payment_that_falls_on_it(): void
+    {
+        foreach ([28, 29, 30, 31] as $day) {
+            $today = Carbon::create(2026, 12, $day);
+            $payBy = $this->debt(['balance' => 4000, 'apr_pct' => 0, 'minimum_payment' => 100, 'pay_by_date' => '2027-02-28']);
+            $this->assertSame(2000.0, $this->calculator->payByRequirement($payBy, $today)['required']);
+            $plan = $this->calculator->simulate(collect([$payBy]), 'avalanche', today: $today);
+            $this->assertSame('Feb 2027', $plan['debt_free_date']);
+
+            $promo = $this->debt(['balance' => 4000, 'apr_pct' => 24, 'minimum_payment' => 100,
+                'promo_apr_pct' => 0, 'promo_ends_on' => '2027-02-28']);
+            $this->assertSame(2, $this->calculator->payByRequirement($promo, $today)['promo_months']);
+
+            // A day before the charge is still a month short.
+            $short = $this->debt(['balance' => 4000, 'apr_pct' => 0, 'minimum_payment' => 100, 'pay_by_date' => '2027-02-27']);
+            $this->assertSame(4000.0, $this->calculator->payByRequirement($short, $today)['required']);
+        }
     }
 
     public function test_promo_pay_by_relief_reports_payment_drop(): void

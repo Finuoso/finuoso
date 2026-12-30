@@ -233,12 +233,15 @@ Read this before changing anything on those screens or in that service layer.
 - **Promo charge-date rule**: a simulation month *m* is **charged at `today + m` months**, and every
   date-to-month conversion in `DebtPayoffCalculator` must agree on that. Interest accrues over the
   month on the opening balance and the payment lands at its end, and the schedule labels month *m*
-  `today->addMonths($month)`, so a promo covers month *m* exactly while `today + m ≤ promo_ends_on`.
+  `today->addMonthsNoOverflow($month)`, so a promo covers month *m* exactly while `today + m ≤ promo_ends_on`.
   `promoMonths()` and `requiredPayment()` once disagreed by a month, so a debt paying past its promo
   end still reported $0 interest; the pin is
   `DebtPayoffCalculatorTest::test_a_payment_past_the_promo_end_accrues_the_regular_rate`.
   `BalanceTransfer` holds the inverse — N months of offered promo is an end date N months out — and
-  the two **must move together**.
+  the two **must move together**. **Months are counted from the original date without overflow**
+  (`chargesThrough()`): the second payment after December 29 falls on February 28. **Not:**
+  `addMonths()`, which labeled it March, or a bare `diffInMonths()`, which is a month short from the
+  29th–31st to a shorter month's last day and doubled a two-month pay-by payment.
   There is deliberately **no payment day-of-month**. The engine is month-grain throughout (simple
   monthly interest, no daily rate, every payment at month end), so a day selector could only shift
   a date across a month boundary while implying an accuracy the arithmetic cannot deliver. Sub-month

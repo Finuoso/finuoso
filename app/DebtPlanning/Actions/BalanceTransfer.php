@@ -130,8 +130,9 @@ class BalanceTransfer extends PlanAction
             'promo_apr_pct' => $promo ? (float) $params['promo_apr_pct'] : null,
             // The inverse of promoMonths(), which counts a month as covered
             // while its charge date — today + m months — falls on or before the
-            // end date. So N months of promo is an end date N months out.
-            'promo_ends_on' => $promo ? $context->today->copy()->addMonths((int) $params['promo_months']) : null,
+            // end date. So N months of promo is an end date N months out, without
+            // overflow: two months from December 31 is February 28, not March 3.
+            'promo_ends_on' => $promo ? $context->today->copy()->addMonthsNoOverflow((int) $params['promo_months']) : null,
             // Deferral describes a promo; with none there is nothing to defer.
             'deferred_interest' => $promo && (bool) ($params['deferred_interest'] ?? false),
             'minimum_payment' => MinimumRule::resolve(

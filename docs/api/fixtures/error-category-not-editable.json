@@ -12,7 +12,7 @@
     "status": 422,
     "headers": {
         "X-RateLimit-Limit": "120",
-        "X-RateLimit-Remaining": "97"
+        "X-RateLimit-Remaining": "88"
     },
     "body": {
         "message": "A transfer's incoming side takes no category.",

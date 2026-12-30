@@ -96,14 +96,14 @@ before changing any of it.
   URI is refused when it is typed rather than on the first sign-in.
 
 - **Scope rule.** `config('finuoso.api.scopes')` is the whole vocabulary — id ⇒ what the consent
-  screen says it permits — and **every `/api/v1` route but `/me` and `DELETE /connection` names the
+  screen says it permits — and **every `/api/v1` route but `/me`, `/server` and `DELETE /connection` names the
   scope it needs** (`scope:read:ledger`, the alias for Passport's `CheckToken`; a token lacking it gets a 403).
   `ApiTest` walks the registered routes and fails on one that names none, because a route without a
   scope is a route every token reaches. Scopes are narrow on purpose even though the mobile app
   asks for all of them: an MCP connection is read-only, and a read scope is only worth something if
   no write hides behind it. `/me` names none because a client that cannot ask whose account it is
   holding cannot show anything at all; `DELETE /connection` names none for the disconnect rule's
-  reason. Six read scopes (`read:budget`, `read:goals`, `read:debts`,
+  reason. Five read scopes (`read:goals`, `read:debts`,
   `read:retirement`, `read:insurance`, `read:giving`) are named by no `/api/v1` route: they are the
   planning areas an MCP connection is offered, one per area so a user can share the budget and
   withhold the debts, and they live here because the consent screen and Passport read one
@@ -193,6 +193,27 @@ before changing any of it.
   - **A transfer is refused** (`transaction_not_editable`): it is two rows in two ledgers, and the
     phone shows one. `Transaction.editable` says so ahead of the 422.
 
+- **Bank-scope rule: `write:bank` covers Sync now and the held review's answers.** The edit-scope rule's
+  reason: `write:transactions`' consent sentence covers neither. Reading both lists is `read:ledger`,
+  since what they show is accounts and transactions.
+
+- **Server-lookup rule: `GET /server` answers before anyone signs in.** It gives the client id to sign in
+  with and every scope the server knows. Without it a person with their own server typed a client id,
+  and each scope added here refused the whole sign-in of an app that asked an older server for it.
+  - **The one route with no bearer token**, so `throttle:api` keys it by address, and it says nothing
+    about who uses the instance. A client id is no secret: it is in every authorize URL.
+  - **The operator names the client** (`FINUOSO_API_APP_CLIENT_ID`), and `AppSignIn::clientId()` answers
+    null unless it is a live client of the `api` audience. **Not:** the only client registered, which
+    would change its answer the day a second one is.
+  - The gate comes first, so an install with the API off is still a plain 404.
+
+- **App sign-in rule: `FINUOSO_API_HIDE_SOCIAL_SIGN_IN` leaves Google off the login page an app opened.**
+  App stores set terms for apps that offer third-party sign-in, and an operator publishing one may
+  prefer not to offer it. Off by default. `AppSignIn::hidesSocial()` reads the client from the
+  intended authorize URL, so the web's own login page and an assistant's connection keep the button.
+  It hides a button and refuses nothing: `/auth/google/redirect` still answers. Someone who has only
+  ever used Google needs a password or a passkey first, which they can add under Settings → Security.
+
 - **Suggestion rule: a read that carries a payee is a POST.** `POST /categories/suggestion` writes
   nothing, but a `GET` put the payee and memo in the URL, and nginx and most proxies log whole URLs.
   The app asks at each pause in typing, so the access log became a list of who its user pays. The
@@ -201,7 +222,8 @@ before changing any of it.
     `GET` through), which costs nothing: the capture it serves is refused as well. **Not:** an
     `always_open` entry, which is for leaving and securing an account.
   - **Still in a URL:** a listing's `search`, published as a `GET` in 0.4 and so fixed by the
-    compatibility rule. A new endpoint that takes a payee, memo or amount to look something up takes
+    compatibility rule. `GET /transactions`, every open account's rows, is newer and refuses `search`
+    for this reason. A new endpoint that takes a payee, memo or amount to look something up takes
     it in a body.
 
 - **Lost-answer rule: a spent refresh token works until the pair it bought is used.** Passport kills
@@ -296,6 +318,23 @@ before changing any of it.
   It is `LedgerFilter`'s `review` field, drawn on the ledger page too (every field must be drawn on
   both of the page's filter forms, which `LedgerTest` holds), so the phone's queue and the page's
   are one query. Listings are cursor-paginated, since a ledger grows at the top while it is read.
+
+- **Bank-review rule.** `GET /bank-review` and `POST /bank-review/{id}` are the web's review page
+  (the held-review rule in `docs/bank-sync-rules.md`) over the same `HeldReview`, listed flat by
+  `account_id`. `POST /bank-connections/{id}/sync` is the Accounts page's Sync now (`App\BankSync\ManualSync`).
+  - **A row that has moved on is `already_answered`**, told apart from an answer that was itself wrong
+    (`validation_failed`) by the state the row is in afterwards. A phone whose first answer was lost
+    retries, and must not read "already decided" as its user's mistake.
+  - **A sync that cannot run is a 422, never a 429 or a 5xx.** The contract has an app send nothing
+    until a 429's `Retry-After`, and the `bank-sync-now` limit's is up to an hour, so one button would
+    have silenced the whole app. The limiter is shared with the web, and only its answer differs.
+  - **Not here:** connecting, repairing and linking, which open the provider's page and ask the
+    consent; and the per-ledger *Add all* and *Dismiss all*, until an app wants them.
+
+- **Budget-lines rule: whole-year figures only.** `GET /budget/{year}` gives a line's budget, actual and
+  remainder for the year. **Not:** a month's budget, or an "expected by now". Both are a twelfth of the
+  year today and stop being so once bills fall in their own months (ROADMAP, "The budget by month"),
+  and a published field cannot change its meaning. Publish them once that service exists.
 
 - **The edge.** The API's ordinary 401s (an expired access token, hourly) and 403s (a missing
   scope) pass through Caddy, whose `caddy-abuse` and `caddy-probe` jails count those statuses;

@@ -1,0 +1,22 @@
+{
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/bank-review/{held}",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        },
+        "body": {
+            "action": "same",
+            "transaction_id": 3
+        }
+    },
+    "status": 422,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "95"
+    },
+    "body": {
+        "message": "That transaction has already been decided.",
+        "code": "already_answered"
+    }
+}

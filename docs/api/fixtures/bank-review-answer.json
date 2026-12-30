@@ -1,0 +1,43 @@
+{
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/bank-review/{held}",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        },
+        "body": {
+            "action": "same",
+            "transaction_id": 3
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "96"
+    },
+    "body": {
+        "data": {
+            "id": 1,
+            "state": "written",
+            "transaction": {
+                "id": 3,
+                "account_id": 1,
+                "date": "2026-11-10",
+                "payee": "Noodle Bar",
+                "memo": null,
+                "amount": "-23.50",
+                "status": "uncleared",
+                "status_label": "Uncleared",
+                "source": "manual",
+                "category_id": 3,
+                "split": false,
+                "splits": [],
+                "split_unallocated": null,
+                "transfer": false,
+                "transfer_account_id": null,
+                "editable": true,
+                "editable_category": true
+            }
+        }
+    }
+}

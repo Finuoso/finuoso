@@ -28,9 +28,14 @@ change each. Rely on the headers and status codes, not on the numbers.
 
 OAuth 2 **authorization code with PKCE** (RFC 7636 / RFC 8252); no client secret, no password grant.
 
+**Start with `GET /api/v1/server`**, which needs no token. It answers the `client_id` to sign in with and
+the scopes the server knows. `client_id` is null when the operator has not named one
+(`FINUOSO_API_APP_CLIENT_ID`), and the route is a 404 on an older server or one with the API off: ask the
+user for the client id then.
+
 1. The operator registers the app once with
    `docker compose exec app php artisan finuoso:api-client "<name>" --redirect=<uri>`, which prints
-   the client id. A native app's redirect is a private-use scheme such as
+   the client id (put it in `FINUOSO_API_APP_CLIENT_ID` for `/server` to give out). A native app's redirect is a private-use scheme such as
    `myapp://auth`, or an https URL the app claims.
 2. Open the **system browser** (ASWebAuthenticationSession, Custom Tabs — never an embedded web
    view) at `GET /oauth/authorize` with `client_id`, `redirect_uri`, `response_type=code`, `scope`
@@ -59,14 +64,17 @@ Send `Authorization: Bearer <access_token>` and `Accept: application/json` on ev
 | `read:ledger` | See accounts, their transactions and categories |
 | `write:transactions` | Add transactions, and change their category, memo or cleared status |
 | `edit:transactions` | Edit and delete transactions |
+| `write:bank` | Sync the user's banks now, and answer the transactions held for review |
+| `read:budget` | See a budget year line by line (`/budget/{year}`) |
 | `read:guidance` | See suggested next steps |
 | `write:guidance` | Dismiss or snooze a suggestion |
 
-`/me` needs no scope and reports the scopes the token carries.
+`/me` needs no scope and reports the scopes the token carries. `/server` needs no token at all.
 
 **Asking for a scope the server does not know refuses the whole sign-in**: the browser comes back
-with `error=invalid_scope` and no code. `edit:transactions` is newer than the others, so an app that
-may meet an older server signs in again without it when that happens, and hides what it needs.
+with `error=invalid_scope` and no code. So ask `GET /server` first and request only the scopes it
+lists. `edit:transactions` and `write:bank` are newer than the others: where `/server` answers 404, an
+older server, sign in again without them if that happens, and hide what needs them.
 
 **Signing out.** Call `DELETE /connection` with the access token, then forget both tokens. It ends
 this connection on the server: both tokens stop working, and the app leaves the user's *Connected
@@ -77,8 +85,8 @@ the server cannot be reached, sign out on the device anyway; the connection then
 refresh token expires or the user disconnects it on the web. A server from before this route answers
 404.
 
-The server knows more scopes than these (`read:budget`, `read:goals`, `read:debts`,
-`read:retirement`, `read:insurance`, `read:giving`). They are offered to AI assistants over MCP, and
+The server knows more scopes than these (`read:goals`, `read:debts`, `read:retirement`,
+`read:insurance`, `read:giving`). They are offered to AI assistants over MCP, and
 no `/api/v1` route needs them yet, so do not request them. Because MCP shares the scopes, the consent
 screen may word one more broadly than this table: `read:guidance` also mentions follow-ups, which
 only MCP serves.
@@ -116,6 +124,8 @@ is present on `validation_failed` only. Codes:
 | 409 | `request_in_progress` | The same idempotent request is still being handled; retry shortly. |
 | 422 | `validation_failed` | See `errors`. |
 | 422 | `category_not_editable`, `transaction_not_editable`, `idempotency_mismatch`, `invalid_idempotency_key`, `unprocessable` | Refused for a reason other than a field. |
+| 422 | `already_answered` | The held bank row has moved on: an earlier try that got through, or an answer on the web. Read `/bank-review` again. |
+| 422 | `sync_too_soon`, `sync_failed` | The bank was not asked, or did not answer. `message` says why. Nothing else is limited: these are never a 429 or a 5xx. |
 | 426 | `upgrade_required` | This app build is older than the server serves. Show an update screen. |
 | 429 | `rate_limited` | Over **120 requests a minute per access token**. Wait `Retry-After` seconds. Repeated refusals count against the account, so back off — never retry in a tight loop. |
 | 5xx | `server_error` | |
@@ -143,17 +153,36 @@ page numbers because a ledger grows at the top while it is being read. Filters (
 key with a different body is 422 `idempotency_mismatch`. After that window the key is forgotten and a
 retry is a new transaction, so check with the user first. Without the header a retry creates a
 duplicate. The `PUT` writes say what the row should be and are safe to retry as they are. So is a
-`DELETE`: a 404 on the retry means the row is already gone.
+`DELETE`: a 404 on the retry means the row is already gone. So is an answer to `/bank-review`: a retry of
+one that got through is 422 `already_answered` and changes nothing.
 
 **App versions.** An app should send `X-Finuoso-App-Version: <major.minor.patch>` on every call. If
 the operator has set a minimum and the build is below it, every call but `DELETE /connection` answers
 426 `upgrade_required`. `/me.api.min_app_version` reports the minimum (or `null`) so an app can warn
 before it is enforced. A request without the header is never refused for its version.
 
+## Bank review and syncing
+
+Both are 404 while `/me.bank_sync_enabled` is false. `GET /bank-review` lists bank transactions the
+server would not add by itself, because each resembles one already in the ledger. Show each beside its
+`match` and offer *the same one*, *a different one* and *dismiss* (`same`, `add`, `dismiss`). A row with no
+`match` can only be added or dismissed. Its `id` is the bank row's and never a transaction's.
+`/counts` says how many wait.
+
+`POST /bank-connections/{id}/sync` waits for the bank, so give it a minute before timing out. Read the
+accounts and the review again afterwards.
+
+## The budget year
+
+`GET /budget/{year}` gives each line's budget for the year, what is tracked so far and what is left.
+**Do not divide `budget` by twelve** to judge a month or the year so far. A line can be paid a few times a
+year, and the server will publish its own figure for that when it has one.
+
 ## What v1 does not cover
 
 Splits and transfers (read-only here: `split` and `transfer` flag them, `splits` lists a split's
 lines, and `editable_category` says whether the category can be set; a transfer cannot be edited or
-deleted either, as `editable` says), bank connections and their review screens, and every planning
-surface (budgets, tracking, debt, retirement, insurance). Those are the web app's. Anything the API
+deleted either, as `editable` says, and `transfer_account_id` names its other side), connecting,
+repairing and linking a bank, and every planning surface (editing a budget, tracking, debt, retirement,
+insurance). Those are the web app's. Anything the API
 adds will arrive additively, under the rules above.

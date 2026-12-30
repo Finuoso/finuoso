@@ -12,7 +12,7 @@
     "status": 200,
     "headers": {
         "X-RateLimit-Limit": "120",
-        "X-RateLimit-Remaining": "108"
+        "X-RateLimit-Remaining": "109"
     },
     "body": {
         "data": {
@@ -30,6 +30,7 @@
             "splits": [],
             "split_unallocated": null,
             "transfer": false,
+            "transfer_account_id": null,
             "editable": true,
             "editable_category": true
         }

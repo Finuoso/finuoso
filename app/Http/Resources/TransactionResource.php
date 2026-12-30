@@ -52,6 +52,8 @@ class TransactionResource extends JsonResource
                 ? Money::plain((float) $this->amount - $sign * (float) $this->splits->sum('amount'))
                 : null,
             'transfer' => $this->transfer_id !== null,
+            // The other side's ledger, so a client can say where the money went.
+            'transfer_account_id' => $this->transfer_id === null ? null : $this->transferPeer?->account_id,
             'editable' => $this->transfer_id === null,
             'editable_category' => ! $split && ! ($this->transfer_id !== null && (float) $this->amount >= 0),
         ];

@@ -1,0 +1,30 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/bank-connections",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "94"
+    },
+    "body": {
+        "data": [
+            {
+                "id": 1,
+                "name": "First Example Bank",
+                "status": "active",
+                "status_label": "Active",
+                "problem": null,
+                "can_sync": true,
+                "sync_wait_minutes": 0,
+                "account_ids": [
+                    1
+                ]
+            }
+        ]
+    }
+}

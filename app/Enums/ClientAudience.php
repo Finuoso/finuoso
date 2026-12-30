@@ -41,6 +41,17 @@ enum ClientAudience: string
         return $audience === null ? null : self::tryFrom($audience);
     }
 
+    /**
+     * The same for a client id a caller sent or an operator typed: null when it
+     * is revoked too, and never an exception for a string that is not an id.
+     */
+    public static function ofLiveClient(string $clientId): ?self
+    {
+        $audience = Passport::client()->newQuery()->whereKey($clientId)->where('revoked', false)->value('audience');
+
+        return $audience === null ? null : self::tryFrom($audience);
+    }
+
     /** The client id of the bearer token behind this user, or null for a session. */
     public static function bearerClientId(?Authenticatable $user): ?string
     {

@@ -16,6 +16,7 @@
             "name": "Alex Example",
             "email": "alex@example.test",
             "accounts_enabled": true,
+            "bank_sync_enabled": true,
             "cash_flow": {
                 "income": {
                     "heading": "Cash In",
@@ -38,6 +39,7 @@
                 "read:ledger",
                 "write:transactions",
                 "edit:transactions",
+                "write:bank",
                 "read:guidance",
                 "write:guidance",
                 "read:budget",

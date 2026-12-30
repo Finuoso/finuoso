@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Contracts\AccountAccess;
 use App\Enums\BankConnectionStatus;
+use App\Enums\CashFlow;
 use App\Enums\RuleMatchField;
 use App\Enums\TransactionSource;
 use App\Models\Account;
@@ -56,11 +57,11 @@ class ApiTest extends TestCase
             ->json($method, '/api/v1'.$uri, $data);
     }
 
-    public function test_every_route_but_me_and_disconnect_names_a_scope(): void
+    public function test_every_route_but_me_server_and_disconnect_names_a_scope(): void
     {
         $unscoped = collect(Route::getRoutes()->getRoutes())
             ->filter(fn (RouteDefinition $route) => str_starts_with($route->uri(), 'api/v1/'))
-            ->reject(fn (RouteDefinition $route) => in_array($route->getName(), ['api.me', 'api.connection.destroy'], true))
+            ->reject(fn (RouteDefinition $route) => in_array($route->getName(), ['api.me', 'api.server', 'api.connection.destroy'], true))
             ->reject(fn (RouteDefinition $route) => collect($route->gatherMiddleware())
                 ->contains(fn ($middleware) => is_string($middleware) && str_starts_with($middleware, 'scope:')))
             ->map(fn (RouteDefinition $route) => $route->uri())
@@ -422,9 +423,10 @@ class ApiTest extends TestCase
 
         $this->api('GET', '/counts')->assertOk()->assertExactJson(['data' => [
             'needs_category' => 2,
+            'held' => 0,
             'accounts' => [
-                ['id' => $busy->id, 'needs_category' => 2],
-                ['id' => $clear->id, 'needs_category' => 0],
+                ['id' => $busy->id, 'needs_category' => 2, 'held' => 0],
+                ['id' => $clear->id, 'needs_category' => 0, 'held' => 0],
             ],
         ]]);
         $this->api('GET', "/accounts/{$busy->id}/transactions?review=1")->assertJsonCount(2, 'data');
@@ -579,5 +581,87 @@ class ApiTest extends TestCase
 
         // Recorded once, for the one 429 — the strike recorder wraps this limiter.
         $strikes->shouldHaveReceived('record')->once();
+    }
+
+    public function test_the_listing_across_accounts_holds_every_open_ledger_and_no_one_elses(): void
+    {
+        $owner = ['user_id' => $this->user->id];
+        [$a, $b] = [Account::factory()->create($owner), Account::factory()->create($owner)];
+        $closed = Account::factory()->create($owner + ['active' => false]);
+        $row = fn (Account $account, string $date, array $more = []) => Transaction::factory()
+            ->create($more + ['user_id' => $account->user_id, 'account_id' => $account->id, 'date' => $date]);
+        $old = $row($a, '2026-01-01', ['source' => TransactionSource::Sync, 'category_id' => null]);
+        $new = $row($b, '2026-02-01', ['source' => TransactionSource::Manual]);
+        $shut = $row($closed, '2026-03-01');
+        $theirs = $row(Account::factory()->create(), '2026-03-02');
+
+        $ids = fn (string $query) => $this->api('GET', '/transactions'.$query)->assertOk()->json('data.*.id');
+        $this->assertSame([$new->id, $old->id], $ids(''));
+        $this->assertSame([$old->id], $ids('?review=1'));
+        $this->assertSame([$new->id], $ids('?from=2026-01-15'));
+        $this->api('GET', '/transactions?search=rent')->assertUnprocessable()->assertJsonValidationErrors('search');
+
+        // A closed ledger's row can still be read by id; another user's cannot.
+        $this->api('GET', "/transactions/{$shut->id}")->assertOk()->assertJsonPath('data.id', $shut->id);
+        $this->api('GET', "/transactions/{$theirs->id}")->assertNotFound();
+
+        $this->user->settings->fill(['accounts_enabled' => false])->save();
+        $this->api('GET', '/transactions')->assertNotFound();
+    }
+
+    public function test_the_listing_across_accounts_pages_without_losing_a_row(): void
+    {
+        $owner = ['user_id' => $this->user->id];
+        $accounts = [Account::factory()->create($owner), Account::factory()->create($owner)];
+        foreach (range(1, 60) as $n) {
+            Transaction::factory()->create($owner + ['account_id' => $accounts[$n % 2]->id, 'date' => '2026-02-01']);
+        }
+
+        $first = $this->api('GET', '/transactions')->assertOk()->assertJsonCount(50, 'data');
+        $second = $this->api('GET', '/transactions?cursor='.$first->json('meta.next_cursor'))->assertOk()->assertJsonCount(10, 'data');
+        $this->assertCount(60, array_unique([...$first->json('data.*.id'), ...$second->json('data.*.id')]));
+        $this->assertNull($second->json('meta.next_cursor'));
+    }
+
+    public function test_a_transfer_names_the_account_on_its_other_side(): void
+    {
+        $owner = ['user_id' => $this->user->id];
+        [$from, $to] = [Account::factory()->create($owner), Account::factory()->create($owner)];
+        $this->actingAs($this->user);
+        app(TransferService::class)->create($from, $to, ['date' => '2026-02-01', 'amount' => 50, 'memo' => null, 'category_id' => null]);
+        $plain = Transaction::factory()->create($owner + ['account_id' => $from->id, 'date' => '2026-01-01']);
+
+        $this->api('GET', "/accounts/{$from->id}/transactions")->assertJsonPath('data.0.transfer_account_id', $to->id)
+            ->assertJsonPath('data.1.id', $plain->id)->assertJsonPath('data.1.transfer_account_id', null);
+        $this->api('GET', "/accounts/{$to->id}/transactions")->assertJsonPath('data.0.transfer_account_id', $from->id);
+    }
+
+    public function test_the_budget_lines_are_whole_year_figures(): void
+    {
+        $this->travelTo('2026-03-20 12:00:00');
+        $owner = ['user_id' => $this->user->id];
+        $food = Category::factory()->create($owner + ['name' => 'Groceries', 'group_name' => 'Food', 'cash_flow' => CashFlow::Expense]);
+        $pay = Category::factory()->create($owner + ['name' => 'Salary', 'group_name' => 'Income', 'cash_flow' => CashFlow::Income]);
+        Budget::factory()->create($owner + ['category_id' => $food->id, 'year' => 2026, 'amount' => 1200]);
+        Budget::factory()->create($owner + ['category_id' => $pay->id, 'year' => 2026, 'amount' => 60000]);
+        foreach ([1, 2] as $month) {
+            TrackingEntry::factory()->create($owner + ['category_id' => $food->id, 'year' => 2026, 'month' => $month, 'amount' => 700.25]);
+        }
+
+        $this->api('GET', '/budget/2026')->assertOk()
+            ->assertJsonPath('data.has_budget', true)
+            ->assertJsonPath('data.totals.expense', ['budget' => '1200.00', 'actual' => '1400.50', 'remaining' => '-200.50'])
+            ->assertJsonPath('data.totals.income.remaining', '60000.00')
+            ->assertJsonPath('data.totals.transfer.budget', '0.00')
+            ->assertJsonCount(2, 'data.lines')
+            ->assertJsonFragment(['category_id' => $food->id, 'name' => 'Groceries', 'group' => 'Food', 'cash_flow' => 'expense',
+                'budget' => '1200.00', 'actual' => '1400.50', 'remaining' => '-200.50']);
+        $this->api('GET', '/budget/2025')->assertOk()->assertJsonPath('data.has_budget', false);
+        $this->api('GET', '/budget/2199')->assertNotFound();
+        $this->api('GET', '/budget/2026', token: $this->apiToken($this->user, ['read:dashboard'])[1])->assertJsonPath('code', 'missing_scope');
+
+        // A budget needs no ledger.
+        $this->user->settings->fill(['accounts_enabled' => false])->save();
+        $this->api('GET', '/budget/2026')->assertOk();
     }
 }

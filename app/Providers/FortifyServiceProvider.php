@@ -7,6 +7,7 @@ use App\Actions\Fortify\UpdateUserPassword;
 use App\Listeners\AlertOnAuthAnomaly;
 use App\Models\User;
 use App\Support\AccountSuspension;
+use App\Support\AppSignIn;
 use App\Support\ThrottleKey;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -119,7 +120,9 @@ class FortifyServiceProvider extends ServiceProvider
             return null;
         });
 
-        Fortify::loginView(fn () => view('auth.login'));
+        Fortify::loginView(fn (Request $request) => view('auth.login', [
+            'googleSignIn' => config('services.google.client_id') && ! AppSignIn::hidesSocial($request),
+        ]));
         Fortify::twoFactorChallengeView(fn () => view('auth.two-factor-challenge'));
         Fortify::requestPasswordResetLinkView(fn () => view('auth.forgot-password'));
         Fortify::resetPasswordView(fn (Request $request) => view('auth.reset-password', ['request' => $request]));

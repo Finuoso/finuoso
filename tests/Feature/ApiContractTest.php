@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\BankSync\ProviderRegistry;
 use App\Contracts\AccountAccess;
 use App\Enums\AccountType;
 use App\Enums\BankConnectionStatus;
@@ -9,6 +10,7 @@ use App\Enums\BankFeedStatus;
 use App\Enums\BudgetTone;
 use App\Enums\CashFlow;
 use App\Enums\LedgerStatusFilter;
+use App\Enums\RemoteTransactionState;
 use App\Enums\SavingsGoalStatus;
 use App\Enums\TransactionSource;
 use App\Enums\TransactionStatus;
@@ -20,6 +22,7 @@ use App\Models\Budget;
 use App\Models\Category;
 use App\Models\DebtAccount;
 use App\Models\RemoteAccount;
+use App\Models\RemoteTransaction;
 use App\Models\RetirementAccount;
 use App\Models\SavingsGoal;
 use App\Models\TrackingEntry;
@@ -30,6 +33,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Laravel\Passport\ClientRepository;
+use Tests\Support\FakeBankProvider;
 use Tests\TestCase;
 
 /**
@@ -67,6 +72,8 @@ class ApiContractTest extends TestCase
 
     private string $token;
 
+    private FakeBankProvider $bank;
+
     /** @var array<string, string> path placeholder => id */
     private array $ids = [];
 
@@ -79,7 +86,12 @@ class ApiContractTest extends TestCase
 
         Carbon::setTestNow('2026-11-19 12:00:00');
         // A production error body carries no trace; debug's would be in the fixture.
-        config(['app.debug' => false, 'finuoso.bank_sync.enabled' => true]);
+        config(['app.debug' => false, 'finuoso.bank_sync.enabled' => true, 'finuoso.bank_sync.provider' => 'fake',
+            'finuoso.bank_sync.providers' => ['fake' => ['enabled' => true]]]);
+        $this->bank = new FakeBankProvider;
+        $this->bank->account('ACT-1', 'Everyday Checking');
+        $this->app->instance(FakeBankProvider::class, $this->bank);
+        $this->app->instance(ProviderRegistry::class, new ProviderRegistry($this->app, ['fake' => FakeBankProvider::class]));
 
         $this->user = User::factory()->create(['name' => 'Alex Example', 'email' => 'alex@example.test']);
         $this->user->settings->fill(['timezone' => 'America/New_York'])->save();
@@ -101,12 +113,19 @@ class ApiContractTest extends TestCase
         // `not_linked` is the Accounts page's alone; an account without a feed says null.
         $this->assertSame(['active', 'paused', 'not_linked'], $values(BankFeedStatus::class));
         $this->assertSame(['info', 'warning'], $values(Severity::class));
+        // Of these a connection is never listed `disconnected`, and an answered bank row is held, written or dismissed.
+        $this->assertSame(['active', 'needs_attention', 'disconnected'], $values(BankConnectionStatus::class));
+        $this->assertSame(['pending', 'staged', 'held', 'written', 'dismissed', 'vanished'], $values(RemoteTransactionState::class));
         // Inputs a client sends.
         $this->assertSame(['all', 'cleared', 'uncleared'], $values(LedgerStatusFilter::class));
     }
 
     public function test_every_response_keeps_its_published_shape(): void
     {
+        $client = app(ClientRepository::class)->createAuthorizationCodeGrantClient('Finuoso', ['finuoso://auth'], confidential: false);
+        $client->forceFill(['id' => '019a9c3e-5b1f-7d42-9c55-3f0e8a7b6c21'])->save();
+        config(['finuoso.api.app_client_id' => $client->getKey()]);
+        $this->check('server', 'GET', '/server', token: false);
         $this->check('me', 'GET', '/me');
         $this->check('glance', 'GET', '/glance');
         $this->check('accounts', 'GET', '/accounts');
@@ -115,7 +134,6 @@ class ApiContractTest extends TestCase
         $this->check('transactions-review', 'GET', '/accounts/{account}/transactions?review=1', listing: true);
         $first = $this->check('transactions-page', 'GET', '/accounts/{card}/transactions', listing: true);
         $this->check('transactions-next-page', 'GET', '/accounts/{card}/transactions?cursor='.$first->json('meta.next_cursor'), listing: true);
-        $this->check('counts', 'GET', '/counts');
         $this->check('category-suggestion', 'POST', '/categories/suggestion', ['payee' => 'Green Grocer', 'direction' => 'outflow']);
         $this->check('guidance', 'GET', '/guidance');
 
@@ -132,6 +150,21 @@ class ApiContractTest extends TestCase
 
         $this->check('transaction-update', 'PUT', '/transactions/{captured}', ['payee' => 'Corner Café', 'amount' => '5.25'] + $capture);
         $this->check('transaction-delete', 'DELETE', '/transactions/{captured}');
+
+        $this->check('budget', 'GET', '/budget/2026');
+        $this->check('transactions-all', 'GET', '/transactions?from=2026-11-01', listing: true);
+        $this->check('transaction', 'GET', '/transactions/{transfer_in}');
+
+        // After the guidance, which would otherwise be about these.
+        $this->seedReview();
+        $this->check('counts', 'GET', '/counts');
+        $this->check('bank-review', 'GET', '/bank-review');
+        $this->check('bank-review-answer', 'POST', '/bank-review/{held}', ['action' => 'same', 'transaction_id' => (int) $this->ids['typed']]);
+        $this->check('error-already-answered', 'POST', '/bank-review/{held}', ['action' => 'same', 'transaction_id' => (int) $this->ids['typed']]);
+        $this->check('bank-connections', 'GET', '/bank-connections');
+        $this->bank->posted('TXN-4', 'ACT-1', '2026-11-18', -12.40, 'CORNER PHARMACY');
+        $this->check('bank-sync', 'POST', '/bank-connections/{connection}/sync');
+        $this->check('error-sync-too-soon', 'POST', '/bank-connections/{connection}/sync');
 
         // Its own token, since it ends the one it is called with.
         $this->check('connection-delete', 'DELETE', '/connection', token: $this->apiToken($this->user)[1]);
@@ -322,12 +355,13 @@ class ApiContractTest extends TestCase
             ]);
 
         // The bank feed behind the checking account.
-        $connection = new BankConnection(['provider' => 'simplefin', 'label' => 'First Example Bank', 'status' => BankConnectionStatus::Active]);
+        $connection = new BankConnection(['provider' => 'fake', 'label' => 'First Example Bank', 'status' => BankConnectionStatus::Active]);
         $connection->credentials = ['token' => 'example'];
         $connection->forceFill($owner)->save();
-        RemoteAccount::query()->forceCreate($owner + [
+        $remote = RemoteAccount::query()->forceCreate($owner + [
             'bank_connection_id' => $connection->id, 'external_id' => 'ACT-1', 'name' => 'Everyday Checking',
             'account_id' => $checking->id, 'balance' => 5000, 'balance_as_of' => '2026-11-18 09:00:00',
+            'sync_from' => '2026-11-01',
         ]);
 
         // A card busy enough to page: 55 rows is one full page of 50 and a second.
@@ -356,6 +390,25 @@ class ApiContractTest extends TestCase
             'transfer_in' => (string) $in->id,
             'groceries' => (string) $groceries->id,
             'dining' => (string) $dining->id,
+            'connection' => (string) $connection->id,
+            'remote' => (string) $remote->id,
         ];
+    }
+
+    /** One bank row in each of the three lists of GET /bank-review. */
+    private function seedReview(): void
+    {
+        $ledger = fn (string $payee) => Transaction::query()->where('payee', $payee)->firstOrFail();
+        $row = fn (string $id, string $date, float $amount, string $payee, array $more) => RemoteTransaction::query()->forceCreate($more + [
+            'user_id' => $this->user->id, 'remote_account_id' => (int) $this->ids['remote'], 'external_id' => $id,
+            'posted_on' => $date, 'amount' => $amount, 'payee' => $payee, 'last_seen_at' => now(),
+        ]);
+
+        $this->ids['typed'] = (string) $ledger('Noodle Bar')->id;
+        $this->ids['held'] = (string) $row('TXN-1', '2026-11-11', -23.50, 'NOODLE BAR 114',
+            ['state' => RemoteTransactionState::Held, 'matched_transaction_id' => (int) $this->ids['typed']])->id;
+        $row('TXN-2', '2026-11-12', -9.99, 'TEST CHARGE', ['state' => RemoteTransactionState::Dismissed]);
+        $row('TXN-3', '2026-11-04', -84.12, 'GREEN GROCER 7',
+            ['state' => RemoteTransactionState::Written, 'transaction_id' => $ledger('Green Grocer')->id]);
     }
 }

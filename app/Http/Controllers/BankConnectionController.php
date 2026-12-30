@@ -11,6 +11,7 @@ use App\BankSync\ConnectKind;
 use App\BankSync\Exceptions\ConnectionRefused;
 use App\BankSync\Exceptions\ProviderException;
 use App\BankSync\Exceptions\SyncOutlastedRequest;
+use App\BankSync\ManualSync;
 use App\BankSync\ProviderAssignment;
 use App\BankSync\ProviderRegistry;
 use App\BankSync\SyncReport;
@@ -41,15 +42,6 @@ use Illuminate\Validation\ValidationException;
  */
 class BankConnectionController extends Controller
 {
-    /**
-     * How long an inline sync may fetch before the rest is handed to the
-     * queue. Read before each chunk after the first, so the worst case is this
-     * plus one provider request (SimpleFIN's 30-second ceiling): about 50
-     * seconds, inside nginx's 60-second fastcgi_read_timeout. A routine sync is
-     * one chunk and never reaches the check.
-     */
-    private const INLINE_BUDGET_SECONDS = 20;
-
     public function __construct(private BankConnector $connector, private WidgetNonces $nonces, private BankConsentTerms $consent) {}
 
     public function store(Request $request, ProviderRegistry $registry): RedirectResponse
@@ -405,7 +397,7 @@ class BankConnectionController extends Controller
         }
 
         try {
-            $report = $syncer->sync($connection, budgetSeconds: self::INLINE_BUDGET_SECONDS);
+            $report = $syncer->sync($connection, budgetSeconds: ManualSync::INLINE_BUDGET_SECONDS);
         } catch (SyncOutlastedRequest) {
             SyncBankConnection::dispatch($connection);
 
@@ -460,42 +452,28 @@ class BankConnectionController extends Controller
     /**
      * Sync one connection inline, the console's --now: the reader is looking
      * at the page that will show the result, and a queued job would answer a
-     * press with nothing. A fetch that outlasts INLINE_BUDGET_SECONDS is the
+     * press with nothing. A fetch that outlasts ManualSync's budget is the
      * exception, queued rather than left to 504. Spaced by the provider's own interval
      * (ConnectionsPanel::nextSync()), and behind the bank-sync-now limiter for
      * the presses that interval cannot see — a failed sync records no
      * last_synced_at, so without it a provider that is down would be asked
      * again on every press.
      */
-    public function sync(BankConnection $bankConnection, BankSyncer $syncer, ConnectionsPanel $panel): RedirectResponse
+    public function sync(BankConnection $bankConnection, ManualSync $manual): RedirectResponse
     {
         $this->ensureEnabled();
         $this->authorizeConnection($bankConnection);
 
-        $next = $panel->nextSync($bankConnection);
-        if ($next === null || $next->isFuture()) {
-            return redirect()->route('accounts.index')->withErrors(['bank' => $next === null
-                ? "{$bankConnection->label} cannot sync right now."
-                : "{$bankConnection->label} synced recently. It can sync again ".$next->diffForHumans().'.']);
+        $result = $manual->run($bankConnection);
+
+        if ($result->problem() !== null) {
+            return redirect()->route('accounts.index')->withErrors(['bank' => $result->problem()]);
         }
-
-        try {
-            $report = $syncer->sync($bankConnection, budgetSeconds: self::INLINE_BUDGET_SECONDS);
-        } catch (SyncOutlastedRequest) {
-            SyncBankConnection::dispatch($bankConnection);
-
+        if ($result->queued) {
             return redirect()->route('accounts.index')->with('status', "{$bankConnection->label} is taking a while to answer, "
                 .'so the sync carries on in the background. Its transactions will appear in a minute or two.');
-        } catch (ProviderException $e) {
-            return redirect()->route('accounts.index')->withErrors(['bank' => $e->getMessage()]);
         }
-
-        if ($report->skipped !== null) {
-            return redirect()->route('accounts.index')->withErrors(['bank' => "Not synced: {$report->skipped}."]);
-        }
-        if ($report->failed !== null) {
-            return redirect()->route('accounts.index')->withErrors(['bank' => $report->failed]);
-        }
+        $report = $result->report;
 
         return redirect()->route('accounts.index')->with('status', "Synced {$bankConnection->label}: "
             .trans_choice(':count transaction written|:count transactions written', $report->written)

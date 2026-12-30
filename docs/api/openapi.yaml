@@ -29,10 +29,40 @@ tags:
     description: Who is signed in, and the dashboard glance.
   - name: Ledger
     description: Accounts, categories and transactions — quick capture and the review queue.
+  - name: Bank
+    description: Transactions a bank sync held back, and syncing now.
+  - name: Budget
+    description: A budget year, line by line.
   - name: Guidance
     description: Suggested next steps and the user's answers to them.
 
 paths:
+  /server:
+    get:
+      tags: [Account]
+      operationId: getServer
+      summary: What an app needs before anyone signs in.
+      description: |
+        The only operation that takes no token. Ask it once the user has named a server, sign in with
+        `client_id`, and request only the scopes listed. 404 while the API is off, and from a server
+        older than this operation: ask the user for the client id then. Limited per address.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+      responses:
+        "200":
+          description: Fixture `server.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Server" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
   /me:
     get:
       tags: [Account]
@@ -107,6 +137,38 @@ paths:
         "426": { $ref: "#/components/responses/UpgradeRequired" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
+  /budget/{year}:
+    parameters:
+      - name: year
+        in: path
+        required: true
+        schema: { type: integer }
+      - $ref: "#/components/parameters/AppVersion"
+    get:
+      tags: [Budget]
+      operationId: getBudget
+      summary: One budget year, line by line.
+      description: |
+        Every figure is for the whole year; there is none for a month or for "by now". 404 for a year
+        more than two ahead. Works with the ledger turned off.
+      security:
+        - oauth: [read:budget]
+      responses:
+        "200":
+          description: Fixture `budget.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Budget" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
   /accounts:
     get:
       tags: [Ledger]
@@ -139,7 +201,7 @@ paths:
     get:
       tags: [Ledger]
       operationId: getCounts
-      summary: How many transactions are waiting for a category, in all and per account.
+      summary: How many transactions are waiting for a category or a bank review, in all and per account.
       description: |
         For a badge. The accounts are the ones `listAccounts` answers, and each figure is the length
         of that account's `review=1` listing. 404 while the user has the ledger turned off.
@@ -303,10 +365,59 @@ paths:
         "426": { $ref: "#/components/responses/UpgradeRequired" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
+  /transactions:
+    get:
+      tags: [Ledger]
+      operationId: listAllTransactions
+      summary: Every open account's transactions, newest first, 50 a page.
+      description: |
+        `review=1` is the whole review queue in one listing. There is no `search` here (422): payees
+        stay out of new URLs, which servers log. 404 while the user has the ledger turned off.
+      security:
+        - oauth: [read:ledger]
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+        - { name: cursor, in: query, schema: { type: string }, description: "`meta.next_cursor` or `meta.prev_cursor` from a previous page." }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: category, in: query, schema: { type: integer }, description: "A category id." }
+        - { name: status, in: query, schema: { type: string, enum: [all, cleared, uncleared] } }
+        - { name: review, in: query, schema: { type: boolean }, description: "Send `1` for the review queue." }
+      responses:
+        "200":
+          description: Fixture `transactions-all.json`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransactionPage" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
   /transactions/{transaction}:
     parameters:
       - $ref: "#/components/parameters/TransactionId"
       - $ref: "#/components/parameters/AppVersion"
+    get:
+      tags: [Ledger]
+      operationId: getTransaction
+      summary: One transaction as it stands.
+      description: Also answers for a row in a closed account.
+      security:
+        - oauth: [read:ledger]
+      responses:
+        "200":
+          description: Fixture `transaction.json`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransactionEnvelope" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
     put:
       tags: [Ledger]
       operationId: updateTransaction
@@ -461,6 +572,144 @@ paths:
         "426": { $ref: "#/components/responses/UpgradeRequired" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
+  /bank-review:
+    get:
+      tags: [Bank]
+      operationId: getBankReview
+      summary: Bank transactions held back because they resemble one already in the ledger.
+      description: |
+        404 while the server has bank sync off (`Me.bank_sync_enabled` false) or the user has the
+        ledger turned off. Not paginated; `dismissed` and `paired` list the latest 50 per account.
+      security:
+        - oauth: [read:ledger]
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+      responses:
+        "200":
+          description: Fixture `bank-review.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/BankReview" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /bank-review/{held}:
+    parameters:
+      - name: held
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+        description: A `BankRow.id`, which is not a transaction id.
+      - $ref: "#/components/parameters/AppVersion"
+    post:
+      tags: [Bank]
+      operationId: answerBankReview
+      summary: Say what a held bank transaction is, or take an answer back.
+      description: |
+        `same`: it is the transaction `transaction_id` (normally `match`), and nothing is added.
+        `add`: it is a different one, and is added to the ledger. `dismiss`: leave it out.
+        `restore` takes back a dismiss and `unpair` a `same`; the row is then held again. An `add` is
+        undone by deleting the transaction. Safe to repeat: a row that has moved on answers 422
+        `already_answered`, so read the list again.
+      security:
+        - oauth: [write:bank]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [same, add, dismiss, restore, unpair] }
+                transaction_id: { type: [integer, "null"], description: "Required for `same`." }
+      responses:
+        "200":
+          description: Fixture `bank-review-answer.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/BankReviewAnswer" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /bank-connections:
+    get:
+      tags: [Bank]
+      operationId: listBankConnections
+      summary: The user's bank connections, and whether each can sync now.
+      description: Connecting, repairing and linking a bank are done on the web. 404 as for `getBankReview`.
+      security:
+        - oauth: [read:ledger]
+      parameters:
+        - $ref: "#/components/parameters/AppVersion"
+      responses:
+        "200":
+          description: Fixture `bank-connections.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/BankConnection" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /bank-connections/{connection}/sync:
+    parameters:
+      - name: connection
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+      - $ref: "#/components/parameters/AppVersion"
+    post:
+      tags: [Bank]
+      operationId: syncBankConnection
+      summary: Ask the bank for new transactions now.
+      description: |
+        Waits for the bank, so allow a minute. `finished` false means it is carrying on in the
+        background; read the ledger again in a minute or two. 422 `sync_too_soon` inside
+        `sync_wait_minutes` or after several syncs in an hour, and `sync_failed` when the bank did not
+        answer or the connection needs repair; `message` says which, for the user.
+      security:
+        - oauth: [write:bank]
+      responses:
+        "200":
+          description: Fixture `bank-sync.json`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/BankSync" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "426": { $ref: "#/components/responses/UpgradeRequired" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
   /guidance:
     get:
       tags: [Guidance]
@@ -544,6 +793,7 @@ components:
             read:ledger: See your accounts, their transactions and your categories
             write:transactions: Add transactions, and change their category, memo or cleared status
             edit:transactions: Edit and delete transactions
+            write:bank: Sync your connected banks, and answer the transactions held for review
             read:guidance: See your suggested next steps, and the follow-ups from plans you applied
             write:guidance: Dismiss or snooze a suggestion
             read:budget: See your budgets and the budget reports
@@ -597,7 +847,8 @@ components:
         `validation_failed` with `errors` (fixture `error-validation.json`), or `category_not_editable`
         (`error-category-not-editable.json`), `transaction_not_editable`
         (`error-transaction-not-editable.json`), `idempotency_mismatch` (`error-idempotency-mismatch.json`),
-        `invalid_idempotency_key`, `unprocessable`.
+        `invalid_idempotency_key`, `already_answered` (`error-already-answered.json`), `sync_too_soon`
+        (`error-sync-too-soon.json`), `sync_failed`, `unprocessable`.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -629,6 +880,138 @@ components:
       type: string
       format: date
 
+    Server:
+      type: object
+      required: [client_id, scopes, api]
+      properties:
+        client_id: { type: [string, "null"], description: "The client id to sign in with. Null when the operator has not named one: ask the user for it." }
+        scopes: { type: array, items: { type: string }, description: "Every scope this server knows. Asking for any other refuses the sign-in." }
+        api:
+          type: object
+          required: [version, min_app_version]
+          properties:
+            version: { type: string, const: "1" }
+            min_app_version: { type: [string, "null"], description: "The oldest app build served, or null for any." }
+
+    BudgetFigures:
+      type: object
+      required: [budget, actual, remaining]
+      properties:
+        budget: { description: "For the whole year.", $ref: "#/components/schemas/Money" }
+        actual: { description: "Tracked this year so far.", $ref: "#/components/schemas/Money" }
+        remaining: { description: "`budget` less `actual`; negative when over.", $ref: "#/components/schemas/Money" }
+
+    Budget:
+      type: object
+      required: [year, has_budget, totals, lines]
+      properties:
+        year: { type: integer }
+        has_budget: { type: boolean, description: "False when nothing is budgeted for the year; every `budget` is then `0.00`." }
+        totals:
+          type: object
+          required: [income, expense, transfer]
+          properties:
+            income: { $ref: "#/components/schemas/BudgetFigures" }
+            expense: { $ref: "#/components/schemas/BudgetFigures" }
+            transfer: { $ref: "#/components/schemas/BudgetFigures" }
+        lines:
+          type: array
+          description: Every category, in the user's order, budgeted or not.
+          items:
+            type: object
+            required: [category_id, name, group, cash_flow, budget, actual, remaining]
+            properties:
+              category_id: { $ref: "#/components/schemas/Id" }
+              name: { type: string }
+              group: { type: string }
+              cash_flow: { type: string, enum: [income, expense, transfer] }
+              budget: { $ref: "#/components/schemas/Money" }
+              actual: { $ref: "#/components/schemas/Money" }
+              remaining: { $ref: "#/components/schemas/Money" }
+
+    BankRow:
+      type: object
+      required: [id, account_id, date, payee, memo, amount]
+      properties:
+        id: { description: "The bank row's own id, not a transaction's.", $ref: "#/components/schemas/Id" }
+        account_id: { $ref: "#/components/schemas/Id" }
+        date: { $ref: "#/components/schemas/Date" }
+        payee: { type: string }
+        memo: { type: [string, "null"] }
+        amount: { $ref: "#/components/schemas/Money" }
+
+    BankReview:
+      type: object
+      required: [held, dismissed, paired, unreachable]
+      properties:
+        held:
+          type: array
+          items:
+            type: object
+            required: [id, account_id, date, payee, memo, amount, match, resembles]
+            properties:
+              id: { description: "The bank row's own id, not a transaction's.", $ref: "#/components/schemas/Id" }
+              account_id: { $ref: "#/components/schemas/Id" }
+              date: { $ref: "#/components/schemas/Date" }
+              payee: { type: string }
+              memo: { type: [string, "null"] }
+              amount: { $ref: "#/components/schemas/Money" }
+              match:
+                description: The transaction to offer as "the same one".
+                oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Transaction" }]
+              resembles:
+                description: With no `match`, the transaction that probably caused the hold. Show it; it cannot be paired.
+                oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Transaction" }]
+        dismissed:
+          type: array
+          items: { $ref: "#/components/schemas/BankRow" }
+        paired:
+          type: array
+          items:
+            type: object
+            required: [id, account_id, date, payee, memo, amount, transaction]
+            properties:
+              id: { description: "The bank row's own id, not a transaction's.", $ref: "#/components/schemas/Id" }
+              account_id: { $ref: "#/components/schemas/Id" }
+              date: { $ref: "#/components/schemas/Date" }
+              payee: { type: string }
+              memo: { type: [string, "null"] }
+              amount: { $ref: "#/components/schemas/Money" }
+              transaction: { $ref: "#/components/schemas/Transaction" }
+        unreachable: { type: integer, minimum: 0, description: "Held rows whose bank account feeds no open account, so they are not listed. Linking it is done on the web." }
+
+    BankReviewAnswer:
+      type: object
+      required: [id, state, transaction]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        state: { type: string, enum: [held, written, dismissed], description: "`written` after `same` and `add`." }
+        transaction:
+          description: The ledger transaction it now is. Null unless `written`.
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Transaction" }]
+
+    BankConnection:
+      type: object
+      required: [id, name, status, status_label, problem, can_sync, sync_wait_minutes, account_ids]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        status: { type: string, enum: [active, needs_attention], description: "Unknown values fall back to `status_label`." }
+        status_label: { type: string }
+        problem: { type: [string, "null"], description: "What went wrong last, for the user. Null when nothing did." }
+        can_sync: { type: boolean }
+        sync_wait_minutes: { type: [integer, "null"], minimum: 0, description: "Until it can sync again. Null when waiting will not help." }
+        account_ids: { type: array, items: { $ref: "#/components/schemas/Id" }, description: "The accounts it writes into." }
+
+    BankSync:
+      type: object
+      required: [finished, written, held, history_pending]
+      properties:
+        finished: { type: boolean }
+        written: { type: integer, minimum: 0, description: "Transactions added." }
+        held: { type: integer, minimum: 0, description: "Held for `getBankReview`." }
+        history_pending: { type: boolean, description: "The bank is still sending older transactions." }
+
     Error:
       type: object
       required: [message, code]
@@ -637,7 +1020,7 @@ components:
         code:
           type: string
           description: Stable. New codes may be added; treat an unknown one by its HTTP status.
-          examples: [unauthenticated, invalid_token, missing_scope, forbidden, not_dismissible, read_only, not_found, method_not_allowed, request_in_progress, validation_failed, category_not_editable, transaction_not_editable, idempotency_mismatch, invalid_idempotency_key, unprocessable, upgrade_required, rate_limited, server_error]
+          examples: [unauthenticated, invalid_token, missing_scope, forbidden, not_dismissible, read_only, not_found, method_not_allowed, request_in_progress, validation_failed, category_not_editable, transaction_not_editable, idempotency_mismatch, invalid_idempotency_key, already_answered, sync_too_soon, sync_failed, unprocessable, upgrade_required, rate_limited, server_error]
         errors:
           type: object
           description: On `validation_failed` only. Field name to messages.
@@ -655,13 +1038,16 @@ components:
 
     Me:
       type: object
-      required: [name, email, accounts_enabled, cash_flow, scopes, currency, api, access, timezone]
+      required: [name, email, accounts_enabled, bank_sync_enabled, cash_flow, scopes, currency, api, access, timezone]
       properties:
         name: { type: string }
         email: { type: string, format: email }
         accounts_enabled:
           type: boolean
           description: False when the user has the ledger turned off; every /accounts route then answers 404.
+        bank_sync_enabled:
+          type: boolean
+          description: False when the server has bank sync off; /bank-review and /bank-connections then answer 404. Added after v1 shipped; read a missing one as false.
         cash_flow:
           type: object
           description: The user's chosen wording for each cash-flow section. Show these, never hardcoded words.
@@ -865,7 +1251,7 @@ components:
 
     Transaction:
       type: object
-      required: [id, account_id, date, payee, memo, amount, status, status_label, source, category_id, split, splits, split_unallocated, transfer, editable, editable_category]
+      required: [id, account_id, date, payee, memo, amount, status, status_label, source, category_id, split, splits, split_unallocated, transfer, transfer_account_id, editable, editable_category]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         account_id: { $ref: "#/components/schemas/Id" }
@@ -888,6 +1274,9 @@ components:
           description: The part of `amount` no line covers, signed like it; `0.00` when they cover it all, null when not split. Added after v1 shipped; older servers omit it.
           oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Money" }]
         transfer: { type: boolean, description: "One leg of a transfer between two accounts; read-only here." }
+        transfer_account_id:
+          description: The account on a transfer's other side; null when not a transfer. It may be a closed one, which `listAccounts` leaves out. Added after v1 shipped; older servers omit it.
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/Id" }]
         editable: { type: boolean, description: "Whether PUT and DELETE on the row itself will be accepted. Absent from a server older than those routes: read that as false." }
         editable_category: { type: boolean, description: "Whether PUT …/category will be accepted." }
 
@@ -986,17 +1375,19 @@ components:
 
     Counts:
       type: object
-      required: [needs_category, accounts]
+      required: [needs_category, held, accounts]
       properties:
         needs_category: { type: integer, minimum: 0, description: "The sum over `accounts`." }
+        held: { type: integer, minimum: 0, description: "Bank transactions waiting in `getBankReview`, the sum over `accounts`. Added after v1 shipped; older servers omit it." }
         accounts:
           type: array
           items:
             type: object
-            required: [id, needs_category]
+            required: [id, needs_category, held]
             properties:
               id: { $ref: "#/components/schemas/Id" }
               needs_category: { type: integer, minimum: 0 }
+              held: { type: integer, minimum: 0 }
 
     CategorySuggestionRequest:
       type: object

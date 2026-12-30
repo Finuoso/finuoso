@@ -33,6 +33,8 @@ class MeController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'accounts_enabled' => (bool) $user->settings->accounts_enabled,
+            // Off, and every bank route is a 404: the instance's switch, not the user's.
+            'bank_sync_enabled' => (bool) config('finuoso.bank_sync.enabled'),
             'cash_flow' => collect(CashFlow::cases())->mapWithKeys(fn (CashFlow $flow) => [
                 strtolower($flow->name) => [
                     'heading' => $terms->heading($flow),

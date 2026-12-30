@@ -1,0 +1,22 @@
+{
+    "request": {
+        "method": "POST",
+        "path": "/api/v1/bank-connections/{connection}/sync",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "6",
+        "X-RateLimit-Remaining": "5"
+    },
+    "body": {
+        "data": {
+            "finished": true,
+            "written": 1,
+            "held": 0,
+            "history_pending": false
+        }
+    }
+}

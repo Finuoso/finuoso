@@ -1,0 +1,35 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/server"
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "119"
+    },
+    "body": {
+        "data": {
+            "client_id": "019a9c3e-5b1f-7d42-9c55-3f0e8a7b6c21",
+            "scopes": [
+                "read:dashboard",
+                "read:ledger",
+                "write:transactions",
+                "edit:transactions",
+                "write:bank",
+                "read:guidance",
+                "write:guidance",
+                "read:budget",
+                "read:goals",
+                "read:debts",
+                "read:retirement",
+                "read:insurance",
+                "read:giving"
+            ],
+            "api": {
+                "version": "1",
+                "min_app_version": null
+            }
+        }
+    }
+}

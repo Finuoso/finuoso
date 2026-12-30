@@ -69,7 +69,7 @@
                     <hr class="flex-grow-1"><span class="px-2 small text-body-secondary">or</span><hr class="flex-grow-1">
                 </div>
 
-                @if (config('services.google.client_id'))
+                @if ($googleSignIn)
                     <a href="{{ route('social.redirect', 'google') }}" class="btn btn-outline-secondary w-100 mb-2">
                         Sign in with Google
                     </a>
@@ -90,7 +90,7 @@
 
 @push('scripts')
 <script type="module" @cspNonce>
-    const googleEnabled = @json((bool) config('services.google.client_id'));
+    const googleEnabled = @json($googleSignIn);
     const passkeysOk = window.passkeys.supported();
 
     if (googleEnabled || passkeysOk) {

@@ -468,8 +468,8 @@ CSV importer), `App\Jobs\SyncBankConnection`, and the `bank_connections` / `remo
     out the provider's `minIntervalMinutes` (the Bridge refreshes from banks about daily, so sooner
     spends quota on nothing) and sits behind the `bank-sync-now` limiter
     (`bank_sync.sync_now_per_hour`) for presses the interval cannot see, since a failed sync records no
-    `last_synced_at`.
-  - **Inline has a budget**: both paths pass `INLINE_BUDGET_SECONDS` (20) to `BankSyncer::sync()`, and
+    `last_synced_at`. `App\BankSync\ManualSync` is one press, for the page and the client API alike.
+  - **Inline has a budget**: both paths pass `ManualSync::INLINE_BUDGET_SECONDS` (20) to `BankSyncer::sync()`, and
     `fetch()` checks the clock before each chunk after the first. Past it, it throws
     `SyncOutlastedRequest` before anything is mirrored and the controller dispatches
     `SyncBankConnection`, saying the sync carries on in the background. A first sync at up to 30 seconds

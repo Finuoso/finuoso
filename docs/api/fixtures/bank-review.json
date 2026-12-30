@@ -1,0 +1,88 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/bank-review",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "97"
+    },
+    "body": {
+        "data": {
+            "held": [
+                {
+                    "id": 1,
+                    "account_id": 1,
+                    "date": "2026-11-11",
+                    "payee": "NOODLE BAR 114",
+                    "memo": null,
+                    "amount": "-23.50",
+                    "match": {
+                        "id": 3,
+                        "account_id": 1,
+                        "date": "2026-11-10",
+                        "payee": "Noodle Bar",
+                        "memo": null,
+                        "amount": "-23.50",
+                        "status": "uncleared",
+                        "status_label": "Uncleared",
+                        "source": "manual",
+                        "category_id": 3,
+                        "split": false,
+                        "splits": [],
+                        "split_unallocated": null,
+                        "transfer": false,
+                        "transfer_account_id": null,
+                        "editable": true,
+                        "editable_category": true
+                    },
+                    "resembles": null
+                }
+            ],
+            "dismissed": [
+                {
+                    "id": 2,
+                    "account_id": 1,
+                    "date": "2026-11-12",
+                    "payee": "TEST CHARGE",
+                    "memo": null,
+                    "amount": "-9.99"
+                }
+            ],
+            "paired": [
+                {
+                    "id": 3,
+                    "account_id": 1,
+                    "date": "2026-11-04",
+                    "payee": "GREEN GROCER 7",
+                    "memo": null,
+                    "amount": "-84.12",
+                    "transaction": {
+                        "id": 2,
+                        "account_id": 1,
+                        "date": "2026-11-03",
+                        "payee": "Green Grocer",
+                        "memo": null,
+                        "amount": "-84.12",
+                        "status": "cleared",
+                        "status_label": "Cleared",
+                        "source": "manual",
+                        "category_id": 2,
+                        "split": false,
+                        "splits": [],
+                        "split_unallocated": null,
+                        "transfer": false,
+                        "transfer_account_id": null,
+                        "editable": true,
+                        "editable_category": true
+                    }
+                }
+            ],
+            "unreachable": 0
+        }
+    }
+}

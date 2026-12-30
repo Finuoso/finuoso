@@ -202,11 +202,12 @@ review queue.
 
 - **Phase B, the app.** Gate before starting: a passkey sign-in on a real iPhone and Android phone
   against a test deployment, and a token dying at suspension and at sign-out-everywhere.
-- **Endpoints the review queue needs:** held review, suggestion review and sync now. Shape them from
-  the prototype; additive only. `GET /counts` is where their counts belong.
+- **An endpoint for the category suggestion review**, once the app wants more than one row at a time.
+  Additive only. `GET /counts` is where its count belongs.
 - **A claimed https redirect** (universal links / app links) instead of `finuoso://`.
-- **App Store 4.8.** Hide the Google button when the login page is reached from an OAuth
-  authorize request, so the app uses Finuoso's own accounts. Decide before submitting.
+- **App Store 4.8.** Decide before submitting whether to turn on `FINUOSO_API_HIDE_SOCIAL_SIGN_IN` (the app
+  sign-in rule in `docs/api-rules.md`), so the app uses Finuoso's own accounts. Someone with only Google
+  needs a password or passkey first.
 - **Account deletion from the app** by opening `/settings/data`; no API endpoint needed.
 - **Phase C, push.** A `PushChannel` gated by env, content-free payloads, a device-token table and a
   manifest entry, with the privacy policy updated in the same change. Decide whether push replaces
@@ -319,6 +320,9 @@ ledger, which has no date to correct and nothing for a reader without a ledger.
      `BudgetReportService`, `BackfillEstimator` (Fill from budget), the worksheet's `_grid` and the
      "Budget / 12" CSV headings. A reader that wants a monthly *rate* (`PaymentCapacityService`, the debt,
      goal and retirement reconcilers) keeps 12.
+   - **The client API keeps its old figures' meaning.** `/glance`'s `expected` fields are published as the
+     budget prorated by months, and v1 cannot change what a field means, so publish the new measure under
+     names of its own, there and on `GET /budget/{year}` (the budget-lines rule in `docs/api-rules.md`).
    - The projection reads what is paid plus the dates still to come. That fixes two limits of *Paid a few
      times a year* (`categories.irregular`): it stops `pace` and nothing else, so the line still reads as
      over budget for months, and a premium that moved from October to March is counted twice, once as paid

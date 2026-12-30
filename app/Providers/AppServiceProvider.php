@@ -7,6 +7,7 @@ use App\Contracts\AccountAccess;
 use App\Events\EmailChanged;
 use App\Events\EmailChangeRequested;
 use App\Events\SignedOutElsewhere;
+use App\Exceptions\CodedHttpException;
 use App\Guidance\GuidanceRegistry;
 use App\Help\HelpParser;
 use App\Help\HelpRegistry;
@@ -424,9 +425,18 @@ class AppServiceProvider extends ServiceProvider
         // Sync now on the Accounts page: a button whose answer costs a request
         // against the user's own provider quota. ConnectionsPanel::nextSync()
         // spaces successful syncs; this catches the presses it cannot see.
-        RateLimiter::for('bank-sync-now', fn (Request $request) => Limit::perHour(
-            (int) config('finuoso.bank_sync.sync_now_per_hour')
-        )->by($request->user()?->id ?: $request->ip()));
+        //
+        // One allowance for the page and the phone, but not one answer. An app
+        // told 429 sends nothing at all until Retry-After, which here is up to an
+        // hour, so the client API refuses the one act instead.
+        RateLimiter::for('bank-sync-now', function (Request $request) {
+            $limit = Limit::perHour((int) config('finuoso.bank_sync.sync_now_per_hour'))
+                ->by($request->user()?->id ?: $request->ip());
+
+            return $request->is('api/*')
+                ? $limit->response(fn () => throw new CodedHttpException(422, 'sync_too_soon', 'You have synced several times in the last hour. Try again later.'))
+                : $limit;
+        });
 
         // Connect and Reconnect: every attempt is a request this server makes
         // to the provider, good token or not, and the web group's 300 a minute

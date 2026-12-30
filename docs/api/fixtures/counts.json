@@ -9,23 +9,27 @@
     "status": 200,
     "headers": {
         "X-RateLimit-Limit": "120",
-        "X-RateLimit-Remaining": "111"
+        "X-RateLimit-Remaining": "98"
     },
     "body": {
         "data": {
-            "needs_category": 2,
+            "needs_category": 1,
+            "held": 1,
             "accounts": [
                 {
                     "id": 1,
-                    "needs_category": 2
+                    "needs_category": 1,
+                    "held": 1
                 },
                 {
                     "id": 3,
-                    "needs_category": 0
+                    "needs_category": 0,
+                    "held": 0
                 },
                 {
                     "id": 2,
-                    "needs_category": 0
+                    "needs_category": 0,
+                    "held": 0
                 }
             ]
         }

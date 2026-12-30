@@ -58,6 +58,8 @@ class CreateApiClient extends Command
         $this->info("Client created: {$client->name}");
         $this->line("Client id: {$client->getKey()}");
 
+        $this->line("To let the app find this id by itself, set FINUOSO_API_APP_CLIENT_ID={$client->getKey()} in .env.");
+
         if (! config('finuoso.api.enabled')) {
             $this->warn('The client API is off (FINUOSO_API_ENABLED); nothing can sign in until it is on.');
         }

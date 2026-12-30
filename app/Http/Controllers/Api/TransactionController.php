@@ -46,11 +46,36 @@ class TransactionController extends Controller
     public function index(Request $request, Account $account): AnonymousResourceCollection
     {
         $filter = LedgerFilter::fromRequest($request);
-        $query = $filter->apply($account->transactions()->with('splits'));
+        $query = $filter->apply($account->transactions()->with(['splits', 'transferPeer']));
 
         return TransactionResource::collection(
             $query->orderByDesc('date')->orderByDesc('id')->cursorPaginate(50)->withQueryString()
         );
+    }
+
+    /**
+     * Every open account's rows in one listing, so the review queue is one
+     * request rather than one per account. The same filters less `search`: a
+     * new endpoint takes no payee in its URL (the suggestion rule in
+     * docs/api-rules.md), and refusing it says so where ignoring it would
+     * answer a search with everything.
+     */
+    public function all(Request $request): AnonymousResourceCollection
+    {
+        $request->validate(['search' => ['prohibited']]);
+        $filter = LedgerFilter::fromRequest($request);
+        $query = $filter->apply(Transaction::query()->forUser()->with(['splits', 'transferPeer'])
+            ->whereIn('account_id', Account::visible()->where('active', true)->select('id')));
+
+        return TransactionResource::collection(
+            $query->orderByDesc('date')->orderByDesc('id')->cursorPaginate(50)->withQueryString()
+        );
+    }
+
+    /** One row as it stands: what a client re-reads after a write it is unsure of. */
+    public function show(Transaction $transaction): JsonResponse
+    {
+        return (new TransactionResource($transaction->load(['splits', 'transferPeer'])))->response();
     }
 
     /**

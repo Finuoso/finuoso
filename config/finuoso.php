@@ -1148,6 +1148,12 @@ return [
         // (EnsureSupportedAppVersion). Null serves every build. Raise it only for a
         // break the compatibility rule in docs/api-rules.md cannot avoid.
         'min_app_version' => env('FINUOSO_API_MIN_APP_VERSION') ?: null,
+        // The client id GET /api/v1/server gives an app, so that nobody types one:
+        // what finuoso:api-client printed. Unset, an app has to be told it.
+        'app_client_id' => env('FINUOSO_API_APP_CLIENT_ID') ?: null,
+        // Leave third-party sign-in (Google) off the login page when an app opened
+        // it. Every other way in stays (App\Support\AppSignIn).
+        'hide_social_sign_in' => (bool) env('FINUOSO_API_HIDE_SOCIAL_SIGN_IN', false),
         // How long a POST's Idempotency-Key is remembered (minutes).
         'idempotency_minutes' => (int) env('FINUOSO_API_IDEMPOTENCY_MINUTES', 1440),
         'scopes' => [
@@ -1157,6 +1163,9 @@ return [
             // Apart from write:transactions, so an app approved before it existed
             // cannot change an amount or delete a row nobody agreed to.
             'edit:transactions' => 'Edit and delete transactions',
+            // Apart from write:transactions for the same reason: neither asking a
+            // bank for data nor settling what it sent is in that sentence.
+            'write:bank' => 'Sync your connected banks, and answer the transactions held for review',
             'read:guidance' => 'See your suggested next steps, and the follow-ups from plans you applied',
             'write:guidance' => 'Dismiss or snooze a suggestion',
             // The planning areas, one each so a user can share one and withhold

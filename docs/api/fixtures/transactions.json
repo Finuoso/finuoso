@@ -38,6 +38,7 @@
                 ],
                 "split_unallocated": "-15.00",
                 "transfer": false,
+                "transfer_account_id": null,
                 "editable": true,
                 "editable_category": false
             },
@@ -56,6 +57,7 @@
                 "splits": [],
                 "split_unallocated": null,
                 "transfer": false,
+                "transfer_account_id": null,
                 "editable": true,
                 "editable_category": true
             },
@@ -74,6 +76,7 @@
                 "splits": [],
                 "split_unallocated": null,
                 "transfer": false,
+                "transfer_account_id": null,
                 "editable": true,
                 "editable_category": true
             }

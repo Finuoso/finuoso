@@ -22,6 +22,9 @@ Three entry points, all in `App\Http\Controllers\Auth\SocialAuthController`:
 3. **Link** (Settings → Security → Linked accounts), which attaches a Google identity to the
    account you are signed in as.
 
+`FINUOSO_API_HIDE_SOCIAL_SIGN_IN=true` leaves the button off when the phone app opened the login page
+(the app sign-in rule in `docs/api-rules.md`).
+
 Four rules follow, and are worth knowing before you debug anything:
 
 - **A matching email is never enough to sign in.** An existing account is never auto-linked

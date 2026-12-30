@@ -1,0 +1,66 @@
+{
+    "request": {
+        "method": "GET",
+        "path": "/api/v1/budget/2026",
+        "headers": {
+            "Authorization": "Bearer <access token>"
+        }
+    },
+    "status": 200,
+    "headers": {
+        "X-RateLimit-Limit": "120",
+        "X-RateLimit-Remaining": "101"
+    },
+    "body": {
+        "data": {
+            "year": 2026,
+            "has_budget": true,
+            "totals": {
+                "income": {
+                    "budget": "72000.00",
+                    "actual": "60000.00",
+                    "remaining": "12000.00"
+                },
+                "expense": {
+                    "budget": "12000.00",
+                    "actual": "11600.00",
+                    "remaining": "400.00"
+                },
+                "transfer": {
+                    "budget": "0.00",
+                    "actual": "0.00",
+                    "remaining": "0.00"
+                }
+            },
+            "lines": [
+                {
+                    "category_id": 1,
+                    "name": "Salary",
+                    "group": "Income",
+                    "cash_flow": "income",
+                    "budget": "72000.00",
+                    "actual": "60000.00",
+                    "remaining": "12000.00"
+                },
+                {
+                    "category_id": 3,
+                    "name": "Dining Out",
+                    "group": "Food",
+                    "cash_flow": "expense",
+                    "budget": "2400.00",
+                    "actual": "3100.00",
+                    "remaining": "-700.00"
+                },
+                {
+                    "category_id": 2,
+                    "name": "Groceries",
+                    "group": "Food",
+                    "cash_flow": "expense",
+                    "budget": "9600.00",
+                    "actual": "8500.00",
+                    "remaining": "1100.00"
+                }
+            ]
+        }
+    }
+}

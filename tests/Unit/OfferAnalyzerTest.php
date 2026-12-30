@@ -317,6 +317,75 @@ class OfferAnalyzerTest extends TestCase
         $this->assertNotNull($best['saved_vs_today']);
     }
 
+    /**
+     * Two cards at $310/mo and a budget that covers $1,110: the transfer is
+     * the best move, and nearly all of what that saves against today is the
+     * bigger payment, which staying put could have had too.
+     */
+    public function test_the_best_move_credits_the_offer_only_with_the_same_payment_saving(): void
+    {
+        $analysis = $this->analyzer->analyze(
+            collect([
+                $this->debt(['id' => 1, 'name' => 'Card A', 'balance' => 8450, 'apr_pct' => 27.49, 'minimum_payment' => 255]),
+                $this->debt(['id' => 2, 'name' => 'Store card', 'balance' => 1380, 'apr_pct' => 29.99, 'minimum_payment' => 55]),
+            ]),
+            $this->offer([
+                'sources' => [['debt_id' => 1, 'amount' => null], ['debt_id' => 2, 'amount' => null]],
+                'fee_pct' => 3, 'promo_months' => 18, 'goto_apr_pct' => 24.99, 'credit_limit' => 10000,
+            ]),
+            PaymentCapacity::make(2026, 310, 310, 490, null),
+            null,
+            $this->today,
+        );
+        $best = $analysis['best_move'];
+
+        $this->assertSame('offer', $best['course']);
+        $this->assertSame(1110.0, $best['payment']);
+        $this->assertSame(294.04, $best['total_cost']);
+        $this->assertSame(1287.05, $best['stay_cost_same_payment']);
+        $this->assertSame(993.01, $best['saved_vs_same_payment']);
+        $this->assertSame(8095.21, $analysis['stay_now']['total_cost']);
+        $this->assertSame(7801.17, $best['saved_vs_today']);
+    }
+
+    public function test_the_same_payment_saving_is_null_when_staying_put_never_pays_off(): void
+    {
+        // At 40% on $6,000 the interest alone is $200 a month, and $150 is all
+        // the budget covers.
+        $best = $this->analyze(
+            ['goto_apr_pct' => 5],
+            PaymentCapacity::make(2026, 150, 0, 0, null),
+            $this->debt(['apr_pct' => 40]),
+        )['best_move'];
+
+        $this->assertSame('offer', $best['course']);
+        $this->assertSame(150.0, $best['payment']);
+        $this->assertNull($best['stay_cost_same_payment']);
+        $this->assertNull($best['saved_vs_same_payment']);
+        $this->assertNull($best['saved_vs_today']);
+
+        // At $300 staying put does clear, so the offer has a saving there and
+        // still none against today, where there is no total to subtract from.
+        $best = $this->analyze(
+            ['goto_apr_pct' => 5],
+            PaymentCapacity::make(2026, 150, 150, 0, null),
+            $this->debt(['apr_pct' => 40]),
+        )['best_move'];
+
+        $this->assertSame(300.0, $best['payment']);
+        $this->assertGreaterThan(0, $best['saved_vs_same_payment']);
+        $this->assertNull($best['saved_vs_today']);
+    }
+
+    public function test_staying_put_as_the_best_move_saves_nothing_at_its_own_payment(): void
+    {
+        $best = $this->analyze(['fee_pct' => 30])['best_move'];
+
+        $this->assertSame('stay', $best['course']);
+        $this->assertSame(0.0, $best['saved_vs_same_payment']);
+        $this->assertGreaterThan(0, $best['saved_vs_today']);
+    }
+
     public function test_there_is_no_best_move_without_a_budget_to_be_best_within(): void
     {
         $this->assertNull(

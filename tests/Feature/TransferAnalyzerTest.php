@@ -327,6 +327,55 @@ class TransferAnalyzerTest extends TestCase
             ->assertDontSee('on debts not linked to a budget category', false);
     }
 
+    /**
+     * The card used to say the transfer saves $7,801.17, which set $1,110/mo
+     * against $310/mo. The offer's own saving is at one payment.
+     */
+    public function test_the_best_move_separates_the_offers_saving_from_paying_more(): void
+    {
+        $this->card->update(['name' => 'Card A', 'balance' => 8450, 'apr_pct' => 27.49, 'minimum_payment' => 255]);
+        $store = DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Store card', 'balance' => 1380, 'apr_pct' => 29.99, 'minimum_payment' => 55,
+        ]);
+        // $310/mo budgeted to the cards and $800/mo of income to spare.
+        $this->budget(debtLine: 3720, income: 84000, spending: 70680);
+        $store->update(['category_id' => $this->card->fresh()->category_id]);
+
+        $offer = $this->offer([
+            'sources' => [
+                ['debt_id' => $this->card->id, 'amount' => null],
+                ['debt_id' => $store->id, 'amount' => null],
+            ],
+            'fee_pct' => 3, 'promo_months' => 18, 'goto_apr_pct' => 24.99, 'credit_limit' => 10000,
+        ]);
+
+        $this->post('/debt-advisor/transfer-analyzer', $offer)
+            ->assertOk()
+            ->assertSeeTextInOrder([
+                'At this payment the offer saves $993.01', 'against staying put.',
+                'Against your $310.00/mo today it saves', '$7,801.17,', 'most', 'of it from paying more.',
+            ])
+            ->assertDontSee('It saves', false);
+
+        // With nothing to spare the payment is today's, so there is one figure.
+        Budget::where('amount', 70680)->update(['amount' => 80280]);
+
+        $this->post('/debt-advisor/transfer-analyzer', $offer)
+            ->assertOk()
+            ->assertSee('At this payment the offer saves')
+            ->assertDontSee('of it from paying more.');
+    }
+
+    public function test_staying_put_as_the_best_move_keeps_its_sentence_against_today(): void
+    {
+        $this->budget();
+
+        $this->post('/debt-advisor/transfer-analyzer', $this->offer(['fee_pct' => 30]))
+            ->assertOk()
+            ->assertSeeTextInOrder(['It saves', 'against staying put at', '$150.00/mo.'])
+            ->assertDontSee('the offer saves');
+    }
+
     public function test_the_verdict_says_so_when_the_better_payment_is_unfundable(): void
     {
         // $6,000 at 10.4% wants ~$525/mo to clear a 12-month promo, and this

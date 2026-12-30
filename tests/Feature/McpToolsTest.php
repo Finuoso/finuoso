@@ -438,6 +438,29 @@ class McpToolsTest extends TestCase
         $this->assertNull($covered['at_offer_minimum']);
     }
 
+    /** An assistant quotes what it is handed, so the offer's own saving has its own key. */
+    public function test_analyze_offer_tells_the_offers_saving_from_paying_more(): void
+    {
+        $user = User::factory()->create();
+        $cards = Category::factory()->for($user)->create();
+        Budget::factory()->for($user)->create(['category_id' => $cards->id, 'year' => now()->year, 'amount' => 7200]);
+        $income = Category::factory()->for($user)->income()->create();
+        Budget::factory()->for($user)->create(['category_id' => $income->id, 'year' => now()->year, 'amount' => 7200]);
+        DebtAccount::factory()->for($user)->create([
+            'name' => 'Visa', 'balance' => 6000, 'apr_pct' => 24, 'minimum_payment' => 180, 'category_id' => $cards->id,
+        ]);
+
+        $best = $this->tool($user, 'analyze_offer', [
+            'debts' => [['name' => 'Visa']], 'offer_kind' => 'balance_transfer', 'fee_pct' => 3,
+            'promo_months' => 18, 'promo_apr_pct' => 0, 'goto_apr_pct' => 24,
+        ])['analysis']['best_funded_move'];
+
+        $this->assertSame('take_offer', $best['course']);
+        $this->assertSame('600.00', $best['payment']);
+        $this->assertGreaterThan(0, (float) $best['saved_vs_same_payment']);
+        $this->assertGreaterThan((float) $best['saved_vs_same_payment'], (float) $best['saved_vs_today']);
+    }
+
     /** The page's credit-limit cap: $5,000 holds $4,854.37 plus a $145.63 fee. */
     public function test_analyze_offer_caps_a_transfer_at_the_credit_limit_as_the_page_does(): void
     {

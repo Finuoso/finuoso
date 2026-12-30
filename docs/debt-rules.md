@@ -272,6 +272,18 @@ Read this before changing anything on those screens or in that service layer.
   third column holds the two figures the verdict used. "Today's payment" is what the engine commits
   (`OfferAnalyzer::currentPayment()`), so a debt on a pay-by deadline counts at what that needs. The new card's minimum is left to `MinimumRule`'s fallback (the planned-payment
   rule), the same answer the Plans tab's modal reaches.
+  **The best-move rule: an offer is credited with the same-payment saving and nothing else.** The
+  best move sits at the highest payment the budget covers, so two things changed since today: the
+  course and the payment. `bestMove()` returns both savings. `saved_vs_same_payment` is staying put at
+  the best move's own payment less the best move, read off the same point of the curve; it is the
+  only figure the page, the help or the MCP server may call the offer's. `saved_vs_today` is against
+  staying put at today's payment, and the card gives it a second sentence, only when it is larger,
+  that says how much of it comes from paying more. When staying put is the best move there is no
+  offer to credit, so the card keeps its one sentence against today. **Not:** the higher payment set
+  against today's under "It saves", which the line used to do. The persona test found a transfer
+  credited with $7,801.17 that saves $993.01; the other $6,808.16 was paying $1,110/mo where $310/mo
+  went before, and staying put gets that without the offer
+  (`OfferAnalyzerTest::test_the_best_move_credits_the_offer_only_with_the_same_payment_saving`).
   `App\Support\TransferOfferVerdict` owns the copy and is advisory only. Its ordering is
   load-bearing: **deferred interest outranks everything**, then **"paying more beats this offer"**,
   and only then the saving. Across realistic terms the payment level moves the total further than

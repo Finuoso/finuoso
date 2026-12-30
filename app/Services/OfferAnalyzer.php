@@ -559,6 +559,11 @@ class OfferAnalyzer
      * course, so the answer is almost always the highest funded payment — the
      * informative half is which course wins there.
      *
+     * Two savings, because two things changed. `saved_vs_same_payment` sets the
+     * course against staying put at its own payment, which is what the offer is
+     * worth. `saved_vs_today` sets it against today's payment as well, so most
+     * of it is usually the reader paying more, and it is never the offer's.
+     *
      * @param  array<string, mixed>  $curve
      * @param  array<string, mixed>  $stayNow
      * @return array<string, mixed>|null
@@ -614,6 +619,14 @@ class OfferAnalyzer
         if ($best === null) {
             return null;
         }
+
+        // The same sampled point on the stay line, so both costs are read at one
+        // payment. Null when staying put never pays off even there.
+        $stay = collect($curve['series'])->firstWhere('key', 'stay');
+        $best['stay_cost_same_payment'] = $stay['values'][$best['index']]['total_cost'] ?? null;
+        $best['saved_vs_same_payment'] = $best['stay_cost_same_payment'] === null
+            ? null
+            : round($best['stay_cost_same_payment'] - $best['total_cost'], 2);
 
         $best['kind'] = $kind->value;
         $best['saved_vs_today'] = $stayNow['total_cost'] === null

@@ -91,7 +91,21 @@
                         budget line already pays them, <a href="{{ route('debt-advisor.debts') }}">linking those
                         debts to it</a> can raise this.
                     @endif
-                    @if ($best['saved_vs_today'] !== null && $best['saved_vs_today'] > 0)
+                    @if ($best['course'] !== 'stay')
+                        {{-- The offer is credited with the same-payment figure only; what
+                             paying more adds is its own sentence. See the best-move
+                             rule in docs/debt-rules.md. --}}
+                        @if ($best['saved_vs_same_payment'] !== null)
+                            At this payment the offer saves <x-money :amount="$best['saved_vs_same_payment']" />
+                            against staying put.
+                            @if ($best['saved_vs_today'] !== null && $best['saved_vs_today'] > $best['saved_vs_same_payment'] + 0.005)
+                                Against your <x-money :amount="$analysis['current_payment']" />/mo today it saves
+                                <x-money :amount="$best['saved_vs_today']" />,
+                                {{ $best['saved_vs_today'] > 2 * $best['saved_vs_same_payment'] ? 'most' : 'some' }}
+                                of it from paying more.
+                            @endif
+                        @endif
+                    @elseif ($best['saved_vs_today'] !== null && $best['saved_vs_today'] > 0)
                         It saves <x-money :amount="$best['saved_vs_today']" /> against staying put at
                         <x-money :amount="$analysis['current_payment']" />/mo.
                     @endif

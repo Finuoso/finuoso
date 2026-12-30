@@ -224,6 +224,10 @@ applies.
 - **`analyze_offer` names the least an offer takes** (`offer_minimum_payment`, `at_offer_minimum`)
   when today's payment is not enough, and `take_offer.at_current_payment` is then null, since there
   is no such course to cost.
+- **`best_funded_move` carries two savings and says which is the offer's.** `saved_vs_same_payment`
+  is; `saved_vs_today` also counts the effect of paying more, and its description says so, since an
+  assistant handed only that figure quotes it as what the offer saves (the best-move rule in
+  `docs/debt-rules.md`).
 - **`analyze_offer` runs the analyzer page's whole sweep and returns none of it.** The best funded
   move is read off the sampled curve, so a cheaper sweep would be a second engine; the curve, series
   and bands are dropped from the answer. The call costs a page load, so it is held to the page's

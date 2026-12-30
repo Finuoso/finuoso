@@ -43,6 +43,10 @@ offer, and see the cost curve across the range of payments you might make. It te
 best move your budget actually covers, and what the same offer would do against the debts you
 did not tick.
 
+What the offer saves is always measured against staying put **at the same payment**. If the best
+move also means paying more than you do today, that part is given separately, because you could
+pay more without taking the offer.
+
 ## Where the affordability figures come from
 
 What you can pay is read from your budget — the category you have linked to debt payments,

@@ -137,6 +137,7 @@ class OfferFigures
                 'total_cost' => Money::plain($best['total_cost']),
                 'months' => $best['months'],
                 'debt_free' => $best['debt_free_date'],
+                'saved_vs_same_payment' => $money($best['saved_vs_same_payment']),
                 'saved_vs_today' => $money($best['saved_vs_today']),
                 'courses_swap_at' => $money($best['crossover_payment']),
             ],
@@ -251,7 +252,8 @@ class OfferFigures
                 'total_cost' => $schema->string(),
                 'months' => $schema->integer()->nullable(),
                 'debt_free' => $schema->string()->nullable(),
-                'saved_vs_today' => $schema->string()->nullable(),
+                'saved_vs_same_payment' => $schema->string()->nullable()->description('What the course saves against staying put at this same payment. When course is take_offer, this is the offer\'s own saving; 0.00 when course is stay.'),
+                'saved_vs_today' => $schema->string()->nullable()->description('What the course saves against staying put at current_payment. It includes the effect of paying more each month, so it is not the offer\'s own saving.'),
                 'courses_swap_at' => $schema->string()->nullable(),
             ])->nullable(),
             'against_each_other_debt' => $schema->array()->items($schema->object([

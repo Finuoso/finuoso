@@ -9,6 +9,7 @@ use App\Models\CategoryAlias;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -34,6 +35,8 @@ class MerchantCategoryMapTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // As in ImportRuleTest: never the real parked-uploads folder.
+        Storage::fake('local');
         $this->user = User::factory()->create();
         $this->account = Account::factory()->for($this->user)->create();
         $this->actingAs($this->user);

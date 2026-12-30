@@ -9,6 +9,7 @@ use App\Models\CategoryRule;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -34,6 +35,9 @@ class ImportRuleTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Without it these park files in the real folder of whoever is user 1,
+        // which holds only 20, so two runs at once evict each other's uploads.
+        Storage::fake('local');
         $this->user = User::factory()->create();
         $this->account = Account::factory()->for($this->user)->create();
         $this->gas = Category::factory()->for($this->user)->create(['name' => 'Gas']);

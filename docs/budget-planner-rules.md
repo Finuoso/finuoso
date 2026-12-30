@@ -537,11 +537,12 @@ plans `{year}+1`, so the report-vantage rule holds: selecting 2025 plans 2026 fr
   quarter of the year. When `{year}` has ended with fewer than `HISTORY_MONTHS` tracked, the report
   carries `missingMonths`, the year is not usable, and a line falls back to an earlier full year or
   its budget with the sentence *Only 3 of 2026's 12 months are tracked, so carried from the 2026
-  budget* (no budget: no suggestion). The planner and the wizard's intro name the missing months and
-  link the year's worksheet and Add Past Years (`reports/partials/missing-months.blade.php`), and the
-  wizard calls the figure *tracked in 3 months*, not *actual*. **Not:** projecting it at pace, which
-  for October to December would annualize holiday spending; the reader is asked for the months
-  instead. An open year is unchanged: it is projected, and says so.
+  budget* (no budget: no suggestion). The planner, the wizard's intro and the review walk-through name
+  the missing months and link the year's worksheet and Add Past Years
+  (`reports/partials/missing-months.blade.php`), and the wizard calls the figure *tracked in 3
+  months*, not *actual*. **Not:** projecting it at pace, which for October to December would annualize
+  holiday spending; the reader is asked for the months instead. An open year is unchanged: it is
+  projected, and says so.
 - **An earlier year counts only when all twelve months are tracked** (`HISTORY_MONTHS`), in the
   average, the outlier test, the run flags, Last year and Change alike; the ones left out are named
   above the table. This year is projected out to twelve months and an earlier one is only added up, so
@@ -857,8 +858,9 @@ the budget, takes the suggestion or types a figure, and one transaction writes t
   - **A row stops being a placeholder the moment its amount changes, by any writer** (`Budget::saving`):
     the planner, an item, a copy, giving. A note does not count, since it says nothing about whether
     the figure is still a guess. One changed row makes the year an ordinary budget again, refused as
-    before, so a figure the reader typed is never overwritten. **Not:** comparing `created_at` with
-    `updated_at`, which a note edit moves and a same-figure save does not.
+    before, so a figure the reader typed is never overwritten. The save keeps a note added to a
+    placeholder; a line without one carries the basis year's, as a copy does. **Not:** comparing
+    `created_at` with `updated_at`, which a note edit moves and a same-figure save does not.
   - The doors follow: the Next-Year Planner's toolbar and the walk-through's wrap-up read the report's
     `canPlanNext`. `PlanNextYearRule` is unchanged: a placeholder year is a budget to it, so it never
     asks a new account to plan a year the setup wrote.

@@ -22,16 +22,24 @@
 
 <h2 class="h5 mb-3">What {{ $walk->year }} says about {{ $planYear }}</h2>
 
-@if (! $report['hasHistory'])
+@if ($report['missingMonths'] !== [])
+    @include('reports.partials.missing-months', ['year' => $walk->year, 'missing' => $report['missingMonths']])
+@endif
+
+@if (! $report['hasHistory'] && $report['missingMonths'] === [])
     <p>{{ $walk->year }} has too few tracked months to suggest anything for {{ $planYear }} yet. The planner
         starts suggesting once {{ \App\Services\BudgetPlannerReportService::MIN_MONTHS }} months are tracked,
         or once an earlier year has all 12.</p>
-@else
+@elseif ($report['hasHistory'])
     <p>
         Taken as they stand, the planner's suggestions for {{ $planYear }} leave
         <strong class="{{ $suggestedLeft['amount'] < 0 ? 'text-danger' : '' }}"><x-money :amount="$suggestedLeft['amount']" /></strong>
         over in the year: money in, less money out, less transfers.
-        {{ $report['complete'] ? "They read {$walk->year} as it ended." : "They read {$walk->year}'s year end as projected from {$report['trackedMonths']} tracked ".Str::plural('month', $report['trackedMonths']).'.' }}
+        {{ match (true) {
+            $report['missingMonths'] !== [] => "They read earlier full years, or the {$walk->year} budget where a line has none.",
+            $report['complete'] => "They read {$walk->year} as it ended.",
+            default => "They read {$walk->year}'s year end as projected from {$report['trackedMonths']} tracked ".Str::plural('month', $report['trackedMonths']).'.',
+        } }}
     </p>
 
     @if ($questioned->isEmpty())

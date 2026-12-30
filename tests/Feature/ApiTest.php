@@ -623,6 +623,22 @@ class ApiTest extends TestCase
         $this->assertNull($second->json('meta.next_cursor'));
     }
 
+    /** An app writes the outgoing row it was shown, and a transfer still ends up with one category. */
+    public function test_an_app_sets_a_transfers_category_on_its_outgoing_row_only(): void
+    {
+        [$from, $to] = [Account::factory()->for($this->user)->create(), Account::factory()->for($this->user)->create()];
+        $income = Category::factory()->for($this->user)->create(['cash_flow' => CashFlow::Income]);
+        $expense = Category::factory()->for($this->user)->create(['cash_flow' => CashFlow::Expense]);
+        $out = app(TransferService::class)->create($from, $to, ['date' => '2026-02-01', 'amount' => 50, 'category_id' => $income->id]);
+        $this->assertSame($income->id, $out->transferPeer->category_id);
+
+        $this->api('PUT', "/transactions/{$out->transfer_id}/category", ['category_id' => $expense->id])
+            ->assertStatus(422)->assertJsonPath('code', 'category_not_editable');
+        $this->api('PUT', "/transactions/{$out->id}/category", ['category_id' => $expense->id])
+            ->assertOk()->assertJsonPath('data.category_id', $expense->id);
+        $this->assertNull($out->transferPeer->fresh()->category_id);
+    }
+
     public function test_a_transfer_names_the_account_on_its_other_side(): void
     {
         $owner = ['user_id' => $this->user->id];

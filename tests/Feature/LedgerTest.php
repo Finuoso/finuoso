@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\AccountType;
+use App\Enums\CashFlow;
 use App\Enums\TransactionSource;
 use App\Enums\TransactionStatus;
 use App\Models\Account;
@@ -270,35 +271,37 @@ class LedgerTest extends TestCase
     }
 
     /**
-     * Category is a live picker for every editable leg; a transfer's inflow leg is
-     * locked to null server-side and gets no picker at all.
+     * Category is a live picker on an ordinary row. A transfer offers it quietly
+     * from either side, and once one side holds it the other only says where.
      */
-    public function test_category_is_a_picker_except_on_a_transfer_inflow_leg(): void
+    public function test_a_transfer_offers_its_one_category_instead_of_a_picker(): void
     {
-        $category = Category::factory()->for($this->user)->create();
-        Transaction::factory()->for($this->user)->for($this->account)->create(['category_id' => $category->id]);
-
+        $income = Category::factory()->for($this->user)->create(['name' => 'Pension', 'cash_flow' => CashFlow::Income]);
         $savings = Account::factory()->for($this->user)->create(['name' => 'Savings']);
-        $out = app(TransferService::class)->create($this->account, $savings, [
-            'date' => '2026-04-01', 'amount' => 100,
-        ]);
+        $out = app(TransferService::class)->create($savings, $this->account, ['date' => '2026-04-01', 'amount' => 100]);
+        $in = $out->transferPeer;
+        $ledger = fn (Account $account) => $this->get("/accounts/{$account->id}/ledger")->assertOk()->getContent();
 
-        // The inline script's own `.category-select` selector text is present on every
-        // page load regardless of any row, so assert on the rendered <select> markup.
-        $selectMarkup = 'class="form-select form-select-sm category-select"';
+        foreach ([[$savings, $out], [$this->account, $in]] as [$account, $leg]) {
+            $html = $ledger($account);
+            $this->assertStringNotContainsString('class="form-select form-select-sm category-select"', $html);
+            $this->assertSame(2, substr_count($html, 'data-transfer-category="'.$leg->id.'"'), 'the cell and the subline');
+            $this->assertStringNotContainsString('>Uncategorized<', $html);
+        }
 
-        $html = $this->get("/accounts/{$this->account->id}/ledger")->assertOk()->getContent();
-        $this->assertStringContainsString($selectMarkup, $html);
+        $this->putJson("/transactions/{$out->id}/category", ['category_id' => $income->id])->assertOk();
 
-        $inflowHtml = $this->get("/accounts/{$savings->id}/ledger")->assertOk()->getContent();
-        $this->assertStringNotContainsString($selectMarkup, $inflowHtml);
+        $this->assertStringContainsString('title="Pension, in '.$this->account->name.'"', $ledger($savings));
+        // Either side's Edit opens on the transfer's category.
+        $this->assertStringContainsString('data-category="'.$income->id.'"', $ledger($savings));
+        $this->assertStringNotContainsString('data-transfer-category="'.$out->id.'"', $ledger($savings));
+        $this->assertSame(2, substr_count($ledger($this->account), 'data-transfer-category="'.$in->id.'"'));
     }
 
     /**
      * Below md the Category column is dropped, so its fact comes back as a line
      * under the payee: the name (tap to change), Uncategorized when there is none,
-     * a split's count, and nothing on a transfer's inflow leg, which has no
-     * category at all. It lives inside the payee cell, so the column ladder's
+     * and a split's count (a transfer's is the test above's). It lives inside the payee cell, so the column ladder's
      * th/td counts are untouched.
      */
     public function test_payee_cell_carries_a_category_subline_below_md(): void
@@ -331,11 +334,6 @@ class LedgerTest extends TestCase
         $this->assertStringContainsString('data-note-edit="#txn-'.$noted->id.' button[data-mode=edit]"', $html);
         $this->assertSame(1, substr_count($html, 'ledger-subline-memo'));
         $this->assertStringNotContainsString('data-subline-category="'.$split->id.'"', $html);
-
-        $savings = Account::factory()->for($this->user)->create(['name' => 'Savings']);
-        app(TransferService::class)->create($this->account, $savings, ['date' => '2026-04-01', 'amount' => 100]);
-        $inflowHtml = $this->get("/accounts/{$savings->id}/ledger")->assertOk()->getContent();
-        $this->assertStringNotContainsString('class="ledger-subline d-md-none"', $inflowHtml);
     }
 
     /**
@@ -371,7 +369,7 @@ class LedgerTest extends TestCase
         );
     }
 
-    public function test_category_update_saves_and_rejects_a_transfer_inflow_leg(): void
+    public function test_category_update_saves_and_clears(): void
     {
         $category = Category::factory()->for($this->user)->create();
         $transaction = Transaction::factory()->for($this->user)->for($this->account)->create();
@@ -385,14 +383,6 @@ class LedgerTest extends TestCase
             ->assertOk()
             ->assertJson(['category_id' => null]);
         $this->assertNull($transaction->refresh()->category_id);
-
-        $savings = Account::factory()->for($this->user)->create();
-        $out = app(TransferService::class)->create($this->account, $savings, [
-            'date' => '2026-04-01', 'amount' => 100,
-        ]);
-
-        $this->putJson("/transactions/{$out->transferPeer->id}/category", ['category_id' => $category->id])
-            ->assertStatus(422);
     }
 
     /**

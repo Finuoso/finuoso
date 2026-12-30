@@ -16,8 +16,8 @@ use App\Support\Money;
  *
  * Counted exactly as TransactionSummaryService::totalsForYear() counts the
  * same line, so the payees here add up to the figure the worksheet offers as
- * that line's ghost: every categorized row (a transfer's outflow leg included,
- * its uncategorized inflow leg never), a split transaction through its split
+ * that line's ghost: every categorized row (a transfer's one categorized side
+ * included), a split transaction through its split
  * rows and never under its own dormant category_id, and the sign taken from the
  * category's direction — income keeps inflows, everything else keeps outflows.
  * A refund therefore nets against its merchant rather than appearing as one.

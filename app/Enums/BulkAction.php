@@ -93,11 +93,10 @@ enum BulkAction: string
     {
         return match ($this) {
             self::SetCategory => [
-                // A transfer's inflow leg carries no category at all —
-                // TransferService nulls it on every write and
-                // TransactionController::category() 422s a single-row attempt —
-                // so there is nothing here to set. The *outflow* leg is the one
-                // that legitimately carries the category, and is not skipped.
+                // The card's side of a payment sits among its purchases, and a
+                // batch filing those would put the payment's other side, in an
+                // account nobody is looking at, under Shopping. The outgoing
+                // side is not skipped.
                 BulkSkipReason::Transfer->value => fn (Builder $q) => $q
                     ->whereNotNull('transfer_id')->where('amount', '>=', 0),
                 // Once a row is split, its own category_id stops being the

@@ -6,6 +6,7 @@ use App\BankSync\OpeningBalance;
 use App\Enums\BulkAction;
 use App\Enums\TransactionStatus;
 use App\Models\Account;
+use App\Models\Category;
 use App\Models\Transaction;
 use App\Support\BulkEditResult;
 use Illuminate\Database\Eloquent\Builder;
@@ -105,7 +106,13 @@ final class TransactionBulkEditor
             return 0;
         }
 
-        $this->rows($account, $ids)->update(['category_id' => $categoryId]);
+        // A transfer goes one at a time through TransferService, which decides
+        // the side its category sits on; nothing else needs a model.
+        $category = $categoryId === null ? null : Category::forUser()->findOrFail($categoryId);
+        $this->rows($account, $ids)->whereNotNull('transfer_id')->with(['account', 'transferPeer.account'])->get()
+            ->each(fn (Transaction $leg) => $this->transfers->categorize($leg, $category));
+
+        $this->rows($account, $ids)->whereNull('transfer_id')->update(['category_id' => $categoryId]);
 
         // The count is the rows we decided to write, not `update()`'s return.
         // MySQL reports *changed* rows and SQLite reports *matched* ones, so

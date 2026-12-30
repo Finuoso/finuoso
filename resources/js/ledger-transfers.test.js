@@ -2,11 +2,13 @@
 // of this again (TransferService); what only this module decides is which fields
 // a reader sees, which are locked, and that a locked amount still posts.
 
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { initLedgerTransfers } from './ledger-transfers';
 
 const $ = (sel) => document.querySelector(sel);
 const hidden = (id) => $(`#${id}`).classList.contains('d-none');
+
+let openModal;
 
 beforeEach(() => {
     document.body.innerHTML = `
@@ -17,15 +19,21 @@ beforeEach(() => {
             <div id="txnIsTransferField"><input type="checkbox" id="txnIsTransfer" name="is_transfer" value="1"></div>
             <div id="txnPayeeField"><input id="txnPayee" name="payee" required></div>
             <div id="txnTransferAccountField" class="d-none">
-                <select id="txnTransferAccount" name="transfer_account_id"><option value="2">Savings</option><option value="3">Card</option></select>
+                <select id="txnTransferAccount" name="transfer_account_id"><option value="2">Savings</option><option value="3" data-card="1">Card</option></select>
                 <div id="txnTransferAccountLocked" class="d-none"></div><div id="txnTransferAccountHint"></div>
             </div>
+            <div id="txnCategoryField"><button type="button" id="txnAddCategory" class="d-none"></button>
+                <div id="txnCategoryBody"><select id="txnCategory" name="category_id"><option value="">— Uncategorized —</option>
+                    <option value="5">Card payment</option><option value="6">Pension</option></select>
+                    <div id="txnCardSpendNote" class="d-none" data-this-card="" data-expense-categories="[5]"></div></div></div>
             <div id="txnChangePeerField" class="d-none"><input type="hidden" name="change_peer" value="0">
                 <input type="checkbox" id="txnChangePeer" name="change_peer" value="1" checked></div>
             <button type="submit" id="txnUnlinkBtn" class="d-none" form="txnUnlinkForm"></button>
         </form></div>
-        <form id="txnUnlinkForm" action=""></form>`;
-    initLedgerTransfers(document);
+        <form id="txnUnlinkForm" action=""></form>
+        <table><tr id="txn-9"><td><button data-transfer-category="9"></button><button data-mode="edit" data-id="9"></button></td></tr></table>`;
+    openModal = vi.fn();
+    initLedgerTransfers(document, openModal);
 });
 
 function open(data) {
@@ -36,7 +44,7 @@ function open(data) {
     $('#transactionModal').dispatchEvent(e);
 }
 
-const transfer = (more = {}) => ({ mode: 'edit', id: '9', transfer: '1', transferAccount: '3', transferName: 'Card', ...more });
+const transfer = (more = {}) => ({ mode: 'edit', id: '9', transfer: '1', transferAccount: '3', transferName: 'Card', direction: 'outflow', ...more });
 const posted = () => new FormData($('#transactionForm'));
 
 describe('adding', () => {
@@ -103,5 +111,60 @@ describe('editing', () => {
         expect($('#txnDirection').disabled).toBe(false);
         expect(hidden('txnTransferAccountField')).toBe(true);
         expect(hidden('txnUnlinkBtn')).toBe(true);
+    });
+});
+
+describe('category', () => {
+    const pick = (value) => {
+        $('#txnCategory').value = value;
+        $('#txnCategory').dispatchEvent(new Event('change'));
+    };
+
+    test('a transfer without one shows the link, and the link shows the picker', () => {
+        open(transfer());
+        expect(hidden('txnCategoryBody')).toBe(true);
+        expect(hidden('txnAddCategory')).toBe(false);
+
+        $('#txnAddCategory').click();
+        expect(hidden('txnCategoryBody')).toBe(false);
+        expect(hidden('txnAddCategory')).toBe(true);
+        expect($('#txnCategory').options[0].textContent).toBe('— No category —');
+    });
+
+    test('a transfer that has one, and every ordinary row, shows the picker', () => {
+        open(transfer({ category: '6' }));
+        expect(hidden('txnCategoryBody')).toBe(false);
+
+        open({ mode: 'edit', id: '4', transfer: '' });
+        expect(hidden('txnCategoryBody')).toBe(false);
+        expect(hidden('txnAddCategory')).toBe(true);
+        expect($('#txnCategory').options[0].textContent).toBe('— Uncategorized —');
+    });
+
+    test('the note is for an expense on a payment to a card, and nothing else', () => {
+        open(transfer({ category: '5' }));
+        expect(hidden('txnCardSpendNote')).toBe(false);
+
+        pick('6');
+        expect(hidden('txnCardSpendNote')).toBe(true);
+        pick('5');
+        $('#txnTransferAccount').value = '2';
+        $('#txnTransferAccount').dispatchEvent(new Event('change'));
+        expect(hidden('txnCardSpendNote')).toBe(true);
+
+        // Seen from the card's own ledger, the card is this account.
+        $('#txnCardSpendNote').dataset.thisCard = '1';
+        open(transfer({ category: '5', direction: 'inflow', transferAccount: '2' }));
+        expect(hidden('txnCardSpendNote')).toBe(false);
+    });
+
+    test("the row's link opens that row's Edit on the picker, once", () => {
+        $('[data-transfer-category]').click();
+        expect(openModal).toHaveBeenCalledWith($('#transactionModal'), $('#txn-9 button[data-mode="edit"]'));
+
+        open(transfer());
+        expect(hidden('txnCategoryBody')).toBe(false);
+        open(transfer());
+        expect(hidden('txnCategoryBody')).toBe(true);
     });
 });

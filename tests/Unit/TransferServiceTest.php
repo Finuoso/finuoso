@@ -2,11 +2,14 @@
 
 namespace Tests\Unit;
 
+use App\Enums\AccountType;
+use App\Enums\CashFlow;
 use App\Enums\TransactionSource;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\TransactionSummaryService;
 use App\Services\TransferService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -36,7 +39,7 @@ class TransferServiceTest extends TestCase
 
     public function test_create_builds_cross_linked_pair(): void
     {
-        $category = Category::factory()->for($this->user)->create(['name' => 'Savings Contribution']);
+        $category = Category::factory()->for($this->user)->create(['name' => 'Savings Contribution', 'cash_flow' => CashFlow::Expense]);
 
         $out = $this->service->create($this->checking, $this->savings, [
             'date' => '2026-03-15',
@@ -54,7 +57,7 @@ class TransferServiceTest extends TestCase
         $this->assertSame('Transfer to Savings', $out->payee);
         $this->assertSame('Transfer from Checking', $in->payee);
         $this->assertSame($category->id, $out->category_id);
-        $this->assertNull($in->category_id, 'category must live on the outflow leg only');
+        $this->assertNull($in->category_id, 'a transfer has one category');
         $this->assertSame('monthly move', $in->memo);
     }
 
@@ -207,6 +210,62 @@ class TransferServiceTest extends TestCase
         $this->assertNull($in->fresh()->transfer_id);
         $this->assertSame('-250.00', $out->fresh()->amount);
         $this->assertSame('Transfer from Checking', $in->fresh()->payee);
+    }
+
+    /**
+     * The reader picks a category and never a side, so what matters is what the
+     * worksheet then reads: income that arrived is income, and money brought
+     * back from savings takes away from To Savings instead of adding to it.
+     */
+    #[DataProvider('placements')]
+    public function test_a_category_lands_where_the_worksheet_reads_it_right(AccountType $from, AccountType $to, CashFlow $flow, bool $incoming, string $reads): void
+    {
+        $this->actingAs($this->user);
+        $a = Account::factory()->for($this->user)->create(['type' => $from]);
+        $b = Account::factory()->for($this->user)->create(['type' => $to]);
+        $category = Category::factory()->for($this->user)->create(['cash_flow' => $flow]);
+
+        $out = $this->service->create($a, $b, ['date' => '2026-03-15', 'amount' => 100, 'category_id' => $category->id])->fresh();
+
+        $this->assertSame($incoming ? null : $category->id, $out->category_id);
+        $this->assertSame($incoming ? $category->id : null, $out->transferPeer->category_id);
+        $this->assertSame([$category->id.'_3' => $reads], (new TransactionSummaryService)->totalsForYear(2026));
+    }
+
+    public static function placements(): array
+    {
+        [$checking, $savings, $card, $ira, $cash] = [AccountType::Checking, AccountType::Savings, AccountType::CreditCard, AccountType::Investment, AccountType::Cash];
+
+        return [
+            'income from an IRA' => [$ira, $checking, CashFlow::Income, true, '100.00'],
+            'a card payment' => [$checking, $card, CashFlow::Expense, false, '100.00'],
+            'an expense drawn from savings' => [$savings, $checking, CashFlow::Expense, false, '100.00'],
+            'into savings' => [$checking, $savings, CashFlow::Transfer, false, '100.00'],
+            'back from savings' => [$savings, $checking, CashFlow::Transfer, true, '-100.00'],
+            'between two everyday accounts' => [$checking, $cash, CashFlow::Transfer, false, '100.00'],
+            'between two that are not' => [$savings, $ira, CashFlow::Transfer, false, '100.00'],
+        ];
+    }
+
+    /** One transfer, one category: a new one replaces the old, whichever side either sits on. */
+    public function test_recategorizing_moves_the_category_and_never_leaves_two(): void
+    {
+        $this->actingAs($this->user);
+        $expense = Category::factory()->for($this->user)->create(['cash_flow' => CashFlow::Expense]);
+        $income = Category::factory()->for($this->user)->create(['cash_flow' => CashFlow::Income]);
+        $out = $this->pair();
+        $in = $out->transferPeer;
+
+        $this->service->categorize($out, $expense);
+        $this->service->categorize($in->fresh(), $income);
+        $this->assertNull($out->fresh()->category_id);
+        $this->assertSame($income->id, $in->fresh()->category_id);
+
+        // An edit that says nothing about the category leaves it, and one that clears it clears both.
+        $this->service->update($out->fresh(), ['date' => '2026-03-16', 'amount' => 250]);
+        $this->assertSame($income->id, $in->fresh()->category_id);
+        $this->service->update($out->fresh(), ['date' => '2026-03-16', 'amount' => 250, 'category_id' => null]);
+        $this->assertNull($in->fresh()->category_id);
     }
 
     private function pair(): Transaction

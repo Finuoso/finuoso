@@ -275,6 +275,10 @@
                     <tbody>
                         @foreach ($transactions as $transaction)
                             @php($amount = (float) $transaction->amount)
+                            {{-- One optional category per transfer, on whichever side
+                                 TransferService put it. This side draws it, or the offer to
+                                 add one, or nothing when the other side holds it. --}}
+                            @php($peerCategory = $transaction->category ? null : $transaction->transferPeer?->category)
                             <tr id="txn-{{ $transaction->id }}">
                                 <td class="bulk-col text-center">
                                     <input type="checkbox" class="form-check-input" data-bulk-check autocomplete="off"
@@ -312,20 +316,23 @@
                                          that stays, so no rung of the ladder moves. A tap opens
                                          the bulk category dialog for this one row (ledger-bulk.js),
                                          and a split opens the split editor as the cell's own
-                                         summary link does. The inflow leg of a transfer has no
-                                         category to show and gets only its memo, if any. --}}
+                                         summary link does. A transfer's opens its own Edit, and one
+                                         whose other side holds the category gets only its memo. --}}
                                     {{-- Below sm Memo's column goes too, and a note that exists
                                          rides on the end of this line as the same popover icon
                                          (it opens on the text, and Edit there is the row's own
                                          Edit). Adding a note on a phone is the Edit dialog's memo
                                          field. --}}
-                                    @php($hasCategoryLine = ! ($transaction->isTransfer() && $amount >= 0))
+                                    @php($hasCategoryLine = $peerCategory === null)
                                     @if ($hasCategoryLine || filled($transaction->memo))
                                         <div @class(['ledger-subline', 'd-md-none', 'd-sm-none' => ! $hasCategoryLine])>
                                             @if ($hasCategoryLine && $transaction->splits->isNotEmpty())
                                                 <a href="#" class="ledger-subline-link split-summary-sub"
                                                    data-id="{{ $transaction->id }}"
                                                    aria-label="Splits for {{ $transaction->payee }}">Split &middot; {{ $transaction->splits->count() }} categories</a>
+                                            @elseif ($hasCategoryLine && $transaction->isTransfer())
+                                                <button type="button" class="ledger-subline-link" data-transfer-category="{{ $transaction->id }}"
+                                                        aria-label="{{ $transaction->category ? 'Change' : 'Add' }} category for {{ $transaction->payee }}">{{ $transaction->category?->name ?? 'Add category' }}</button>
                                             @elseif ($hasCategoryLine)
                                                 <button type="button" @class(['ledger-subline-link', 'text-warning-emphasis' => ! $transaction->category])
                                                         data-subline-category="{{ $transaction->id }}"
@@ -345,10 +352,14 @@
                                     @endif
                                 </td>
                                 <td class="d-none d-md-table-cell">
-                                    @if ($transaction->isTransfer() && $amount >= 0)
-                                        {{-- The inflow leg never carries a category (TransferService
-                                             nulls it), so there is nothing to pick here. --}}
-                                        <span class="text-muted">—</span>
+                                    @if ($peerCategory)
+                                        <span class="text-muted" title="{{ $peerCategory->name }}, in {{ $transaction->transferPeer->account->name }}">—</span>
+                                    @elseif ($transaction->isTransfer())
+                                        {{-- Not a picker: most transfers need no category, and an empty
+                                             select on every one read as a job left undone. --}}
+                                        <button type="button" data-transfer-category="{{ $transaction->id }}"
+                                                @class(['btn btn-link btn-sm p-0 text-start text-decoration-none', $transaction->category ? 'link-body-emphasis' : 'link-secondary'])
+                                                aria-label="{{ $transaction->category ? 'Change' : 'Add' }} category for {{ $transaction->payee }}">{{ $transaction->category?->name ?? 'Add category' }}</button>
                                     @elseif ($transaction->splits->isNotEmpty())
                                         {{-- The transaction's own category_id is left untouched by
                                              splitting (see TransactionController), but it stops
@@ -372,11 +383,7 @@
                                              not split shows one control instead of two. Selecting it
                                              opens the edit modal in split mode and the select
                                              immediately reverts to whatever it showed before — see
-                                             wireCategorySelect()'s sentinel handling below. Splitting
-                                             a transfer leg is refused server-side too
-                                             (TransactionController::refuseTransferSplit()), so
-                                             the option is withheld for one exactly the way the whole
-                                             picker is withheld for the inflow leg above.
+                                             wireCategorySelect()'s sentinel handling below.
                                              autocomplete="off" (here, on the cleared toggle and on
                                              both bulk checkboxes) stops the browser restoring the
                                              control's old value on a reload — every write on this
@@ -388,9 +395,7 @@
                                                 aria-label="Category for {{ $transaction->payee }}">
                                             <x-category-options :categories="$categories" :selected="$transaction->category_id"
                                                                placeholder="— Uncategorized —" />
-                                            @unless ($transaction->isTransfer())
-                                                <option value="__split__">— Split —</option>
-                                            @endunless
+                                            <option value="__split__">— Split —</option>
                                         </select>
                                     @endif
                                 </td>
@@ -446,12 +451,13 @@
                                             data-memo="{{ $transaction->memo }}"
                                             data-amount="{{ number_format(abs($amount), 2, '.', '') }}"
                                             data-direction="{{ $amount < 0 ? 'outflow' : 'inflow' }}"
-                                            data-category="{{ $transaction->category_id }}"
+                                            data-category="{{ $transaction->category_id ?? $peerCategory?->id }}"
                                             data-transfer="{{ $transaction->isTransfer() ? '1' : '' }}"
                                             data-transfer-account="{{ $transaction->transferPeer?->account_id }}"
                                             {{-- What ledger-transfers.js locks: the amount when either side is
                                                  a bank's or a file's, the other account when that side is. --}}
                                             @if ($transaction->isTransfer())
+                                                data-transfer-card="{{ $transaction->transferPeer?->account?->type === \App\Enums\AccountType::CreditCard ? '1' : '' }}"
                                                 data-transfer-name="{{ $transaction->transferPeer?->account?->name }}"
                                                 data-transfer-locked="{{ \App\Services\TransferService::hasBankRecord($transaction) ? '1' : '' }}"
                                                 data-transfer-account-locked="{{ $transaction->transferPeer?->isBankRecord() ? '1' : '' }}"
@@ -623,7 +629,7 @@
                     <select class="form-select" id="txnTransferAccount" name="transfer_account_id">
                         @foreach ($accounts as $other)
                             @continue($other->is($account))
-                            <option value="{{ $other->id }}">{{ $other->name }}</option>
+                            <option value="{{ $other->id }}" @if ($other->type === \App\Enums\AccountType::CreditCard) data-card="1" @endif>{{ $other->name }}</option>
                         @endforeach
                     </select>
                     <div class="form-text d-none" id="txnTransferAccountLocked">That side came from a bank or a file, so it stays in its account.</div>
@@ -641,12 +647,20 @@
                      else. --}}
                 <input type="hidden" name="split_mode" id="txnSplitMode" value="0">
                 <div class="mb-3" id="txnCategoryField">
-                    <label class="form-label fw-bold" for="txnCategory">Category</label>
-                    <div class="input-group">
-                        <select data-category-picker class="form-select" id="txnCategory" name="category_id">
-                            <x-category-options :categories="$categories" placeholder="— Uncategorized —" />
-                        </select>
-                        <button type="button" class="btn btn-outline-secondary" id="txnSplitBtn">Split</button>
+                    {{-- A transfer without a category shows the link alone (ledger-transfers.js):
+                         most need none, and nobody should have to answer a picker to save one. --}}
+                    <button type="button" class="btn btn-link btn-sm p-0 d-none" id="txnAddCategory">Add category</button>
+                    <div id="txnCategoryBody">
+                        <label class="form-label fw-bold" for="txnCategory">Category</label>
+                        <div class="input-group">
+                            <select data-category-picker class="form-select" id="txnCategory" name="category_id">
+                                <x-category-options :categories="$categories" placeholder="— Uncategorized —" />
+                            </select>
+                            <button type="button" class="btn btn-outline-secondary" id="txnSplitBtn">Split</button>
+                        </div>
+                        <div class="form-text d-none" id="txnCardSpendNote"
+                             data-this-card="{{ $account->type === \App\Enums\AccountType::CreditCard ? '1' : '' }}"
+                             data-expense-categories="{{ $categories->where('cash_flow', \App\Enums\CashFlow::Expense)->pluck('id')->values()->toJson() }}">This card’s purchases already count as spending.</div>
                     </div>
                 </div>
                 {{-- The split editor. Its rows are fields of this form and post with it, so
@@ -924,7 +938,8 @@
                      the same reason ledger-splits.js's rows clone rather than render. --}}
                 <select data-category-picker class="form-select" id="bulkCategory" aria-describedby="bulkCategoryHint"></select>
                 <div class="form-text" id="bulkCategoryHint">
-                    Transfers and already-split transactions keep the category they have.
+                    Already-split transactions keep the categories they have, and so does the
+                    receiving side of a transfer.
                 </div>
                 {{-- The selection as a rule's template (the ledger-rule rule in
                      docs/csv-import-rules.md): offered only when every row's payee

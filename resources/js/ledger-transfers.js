@@ -8,12 +8,24 @@
 // The server decides all of it again (TransferService); the rules are in
 // docs/transfer-rules.md.
 //
+// A transfer needs no category, so the picker waits behind "Add category"
+// until it is asked for or already holds one. Nothing here says which side a
+// category lands on: the server works that out, and asking would be the
+// question this layout exists to spare. The one note is for a payment to a
+// card whose purchases are already counted, under an expense category.
+//
 // Like ledger-splits.js, the show.bs.modal handler reads the trigger's dataset
 // and never a field: this module binds before the page's inline script, so the
 // form still holds the previous row.
 
-/** @param {Document|HTMLElement} root */
-export function initLedgerTransfers(root = document) {
+/**
+ * @param {Document|HTMLElement} root
+ * @param {(modal: HTMLElement, trigger: HTMLElement) => void} openModal
+ */
+export function initLedgerTransfers(
+    root = document,
+    openModal = (modal, trigger) => window.bootstrap.Modal.getOrCreateInstance(modal).show(trigger),
+) {
     const modal = root.querySelector('#transactionModal');
     const box = modal?.querySelector('#txnIsTransfer');
     if (!modal || !box) return null;
@@ -28,6 +40,13 @@ export function initLedgerTransfers(root = document) {
     const peerField = el('txnChangePeerField');
     const peerBox = el('txnChangePeer');
     const unlinkForm = root.querySelector('#txnUnlinkForm');
+    const picker = el('txnCategory');
+    const none = picker?.querySelector('option[value=""]');
+    const noneLabel = none?.textContent;
+    const addCategory = el('txnAddCategory');
+    const categoryBody = el('txnCategoryBody');
+    const cardNote = el('txnCardSpendNote');
+    const expenses = new Set(JSON.parse(cardNote?.dataset.expenseCategories || '[]').map(String));
 
     const show = (node, on) => node?.classList.toggle('d-none', !on);
 
@@ -53,6 +72,24 @@ export function initLedgerTransfers(root = document) {
         show(el('txnUnlinkBtn'), transfer && editing);
     }
 
+    /** Behind the link while a transfer has no category; always drawn otherwise. */
+    function syncCategory(value, asked = false) {
+        const drawn = !box.checked || asked || value !== '';
+        show(categoryBody, drawn);
+        show(addCategory, !drawn);
+        if (none) none.textContent = box.checked ? '— No category —' : noneLabel;
+        syncNote(value);
+    }
+
+    function syncNote(value = picker?.value ?? '') {
+        const toCard = direction.value === 'outflow'
+            ? account.selectedOptions[0]?.dataset.card === '1'
+            : cardNote?.dataset.thisCard === '1';
+        show(cardNote, box.checked && toCard && expenses.has(String(value)));
+    }
+
+    let focusCategory = false;
+
     modal.addEventListener('show.bs.modal', (e) => {
         const data = e.relatedTarget?.dataset ?? {};
         const editing = data.mode === 'edit';
@@ -64,7 +101,8 @@ export function initLedgerTransfers(root = document) {
         show(el('txnIsTransferField'), !editing);
         // Which side is which is fixed once the two rows exist.
         direction.disabled = transfer;
-        if (transfer && data.transferAccount) selectAccount(data.transferAccount, data.transferName);
+        direction.value = editing ? data.direction : 'outflow';
+        if (transfer && data.transferAccount) selectAccount(data.transferAccount, data.transferName, data.transferCard);
         if (peerBox) peerBox.checked = true;
         if (unlinkForm && transfer) unlinkForm.action = `/transactions/${data.id}/unlink`;
 
@@ -73,20 +111,54 @@ export function initLedgerTransfers(root = document) {
             amountLocked: transfer && data.transferLocked === '1',
             accountLocked: transfer && data.transferAccountLocked === '1',
         });
+
+        focusCategory = modal.dataset.openCategory === '1';
+        delete modal.dataset.openCategory;
+        // The row's own value, never the picker's: ledger-splits.js sets that.
+        syncCategory(editing ? (data.category ?? '') : '', focusCategory);
+    });
+
+    // Bootstrap focuses the dialog itself on `shown`, so a field waits for it.
+    modal.addEventListener('shown.bs.modal', () => {
+        if (focusCategory) picker?.focus();
+    });
+
+    addCategory?.addEventListener('click', () => {
+        syncCategory('', true);
+        picker?.focus();
+    });
+
+    picker?.addEventListener('change', () => syncNote());
+    account.addEventListener('change', () => syncNote());
+    direction.addEventListener('change', () => syncNote());
+
+    // The ledger row's own way in: the category, or "Add category", opens that
+    // row's Edit on the picker, the way a split row's summary opens its split.
+    root.addEventListener('click', (e) => {
+        const link = e.target.closest?.('[data-transfer-category]');
+        if (!link || link.closest('.bulk-mode')) return;
+        const edit = root.querySelector(`#txn-${link.dataset.transferCategory} button[data-mode="edit"]`);
+        if (!edit) return;
+        modal.dataset.openCategory = '1';
+        openModal(modal, edit);
     });
 
     /** The picker lists active accounts only, and the other side may be a closed one. */
-    function selectAccount(id, name) {
+    function selectAccount(id, name, card) {
         account.querySelector('[data-closed]')?.remove();
         account.value = id;
         if (account.value === id) return;
         const option = new Option(name || 'Closed account', id);
         option.dataset.closed = '';
+        if (card === '1') option.dataset.card = '1';
         account.add(option);
         account.value = id;
     }
 
-    box.addEventListener('change', () => sync());
+    box.addEventListener('change', () => {
+        sync();
+        syncCategory(picker?.value ?? '');
+    });
 
     return { sync };
 }

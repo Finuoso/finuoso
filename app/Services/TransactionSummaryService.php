@@ -20,9 +20,9 @@ class TransactionSummaryService
 {
     /**
      * Totals keyed like the worksheet's entries: "{category_id}_{month}" =>
-     * "123.45". Only categorized transactions count (transfer inflow legs are
-     * never categorized, so a transfer is represented once, by its outflow
-     * leg's optional category). Signed ledger amounts map to worksheet
+     * "123.45". Only categorized transactions count (a transfer has one category
+     * at most, on the side TransferService put it, so it is counted once).
+     * Signed ledger amounts map to worksheet
      * amounts by the category's direction: income keeps inflows, everything
      * else keeps outflows. A month that nets the "wrong" way is a credit and
      * comes back negative; only an exact-zero net is omitted.

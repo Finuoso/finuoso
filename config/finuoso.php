@@ -208,6 +208,8 @@ return [
             // savings-without-goal: a savings account below this is a float, not savings.
             'savings_floor' => 500.00,
         ],
+        // bill-price-rose: a rise must be past both to be a new price.
+        'bills' => ['rise_floor' => 0.50, 'rise_pct' => 2.0],
     ],
 
     /*

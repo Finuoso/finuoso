@@ -134,6 +134,10 @@ class GuidanceRegistry
         'bank-held-review' => Rules\BankHeldReviewRule::class,
         // …and synced rows that have waited over a month uncategorized or unseen.
         'ledger-review-overdue' => Rules\LedgerReviewOverdueRule::class,
+        // Bills the reader saved. A bill is in one of the three at most: BillWatch.
+        'bill-reminder' => Rules\BillReminderRule::class,
+        'bill-not-seen' => Rules\BillNotSeenRule::class,
+        'bill-price-rose' => Rules\BillPriceRoseRule::class,
         // A widget for data the reader has, one rule per type so each keeps its
         // own answer. They take turns; see WidgetSuggestionRule.
         'widget-debt-payoff' => Rules\SuggestDebtPayoffWidgetRule::class,

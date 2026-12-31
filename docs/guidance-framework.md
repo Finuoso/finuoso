@@ -154,7 +154,10 @@ which is the one that matters as the registry grows.
      adding the account to `retirement-unplanned`.
      (`RetirementLedgerLinkTest::test_linking_clears_the_cached_nudge`.)
 
-  View a tenth with suspicion. The test is not "does this write change a rule's answer" (most do) but "is
+  10. `BillController`, `update()`, `state()` and `price()`, and `BillDateController::update()`: ending a bill,
+     marking it paid and taking its new price are the answers to the three bill rules (`docs/bills-rules.md`).
+
+  View an eleventh with suspicion. The test is not "does this write change a rule's answer" (most do) but "is
   this write *for* the rule".
 - **`recordShown()` runs on a cold compute only**, so `shown_count`/`last_shown_at` count evaluation
   windows rather than views. Nothing reads either, and the cadence rollover is unaffected because the TTL
@@ -181,7 +184,7 @@ $300 of surplus dismissed in February silenced $4,000 that appeared in June unti
   each implementation opens with), or every row on file re-arms the day the rule ships.
 - Who uses it: `high-apr-vs-savings`, `emergency-cushion` and `debt-goal-deadline` (the
   emergency-fund ladder rule in `docs/savings-goal-rules.md`), the adoption rules such as
-  `debt-unplanned` (a record the dismissed nudge did not name), and `life-insurance-dependents`
+  `debt-unplanned` and the three bill rules (a record the dismissed nudge did not name), and `life-insurance-dependents`
   (a younger child).
 
 ## The adoption rule

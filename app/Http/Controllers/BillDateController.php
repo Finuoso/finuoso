@@ -6,6 +6,7 @@ use App\Bills\BillMatcher;
 use App\Enums\BillDateStatus;
 use App\Models\Bill;
 use App\Models\BillDate;
+use App\Services\GuidanceEvaluator;
 use App\Support\CurrentUser;
 use App\Support\NumericInput;
 use App\Support\UserClock;
@@ -21,7 +22,7 @@ use Illuminate\Validation\Rule;
  */
 class BillDateController extends Controller
 {
-    public function __construct(private readonly BillMatcher $matcher) {}
+    public function __construct(private readonly BillMatcher $matcher, private readonly GuidanceEvaluator $guidance) {}
 
     public function update(Request $request, Bill $bill, string $day): RedirectResponse
     {
@@ -74,6 +75,8 @@ class BillDateController extends Controller
         $row->paid_on = $data['paid_on'] ?? null;
         $row->save();
         $matched = $this->matcher->markedByHand($bill, $row);
+        // Marking it is the answer to a reminder: the guidance cache rule.
+        $this->guidance->forget($request->user());
 
         return redirect()->route('bills.index')->with('status', match ($status) {
             BillDateStatus::Paid => ($bill->isPaycheck() ? 'Marked received.' : 'Marked paid.')

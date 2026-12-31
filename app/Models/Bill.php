@@ -34,9 +34,9 @@ class Bill extends Model
      * has a writer that keeps the rest in step: `startFrom()`, `pause()`,
      * `end()` and `restart()`.
      */
-    protected $fillable = ['name', 'amount', 'amount_varies', 'frequency', 'second_day', 'ends_on', 'category_id', 'account_id', 'note'];
+    protected $fillable = ['name', 'amount', 'amount_varies', 'frequency', 'second_day', 'trial', 'remind_days', 'ends_on', 'category_id', 'account_id', 'note'];
 
-    protected $attributes = ['direction' => 'out', 'amount_varies' => false];
+    protected $attributes = ['direction' => 'out', 'amount_varies' => false, 'trial' => false];
 
     protected static function booted(): void
     {
@@ -54,6 +54,8 @@ class Bill extends Model
             'frequency' => BillFrequency::class,
             'anchor_on' => 'date',
             'second_day' => 'integer',
+            'trial' => 'boolean',
+            'remind_days' => 'integer',
             'active_from' => 'date',
             'ends_on' => 'date',
             'paused_at' => 'datetime',
@@ -128,6 +130,15 @@ class Bill extends Model
     public function annual(): float
     {
         return round((float) $this->amount * $this->frequency->perYear(), 2);
+    }
+
+    /**
+     * Whether the next date is the end of a free trial. The anchor is the date the
+     * trial was saved with, so it stops being one by itself once that has gone.
+     */
+    public function onTrial(BillAgenda $agenda): bool
+    {
+        return $this->trial && $agenda->next !== null && $agenda->next->scheduled->isSameDay($this->anchor_on);
     }
 
     public function isPaused(): bool

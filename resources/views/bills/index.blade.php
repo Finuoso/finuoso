@@ -30,6 +30,7 @@
     lead="What comes round, when it is next due, and what it all costs in a year." />
 
 <x-flash-errors />
+<x-guidance-arrival :arrival="$arrival" />
 
 <div class="card mb-4">
     <div class="card-header section-head">
@@ -68,9 +69,12 @@
                                 $answered = $agenda->answered;
                                 $about = array_filter([$bill->category?->name, $accounts->find($bill->account_id)?->name]);
                             @endphp
-                            <tr>
+                            <tr id="bill{{ $bill->id }}" @class(['table-warning' => $arrival?->highlights($bill->id, 'bill_ids')])>
                                 <td>
                                     {{ $bill->name }}
+                                    @if ($bill->onTrial($agenda))
+                                        <span class="badge text-bg-info">Free trial</span>
+                                    @endif
                                     <x-note-badge :note="$bill->note" edit="#editBill{{ $bill->id }}" />
                                     @if ($about)
                                         <div class="small text-muted">{{ implode(' · ', $about) }}</div>
@@ -84,6 +88,9 @@
                                             <span class="badge text-bg-warning">Not marked paid</span>
                                         </div>
                                         <div class="small text-muted">Then {{ $agenda->next->on->format('M j, Y') }}</div>
+                                        @if ($lastSeen[$bill->id])
+                                            <div class="small text-muted">No payment for this one in your ledger</div>
+                                        @endif
                                     @else
                                         <div>{{ $current->on->format('M j, Y') }}</div>
                                         <div @class(['small', 'fw-semibold' => $current->on->isSameDay($today), 'text-muted' => ! $current->on->isSameDay($today)])>Due {{ $away($current->on) }}@if ($current->moved()), moved from {{ $current->scheduled->format('M j') }}@endif</div>
@@ -104,6 +111,15 @@
                                 <td class="text-end stack-half" data-label="Amount">
                                     <div>@if ($bill->amount_varies)<span class="text-muted">about</span> @endif<x-money :amount="$current->amount" /></div>
                                     <div class="small text-muted">{{ $bill->frequency->label() }}</div>
+                                    @if ($prices[$bill->id] !== null)
+                                        <form class="small" method="post" action="{{ route('bills.price', $bill) }}">
+                                            @csrf @method('PUT')
+                                            <input type="hidden" name="amount" value="{{ \App\Support\Money::plain($prices[$bill->id]) }}">
+                                            Last paid <x-money :amount="$prices[$bill->id]" />
+                                            <button type="submit" class="btn btn-link btn-sm p-0 align-baseline"
+                                                    aria-label="Use the last price paid for {{ $bill->name }}">Use it</button>
+                                        </form>
+                                    @endif
                                 </td>
                                 <td class="text-end stack-half" data-label="A year"><x-money :amount="$bill->annual()" /></td>
                                 <td class="text-end stack-actions">
@@ -208,7 +224,7 @@
                         <label class="form-label fw-bold" for="billFrequency">How often</label>
                         <select class="form-select" id="billFrequency" name="frequency" required>
                             @foreach (\App\Enums\BillFrequency::cases() as $frequency)
-                                <option value="{{ $frequency->value }}">{{ ucfirst($frequency->label()) }}</option>
+                                <option value="{{ $frequency->value }}" @if ($frequency->isSeldom()) data-seldom="1" @endif>{{ ucfirst($frequency->label()) }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -236,6 +252,22 @@
                         @include('bills.partials._second-day-options')
                     </select>
                     <div class="form-text">The other day of the month. If the next one falls on the last day of its month, it stays on the last day of every month.</div>
+                </div>
+                <div class="form-check mb-3" data-bill-only>
+                    <input class="form-check-input" type="checkbox" id="billTrial" name="trial" value="1">
+                    <label class="form-check-label" for="billTrial">It is a free trial until then</label>
+                </div>
+                {{-- Shown for a trial, and for what comes less often than monthly:
+                     the bill-reminder rule in docs/bills-rules.md. --}}
+                <div class="mb-3" id="billRemindField">
+                    <label class="form-label fw-bold" for="billRemind">Remind me</label>
+                    <select class="form-select" id="billRemind" name="remind_days">
+                        <option value="">No reminder</option>
+                        @foreach (\App\Http\Controllers\BillController::REMIND as $days => $label)
+                            <option value="{{ $days }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">It shows in your suggestions when you open Finuoso.</div>
                 </div>
                 @if ($categories->isNotEmpty())
                     <div class="mb-3" data-bill-only>

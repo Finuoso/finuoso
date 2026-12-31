@@ -224,7 +224,7 @@ final class UserDataManifest
                 refs: ['bank_connection_id' => 'bank-connections']),
 
             new UserDataSection('bills', 'bill', $own(Bill::class),
-                keep: ['name', 'merchant_key', 'direction', 'amount', 'amount_varies', 'frequency', 'anchor_on', 'second_day', 'active_from', 'ends_on', 'paused_at', 'note'],
+                keep: ['name', 'merchant_key', 'direction', 'amount', 'amount_varies', 'frequency', 'anchor_on', 'second_day', 'trial', 'remind_days', 'active_from', 'ends_on', 'paused_at', 'note'],
                 refs: ['category_id' => 'categories', 'account_id' => 'accounts']),
             new UserDataSection('bill-dates', 'bill-date', $own(BillDate::class),
                 keep: ['due_on', 'status', 'moved_to', 'amount', 'paid_on', 'by_hand'],
@@ -241,6 +241,7 @@ final class UserDataManifest
                 json: ['target_derivation' => [
                     'category_id' => 'categories',
                     'debt_ids' => 'debts',
+                    'bill_id' => 'bills',
                     'scenario_id' => 'insurance-scenarios',
                 ]]),
 

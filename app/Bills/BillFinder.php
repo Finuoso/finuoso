@@ -45,7 +45,7 @@ class BillFinder
         $flows = Category::forUser()->toBase()->pluck('cash_flow', 'id');
         $covered = $this->covered();
         $refused = RefusedBillSuggestion::forUser()
-            ->where(fn ($either) => $either->whereNull('until')->orWhere('until', '>', $today->toDateString()))->get()
+            ->where(fn ($either) => $either->whereNull('until')->orWhere('until', '>', $today))->get()
             ->mapWithKeys(fn (RefusedBillSuggestion $row) => [
                 BillSuggestion::identityOf($row->merchant_key, $row->direction, $row->frequency) => true,
             ]);
@@ -94,8 +94,8 @@ class BillFinder
             ->whereNull('transfer_id')
             ->where('amount', '!=', 0)
             ->whereBetween('date', [
-                $today->copy()->subMonthsNoOverflow((int) config('finuoso.recurring_charges.window_months'))->toDateString(),
-                $today->toDateString(),
+                $today->copy()->subMonthsNoOverflow((int) config('finuoso.recurring_charges.window_months')),
+                $today,
             ])
             ->orderBy('date')->orderBy('id')
             ->toBase()->get(['id', 'account_id', 'category_id', 'date', 'payee', 'amount']);

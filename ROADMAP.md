@@ -255,6 +255,10 @@ See `docs/module-rules.md` and `docs/giving-rules.md`.
   data it is shown, badged and read-only; reports must keep it.
 - **Aliases on rename.** An alias follows the id, so an old import name can read oddly after a
   rename. Low stakes.
+- **The ledger filter's *To* date leaves out that day on SQLite.** The column is stored with a time, and
+  `LedgerFilter` compares it with a plain day (`'2026-11-16 00:00:00' <= '2026-11-16'` is false). `HeldReview`'s
+  two duplicate windows lose their last day the same way. Pass a Carbon, as `BillMatcher` does. Production is
+  on MySQL and is not affected. Found 2026-12-31.
 - **Deleting a category leaves split lines behind.** `CategoryController::destroy()` moves transactions to the
   replacement but not `transaction_splits.category_id`, which the schema then clears, so those lines read as
   uncategorized. `CategoryDeletionImpact`'s transaction count misses them too. Move and count both. Found
@@ -304,18 +308,8 @@ The budget by month reads bills only in 0.6.0, so months with three paychecks wa
 3. **The budget link.** Built (the bill-item rule in `docs/bills-rules.md`).
 4. **The budget by month.** Built (the budget-by-month rule in `docs/budget-planner-rules.md`).
 
-Three more things ship in 0.6.0:
-
-- **Price increases and "not seen since".** Guidance about bills the reader saved, never about a merchant
-  the ledger merely repeats, which is what lets it pass the honesty test. "Not seen" speaks only once the
-  account holds newer transactions than the due date, so a stopped sync raises nothing, and it never says
-  "cancelled" (the recurring-charge rule). A bill whose amount varies raises no price increase.
-- **Setting aside for a big bill.** A `GoalTargetSource` that takes a savings goal's target and date from
-  an annual bill. A recipe like the others (the derived-target rule): when the bill changes, the goal
-  offers the new figure.
-- **Renewal and trial-end reminders**, ahead of the date by a choice kept on the bill. Next Steps carries
-  them. `Channel::Email` adds the weekly digest, which reaches only a reader who has gone quiet
-  (`docs/prompt-rules.md`), so it is a backstop and not the reminder. Copy must not promise an email.
+5. **Reminders, price rises, payments not seen, and saving for a bill.** Built (the bill-reminder rule in
+   `docs/bills-rules.md`, and the next-bill source in `docs/savings-goal-rules.md`).
 
 ### Phase 2 (a later 0.6.x)
 

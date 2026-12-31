@@ -147,6 +147,32 @@ stores the link. `App\Bills\BillBudget` answers every figure.
 - **Not behind `accounts-enabled`.** Bills need no ledger, so the endpoint answers 404 only to a reader with
   neither.
 
+## The bill-reminder rule
+
+`App\Bills\BillWatch` sorts the reader's bills into **one list at most**: a reminder, a payment not seen, a
+price that rose. Three guidance rules read it (`bill-reminder`, `bill-not-seen`, `bill-price-rose`), so no bill
+is ever in two of them. They speak about bills the reader saved, never about a merchant the ledger repeats.
+
+- **A reminder is asked for on the bill** (`remind_days`), and only for one that comes less often than monthly
+  or is on a free trial. **Not:** every bill. Rent with a week's notice would be a card for a week of every
+  month, and the dashboard's upcoming list already has it.
+- **`trial` says the anchor is the day a trial ends.** `Bill::onTrial()` stops being true once that date has
+  gone, and a monthly bill then has no reminder left to give.
+- **No copy promises an email.** The rule is in the weekly digest, which reaches only a reader who has stopped
+  signing in.
+- ***Not now* lasts two days**, since a month would outlast the date. *Got it* stands until a date or a bill the
+  nudge did not name.
+- **"Not seen" needs three things**: the ledger has paid this bill before, the date is further gone than a
+  payment may land, and the account has a newer transaction than that. Without the last, a stopped sync would
+  report every bill. It never says "cancelled": another card or a new payee looks the same from here.
+- **A price rise is the last payment above the bill's amount**, past `finuoso.guidance.bills`. *Use it* on the
+  page and the nudge's own button both take it, and both refuse a figure that has changed since it was shown.
+  A bill whose amount varies has none. The budget item then offers its new figure (the bill-item rule).
+- **A date in a query is a date, never a day string.** SQLite stores `date` columns with a time, so
+  `'2026-11-16 00:00:00' <= '2026-11-16'` is false and the last day falls out. Pass the Carbon.
+
+A savings goal can take its target and date from a bill: the next-bill source in `docs/savings-goal-rules.md`.
+
 ## The past-date rule
 
 **Answering a due date is optional, so at most one past date asks for it.** `App\Bills\BillAgenda`

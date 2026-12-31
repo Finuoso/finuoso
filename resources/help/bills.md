@@ -27,7 +27,10 @@ itself where you always do.
   the last day of a month, it stays on the last day of every month.
 - Tick **The amount changes from one bill to the next** for a utility or a card, and enter what
   it usually comes to.
-- **Ends** is for something with a last payment, such as a loan or a trial.
+- **Ends** is for something with a last payment, such as a loan.
+- Tick **It is a free trial until then** when the next due date is the day a trial turns into a charge.
+- **Remind me** is there for a free trial, and for a bill that comes less often than monthly. The reminder
+  shows in your suggestions when you open Finuoso.
 
 The **A year** column is what a bill costs at that amount over twelve months. It puts a weekly
 charge and a yearly one side by side, and the total at the foot is all of them together.
@@ -55,6 +58,18 @@ and **Undo** takes the match back for good.
 
 If your bank shows a different name, enter it in **Payee in your ledger** when you edit the bill. For an
 account you keep by hand, **Record payment** opens the ledger's form filled in.
+
+If a bill's payments stop showing in your ledger while the account has newer ones, your suggestions say
+when it was last seen. That can mean you stopped it, or that it is paid another way now.
+
+If a payment comes in higher than the bill says, the page shows **Last paid** with the new price. **Use it**
+changes the bill.
+
+## Saving up for a big bill
+
+On the Savings Goals page, choose **The next payment on a bill** under **Work this out for me**. The goal
+takes the bill's amount and due date. Once you pay the bill, or its price changes, the goal offers the
+new amount and date.
 
 ## Bills and your budget
 

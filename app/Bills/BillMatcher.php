@@ -91,7 +91,7 @@ class BillMatcher
         }
 
         $this->unlinked($bill)
-            ->where('date', '>=', UserClock::today()->subDays(self::LOOK_BACK_DAYS)->toDateString())
+            ->where('date', '>=', UserClock::today()->subDays(self::LOOK_BACK_DAYS))
             ->get()
             ->filter(fn (Transaction $row) => $this->isPaymentOf($bill, $row))
             ->sortBy([
@@ -118,7 +118,7 @@ class BillMatcher
         }
 
         $found = $this->unlinked($bill)
-            ->whereBetween('date', [$row->paid_on->copy()->subDays(3)->toDateString(), $row->paid_on->copy()->addDays(3)->toDateString()])
+            ->whereBetween('date', [$row->paid_on->copy()->subDays(3), $row->paid_on->copy()->addDays(3)])
             ->where('amount', $bill->isPaycheck() ? $row->amount : -(float) $row->amount)
             ->limit(2)->get();
         if ($found->count() !== 1) {
@@ -161,9 +161,7 @@ class BillMatcher
     {
         $bill->load('dates');
         $schedule = $bill->schedule();
-        // Never as far as halfway to the next one, or a weekly payment could be
-        // taken for either of two.
-        $slack = min($bill->isPaycheck() ? self::PAYDAY_DAYS : self::BILL_DAYS, intdiv((int) floor(365 / $bill->frequency->perYear()) - 1, 2));
+        $slack = self::slackDays($bill);
 
         $rows = $bill->dates->keyBy(fn (BillDate $row) => $row->due_on->toDateString());
         foreach ([$schedule->before($landed), $schedule->onOrAfter($landed)] as $day) {
@@ -180,6 +178,15 @@ class BillMatcher
                     && ($bill->active_from === null || $row->due_on->greaterThanOrEqualTo($bill->active_from)))))
             ->sortBy($away)
             ->first();
+    }
+
+    /**
+     * How many days from its due date a payment may land. Never as far as halfway
+     * to the next one, or a weekly payment could be taken for either of two.
+     */
+    public static function slackDays(Bill $bill): int
+    {
+        return min($bill->isPaycheck() ? self::PAYDAY_DAYS : self::BILL_DAYS, intdiv((int) floor(365 / $bill->frequency->perYear()) - 1, 2));
     }
 
     public function record(BillDate $row, Transaction $transaction): void
@@ -245,7 +252,7 @@ class BillMatcher
             ->whereIn('account_id', Account::visible()->select('id'))
             ->whereNull('transfer_id')
             ->where('amount', $bill->isPaycheck() ? '>' : '<', 0)
-            ->where('date', '<=', UserClock::today()->toDateString())
+            ->where('date', '<=', UserClock::today())
             ->whereNotIn('id', BillDate::forUser()->whereNotNull('transaction_id')->select('transaction_id'));
     }
 }

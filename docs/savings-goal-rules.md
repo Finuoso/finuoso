@@ -144,7 +144,7 @@ A goal's target amount may be *worked out* from the user's own figures rather th
   beside* the figure, never a resolver in front of it. That is deliberately the **opposite call from
   `retirement_plans.target_amount`**, where null means "work it out for me", and the difference is
   not taste. A retirement target has one canonical derivation (`requiredPot`) and one consumer; a
-  savings target has four derivations and eight consumers, including `PaymentCapacityService` by way
+  savings target has five derivations and eight consumers, including `PaymentCapacityService` by way
   of the past-target line. A live target would move `status()`, `progressSegments()`, the cents-exact
   split and the debt payment axis every time the user had an expensive month, and as a third
   cross-feature live link it would owe `AccountLinkReleaser` a freeze path. As a recipe, **no existing
@@ -193,6 +193,14 @@ A goal's target amount may be *worked out* from the user's own figures rather th
 - **`multiplied()` is true for `MonthsOfExpenses` alone**, and every other source's target *is* its
   basis, which `amount()`'s default arm rests on; `GoalTargetDerivationTest` must fail if a new source
   should not inherit that.
+- **`NextBill` takes a date as well as a target**, from the next payment of a bill that comes less often than
+  monthly. The dialog fills in both.
+  - The due date is kept in the recipe (`due_on`), so the goal can tell when the bill has moved on. Paying it
+    makes next year's payment the drift, and *Update* takes the amount and the date. The start date moves to
+    today then, because the goal is starting over and last year's start would read as far behind.
+  - **Any change of a dollar counts**, with none of `meaningful()`'s floors. They are for estimates, and a
+    price is exact.
+  - An ongoing goal keeps having no date.
 - **A parameter naming something gone** (a renamed expense group, a deleted debt) **degrades to a
   smaller basis and a drift nudge** rather than throwing. Only a *named* owner that is not the user's
   (a category, a scenario) is refused, by a validation rule in the controller rather than the enum,

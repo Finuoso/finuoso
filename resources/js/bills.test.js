@@ -27,9 +27,10 @@ beforeEach(() => {
         <div id="billModal"><form id="billForm" action="http://localhost/bills">
             <h5 id="billModalTitle"></h5>
             <input id="billMethod"><input id="billName"><input id="billAmount">
-            <select id="billFrequency"><option value="monthly"></option><option value="bimonthly"></option><option value="semimonthly"></option></select>
+            <select id="billFrequency"><option value="monthly"></option><option value="bimonthly" data-seldom="1"></option><option value="semimonthly"></option></select>
             <div id="billSecondDayField" class="d-none"><select id="billSecondDay" required disabled><option value=""></option><option value="31"></option></select></div>
-            <input type="checkbox" id="billVaries">
+            <input type="checkbox" id="billVaries"><input type="checkbox" id="billTrial">
+            <div id="billRemindField"><select id="billRemind"><option value=""></option><option value="3"></option><option value="14"></option></select></div>
             <input type="date" id="billNextDue"><input type="date" id="billEnds">
             <input id="billMerchant">
             <div data-bill-only><select id="billCategory" required><option value=""></option><option value="3"></option></select></div>
@@ -168,4 +169,24 @@ test('paid on starts at the due date once it has passed, and at today before tha
 
     open('billDateModal', '#early');
     expect(el('billDatePaidOn').value).toBe('2026-12-30');
+});
+
+test('a reminder is offered for a seldom bill and for a trial, and posts for nothing else', () => {
+    const shown = () => !el('billRemindField').classList.contains('d-none') && !el('billRemind').disabled;
+
+    open('billModal', '#add');
+    expect(shown()).toBe(false);
+
+    el('billTrial').checked = true;
+    el('billTrial').dispatchEvent(new Event('change'));
+    expect([shown(), el('billRemind').value]).toEqual([true, '3']);
+
+    open('billModal', '#edit');
+    expect([shown(), el('billRemind').value, el('billTrial').checked]).toEqual([true, '', false]);
+    el('billFrequency').value = 'monthly';
+    el('billFrequency').dispatchEvent(new Event('change'));
+    expect(shown()).toBe(false);
+
+    open('billModal', '#editPaycheck');
+    expect(shown()).toBe(false);
 });

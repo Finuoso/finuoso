@@ -9,6 +9,7 @@ use App\Enums\PayrollPart;
 use App\Guidance\Arrival;
 use App\Guidance\FollowThrough;
 use App\Models\Account;
+use App\Models\Bill;
 use App\Models\Category;
 use App\Models\DebtAccount;
 use App\Models\InsuranceScenario;
@@ -28,6 +29,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -134,6 +136,7 @@ class SavingsGoalController extends Controller
             // The cross-feature sources' own pickers. Both read the feature's
             // own table, so a user who keeps neither simply sees an empty list
             // and the source explains itself as unavailable.
+            'bills' => $this->billsToSaveFor(),
             'debts' => DebtAccount::forUser()->open()->orderBy('name')->get(),
             'insuranceScenarios' => GoalTargetSource::InsuranceGap->isAvailable()
                 ? InsuranceScenario::forUser()->orderBy('name')->get()
@@ -162,12 +165,45 @@ class SavingsGoalController extends Controller
             return back()->with('status', $recommendation->reason);
         }
 
+        $fresh = $recommendation->derivation();
         $goal->update([
             'target_amount' => $recommendation->amount,
-            'target_derivation' => $recommendation->derivation()->toArray(),
-        ]);
+            'target_derivation' => $fresh->toArray(),
+        ] + $this->movedDates($goal, $fresh->dueOn()));
 
         return redirect()->route('savings-goals.index')->with('status', 'Target updated.');
+    }
+
+    /**
+     * A bill's new due date, for a goal that has a date. Once the old one has gone
+     * the goal is starting over, so its start moves too: measured from last year's
+     * start, a goal just spent would read as far behind.
+     *
+     * @return array<string, Carbon>
+     */
+    private function movedDates(SavingsGoal $goal, ?Carbon $due): array
+    {
+        $was = $goal->targetDerivation()->dueOn();
+        if ($due === null || $goal->isOngoing() || $was?->isSameDay($due)) {
+            return [];
+        }
+
+        $today = UserClock::today();
+
+        return ['target_date' => $due] + ($was?->lessThanOrEqualTo($today) ? ['started_on' => $today] : []);
+    }
+
+    /**
+     * Bills big enough to save up for: the ones that come less often than monthly
+     * and have a payment to come.
+     *
+     * @return Collection<int, Bill>
+     */
+    private function billsToSaveFor(): Collection
+    {
+        return Bill::forUser()->outgoing()->whereNull('paused_at')->with('dates')->orderBy('name')->get()
+            ->filter(fn (Bill $bill) => $bill->frequency->isSeldom() && $bill->agenda()->next !== null)
+            ->values();
     }
 
     /**
@@ -199,6 +235,8 @@ class SavingsGoalController extends Controller
             'basis_noun' => $result->basisNoun,
             'source_note' => $result->sourceNote,
             'reason' => $result->reason,
+            // The day a bill is due, which the dialog takes as the goal's date.
+            'due_on' => $result->available() ? $result->derivation()->dueOn()?->toDateString() : null,
             // Null for every source but the debt one, and null there too when
             // the selection is neither losing money nor racing a promotion —
             // the absence is the third outcome, so the modal simply draws
@@ -372,6 +410,7 @@ class SavingsGoalController extends Controller
             'target_params.group_name' => 'budget group',
             'target_params.months' => 'number of months',
             'target_params.cushion' => 'starter cushion',
+            'target_params.bill_id' => 'bill',
             'target_params.scenario_id' => 'insurance scenario',
             'target_params.debt_ids' => 'debts',
         ]);
@@ -417,6 +456,10 @@ class SavingsGoalController extends Controller
             $rules['target_params.category_id'][] = Rule::exists('categories', 'id')
                 ->where('user_id', CurrentUser::id());
             $rules['target_params.group_name'][] = 'required_without:target_params.category_id';
+        }
+
+        if ($source === GoalTargetSource::NextBill) {
+            $rules['target_params.bill_id'][] = Rule::in($this->billsToSaveFor()->pluck('id'));
         }
 
         if ($source === GoalTargetSource::DebtBalances) {

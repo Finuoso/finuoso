@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Number;
 
 /**
@@ -37,10 +38,20 @@ final readonly class GoalTargetNotice
      * on a page with nothing to press is the failure this shares with
      * DebtBudgetReconciler::MIN_MEANINGFUL_SURPLUS.
      *
-     * @param  array{was: float, now: float, delta: float}  $drift
+     * @param  array{was: float, now: float, delta: float, due?: Carbon|null}  $drift
      */
     public static function forDrift(string $goalName, array $drift): self
     {
+        // The bill it saves for has moved on, so the date is the news.
+        if (($drift['due'] ?? null) !== null) {
+            return new self(
+                'info',
+                'Your '.$goalName.' savings goal has a new due date',
+                'The bill it saves for is next due '.$drift['due']->format('M j, Y').' at '.self::money($drift['now'])
+                    .'. Updating the goal takes that amount and date.',
+            );
+        }
+
         return $drift['delta'] > 0
             ? new self(
                 'warning',

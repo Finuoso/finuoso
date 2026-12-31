@@ -52,6 +52,15 @@ enum BillFrequency: string
         };
     }
 
+    /**
+     * Less often than monthly: a renewal, worth a reminder or setting money
+     * aside for. Rent is neither.
+     */
+    public function isSeldom(): bool
+    {
+        return $this->perYear() < 12;
+    }
+
     /** Days from one due date to the next, or null for a frequency counted in months. */
     public function days(): ?int
     {

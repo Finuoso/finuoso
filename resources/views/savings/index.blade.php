@@ -123,9 +123,16 @@
                                          after one renders as " ." with a gap. The sentence is
                                          shaped to end in words instead. --}}
                                     <span>
+                                        @if (($moved['due'] ?? null) !== null)
+                                            Next due {{ $moved['due']->format('M j, Y') }}.
+                                        @endif
                                         That recipe now works out to <x-money :amount="$moved['now']" />
-                                        — <x-money :amount="abs($moved['delta'])" />
-                                        {{ $moved['delta'] > 0 ? 'more' : 'less' }} than when you set it.
+                                        @if (abs($moved['delta']) >= 0.01)
+                                            — <x-money :amount="abs($moved['delta'])" />
+                                            {{ $moved['delta'] > 0 ? 'more' : 'less' }} than when you set it.
+                                        @else
+                                            as before.
+                                        @endif
                                     </span>
                                     <form method="post" action="{{ route('savings-goals.retarget', $goal) }}">
                                         @csrf @method('PUT')
@@ -187,6 +194,7 @@
                                     data-groups="{{ implode('|', $recipe->groups()) }}"
                                     data-category="{{ $recipe->params['category_id'] ?? '' }}"
                                     data-group-name="{{ $recipe->params['group_name'] ?? '' }}"
+                                    data-bill="{{ $recipe->params['bill_id'] ?? '' }}"
                                     data-debts="{{ implode(',', $recipe->params['debt_ids'] ?? []) }}"
                                     data-scenario="{{ $recipe->params['scenario_id'] ?? '' }}"
                                     data-cushion="{{ $recipe->cushion() === null ? '' : \App\Support\Money::plain($recipe->cushion()) }}"
@@ -402,6 +410,19 @@
                     <input type="hidden" name="target_params[category_id]" id="goalBudgetCategory" disabled>
                     <input type="hidden" name="target_params[group_name]" id="goalBudgetGroup" disabled>
                 </div>
+                <div class="mb-3 d-none" data-goal-params="next_bill">
+                    <label class="form-label fw-bold" for="goalBill">Which bill?</label>
+                    <select class="form-select" id="goalBill" name="target_params[bill_id]" disabled>
+                        <option value="">Choose a bill…</option>
+                        @foreach ($bills as $bill)
+                            <option value="{{ $bill->id }}">{{ $bill->name }}</option>
+                        @endforeach
+                    </select>
+                    @if ($bills->isEmpty())
+                        <div class="form-text">Add a bill that comes less often than monthly on the
+                            <a href="{{ route('bills.index') }}">Bills page</a> first.</div>
+                    @endif
+                </div>
                 <div class="mb-3 d-none" data-goal-params="debt_balances">
                     <label class="form-label fw-bold" for="goalDebts">Which debts?
                         <span class="fw-normal text-muted">(optional)</span></label>
@@ -597,6 +618,7 @@ function renderIncomeTax(tax) {
         : '';
 }
 const debtsSelect = document.getElementById('goalDebts');
+const billSelect = document.getElementById('goalBill');
 const scenarioSelect = document.getElementById('goalScenario');
 
 // Only the chosen source's controls are enabled. Disabled controls are omitted
@@ -704,6 +726,8 @@ async function refreshEstimate(writeAmount = true) {
     } else if (chosen === 'annual_budget') {
         if (budgetCategoryField.value) params.set('target_params[category_id]', budgetCategoryField.value);
         if (budgetGroupField.value) params.set('target_params[group_name]', budgetGroupField.value);
+    } else if (chosen === 'next_bill') {
+        if (billSelect.value) params.set('target_params[bill_id]', billSelect.value);
     } else if (chosen === 'debt_balances') {
         [...(debtsSelect?.selectedOptions || [])].forEach(
             (option, i) => params.set(`target_params[debt_ids][${i}]`, option.value),
@@ -750,7 +774,11 @@ async function refreshEstimate(writeAmount = true) {
     // rounds the suggestion has not made their goal stale. Deliberately skipped
     // when an existing goal opens — the stored target is the one the user chose,
     // and overwriting it on open would silently spend the rounding they did.
-    if (writeAmount) document.getElementById('goalTarget').value = result.amount.toFixed(2);
+    if (writeAmount) {
+        document.getElementById('goalTarget').value = result.amount.toFixed(2);
+        // Picking a bill is picking its date, unless the goal has none.
+        if (result.due_on && !ongoingInput.checked) targetDateInput.value = result.due_on;
+    }
 
     renderCaution(result.caution);
 }
@@ -761,6 +789,7 @@ groupsSelect?.addEventListener('change', refreshEstimate);
 skipTaxInput.addEventListener('change', refreshEstimate);
 debtsSelect?.addEventListener('change', refreshEstimate);
 scenarioSelect?.addEventListener('change', refreshEstimate);
+billSelect.addEventListener('change', refreshEstimate);
 budgetLineSelect.addEventListener('change', () => {
     syncBudgetLineFields();
     refreshEstimate();
@@ -847,6 +876,7 @@ document.getElementById('goalModal').addEventListener('show.bs.modal', (e) => {
             option.selected = chosen.includes(option.value);
         });
     }
+    billSelect.value = isEdit ? (trigger.dataset.bill || '') : '';
     if (scenarioSelect) scenarioSelect.value = isEdit ? (trigger.dataset.scenario || '') : '';
     // false: an existing goal keeps the target it was saved with. A drift the
     // recipe has since developed is the card's alert to report, not something to

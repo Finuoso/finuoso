@@ -31,9 +31,22 @@ function initBillModal(root) {
     const syncSecondDay = () => show(secondDay, frequency.value === 'semimonthly');
     frequency.addEventListener('change', syncSecondDay);
 
+    // A reminder is for a trial, or for what comes less often than monthly.
+    const trial = modal.querySelector('#billTrial');
+    const remind = modal.querySelector('#billRemind');
+    let paycheck = false;
+    const syncRemind = () => show(modal.querySelector('#billRemindField'),
+        !paycheck && (trial.checked || frequency.selectedOptions[0]?.dataset.seldom === '1'));
+    frequency.addEventListener('change', syncRemind);
+    trial.addEventListener('change', () => {
+        // Somebody saying it is a trial wants to hear before it ends.
+        if (trial.checked && remind.value === '') remind.value = '3';
+        syncRemind();
+    });
+
     modal.addEventListener('show.bs.modal', (event) => {
         const from = event.relatedTarget?.dataset ?? {};
-        const paycheck = from.direction === 'in';
+        paycheck = from.direction === 'in';
         const editing = from.mode === 'edit';
 
         modal.querySelector('#billModalTitle').textContent = editing ? (paycheck ? 'Edit Paycheck' : 'Edit Bill') : 'Add Bill';
@@ -54,6 +67,9 @@ function initBillModal(root) {
         set('#billAccount', from.account);
         set('#billNote', from.note);
         modal.querySelector('#billVaries').checked = from.varies === '1';
+        trial.checked = from.trial === '1';
+        remind.value = from.remind ?? '';
+        syncRemind();
 
         // A bill that is already paused or ended has these beside it in its list.
         modal.querySelector('#billStop').classList.toggle('d-none', !editing || from.stopped === '1');

@@ -172,6 +172,12 @@ final class GoalTargetDerivation
         return $this->source === GoalTargetSource::MonthsOfExpenses && ($this->params['hold_month'] ?? false) === true;
     }
 
+    /** The bill's due date this target was set for, or null for every other source. */
+    public function dueOn(): ?Carbon
+    {
+        return isset($this->params['due_on']) ? Carbon::parse($this->params['due_on']) : null;
+    }
+
     /** Whether the user chose to leave tax on income out of a month of expenses. */
     public function skipsIncomeTax(): bool
     {
@@ -241,6 +247,12 @@ final class GoalTargetDerivation
                 'group_name' => isset($params['group_name']) && $params['group_name'] !== ''
                     ? (string) $params['group_name']
                     : null,
+            ], fn ($value) => $value !== null),
+            GoalTargetSource::NextBill => array_filter([
+                'bill_id' => is_numeric($params['bill_id'] ?? null) ? (int) $params['bill_id'] : null,
+                // The day it was due when the target was set, so that the goal can
+                // tell when the bill has moved on to its next one.
+                'due_on' => is_string($params['due_on'] ?? null) && Carbon::hasFormat($params['due_on'], 'Y-m-d') ? $params['due_on'] : null,
             ], fn ($value) => $value !== null),
             GoalTargetSource::DebtBalances => array_filter([
                 'debt_ids' => is_array($params['debt_ids'] ?? null)

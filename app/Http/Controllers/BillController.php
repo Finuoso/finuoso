@@ -5,14 +5,18 @@ namespace App\Http\Controllers;
 use App\Bills\BillBudget;
 use App\Bills\BillFinder;
 use App\Bills\BillMatcher;
+use App\Bills\BillWatch;
 use App\Enums\BillFrequency;
+use App\Guidance\Arrival;
 use App\Models\Account;
 use App\Models\Bill;
 use App\Models\BudgetItem;
 use App\Models\Category;
 use App\Models\RemoteAccount;
+use App\Services\GuidanceEvaluator;
 use App\Support\CurrentUser;
 use App\Support\MerchantNormalizer;
+use App\Support\Money;
 use App\Support\NumericInput;
 use App\Support\UserClock;
 use Closure;
@@ -22,6 +26,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Number;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -31,9 +36,12 @@ use Illuminate\View\View;
  */
 class BillController extends Controller
 {
-    public function __construct(private readonly BillFinder $finder, private readonly BillMatcher $matcher) {}
+    /** How far ahead a reminder may be asked for, in days. */
+    public const REMIND = [3 => '3 days before', 7 => 'A week before', 14 => 'Two weeks before', 30 => 'A month before'];
 
-    public function index(): View
+    public function __construct(private readonly BillFinder $finder, private readonly BillMatcher $matcher, private readonly BillWatch $watch, private readonly GuidanceEvaluator $guidance) {}
+
+    public function index(Request $request): View
     {
         $today = UserClock::today();
 
@@ -61,6 +69,9 @@ class BillController extends Controller
             'accounts' => Account::visible()->ordered()->get(),
             'budgeted' => $this->budgetedElsewise($bills->pluck('bill'), $today->year),
             'handKept' => $this->handKept(),
+            'prices' => $active->mapWithKeys(fn (array $row) => [$row['bill']->id => BillWatch::newPrice($row['bill'], $row['agenda'])]),
+            'lastSeen' => $active->mapWithKeys(fn (array $row) => [$row['bill']->id => $this->watch->lastSeen($row['bill'], $row['agenda'], $today)]),
+            'arrival' => Arrival::fromRequest($request, $this->guidance, []),
             'today' => $today,
         ]);
     }
@@ -138,8 +149,28 @@ class BillController extends Controller
             $bill->save();
             $this->matcher->billSaved($bill);
         });
+        $this->guidance->forget($request->user());
 
         return redirect()->route('bills.index')->with('status', $bill->isPaycheck() ? 'Paycheck updated.' : 'Bill updated.');
+    }
+
+    /**
+     * Take the price the bill was last paid at. The figure is posted so that a
+     * page left open over a newer payment cannot save one nobody was shown.
+     */
+    public function price(Request $request, Bill $bill): RedirectResponse
+    {
+        $this->owns($bill);
+        $price = BillWatch::newPrice($bill, $bill->agenda());
+
+        if ($price === null || Money::plain($price) !== $request->input('amount')) {
+            return redirect()->route('bills.index')->with('status', 'That price has changed since. Look again before using it.');
+        }
+
+        $bill->update(['amount' => $price]);
+        $this->guidance->forget($request->user());
+
+        return redirect()->route('bills.index')->with('status', "{$bill->name} is now ".Number::currency($price).'.');
     }
 
     /** Pause, end, or start again. The record and its history stay either way. */
@@ -156,6 +187,8 @@ class BillController extends Controller
             };
             $this->matcher->billSaved($bill);
         });
+        // The answer to a bill not seen since: the guidance cache rule.
+        $this->guidance->forget($request->user());
 
         $what = $bill->isPaycheck() ? 'Paycheck' : 'Bill';
 
@@ -178,7 +211,7 @@ class BillController extends Controller
     private function validated(Request $request, ?Bill $bill = null): array
     {
         $request->merge(NumericInput::sanitizeFields($request->all(), ['amount']));
-        $request->merge(['amount_varies' => $request->boolean('amount_varies')]);
+        $request->merge(['amount_varies' => $request->boolean('amount_varies'), 'trial' => $request->boolean('trial')]);
 
         $categories = Category::forUser()->moneyOut()->pluck('id');
 
@@ -193,6 +226,8 @@ class BillController extends Controller
             'amount_varies' => ['boolean'],
             'frequency' => ['required', Rule::enum(BillFrequency::class)],
             'next_due_on' => ['required', 'date_format:Y-m-d', 'after:1999-12-31', 'before:2100-01-01'],
+            'trial' => ['boolean'],
+            'remind_days' => ['nullable', 'integer', Rule::in(array_keys(self::REMIND))],
             'second_day' => self::secondDayRules('frequency', $request->input('next_due_on')),
             'ends_on' => array_filter([
                 'nullable', 'date_format:Y-m-d', 'before:2100-01-01',
@@ -214,7 +249,7 @@ class BillController extends Controller
         // A paycheck's figures and categories are its lines, saved from a
         // deposit. A posted one is not a decision anybody made here.
         if ($bill?->isPaycheck()) {
-            $rules = Arr::except($rules, ['amount', 'amount_varies', 'category_id', 'account_id']);
+            $rules = Arr::except($rules, ['amount', 'amount_varies', 'trial', 'remind_days', 'category_id', 'account_id']);
         }
 
         $data = $request->validate($rules, [
@@ -226,6 +261,11 @@ class BillController extends Controller
             'category_id' => 'category',
             'account_id' => 'account',
         ]);
+
+        // Kept only where it can speak: see BillWatch::isReminderDue().
+        if (! $bill?->isPaycheck() && ! $data['trial'] && ! BillFrequency::from($data['frequency'])->isSeldom()) {
+            $data['remind_days'] = null;
+        }
 
         return ['second_day' => $data['frequency'] === BillFrequency::Semimonthly->value ? $data['second_day'] : null] + $data;
     }

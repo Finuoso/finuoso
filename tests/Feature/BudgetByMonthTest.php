@@ -146,7 +146,7 @@ class BudgetByMonthTest extends TestCase
         $this->assertSame([50.0, 3050.0, 3150.0], [$detail['months'][1]->budget, $detail['months'][2]->budget, $detail['months'][2]->cum_budget]);
 
         $accuracy = app(BudgetAccuracyService::class)->report(2026);
-        $this->assertSame(3400.0, $accuracy['sections'][CashFlow::Expense->value]->first()['rows']->firstWhere('name', 'Insurance')->cells[2026]->budget);
+        $this->assertSame(3400.0, $accuracy['sections'][CashFlow::Expense->value]->flatMap(fn (array $group) => $group['rows'])->firstWhere('name', 'Insurance')->cells[2026]->budget);
 
         $season = app(BudgetSeasonalityService::class)->report(2026)['sections'][CashFlow::Expense->value]->firstWhere('name', 'Insurance');
         $this->assertSame([300.0, 0], [$season->monthly_budget, $season->months_over_budget]);

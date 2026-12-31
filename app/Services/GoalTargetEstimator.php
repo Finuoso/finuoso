@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\CashFlow;
 use App\Enums\GoalTargetSource;
+use App\Models\Bill;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\DebtAccount;
@@ -68,10 +69,17 @@ class GoalTargetEstimator
     /**
      * Whether a drift reading is worth saying out loud.
      *
-     * @param  array{was: float, now: float, delta: float}  $drift
+     * A bill's price is a figure and not an estimate, so any change to it counts,
+     * and so does a new due date.
+     *
+     * @param  array{was: float, now: float, delta: float, due?: Carbon|null}  $drift
      */
     public static function meaningful(array $drift): bool
     {
+        if (array_key_exists('due', $drift)) {
+            return $drift['due'] !== null || abs($drift['delta']) >= 1;
+        }
+
         if ($drift['was'] <= 0) {
             return false;
         }
@@ -112,6 +120,7 @@ class GoalTargetEstimator
         return match ($source) {
             GoalTargetSource::MonthsOfExpenses => $this->monthsOfExpenses($params, $today),
             GoalTargetSource::AnnualBudget => $this->annualBudget($params, $today),
+            GoalTargetSource::NextBill => $this->nextBill($params, $today),
             GoalTargetSource::DebtBalances => $this->debtBalances($params, $today),
             GoalTargetSource::InsuranceGap => $this->insuranceGap($params, $today),
         };
@@ -278,6 +287,41 @@ class GoalTargetEstimator
             basisNoun: 'budgeted for '.$noun,
             sourceNote: 'across '.$year,
             sourceYear: $year,
+        );
+    }
+
+    /**
+     * What a bill's next payment comes to, and when. One paid today answers with
+     * the one after it, which is how the goal learns to start over.
+     *
+     * @param  array<string, mixed>  $params
+     */
+    private function nextBill(array $params, Carbon $today): GoalTargetRecommendation
+    {
+        $unavailable = fn (string $reason) => GoalTargetRecommendation::unavailable(GoalTargetSource::NextBill, $params, $reason);
+
+        if (! is_numeric($params['bill_id'] ?? null)) {
+            return $unavailable('Pick the bill this goal is saving up for.');
+        }
+
+        $bill = Bill::forUser()->outgoing()->with('dates')->find((int) $params['bill_id']);
+        if ($bill === null) {
+            return $unavailable('That bill is gone. Pick another.');
+        }
+
+        $next = $bill->isPaused() ? null : $bill->agenda($today)->next;
+        if ($next === null || $next->amount <= 0) {
+            return $unavailable($bill->name.' has no payment to come.');
+        }
+
+        return GoalTargetRecommendation::of(
+            source: GoalTargetSource::NextBill,
+            params: ['bill_id' => $bill->id, 'due_on' => $next->on->toDateString()],
+            amount: $next->amount,
+            basis: $next->amount,
+            basisNoun: 'for '.$bill->name,
+            sourceNote: 'due '.$next->on->format('M j, Y'),
+            sourceYear: $next->on->year,
         );
     }
 
@@ -466,7 +510,7 @@ class GoalTargetEstimator
      * target_amount, so a user who rounded the suggestion is not told their goal
      * has drifted. See GoalTargetDerivation's docblock.
      *
-     * @return array{was: float, now: float, delta: float}|null
+     * @return array{was: float, now: float, delta: float, due?: Carbon|null}|null
      */
     public function drift(SavingsGoal $goal, ?Carbon $today = null): ?array
     {
@@ -482,7 +526,7 @@ class GoalTargetEstimator
      * arithmetic out here is what lets it hold the recommendation itself without
      * a second copy of the comparison living in the controller.
      *
-     * @return array{was: float, now: float, delta: float}|null
+     * @return array{was: float, now: float, delta: float, due?: Carbon|null}|null
      */
     public function driftFrom(SavingsGoal $goal, ?GoalTargetRecommendation $fresh): ?array
     {
@@ -495,7 +539,14 @@ class GoalTargetEstimator
         $was = $derivation->amount();
         $now = (float) $fresh->amount;
 
-        return ['was' => $was, 'now' => $now, 'delta' => round($now - $was, 2)];
+        $drift = ['was' => $was, 'now' => $now, 'delta' => round($now - $was, 2)];
+        if ($derivation->source !== GoalTargetSource::NextBill) {
+            return $drift;
+        }
+
+        $due = $fresh->derivation()->dueOn();
+
+        return $drift + ['due' => $due !== null && $derivation->dueOn()?->isSameDay($due) !== true ? $due : null];
     }
 
     /**

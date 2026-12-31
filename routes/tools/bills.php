@@ -13,6 +13,7 @@ Route::post('/bills', [BillController::class, 'store'])->name('bills.store');
 Route::put('/bills/{bill}', [BillController::class, 'update'])->name('bills.update');
 Route::delete('/bills/{bill}', [BillController::class, 'destroy'])->name('bills.destroy');
 Route::put('/bills/{bill}/state', [BillController::class, 'state'])->name('bills.state');
+Route::put('/bills/{bill}/price', [BillController::class, 'price'])->name('bills.price');
 
 // Answers to what the ledger suggests. Adding a bill from one is bills.store.
 Route::post('/bills/suggestions/paycheck', [BillSuggestionController::class, 'paycheck'])->name('bills.suggestions.paycheck');

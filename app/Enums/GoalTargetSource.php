@@ -38,6 +38,9 @@ enum GoalTargetSource: string
     /** One budget line's annual amount — the sinking fund (car insurance, property tax). */
     case AnnualBudget = 'annual_budget';
 
+    /** A bill's next payment, and the day it is due. */
+    case NextBill = 'next_bill';
+
     /**
      * What is still owed across the debts — saving up to clear them outright.
      *
@@ -80,6 +83,7 @@ enum GoalTargetSource: string
         return match ($this) {
             self::MonthsOfExpenses => 'Months of expenses',
             self::AnnualBudget => 'A year of one budget line',
+            self::NextBill => 'The next payment on a bill',
             self::DebtBalances => 'Clearing a debt outright',
             self::InsuranceGap => 'My life-insurance shortfall',
         };
@@ -97,6 +101,7 @@ enum GoalTargetSource: string
         return match ($this) {
             self::MonthsOfExpenses => 'Your emergency fund: how many months you could cover if the money stopped. Worked out from what you actually spend — your tracked months where you have them, your budget otherwise.',
             self::AnnualBudget => 'A sinking fund for something that arrives once a year: the target is what you have budgeted for that line over a whole year, so setting aside a twelfth of it each month arrives on time.',
+            self::NextBill => 'For a bill that comes a few times a year or less, from your Bills page. The target is its next payment and the date is the day it is due. When the bill is paid or its price changes, the goal offers the new amount and date.',
             self::DebtBalances => 'For a debt on a promotional rate you need to clear before it expires: the target is the total still owed, so the goal is funded at the moment you could pay it off. On an ordinary rate, paying the balance down as you go costs less than saving the same money beside it — pick the debts and this will tell you which case you are in.',
             self::InsuranceGap => 'What your needs analysis says you are short of cover for this year. A large figure by nature — this is the cover you would otherwise buy, held instead.',
         };
@@ -121,6 +126,7 @@ enum GoalTargetSource: string
         return match ($this) {
             self::MonthsOfExpenses => null,
             self::AnnualBudget => 'a year',
+            self::NextBill => 'a payment',
             self::DebtBalances => 'owed',
             self::InsuranceGap => 'of shortfall',
         };
@@ -173,6 +179,7 @@ enum GoalTargetSource: string
                 'category_id' => ['nullable', 'integer'],
                 'group_name' => ['nullable', 'string', 'max:40'],
             ],
+            self::NextBill => ['bill_id' => ['required', 'integer']],
             // Absent means every debt, which is the ordinary answer; a list
             // narrows it to the ones the reader means to clear.
             self::DebtBalances => [

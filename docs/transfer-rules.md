@@ -51,7 +51,8 @@ to tie a card payment a bank recorded on both sides. This covers `TransferServic
   `ledger-transfers.js`, over `AccountType::transferKind()`). An Expense category on a payment to a
   Credit Card: its purchases already count as spending, though a card whose purchases are not tracked
   here is a fair reason. An Income category on money leaving Checking or Cash, or coming from Savings: it
-  says which way income moves, and that money already held usually needs no category. **An IRA or other
+  says which way income moves, in bold and the warning color so it reads as being about this pick, and
+  then that money already held usually needs no category. **An IRA or other
   investment paying into checking gets none**, since that is how retirement income is recorded.
   **Not:** any wording that calls a category on a transfer unusual in itself.
 - **A card's paydown is not worked out yet.** Paying $500 of which $350 is new purchases is $150 of

@@ -145,12 +145,14 @@ describe('category', () => {
         const note = () => (hidden('txnCategoryNote') ? '' : $('#txnCategoryNote').textContent);
         open(transfer({ category: '5' }));
         expect(note()).toContain('already count as spending');
+        expect($('#txnCategoryNote strong')).toBeNull();
 
         $('#txnTransferAccount').value = '2';
         $('#txnTransferAccount').dispatchEvent(new Event('change'));
         expect(note()).toBe('');
         pick('6');
-        expect(note()).toContain('takes away from your income');
+        expect(note()).toBe('This takes away from your income. Moving money you already have usually needs no category.');
+        expect($('#txnCategoryNote strong').textContent).toBe('This takes away from your income.');
         pick('');
         expect(note()).toBe('');
 
@@ -178,8 +180,8 @@ describe('category', () => {
         ['an IRA withdrawal', 'income', '', 'everyday', ''],
         ['a transfer line', '', 'everyday', 'savings', ''],
     ])('%s', (_, section, from, to, says) => {
-        const text = categoryNote({ section, from, to });
-        says === '' ? expect(text).toBe('') : expect(text).toContain(says);
+        const note = categoryNote({ section, from, to });
+        says === '' ? expect(note).toBeNull() : expect(`${note.warning} ${note.text}`).toContain(says);
     });
 
     test("the row's link opens that row's Edit on the picker, once", () => {

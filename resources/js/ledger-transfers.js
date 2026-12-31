@@ -19,7 +19,8 @@
 // form still holds the previous row.
 
 /**
- * The one line a transfer's category may need, or an empty string.
+ * The one line a transfer's category may need, or null. `warning` is the part
+ * about this pick, drawn to stand out from ordinary help text; `text` follows it.
  *
  * Kinds are AccountType::transferKind(). An IRA paying into checking gets no
  * note: that is how retirement income is meant to be recorded. The verb follows
@@ -27,14 +28,17 @@
  * for any other counts against income.
  *
  * @param {{ section: string, from: string, to: string }} transfer
+ * @returns {?{ warning: string, text: string }}
  */
 export function categoryNote({ section, from, to }) {
-    if (section === 'expense' && to === 'card') return 'This card’s purchases already count as spending.';
-    if (section !== 'income') return '';
-    if (from === 'savings') return 'This adds to your income. Money you had already saved usually needs no category.';
-    if (from !== 'everyday') return '';
-    const verb = to === 'everyday' ? 'adds to' : 'takes away from';
-    return `This ${verb} your income. Moving money you already have usually needs no category.`;
+    if (section === 'expense' && to === 'card') return { warning: '', text: 'This card’s purchases already count as spending.' };
+    if (section !== 'income') return null;
+    if (from === 'savings') return { warning: 'This adds to your income.', text: 'Money you had already saved usually needs no category.' };
+    if (from !== 'everyday') return null;
+    return {
+        warning: to === 'everyday' ? 'This adds to your income.' : 'This takes away from your income.',
+        text: 'Moving money you already have usually needs no category.',
+    };
 }
 
 /**
@@ -108,8 +112,16 @@ export function initLedgerTransfers(
         const there = account.selectedOptions[0]?.dataset.kind ?? '';
         const [from, to] = direction.value === 'outflow' ? [here, there] : [there, here];
         const section = expenses.has(String(value)) ? 'expense' : incomes.has(String(value)) ? 'income' : '';
-        note.textContent = box.checked ? categoryNote({ section, from, to }) : '';
-        show(note, note.textContent !== '');
+        const says = box.checked ? categoryNote({ section, from, to }) : null;
+        note.replaceChildren();
+        if (says?.warning) {
+            const strong = document.createElement('strong');
+            strong.className = 'text-warning-emphasis';
+            strong.textContent = says.warning;
+            note.append(strong, ' ');
+        }
+        if (says) note.append(says.text);
+        show(note, says !== null);
     }
 
     let focusCategory = false;

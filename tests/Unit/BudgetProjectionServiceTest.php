@@ -10,6 +10,7 @@ use App\Services\BudgetProjectionService;
 use App\Services\BudgetSummaryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class BudgetProjectionServiceTest extends TestCase
@@ -108,6 +109,81 @@ class BudgetProjectionServiceTest extends TestCase
         $this->assertSame('budget', $figures[$premium->id]->basis);
         $this->assertSame(1800.0, $figures[$taxes->id]->expected);
         $this->assertSame('actual', $figures[$taxes->id]->basis);
+    }
+
+    /**
+     * An irregular line over a finished 2025 and seven tracked months of 2026.
+     *
+     * @param  array<int, float>  $last
+     * @param  array<int, float>  $now
+     */
+    private function irregularFigure(float $budget, array $last, array $now): object
+    {
+        $this->line(0, [2025 => array_fill(1, 12, 100.0), 2026 => array_fill(1, 7, 100.0)]);
+        $line = $this->line($budget, [2025 => $last, 2026 => $now]);
+        $line->update(['irregular' => true]);
+
+        return $this->service->yearEnd(2026, $this->today)['categories'][$line->id];
+    }
+
+    /**
+     * A premium paid last October and this March read as both: what is paid, plus
+     * last year's October. Once last year's total is as good as paid, what those
+     * months held is not still to come.
+     */
+    #[DataProvider('movedPremiums')]
+    public function test_a_premium_that_moved_earlier_is_not_counted_twice(float $budget, float $paid, float $expected, string $basis): void
+    {
+        $figure = $this->irregularFigure($budget, [10 => 1200.0], [3 => $paid]);
+
+        $this->assertSame($expected, $figure->expected);
+        $this->assertSame($basis, $figure->basis);
+        $this->assertNull($figure->seasonal);
+        $this->assertSame($expected, $figure->high);
+    }
+
+    public static function movedPremiums(): array
+    {
+        return [
+            'same price, on budget' => [1200, 1200, 1200, 'budget'],
+            'same price, budget above' => [1500, 1200, 1500, 'budget'],
+            'price up, budget below' => [1200, 1300, 1300, 'budget'],
+            'no budget' => [0, 1200, 1200, 'actual'],
+            'price up, no budget' => [0, 1300, 1300, 'actual'],
+            'down a tenth' => [1200, 1080, 1200, 'budget'],
+        ];
+    }
+
+    /** What the rule above must leave alone. */
+    #[DataProvider('unmovedPremiums')]
+    public function test_an_irregular_line_still_follows_last_year(float $budget, array $last, array $now, float $expected): void
+    {
+        $figure = $this->irregularFigure($budget, $last, $now);
+
+        $this->assertSame($expected, $figure->expected);
+        $this->assertSame('seasonal', $figure->basis);
+    }
+
+    public static function unmovedPremiums(): array
+    {
+        return [
+            'two a year, one to come' => [1500, [4 => 600.0, 10 => 600.0], [4 => 600.0], 1200],
+            'two a year, price up' => [1200, [4 => 600.0, 10 => 600.0], [4 => 650.0], 1250],
+            // Paid on time with nothing left to come, so the budget is not asked.
+            'one a year, already paid' => [1500, [3 => 1200.0], [3 => 1200.0], 1200],
+            // Known and left as it is: nothing says October is when it now comes.
+            'moved later' => [1200, [3 => 1200.0], [], 0],
+        ];
+    }
+
+    public function test_a_moved_premium_is_judged_only_against_a_whole_last_year(): void
+    {
+        $this->line(0, [2025 => array_fill(8, 5, 100.0), 2026 => array_fill(1, 7, 100.0)]);
+        $line = $this->line(1200, [2025 => [10 => 1200.0], 2026 => [3 => 1200.0]]);
+        $line->update(['irregular' => true]);
+
+        // Last year began in August, so its total is not a year of payments.
+        $this->assertSame(2400.0, $this->service->yearEnd(2026, $this->today)['categories'][$line->id]->expected);
     }
 
     public function test_seasonal_needs_last_year_to_cover_every_remaining_month(): void

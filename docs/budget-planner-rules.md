@@ -403,7 +403,20 @@ times a year*). Monthly totals cannot say that a line is an annual premium or a 
 `pace` multiplies one payment by twelve over the months tracked: a $3,000 premium paid in March and
 read in August came to a $5,143 year. Such a line's `budget` figure is the budget itself, or what is
 paid when that is more, since its budget is a year of payments rather than a monthly rate, and its
-`expected` is `seasonal`, then that, then what is tracked so far. The reader marks it; nothing guesses
+`expected` is `seasonal`, then that, then what is tracked so far.
+
+**An irregular line stops following last year once last year's total is paid.** `seasonal` adds last
+year's remaining months to what is paid, so a $1,200 premium that moved from October to March read as
+$2,400. When the line has reached nine tenths of a whole last year's total and `seasonal` still expects
+more, it has no `seasonal`, and `expected` falls to the budget figure. Nine tenths, so a premium that
+came down a little counts. Only over a last year tracked in all twelve months, since the total of part
+of one is not a year of payments. A line with nothing left to come keeps `seasonal`, so one paid on time
+is not raised to its budget. **Not fixed:** a premium that moved *later* reads $0 until it is paid, since
+nothing says when it now comes, and one that moved and fell by more than a tenth is still counted twice.
+**Not:** last year's total as the figure, which hides a price that rose; **nor** stopping at what is paid,
+which said a travel line had nothing more to come. `BudgetProjectionServiceTest::movedPremiums()`.
+
+The reader marks the line; nothing guesses
 it, because the recurring-charge rule's ledger reading is optional and silent more often than not.
 **Not:** reading a season off Seasonality's peak ratio, which needs six covered months and calls a
 line seasonal that is merely lumpy.

@@ -30,7 +30,9 @@ use Illuminate\Support\Collection;
  * annual premium over three tracked months is not a quarter of four premiums.
  * Its `budget` figure is the budget itself, or what is paid when that is more,
  * since its budget is a year of payments rather than a monthly rate, and its
- * `expected` is seasonal, then that, then what is tracked so far.
+ * `expected` is seasonal, then that, then what is tracked so far. It has no
+ * seasonal once last year's total is as good as paid: a premium that moved from
+ * October to March was counted twice, once as paid and once from last year.
  *
  * `expected` is seasonal where it exists and pace otherwise. Before anything
  * is tracked it is last year's total, then the budget. A year that is over
@@ -64,6 +66,9 @@ use Illuminate\Support\Collection;
  */
 class BudgetProjectionService
 {
+    /** The share of last year's total at which an irregular line's year counts as paid. */
+    private const YEAR_PAID = 0.9;
+
     public function __construct(private BudgetSummaryService $summary) {}
 
     /**
@@ -164,6 +169,13 @@ class BudgetProjectionService
             // An irregular line's budget is a year's payments, not a monthly
             // rate: the year comes to it, or to what is paid when that is more.
             if ($irregular[$id]) {
+                // Last year's remaining months are not still to come when their
+                // payment has been made already, in another month.
+                $lastTotal = count($lastMonths) === 12 ? round(array_sum($last[$id] ?? []), 2) : 0.0;
+                if ($lastTotal > 0 && $seasonal > $actual && $actual >= round($lastTotal * self::YEAR_PAID, 2)) {
+                    $seasonal = null;
+                }
+
                 $plan = $budget > 0 ? round(max($actual, $budget), 2) : null;
                 $categories[$id] = $this->figure(
                     $actual, null, $seasonal, $plan,

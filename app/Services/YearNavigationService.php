@@ -246,6 +246,7 @@ class YearNavigationService
                 foreach ($budget->items as $item) {
                     BudgetItem::query()->create([
                         'budget_id' => $copy->id,
+                        'bill_id' => $item->bill_id,
                         'name' => $item->name,
                         'amount' => $item->amount,
                         'note' => $item->note,

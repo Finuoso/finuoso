@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Bills\BillBudget;
 use App\Models\Budget;
 use App\Models\BudgetItem;
 use App\Services\BudgetSummaryService;
@@ -20,7 +21,7 @@ class BudgetPayload
      */
     public static function make(Budget $budget, BudgetSummaryService $summary): array
     {
-        $budget->refresh()->load(['items', 'category']);
+        $budget->refresh()->load(['items.bill.lines', 'items.bill.dates', 'items.budget', 'category']);
         $totals = $summary->totalsForYear($budget->year);
         $category = $budget->category;
 
@@ -51,6 +52,11 @@ class BudgetPayload
             'name' => $item->name,
             'amount' => number_format((float) $item->amount, 2, '.', ''),
             'note' => $item->note,
+            'bill' => $item->bill === null ? null : [
+                'name' => $item->bill->name,
+                // A year of it now, where that is not what the item says.
+                'new_amount' => ($new = BillBudget::newFigure($item)) === null ? null : Money::plain($new),
+            ],
         ];
     }
 }

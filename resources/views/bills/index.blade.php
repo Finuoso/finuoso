@@ -75,6 +75,7 @@
                                     @if ($about)
                                         <div class="small text-muted">{{ implode(' · ', $about) }}</div>
                                     @endif
+                                    @include('bills.partials._budgeted')
                                 </td>
                                 <td data-label="Next due">
                                     @if ($agenda->unanswered)

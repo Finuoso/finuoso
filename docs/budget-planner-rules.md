@@ -509,8 +509,8 @@ is a lump sum and cannot say that $600 of it was a gym that stopped charging in 
   amount after the first and a $1,500 line becomes the $900 its charges add up to. The remainder is
   fixed when fetched and does **not** follow the ticks: unticking is how the reader takes a charge out
   of the budget.
-- **An item keeps no link to its merchant.** "Already an item" is a name match. A stored link is what
-  a standing nudge would need, and it is on ROADMAP with the honesty test it must pass.
+- **An item made from a charge keeps no link to its merchant.** "Already an item" is a name match. One
+  made from a bill does (the bill-item rule in `docs/bills-rules.md`), and the popup lists those first.
 - **The Next-Year Planner shows it only where a line is in question** (the "budgeted, nothing tracked"
   and "unusual year" flags), under the Why column: the line's items, each repeating charge's sentence,
   and a link that opens the line's popup (`/budget/{year}?itemize={category}`). The CSV does not carry

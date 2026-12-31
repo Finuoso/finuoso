@@ -125,7 +125,7 @@ reads it (run their tests too), and its test filter. The JavaScript tests run wi
   `bills.md`, `docs/bills-rules.md`.
 - **Reads:** accounts, for the names a bill can be paid from; the ledger, for what repeats, through
   `RecurringChargeObserver`, which the budget planner owns.
-- **Read by:** the ledger, whose split editor saves and uses paychecks (`PaycheckRecorder`, called from
+- **Read by:** the budget planner's itemize popup (`BillBudget`); the ledger, whose split editor saves and uses paychecks (`PaycheckRecorder`, called from
   `TransactionController`). `CategoryController` moves a bill's category, and a paycheck line's, when one
   is deleted. `Transaction`'s saved hook asks `BillMatcher` about every row written.
 - **Tests:** `--filter='\b(Bill|Paycheck|TransactionSplit|CategoryDelete)'`

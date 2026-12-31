@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Bills\BillBudget;
 use App\Bills\BillFinder;
 use App\Bills\BillMatcher;
 use App\Enums\BillFrequency;
 use App\Models\Account;
 use App\Models\Bill;
+use App\Models\BudgetItem;
 use App\Models\Category;
 use App\Models\RemoteAccount;
 use App\Support\CurrentUser;
@@ -18,6 +20,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -56,9 +59,26 @@ class BillController extends Controller
             'annual' => round($active->sum(fn (array $row) => $row['bill']->annual()), 2),
             'categories' => Category::forUser()->moneyOut()->ordered()->get(),
             'accounts' => Account::visible()->ordered()->get(),
+            'budgeted' => $this->budgetedElsewise($bills->pluck('bill'), $today->year),
             'handKept' => $this->handKept(),
             'today' => $today,
         ]);
+    }
+
+    /**
+     * This year's budget items whose bill now comes to something else, by bill,
+     * for a line under it that opens the item.
+     *
+     * @param  Collection<int, Bill>  $bills
+     * @return Collection<int, Collection<int, BudgetItem>>
+     */
+    private function budgetedElsewise(Collection $bills, int $year): Collection
+    {
+        return BudgetItem::query()->whereIn('bill_id', $bills->pluck('id'))
+            ->whereHas('budget', fn ($budget) => $budget->forUser()->where('year', $year))
+            ->with(['budget.category', 'bill.lines', 'bill.dates'])->get()
+            ->filter(fn (BudgetItem $item) => BillBudget::newFigure($item) !== null)
+            ->groupBy('bill_id');
     }
 
     /**

@@ -425,7 +425,7 @@ final class UserDataManifest
                 Budget::query()->where('user_id', $user->id)->select('id')
             ),
                 keep: ['name', 'amount', 'note', 'sort_order'],
-                refs: ['budget_id' => 'budgets']),
+                refs: ['budget_id' => 'budgets', 'bill_id' => 'bills']),
             new UserDataSection('transaction-splits', 'split', TransactionSplit::query()->whereIn(
                 'transaction_id',
                 Transaction::query()->where('user_id', $user->id)->select('id')

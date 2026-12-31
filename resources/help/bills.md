@@ -56,6 +56,12 @@ and **Undo** takes the match back for good.
 If your bank shows a different name, enter it in **Payee in your ledger** when you edit the bill. For an
 account you keep by hand, **Record payment** opens the ledger's form filled in.
 
+## Bills and your budget
+
+In the budget planner, open **Itemize** on a line and choose **Suggest items** to list its bills at what
+they cost in a year. If a price changes later, the item offers the new figure with **Use it**. Your
+budget does not change until you do.
+
 ## Bills found in your ledger
 
 If you keep a ledger, the page lists charges and paychecks that repeat in it. Nothing is added until you

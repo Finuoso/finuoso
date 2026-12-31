@@ -35,6 +35,7 @@
                             @if ($taken->isNotEmpty())
                                 <div class="small text-muted">Taken out: {{ $taken->map(fn ($line) => ($line->category?->name ?? 'Uncategorized').' '.\Illuminate\Support\Number::currency(abs((float) $line->amount)))->implode(', ') }}</div>
                             @endif
+                            @include('bills.partials._budgeted')
                         </td>
                         <td data-label="Next payday">
                             <div>

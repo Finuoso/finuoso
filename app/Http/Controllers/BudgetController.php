@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Bill;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
@@ -89,6 +90,7 @@ class BudgetController extends Controller
             // The itemize popup's "Suggest from ledger" reads the ledger, so it is
             // not rendered at all with Accounts off — and its endpoint 404s anyway.
             'accountsEnabled' => CurrentUser::accountsEnabled(),
+            'hasBills' => Bill::forUser()->exists(),
         ]);
     }
 }

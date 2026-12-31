@@ -281,14 +281,15 @@
                 </div>
                 <div id="itemList"></div>
                 <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="addItemBtn">+ Add item</button>
-                {{-- An offer behind a button, never a pre-fill: the ledger's repeating
-                     charges in this line, each as a ready-made item. Not rendered with
-                     Accounts off, and the endpoint behind it 404s there anyway. See the
-                     recurring-charge rule in docs/budget-planner-rules.md. --}}
-                @if ($accountsEnabled)
-                    <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="suggestItemsBtn">Suggest from ledger</button>
+                {{-- An offer behind a button, never a pre-fill: this line's bills, then
+                     the ledger's repeating charges, each as a ready-made item. Not
+                     rendered for a reader with neither, and the endpoint behind it 404s
+                     there anyway. See the recurring-charge rule in
+                     docs/budget-planner-rules.md. --}}
+                @if ($accountsEnabled || $hasBills)
+                    <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="suggestItemsBtn">{{ $hasBills ? 'Suggest items' : 'Suggest from ledger' }}</button>
                     <div class="border rounded p-2 mt-3 d-none" id="itemSuggestions">
-                        <div class="small fw-semibold">Repeating charges in this line's ledger</div>
+                        <div class="small fw-semibold">{{ $hasBills ? 'What repeats on this line' : "Repeating charges in this line's ledger" }}</div>
                         <p class="small text-muted mb-2" id="itemSuggestionsNote"></p>
                         <div id="itemSuggestionList"></div>
                         <div class="d-flex justify-content-between small border-top pt-2 mt-2" id="itemSuggestionTotalRow">
@@ -1226,6 +1227,7 @@ async function deleteItemRow(row) {
     try {
         applyBudgetResponse(await apiFetch(`/budget-items/${row.dataset.itemid}`, { method: 'DELETE' }));
         itemCellHandles.delete(row);
+        row.billOffer?.remove();
         row.remove();
         showItemizeError(false);
     } catch (e) {
@@ -1298,6 +1300,30 @@ function buildItemRow(item) {
     return row;
 }
 
+// The bill an item stands for costs something else now. Offered under its row and
+// never taken by itself: the button types the figure into the item's own field,
+// so it saves as any edit does (the bill-item rule in docs/bills-rules.md).
+function buildBillOffer(item, row) {
+    const offer = document.createElement('div');
+    offer.className = 'small text-muted d-flex justify-content-between align-items-baseline gap-2 mb-2';
+    const text = document.createElement('span');
+    text.textContent = `${item.bill.name} now comes to ${formatDisplay(Number(item.bill.new_amount))}.`;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-link btn-sm p-0 text-nowrap';
+    button.textContent = 'Use it';
+    button.setAttribute('aria-label', `Use the new figure for ${item.name}`);
+    button.addEventListener('click', async () => {
+        row.querySelector('.item-amount').value = toDisplayNumber(Number(item.bill.new_amount)).toFixed(2);
+        await runItemSave(row);
+        if (document.getElementById('itemizeError').classList.contains('d-none')) offer.remove();
+    });
+    offer.append(text, button);
+    row.billOffer = offer;
+
+    return offer;
+}
+
 function appendDraftRow() {
     document.getElementById('itemList').appendChild(buildItemRow(null));
 }
@@ -1306,7 +1332,11 @@ function renderItems(items) {
     const list = document.getElementById('itemList');
     list.innerHTML = '';
     itemCellHandles.clear(); // the old rows are gone; don't keep their handles alive
-    for (const item of items) list.appendChild(buildItemRow(item));
+    for (const item of items) {
+        const row = buildItemRow(item);
+        list.appendChild(row);
+        if (item.bill?.new_amount) list.appendChild(buildBillOffer(item, row));
+    }
     // A draft only when there is nothing here yet — opening a popup that
     // already has items is just as likely to be about editing or deleting them,
     // and "+ Add item" is right there when it isn't.
@@ -1317,7 +1347,8 @@ function renderItems(items) {
 // rather than stacked on, so repeated clicks can't pile up empty rows.
 document.getElementById('addItemBtn').addEventListener('click', () => {
     const list = document.getElementById('itemList');
-    const last = list.lastElementChild;
+    // The last item, not the last element: an offer may sit under it.
+    const last = [...list.querySelectorAll('.item-row')].at(-1);
     if (! last || last.dataset.itemid || last.querySelector('.item-name').value.trim()) appendDraftRow();
     list.lastElementChild.querySelector('.item-name').focus();
 });
@@ -1356,7 +1387,7 @@ function clearSuggestions() {
 
 // Every node is built with textContent: a charge's name is derived from a
 // payee, which is whatever the bank or the user typed.
-function buildSuggestionRow({ name, amount, note, sentence, checked }, index) {
+function buildSuggestionRow({ name, amount, note, sentence, checked, bill, replaces }, index) {
     const row = document.createElement('div');
     row.className = 'form-check mb-2';
 
@@ -1368,6 +1399,8 @@ function buildSuggestionRow({ name, amount, note, sentence, checked }, index) {
     box.dataset.name = name;
     box.dataset.amount = amount;   // annual, as the server sent it
     box.dataset.note = note ?? '';
+    box.dataset.bill = bill ?? '';
+    box.dataset.replaces = replaces ?? 0;
     box.addEventListener('change', updateSuggestionTotal);
 
     const label = document.createElement('label');
@@ -1395,7 +1428,7 @@ function updateSuggestionTotal() {
     const row = rowFor(itemizingCategory);
     const existing = row?.dataset.itemized === '1' ? Number(row.dataset.amount || 0) : 0;
     const ticked = [...document.querySelectorAll('#itemSuggestionList .item-suggestion:checked')];
-    const adding = ticked.reduce((sum, el) => sum + Number(el.dataset.amount), 0);
+    const adding = ticked.reduce((sum, el) => sum + Number(el.dataset.amount) - Number(el.dataset.replaces), 0);
 
     document.getElementById('itemSuggestionTotal').textContent = formatDisplay(existing + adding);
     document.getElementById('addSuggestedBtn').disabled = ticked.length === 0;
@@ -1416,7 +1449,11 @@ suggestItemsBtn?.addEventListener('click', async () => {
             name: charge.name,
             amount: charge.amount,
             note: charge.note,
-            sentence: charge.already_itemized ? `${charge.sentence}. Already an item.` : `${charge.sentence}.`,
+            // A bill's sentence says its own; the ledger's is one line and bare.
+            sentence: charge.bill_id ? charge.sentence
+                : (charge.already_itemized ? `${charge.sentence}. Already an item.` : `${charge.sentence}.`),
+            bill: charge.bill_id,
+            replaces: charge.replaces,
             // Ticked only where the ledger shows it still running and the line
             // does not already list it. A charge with none since is shown, and
             // left for the reader to decide.
@@ -1449,7 +1486,9 @@ suggestItemsBtn?.addEventListener('click', async () => {
 
 document.getElementById('addSuggestedBtn')?.addEventListener('click', async (e) => {
     const items = [...document.querySelectorAll('#itemSuggestionList .item-suggestion:checked')]
-        .map((el) => ({ name: el.dataset.name, amount: el.dataset.amount, note: el.dataset.note || null }));
+        .map((el) => ({
+            name: el.dataset.name, amount: el.dataset.amount, note: el.dataset.note || null, bill_id: el.dataset.bill || null,
+        }));
     if (items.length === 0) return;
 
     // Held now: an event's currentTarget is null once its dispatch is over.

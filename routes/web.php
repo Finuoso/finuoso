@@ -410,12 +410,11 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('year')->name('budget.items.destroyAll');
     Route::post('/budget/{year}/categories/{category}/items/batch', [BudgetItemController::class, 'storeMany'])
         ->whereNumber('year')->name('budget.items.storeMany');
-    // Seeds only, never a write — the debts.charge-observation shape. Behind
-    // accounts-enabled because it reads the ledger; the batch write above is
-    // not, since what it stores are ordinary items.
+    // Seeds only, never a write — the debts.charge-observation shape. Not behind
+    // accounts-enabled, since bills need no ledger: the controller answers 404
+    // for a reader with neither.
     Route::get('/budget/{year}/categories/{category}/items/suggestions', [BudgetItemSuggestionController::class, 'index'])
         ->whereNumber('year')
-        ->middleware('accounts-enabled')
         ->name('budget.items.suggestions');
     Route::put('/budget-items/{item}', [BudgetItemController::class, 'update'])->name('budget.items.update');
     Route::delete('/budget-items/{item}', [BudgetItemController::class, 'destroy'])->name('budget.items.destroy');

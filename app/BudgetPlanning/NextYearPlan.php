@@ -224,6 +224,7 @@ class NextYearPlan
                     foreach ($source->items as $item) {
                         BudgetItem::query()->create([
                             'budget_id' => $budget->id,
+                            'bill_id' => $item->bill_id,
                             'name' => $item->name,
                             'amount' => $item->amount,
                             'note' => $item->note,

@@ -125,6 +125,28 @@ request, or a two-thousand-row import would query them two thousand times.
 
 `UpcomingBillsWidget` is the dashboard card: bills due within 30 days, and the next payday on a line of its own.
 
+## The bill-item rule
+
+**A budget item can stand for a bill, and a changed price is offered to it.** `budget_items.bill_id` is that
+link. The itemize popup's *Suggest items* lists the line's bills first, at a year of each, and *Add selected*
+stores the link. `App\Bills\BillBudget` answers every figure.
+
+- **The budget never moves by itself.** When a bill comes to something else, its item says so with *Use it*,
+  which types the figure into the item's own field. `/bills` names the line that still budgets the old figure
+  and links to it.
+- **A year is the rate, not the dates that fall in it**, so it is the page's *A year* column and a bill added in
+  July is not budgeted at half.
+- **A paycheck is offered line by line.** The item's category picks its lines: gross pay on the income line,
+  each deduction on its own. The link is the paycheck either way.
+- **A bill the line already lists by name takes that item over** instead of adding a second. A ledger charge a
+  bill stands for is not offered beside it.
+- **Both writers that copy a year carry the link** (`YearNavigationService`, `NextYearPlan::write()`), at the old
+  figure, which the popup then offers to change.
+- A year already over is never offered a new figure, and neither is a paused or ended bill. An item outlives its
+  bill.
+- **Not behind `accounts-enabled`.** Bills need no ledger, so the endpoint answers 404 only to a reader with
+  neither.
+
 ## The past-date rule
 
 **Answering a due date is optional, so at most one past date asks for it.** `App\Bills\BillAgenda`

@@ -12,7 +12,7 @@ class BudgetItem extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['budget_id', 'name', 'amount', 'note', 'sort_order'];
+    protected $fillable = ['budget_id', 'bill_id', 'name', 'amount', 'note', 'sort_order'];
 
     protected function casts(): array
     {
@@ -49,6 +49,12 @@ class BudgetItem extends Model
             'budget_id',
             Budget::query()->withoutGlobalScopes()->where('user_id', $userId)->select('id'),
         );
+    }
+
+    /** The bill or paycheck it stands for, if it was made from one. */
+    public function bill(): BelongsTo
+    {
+        return $this->belongsTo(Bill::class);
     }
 
     public function budget(): BelongsTo

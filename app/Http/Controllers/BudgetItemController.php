@@ -13,6 +13,7 @@ use App\Support\YearParam;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /**
  * Sub-items under a budget entry (the never-wired legacy BudgetDetail
@@ -27,7 +28,7 @@ class BudgetItemController extends Controller
 
         $budget = Budget::query()
             ->where('category_id', $category->id)->where('year', $year)
-            ->with('items')->first();
+            ->with(['items.bill.lines', 'items.bill.dates', 'items.budget'])->first();
 
         return response()->json([
             'items' => $budget?->items->map(fn (BudgetItem $i) => BudgetPayload::item($i))->values() ?? [],
@@ -99,6 +100,7 @@ class BudgetItemController extends Controller
             'items.*.name' => ['required', 'string', 'max:60'],
             'items.*.amount' => ['required', 'numeric', 'min:0', 'max:999999999'],
             'items.*.note' => ['nullable', 'string', 'max:255'],
+            'items.*.bill_id' => ['nullable', 'integer', Rule::exists('bills', 'id')->where('user_id', CurrentUser::id())],
         ]);
 
         $budget = DB::transaction(function () use ($category, $year, $validated) {
@@ -109,10 +111,24 @@ class BudgetItemController extends Controller
 
             $order = (int) $budget->items()->max('sort_order');
             foreach ($validated['items'] as $item) {
+                $billId = $item['bill_id'] ?? null;
+                // A bill the line already lists, linked or only by name, takes
+                // over that item rather than being counted twice.
+                $listed = $billId === null ? null : $budget->items()->orderBy('id')->get()
+                    ->first(fn (BudgetItem $each) => $each->bill_id === (int) $billId
+                        || ($each->bill_id === null && mb_strtolower(trim($each->name)) === mb_strtolower(trim($item['name']))));
+
+                if ($listed !== null) {
+                    $listed->update(['amount' => $item['amount'], 'bill_id' => $billId]);
+
+                    continue;
+                }
+
                 $budget->items()->create([
                     'name' => $item['name'],
                     'amount' => $item['amount'],
                     'note' => $item['note'] ?? null,
+                    'bill_id' => $billId,
                     'sort_order' => ++$order,
                 ]);
             }

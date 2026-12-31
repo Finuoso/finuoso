@@ -292,19 +292,16 @@ rules are in `docs/bills-rules.md`. What is left extends the recurring-charge ru
 ### Paychecks (0.6.0)
 
 Built: marking a budget line as taken out of a paycheck, breaking a deposit down, saving it as a paycheck,
-suggesting one from the ledger, and offering the breakdown on a matched payday (the paycheck rules in
-`docs/budget-planner-rules.md` and `docs/bills-rules.md`). Left: the budget link offers yearly figures line by
-line. The budget by month reads bills only in 0.6.0, so months with three paychecks wait.
+suggesting one from the ledger, offering the breakdown on a matched payday, and offering its yearly figures
+line by line in the planner (the paycheck rules in `docs/budget-planner-rules.md` and `docs/bills-rules.md`).
+The budget by month reads bills only in 0.6.0, so months with three paychecks wait.
 
 ### Phase 1 (0.6.0), in build order
 
 1. **Suggestions from the ledger.** Built (the bill-suggestion rule in `docs/bills-rules.md`).
 2. **Matching.** Built, with *Record payment* and the Upcoming Bills card (the matching rule in
    `docs/bills-rules.md`).
-3. **The budget link.** An itemized line's item can point at a bill: the stored link the recurring-charge
-   rule left out. Both writers that copy items (`YearNavigationService`, `NextYearPlan::write()`) carry it.
-   A changed price **offers** the new figure and never moves the budget by itself (the charge-basis rule's
-   explicit act), and the line's *Everything else* item keeps its total honest.
+3. **The budget link.** Built (the bill-item rule in `docs/bills-rules.md`).
 4. **The budget by month.** One shared service answers what a line's budget is in a given month: its bills
    in the months they fall due, the rest of the budget spread evenly. It lands alone, because it moves
    figures on most reports.

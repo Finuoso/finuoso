@@ -52,6 +52,8 @@ and the date it was last charged. Tick the ones you want as items and choose **A
 An **Everything else** item holds the rest of the category's figure, so adding them does not
 change your budget; from there, removing an item you no longer pay for is what lowers it.
 
+Once you have saved a bill or a paycheck, the button reads **Suggest items** and lists those first.
+
 A charge that has stopped appearing is shown with "none since" and left unticked. Finuoso does
 not decide whether you cancelled it: a changed card looks the same in a ledger. It needs a few
 months of categorized transactions before it has anything to list.

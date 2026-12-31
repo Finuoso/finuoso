@@ -2,14 +2,12 @@
 
 namespace App\Bills;
 
-use App\Enums\BillDateStatus;
 use App\Enums\BillDirection;
 use App\Enums\BillFrequency;
 use App\Models\Bill;
 use App\Models\BillDate;
 use App\Models\Transaction;
 use App\Support\MerchantNormalizer;
-use Illuminate\Support\Carbon;
 
 /**
  * What saving a broken-down deposit does to the reader's paychecks: keeps its
@@ -19,8 +17,7 @@ use Illuminate\Support\Carbon;
  */
 class PaycheckRecorder
 {
-    /** Days a deposit may land either side of its payday: a weekend and a holiday. */
-    private const SLACK_DAYS = 5;
+    public function __construct(private readonly BillMatcher $matcher) {}
 
     /**
      * A new paycheck out of this deposit. The deposit's own day is the first
@@ -67,40 +64,10 @@ class PaycheckRecorder
             return;
         }
 
-        $row = $this->payday($paycheck, $deposit->date);
-        if ($row === null) {
-            return;
+        $row = $this->matcher->nearest($paycheck, $deposit->date, said: true);
+        if ($row !== null) {
+            $this->matcher->record($row, $deposit);
         }
-
-        $row->status = BillDateStatus::Paid;
-        $row->amount = $deposit->amount;
-        $row->paid_on = $deposit->date;
-        $row->transaction_id = $deposit->id;
-        $row->save();
-    }
-
-    /** The nearest payday no other deposit has answered, as its stored row or a new one. */
-    private function payday(Bill $paycheck, Carbon $landed): ?BillDate
-    {
-        $schedule = $paycheck->schedule();
-        // Never as far as halfway to the next payday, or a weekly deposit could
-        // be taken for either of two.
-        $slack = min(self::SLACK_DAYS, intdiv((int) floor(365 / $paycheck->frequency->perYear()) - 1, 2));
-        $paycheck->load('dates');
-
-        $rows = $paycheck->dates->keyBy(fn (BillDate $row) => $row->due_on->toDateString());
-        foreach ([$schedule->before($landed), $schedule->onOrAfter($landed)] as $day) {
-            if ($day !== null && ! $rows->has($day->toDateString())) {
-                $rows->put($day->toDateString(), $paycheck->dates()->make(['due_on' => $day]));
-            }
-        }
-
-        $away = fn (BillDate $row): int => (int) round(abs(($row->moved_to ?? $row->due_on)->diffInDays($landed)));
-
-        return $rows
-            ->filter(fn (BillDate $row) => $row->transaction_id === null && $away($row) <= $slack)
-            ->sortBy($away)
-            ->first();
     }
 
     /** @param  list<array{category_id: int|null, amount: float}>  $lines */

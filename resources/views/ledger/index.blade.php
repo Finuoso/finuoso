@@ -545,6 +545,11 @@
     <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div>{{ $transactions->links() }}</div>
         <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#transactionModal" data-mode="new">Add Transaction</button>
+        @if ($recording)
+            <button type="button" class="d-none" id="recordBillPayment" data-bs-toggle="modal" data-bs-target="#transactionModal" data-mode="new"
+                    data-bill="{{ $recording['bill'] }}" data-payee="{{ $recording['payee'] }}" data-amount="{{ $recording['amount'] }}"
+                    data-date="{{ $recording['date'] }}" data-category="{{ $recording['category'] }}">Record payment</button>
+        @endif
     </div>
 </div>
 
@@ -596,6 +601,8 @@
         <form class="modal-content" method="post" data-modal-form id="transactionForm" action="{{ route('transactions.store', $account) }}">
             @csrf
             <input type="hidden" name="_method" id="transactionMethod" value="POST">
+            {{-- The bill this payment was opened for, from Record payment. --}}
+            <input type="hidden" name="bill_id" id="txnBill">
             <div class="modal-header">
                 <h5 class="modal-title" id="transactionModalTitle">Add Transaction</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -1244,10 +1251,12 @@ document.getElementById('transactionModal').addEventListener('show.bs.modal', (e
     document.getElementById('transactionForm').action = isEdit
         ? `/transactions/${trigger.dataset.id}`
         : '{{ route('transactions.store', $account) }}';
-    document.getElementById('txnDate').value = isEdit ? trigger.dataset.date : new Date().toLocaleDateString('en-CA');
+    // An Add button carries values only from Record payment on the bills page.
+    document.getElementById('txnBill').value = isEdit ? '' : (trigger.dataset.bill ?? '');
+    document.getElementById('txnDate').value = trigger.dataset.date || new Date().toLocaleDateString('en-CA');
     document.getElementById('txnDirection').value = isEdit ? trigger.dataset.direction : 'outflow';
-    document.getElementById('txnAmount').value = isEdit ? trigger.dataset.amount : '';
-    document.getElementById('txnPayee').value = isEdit ? trigger.dataset.payee : '';
+    document.getElementById('txnAmount').value = trigger.dataset.amount ?? '';
+    document.getElementById('txnPayee').value = trigger.dataset.payee ?? '';
     // The Category slot — picker value and split editor alike — is ledger-splits.js's.
     document.getElementById('txnMemo').value = isEdit ? (trigger.dataset.memo || '') : '';
     // The transfer fields are ledger-transfers.js's.
@@ -1265,6 +1274,18 @@ function openInSplitMode(id) {
     modal.dataset.openSplit = '1';
     bootstrap.Modal.getOrCreateInstance(modal).show(editBtn);
 }
+
+// The bills page's ways in: ?bill= records a payment, and ?breakdown= opens a
+// deposit that answered a payday with that paycheck's lines, which Cancel drops.
+window.addEventListener('load', () => {
+    const recording = document.getElementById('recordBillPayment');
+    if (recording) recording.click();
+    const deposit = new URLSearchParams(location.search).get('breakdown');
+    if (deposit) {
+        document.getElementById('transactionModal').dataset.usePaycheck = '1';
+        openInSplitMode(Number(deposit));
+    }
+});
 
 // Delegated, and a real <a href="#">, so its default (navigating to "#") is
 // stopped.

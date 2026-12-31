@@ -31,6 +31,7 @@ beforeEach(() => {
             <div id="billSecondDayField" class="d-none"><select id="billSecondDay" required disabled><option value=""></option><option value="31"></option></select></div>
             <input type="checkbox" id="billVaries">
             <input type="date" id="billNextDue"><input type="date" id="billEnds">
+            <input id="billMerchant">
             <div data-bill-only><select id="billCategory" required><option value=""></option><option value="3"></option></select></div>
             <p data-paycheck-only class="d-none"></p>
             <textarea id="billNote"></textarea>
@@ -114,6 +115,16 @@ test('the second day is asked for only twice a month', () => {
     el('billFrequency').dispatchEvent(new Event('change'));
     expect(el('billSecondDayField').classList.contains('d-none')).toBe(false);
     expect(el('billSecondDay').disabled).toBe(false);
+});
+
+test('a suggestion fills the form with the payee the ledger shows', () => {
+    el('add').dataset.name = 'Netflix';
+    el('add').dataset.merchant = 'netflix';
+    open('billModal', '#add');
+    expect(el('billMerchant').value).toBe('netflix');
+
+    open('billModal', '#edit');
+    expect(el('billMerchant').value).toBe('');
 });
 
 test('a payday arrives where a bill is paid', () => {

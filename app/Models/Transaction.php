@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\BankSync\OpeningBalance;
+use App\Bills\BillMatcher;
 use App\Enums\TransactionSource;
 use App\Enums\TransactionStatus;
 use App\Models\Concerns\BelongsToUser;
@@ -45,6 +46,13 @@ class Transaction extends Model
         static::updating(function (Transaction $transaction): void {
             if ($transaction->isDirty(['account_id', 'date', 'amount'])) {
                 OpeningBalance::settle($transaction);
+            }
+        });
+        // The matching rule (docs/bills-rules.md): a payment marks its bill's due
+        // date paid, whoever wrote it.
+        static::saved(function (Transaction $transaction): void {
+            if ($transaction->wasRecentlyCreated || $transaction->wasChanged(['date', 'payee', 'amount'])) {
+                app(BillMatcher::class)->transactionSaved($transaction);
             }
         });
         static::deleting(fn (Transaction $transaction) => OpeningBalance::release(

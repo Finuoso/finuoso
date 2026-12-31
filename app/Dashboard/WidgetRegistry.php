@@ -11,6 +11,7 @@ class WidgetRegistry
     private const TYPES = [
         'next-steps' => Widgets\NextStepsWidget::class,
         'budget-tracking' => Widgets\BudgetTrackingWidget::class,
+        'upcoming-bills' => Widgets\UpcomingBillsWidget::class,
         'savings-goals' => Widgets\SavingsGoalsWidget::class,
         'retirement-health' => Widgets\RetirementHealthWidget::class,
         'life-insurance' => Widgets\LifeInsuranceWidget::class,

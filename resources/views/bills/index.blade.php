@@ -94,6 +94,7 @@
                                             {{ $answered->status === $statuses::Paid
                                                 ? 'Paid '.\Illuminate\Support\Number::currency((float) $answered->amount).' on '.$answered->paid_on->format('M j, Y')
                                                 : 'Skipped '.$answered->due_on->format('M j, Y') }}
+                                            @include('bills.partials._matched')
                                             <button type="submit" class="btn btn-link btn-sm p-0 align-baseline"
                                                     aria-label="Undo the last answer for {{ $bill->name }}">Undo</button>
                                         </form>
@@ -112,6 +113,10 @@
                                             data-due-label="{{ $current->on->format('F j, Y') }}"
                                             data-due="{{ $current->on->toDateString() }}"
                                             data-amount="{{ \App\Support\Money::plain($current->amount) }}">Mark paid</button>
+                                    @if (in_array($bill->account_id, $handKept, true))
+                                        <a class="btn btn-sm btn-outline-secondary" href="{{ route('ledger.index', [$bill->account_id, 'bill' => $bill->id]) }}"
+                                           aria-label="Record payment for {{ $bill->name }}">Record payment</a>
+                                    @endif
                                     <button type="button" class="btn btn-sm btn-outline-primary" id="editBill{{ $bill->id }}"
                                             @include('bills.partials._edit-data')>Edit</button>
                                 </td>
@@ -183,8 +188,6 @@
         <form class="modal-content" method="post" data-modal-form id="billForm" action="{{ route('bills.store') }}">
             @csrf
             <input type="hidden" name="_method" id="billMethod" value="POST">
-            {{-- The merchant a suggestion named. Read when a bill is added and never after. --}}
-            <input type="hidden" name="merchant" id="billMerchant">
             <div class="modal-header">
                 <h5 class="modal-title" id="billModalTitle">Add Bill</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -256,6 +259,14 @@
                     <label class="form-label fw-bold" for="billNote">Note <span class="fw-normal text-muted">(optional)</span></label>
                     <textarea class="form-control" id="billNote" name="note" rows="2" maxlength="2000"></textarea>
                 </div>
+                {{-- What matching goes by (the matching rule in docs/bills-rules.md). --}}
+                @if (\App\Support\CurrentUser::accountsEnabled())
+                    <div class="mt-3">
+                        <label class="form-label fw-bold" for="billMerchant">Payee in your ledger <span class="fw-normal text-muted">(optional)</span></label>
+                        <input type="text" class="form-control" id="billMerchant" name="merchant" maxlength="191" autocomplete="off">
+                        <div class="form-text">Only if it differs from the name. A payment from this payee marks the date for you.</div>
+                    </div>
+                @endif
                 <p class="form-text mb-0 mt-3 d-none" data-paycheck-only>To change the amounts, break down a newer deposit in your ledger and save it to this paycheck.</p>
                 {{-- Buttons for the two small forms below the modal: a form cannot
                      nest, and these act at once rather than waiting for Save. --}}

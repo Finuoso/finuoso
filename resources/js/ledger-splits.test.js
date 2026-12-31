@@ -336,6 +336,22 @@ describe('keeping a paycheck', () => {
         expect(hidden('#useBtn')).toBe(true);
     });
 
+    test('Break it down opens a matched deposit with its paycheck\'s lines, once', () => {
+        $('#transactionModal').dataset.usePaycheck = '1';
+        openDeposit({ paycheck: '6' });
+        expect(amounts()).toEqual(['5100.00', '1000.00', '500.00']);
+        expect(posted().paycheck_id).toBe('6');
+
+        openDeposit({ paycheck: '6' });
+        expect(posted()).not.toHaveProperty('paycheck_id');
+    });
+
+    test('Break it down leaves a deposit already split alone', () => {
+        $('#transactionModal').dataset.usePaycheck = '1';
+        openDeposit({ paycheck: '6', splits: JSON.stringify([{ id: 1, category_id: 20, amount: '4600.00' }, { id: 2, category_id: 21, amount: '-1000.00' }]) });
+        expect(amounts()).toEqual(['4600.00', '1000.00']);
+    });
+
     test('a new paycheck asks how often, and for the second day only twice a month', () => {
         openDeposit();
         $('#txnPaycheckBtn').click();

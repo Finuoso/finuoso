@@ -53,9 +53,15 @@
                                     {{ $answered->status === \App\Enums\BillDateStatus::Paid
                                         ? 'Received '.\Illuminate\Support\Number::currency((float) $answered->amount).' on '.$answered->paid_on->format('M j, Y')
                                         : 'Skipped '.$answered->due_on->format('M j, Y') }}
+                                    @include('bills.partials._matched')
                                     <button type="submit" class="btn btn-link btn-sm p-0 align-baseline"
                                             aria-label="Undo the last answer for {{ $bill->name }}">Undo</button>
                                 </form>
+                                {{-- Offered and never applied: the ledger's own form opens with the lines
+                                     filled in, and Cancel there leaves the deposit whole. --}}
+                                @if ($taken->isNotEmpty() && $answered->transaction && ! $answered->transaction->transfer_id && $answered->transaction->splits->isEmpty() && $accounts->contains($answered->transaction->account_id))
+                                    <a class="small" href="{{ route('ledger.index', [$answered->transaction->account_id, 'highlight' => $answered->transaction_id, 'breakdown' => $answered->transaction_id]) }}">Break it down</a>
+                                @endif
                             @endif
                         </td>
                         <td class="text-end stack-half" data-label="Before deductions"><x-money :amount="$bill->gross()" /></td>

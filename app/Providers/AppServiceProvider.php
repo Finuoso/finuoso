@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Actions\DeletePasskeyWithLockoutGuard;
+use App\Bills\BillMatcher;
 use App\Contracts\AccountAccess;
 use App\Events\EmailChanged;
 use App\Events\EmailChangeRequested;
@@ -118,6 +119,8 @@ class AppServiceProvider extends ServiceProvider
         // Scoped, not a singleton: the queue worker is one long process, and a
         // tally carried from one job into the next would be a stale count.
         $this->app->scoped(RowQuota::class);
+        // Remembers each owner's bills for one request or job.
+        $this->app->scoped(BillMatcher::class);
 
         // Scoped, not singleton: one nonce for the whole of *this* request, and a
         // fresh one on the next. A nonce reused across requests admits nothing a

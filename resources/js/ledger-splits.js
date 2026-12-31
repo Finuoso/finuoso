@@ -326,17 +326,25 @@ export function initLedgerSplits(root = document) {
         const splits = isEdit ? parseSplits(data.splits) : [];
         const wantSplit = modal.dataset.openSplit === '1';
         delete modal.dataset.openSplit;
+        const wantPaycheck = modal.dataset.usePaycheck === '1';
+        delete modal.dataset.usePaycheck;
 
         // Set before enter() so a seeded first row takes the row's own category.
         // On a split row this is the dormant category_id — what the picker offers
         // again if the reader removes the split.
-        picker.value = isEdit ? (data.category ?? '') : '';
+        // An Add button carries a category only from Record payment.
+        picker.value = data.category ?? '';
         syncSplitButton(isTransfer);
         // A deposit that already answered a payday updates that paycheck.
         resetSave(isEdit ? (data.paycheck ?? '') : '');
         if (splits.length) enter(splits);
         else if (wantSplit && !isTransfer) enter(seed(target(isEdit ? data.amount : '')));
         else leave();
+
+        // The bills page's Break it down. A deposit already split keeps its lines.
+        const known = wantPaycheck && !splits.length && !isTransfer
+            ? useBtns.find((btn) => btn.dataset.usePaycheck === data.paycheck) : undefined;
+        if (known) usePaycheck(known);
     });
 
     // Focus waits for the dialog to finish showing; Bootstrap moves focus to the

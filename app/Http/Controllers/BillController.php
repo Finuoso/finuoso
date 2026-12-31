@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Bills\BillFinder;
+use App\Bills\BillMatcher;
 use App\Enums\BillFrequency;
 use App\Models\Account;
 use App\Models\Bill;
 use App\Models\Category;
+use App\Models\RemoteAccount;
 use App\Support\CurrentUser;
+use App\Support\MerchantNormalizer;
 use App\Support\NumericInput;
 use App\Support\UserClock;
 use Closure;
@@ -25,14 +28,14 @@ use Illuminate\View\View;
  */
 class BillController extends Controller
 {
-    public function __construct(private readonly BillFinder $finder) {}
+    public function __construct(private readonly BillFinder $finder, private readonly BillMatcher $matcher) {}
 
     public function index(): View
     {
         $today = UserClock::today();
 
         $bills = Bill::forUser()
-            ->with(['dates', 'category', 'account', 'lines.category'])
+            ->with(['dates.transaction.splits', 'category', 'account', 'lines.category'])
             ->orderBy('name')->get()
             ->map(fn (Bill $bill) => ['bill' => $bill, 'agenda' => $bill->agenda($today)]);
 
@@ -53,22 +56,34 @@ class BillController extends Controller
             'annual' => round($active->sum(fn (array $row) => $row['bill']->annual()), 2),
             'categories' => Category::forUser()->moneyOut()->ordered()->get(),
             'accounts' => Account::visible()->ordered()->get(),
+            'handKept' => $this->handKept(),
             'today' => $today,
         ]);
+    }
+
+    /**
+     * Accounts no bank feed writes to, where the reader enters payments. Record
+     * payment on a fed one would put the payment in twice.
+     *
+     * @return list<int>
+     */
+    private function handKept(): array
+    {
+        return Account::visible()->where('active', true)
+            ->whereNotIn('id', RemoteAccount::query()->whereNotNull('account_id')->select('account_id'))
+            ->pluck('id')->all();
     }
 
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validated($request);
 
-        (new Bill(Arr::except($data, 'next_due_on')))
-            ->forceFill([
-                'anchor_on' => Carbon::parse($data['next_due_on']),
-                // Sent by a bill added from a suggestion, so matching knows the
-                // merchant whatever the reader calls it.
-                'merchant_key' => $request->validate(['merchant' => ['nullable', 'string', 'max:191']])['merchant'] ?? null,
-            ])
-            ->save();
+        $bill = (new Bill(Arr::except($data, ['next_due_on', 'merchant'])))->forceFill([
+            'anchor_on' => Carbon::parse($data['next_due_on']),
+            'merchant_key' => $this->merchantKey($data),
+        ]);
+        $bill->save();
+        $this->matcher->billSaved($bill);
 
         return redirect()->route('bills.index')->with('status', 'Bill added.');
     }
@@ -84,7 +99,11 @@ class BillController extends Controller
         $ended = $bill->hasEnded($today);
 
         DB::transaction(function () use ($bill, $data, $today, $nextDue, $shown, $ended) {
-            $bill->fill(Arr::except($data, 'next_due_on'));
+            $bill->fill(Arr::except($data, ['next_due_on', 'merchant']));
+            // Not asked for with Accounts off, and kept.
+            if (array_key_exists('merchant', $data)) {
+                $bill->forceFill(['merchant_key' => $this->merchantKey($data)]);
+            }
 
             // The schedule restarts only when the reader changed it. Saving the
             // date the form was opened with keeps the anchor, which is what
@@ -97,6 +116,7 @@ class BillController extends Controller
             }
 
             $bill->save();
+            $this->matcher->billSaved($bill);
         });
 
         return redirect()->route('bills.index')->with('status', $bill->isPaycheck() ? 'Paycheck updated.' : 'Bill updated.');
@@ -108,10 +128,13 @@ class BillController extends Controller
         $this->owns($bill);
         $state = $request->validate(['state' => ['required', Rule::in(['active', 'paused', 'ended'])]])['state'];
 
-        DB::transaction(fn () => match ($state) {
-            'paused' => $bill->pause(),
-            'ended' => $bill->end(),
-            'active' => $bill->restart(),
+        DB::transaction(function () use ($bill, $state) {
+            match ($state) {
+                'paused' => $bill->pause(),
+                'ended' => $bill->end(),
+                'active' => $bill->restart(),
+            };
+            $this->matcher->billSaved($bill);
         });
 
         $what = $bill->isPaycheck() ? 'Paycheck' : 'Bill';
@@ -165,6 +188,7 @@ class BillController extends Controller
                 Rule::in(Account::visible()->pluck('id')),
             ],
             'note' => ['nullable', 'string', 'max:2000'],
+            'merchant' => ['sometimes', 'nullable', 'string', 'max:191'],
         ];
 
         // A paycheck's figures and categories are its lines, saved from a
@@ -184,6 +208,14 @@ class BillController extends Controller
         ]);
 
         return ['second_day' => $data['frequency'] === BillFrequency::Semimonthly->value ? $data['second_day'] : null] + $data;
+    }
+
+    /** The payee the reader gave, as a merchant, or null to go by the bill's name. */
+    private function merchantKey(array $data): ?string
+    {
+        $key = mb_substr(MerchantNormalizer::key((string) ($data['merchant'] ?? '')), 0, 191);
+
+        return $key === '' ? null : $key;
     }
 
     /**

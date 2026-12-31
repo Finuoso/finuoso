@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Bills\BillMatcher;
 use App\Enums\BillDateStatus;
 use App\Models\Bill;
 use App\Models\BillDate;
@@ -20,6 +21,8 @@ use Illuminate\Validation\Rule;
  */
 class BillDateController extends Controller
 {
+    public function __construct(private readonly BillMatcher $matcher) {}
+
     public function update(Request $request, Bill $bill, string $day): RedirectResponse
     {
         $row = $this->row($bill, $day);
@@ -59,7 +62,7 @@ class BillDateController extends Controller
             // Changed back to what the schedule already says, so there is
             // nothing to store about it.
             if ($row->moved_to === null && $row->amount === null) {
-                $row->exists && $row->delete();
+                $this->clear($row);
 
                 return redirect()->route('bills.index')->with('status', 'Due date updated.');
             }
@@ -70,9 +73,11 @@ class BillDateController extends Controller
         $row->status = $status;
         $row->paid_on = $data['paid_on'] ?? null;
         $row->save();
+        $matched = $this->matcher->markedByHand($bill, $row);
 
         return redirect()->route('bills.index')->with('status', match ($status) {
-            BillDateStatus::Paid => $bill->isPaycheck() ? 'Marked received.' : 'Marked paid.',
+            BillDateStatus::Paid => ($bill->isPaycheck() ? 'Marked received.' : 'Marked paid.')
+                .($matched === null ? '' : " Matched to {$matched->payee} on {$matched->date->format('M j')}."),
             BillDateStatus::Skipped => 'Skipped.',
             BillDateStatus::Changed => 'Due date updated.',
         });
@@ -84,13 +89,29 @@ class BillDateController extends Controller
         $row = $this->row($bill, $day);
         abort_unless($row->exists, 404);
 
+        // A match undone is kept as a date only the reader may answer, or the
+        // next import would make it again.
+        if ($row->transaction_id !== null) {
+            $row->forceFill(['by_hand' => true, 'amount' => null]);
+        }
+
         if ($row->moved_to !== null && $row->status->isAnswer()) {
             $row->forceFill(['status' => BillDateStatus::Changed, 'paid_on' => null, 'transaction_id' => null])->save();
         } else {
-            $row->delete();
+            $this->clear($row);
         }
 
         return redirect()->route('bills.index')->with('status', 'Undone.');
+    }
+
+    /** Back to what the schedule says, which needs a row only to remember an undone match. */
+    private function clear(BillDate $row): void
+    {
+        if ($row->by_hand) {
+            $row->forceFill(['status' => BillDateStatus::Changed, 'moved_to' => null, 'amount' => null, 'paid_on' => null, 'transaction_id' => null])->save();
+        } elseif ($row->exists) {
+            $row->delete();
+        }
     }
 
     /** The stored row for this day, or a new one for a day the schedule holds. */

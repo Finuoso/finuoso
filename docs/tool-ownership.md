@@ -127,7 +127,7 @@ reads it (run their tests too), and its test filter. The JavaScript tests run wi
   `RecurringChargeObserver`, which the budget planner owns.
 - **Read by:** the ledger, whose split editor saves and uses paychecks (`PaycheckRecorder`, called from
   `TransactionController`). `CategoryController` moves a bill's category, and a paycheck line's, when one
-  is deleted.
+  is deleted. `Transaction`'s saved hook asks `BillMatcher` about every row written.
 - **Tests:** `--filter='\b(Bill|Paycheck|TransactionSplit|CategoryDelete)'`
 
 ### Tracking worksheet and backfill

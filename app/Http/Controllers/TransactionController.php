@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\BankSync\BankBalance;
+use App\Bills\BillMatcher;
 use App\Bills\PaycheckRecorder;
 use App\Enums\BillDirection;
 use App\Enums\BillFrequency;
@@ -37,6 +38,7 @@ class TransactionController extends Controller
         private readonly TransactionSplitWriter $splits,
         private readonly LedgerRuleService $rules,
         private readonly PaycheckRecorder $paychecks,
+        private readonly BillMatcher $matcher,
     ) {}
 
     public function store(Request $request, Account $account): RedirectResponse
@@ -56,6 +58,8 @@ class TransactionController extends Controller
         }
 
         $validated = $this->validated($request);
+        $bill = $this->validatedBill($request);
+        $added = $bill === null ? 'Transaction added.' : "Transaction added, and {$bill->name} marked paid.";
 
         if ($this->splitMode($request) === true) {
             $rows = $this->validatedSplits($request, null, (float) $validated['amount']);
@@ -64,18 +68,22 @@ class TransactionController extends Controller
             $validated['category_id'] = null;
             $paycheck = $this->validatedPaycheck($request, $rows, $validated);
 
-            DB::transaction(function () use ($account, $validated, $rows, $paycheck) {
+            DB::transaction(function () use ($account, $validated, $rows, $paycheck, $bill) {
                 $transaction = $account->transactions()->create($validated);
                 $this->splits->replace($transaction, $rows);
                 $this->recordPaycheck($transaction, $rows, $paycheck);
+                $bill === null || $this->matcher->pays($bill, $transaction);
             });
 
-            return redirect()->route('ledger.index', $account)->with('status', 'Transaction added.');
+            return redirect()->route('ledger.index', $account)->with('status', $added);
         }
 
-        $account->transactions()->create($validated);
+        DB::transaction(function () use ($account, $validated, $bill) {
+            $transaction = $account->transactions()->create($validated);
+            $bill === null || $this->matcher->pays($bill, $transaction);
+        });
 
-        return redirect()->route('ledger.index', $account)->with('status', 'Transaction added.');
+        return redirect()->route('ledger.index', $account)->with('status', $added);
     }
 
     public function update(Request $request, Transaction $transaction): RedirectResponse
@@ -484,6 +492,16 @@ class TransactionController extends Controller
         }
 
         return $rows;
+    }
+
+    /** The bill *Record payment* opened this form for, if it was that. */
+    private function validatedBill(Request $request): ?Bill
+    {
+        $id = $request->validate([
+            'bill_id' => ['nullable', 'integer', Rule::exists('bills', 'id')->where('user_id', CurrentUser::id())->where('direction', BillDirection::Out->value)],
+        ])['bill_id'] ?? null;
+
+        return $id === null ? null : Bill::forUser()->findOrFail($id);
     }
 
     /**

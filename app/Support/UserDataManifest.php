@@ -227,7 +227,7 @@ final class UserDataManifest
                 keep: ['name', 'merchant_key', 'direction', 'amount', 'amount_varies', 'frequency', 'anchor_on', 'second_day', 'active_from', 'ends_on', 'paused_at', 'note'],
                 refs: ['category_id' => 'categories', 'account_id' => 'accounts']),
             new UserDataSection('bill-dates', 'bill-date', $own(BillDate::class),
-                keep: ['due_on', 'status', 'moved_to', 'amount', 'paid_on'],
+                keep: ['due_on', 'status', 'moved_to', 'amount', 'paid_on', 'by_hand'],
                 refs: ['bill_id' => 'bills', 'transaction_id' => 'transactions']),
             new UserDataSection('bill-lines', 'bill-line', $own(BillLine::class),
                 keep: ['amount', 'sort_order'],

@@ -16,9 +16,12 @@ use App\Services\CardPaymentPairing;
 use App\Support\CategoryRuleMatcher;
 use App\Support\CurrentUser;
 use App\Support\LedgerFilter;
+use App\Support\Money;
+use App\Support\UserClock;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class LedgerController extends Controller
@@ -136,10 +139,35 @@ class LedgerController extends Controller
             // docs/bills-rules.md).
             'paychecks' => Bill::forUser()->incoming()->whereNull('paused_at')->with(['lines', 'dates'])->orderBy('name')->get()
                 ->reject(fn (Bill $bill) => $bill->hasEnded())->values(),
+            // *Record payment* on the bills page, which opens the form filled in.
+            'recording' => $this->recording($request, $account),
             'answeredBy' => BillDate::forUser()->whereIn('transaction_id', $transactions->modelKeys())->pluck('bill_id', 'transaction_id'),
             'accounts' => Account::forUser()->where('active', true)
                 ->ordered()->get(),
         ]);
+    }
+
+    /** @return array<string, string>|null the Add Transaction form's fields for a bill of this account */
+    private function recording(Request $request, Account $account): ?array
+    {
+        $bill = $request->filled('bill')
+            ? Bill::forUser()->outgoing()->where('account_id', $account->id)->find($request->integer('bill'))
+            : null;
+        $due = $bill?->agenda()->current();
+        if ($due === null) {
+            return null;
+        }
+
+        $today = UserClock::today();
+
+        return [
+            'bill' => (string) $bill->id,
+            // What the bank would print, where that is known, so the next one matches.
+            'payee' => $bill->merchant_key === null ? $bill->name : Str::title($bill->merchant_key),
+            'amount' => Money::plain($due->amount),
+            'date' => ($due->on->greaterThan($today) ? $today : $due->on)->toDateString(),
+            'category' => (string) $bill->category_id,
+        ];
     }
 
     /**

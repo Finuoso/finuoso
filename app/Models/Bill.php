@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Bills\BillAgenda;
+use App\Bills\BillMatcher;
 use App\Bills\BillSchedule;
 use App\Enums\BillDateStatus;
 use App\Enums\BillDirection;
@@ -36,6 +37,13 @@ class Bill extends Model
     protected $fillable = ['name', 'amount', 'amount_varies', 'frequency', 'second_day', 'ends_on', 'category_id', 'account_id', 'note'];
 
     protected $attributes = ['direction' => 'out', 'amount_varies' => false];
+
+    protected static function booted(): void
+    {
+        $forget = fn (Bill $bill) => app(BillMatcher::class)->forget((int) $bill->user_id);
+        static::saved($forget);
+        static::deleted($forget);
+    }
 
     protected function casts(): array
     {

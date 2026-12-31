@@ -47,6 +47,15 @@ Marking bills paid is optional. If one goes by without an answer the page says *
 paid**, which is all it knows: it is not telling you the bill is late. Only the most recent one is
 ever mentioned.
 
+## Payments that mark themselves
+
+If you keep a ledger, a payment to the same payee, near the due date and for about the right amount,
+marks the bill paid. It works for transactions you type, import or sync. **See it** opens the payment,
+and **Undo** takes the match back for good.
+
+If your bank shows a different name, enter it in **Payee in your ledger** when you edit the bill. For an
+account you keep by hand, **Record payment** opens the ledger's form filled in.
+
 ## Bills found in your ledger
 
 If you keep a ledger, the page lists charges and paychecks that repeat in it. Nothing is added until you

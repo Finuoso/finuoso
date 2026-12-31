@@ -2,14 +2,15 @@
 
 What comes round, when it is next due, and what it costs a year. This covers `App\Models\Bill`,
 `App\Models\BillDate`, `app/Bills/` and `/bills`. The page and its records are built, with
-suggestions from the ledger; matching, the budget link and the budget by month are in `ROADMAP.md`'s "Bills &
+suggestions and matching from the ledger; the budget link and the budget by month are in `ROADMAP.md`'s "Bills &
 Subscriptions", in the order they are to be built.
 
 ## The bill rule
 
 **A bill is an expectation, never a transaction.** It holds an amount, a frequency, a due date, a
 category and optionally an account. No balance, worksheet total, budget or report counts it, and
-marking one paid writes nothing to the ledger.
+marking one paid writes nothing to the ledger. A payment in the ledger can answer a date (the matching
+rule), never the other way round.
 
 - **Not:** future rows in the ledger. Every balance and worksheet total counts every status, so an
   unpaid bill would read as spent, and bank sync would bring the same payment in again.
@@ -96,6 +97,33 @@ from its latest deposit instead, as one line until the reader breaks a deposit d
 
 Two charges a month from one merchant, such as two app-store subscriptions, read as no cadence and are not
 offered.
+
+## The matching rule
+
+**A payment in the ledger marks its due date paid, and is itself left alone.** `App\Bills\BillMatcher` runs from
+`Transaction`'s saved hook, so a typed row, an import, a sync and the phone match alike. **Not:** a call in
+each writer, which the next writer would forget. It is `scoped()` and remembers an owner's bills for the
+request, or a two-thousand-row import would query them two thousand times.
+
+- **Payee, day and amount must all fit.** The payee is `Bill::merchant()`: `merchant_key`, or the name. The day
+  is within 7 of the due date (5 for a payday) and never as far as halfway to the next. The amount is within a
+  quarter of a steady bill, which lets a price rise through and most other purchases not. A bill that varies
+  may come to three times as much or a third, and pay may move by half, which a bonus is past.
+- **One transaction pays one date** (`bill_dates.transaction_id` is unique). A date marked paid by hand is
+  still linked when its payment arrives; one skipped is not.
+- **An undone match is not made again.** The row stays as `changed` with `by_hand`, and only the reader may
+  answer it. Dropping the row would let the next import make the same match.
+- **Marking one paid by hand looks for the payment**: exactly one row of that amount within three days is
+  linked, and its payee kept on a bill that has none. "Car insurance" is not what the bank prints. The dialog's
+  *Payee in your ledger* shows it and can change it.
+- **The bill's own amount never follows a payment.** A price that rose is the reader's to accept.
+- **A matched payday offers *Break it down*** when the paycheck has deductions. It opens the ledger's form with
+  the lines filled in and writes nothing itself.
+- ***Record payment* is offered for a bill paid from an account no feed writes to**, where it would otherwise go
+  in twice. The form carries the bill, so the date it was opened for is answered however early the payment is.
+- Deleting the payment leaves the date paid.
+
+`UpcomingBillsWidget` is the dashboard card: bills due within 30 days, and the next payday on a line of its own.
 
 ## The past-date rule
 

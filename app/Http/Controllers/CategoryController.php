@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateCategoryRequest;
 use App\Models\Category;
 use App\Models\CategoryAlias;
 use App\Models\Transaction;
+use App\Models\TransactionSplit;
 use App\Support\CategoryDeletionImpact;
 use App\Support\CurrentUser;
 use Illuminate\Http\JsonResponse;
@@ -121,7 +122,15 @@ class CategoryController extends Controller
         // should survive a delete that then fails.
         DB::transaction(function () use ($category, $replacementId, &$reassigned) {
             if ($replacementId !== null) {
-                $reassigned = Transaction::forUser()
+                // Counted before either write, since each changes what matches.
+                $reassigned = CategoryDeletionImpact::transactions($category)->count();
+
+                Transaction::forUser()
+                    ->where('category_id', $category->id)
+                    ->update(['category_id' => $replacementId]);
+
+                TransactionSplit::query()
+                    ->whereHas('transaction', fn ($q) => $q->forUser())
                     ->where('category_id', $category->id)
                     ->update(['category_id' => $replacementId]);
 
@@ -140,9 +149,10 @@ class CategoryController extends Controller
             }
 
             // Without a replacement the schema already does the right thing:
-            // transactions.category_id is nullOnDelete (the rows survive as
-            // Uncategorized), aliases cascade, and a spotlight widget keeps its
-            // "this category no longer exists" card.
+            // transactions.category_id and transaction_splits.category_id are
+            // nullOnDelete (the rows survive as Uncategorized), aliases cascade,
+            // and a spotlight widget keeps its "this category no longer exists"
+            // card.
             $category->delete();
         });
 

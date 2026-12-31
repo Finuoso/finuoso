@@ -231,6 +231,19 @@
                     <x-money :amount="$amountDisplay->fromStored((float) ($totals['cashFlows'][$flow->value] ?? 0))" />
                 </td>
             </tr>
+            {{-- Income less the lines marked as taken out of a paycheck. Its
+                 deductions are still in the two totals below, so it is a reading
+                 of the row above and no part of the sum: hence the indent and the
+                 muted text. Hidden until a marked line holds a figure. --}}
+            @if ($flow === \App\Enums\CashFlow::Income)
+                <tr id="takeHomeRow" @class(['text-body-secondary small', 'd-none' => $takeHomePay === null])>
+                    <td class="ps-4">Take-home pay</td>
+                    <td class="detail-col"></td>
+                    <td class="text-end" id="takeHomeTotal">
+                        <x-money :amount="$amountDisplay->fromStored($takeHomePay ?? 0.0)" />
+                    </td>
+                </tr>
+            @endif
         @endforeach
         <tr class="table-primary fw-bold budget-remaining"
             data-warn-within="{{ \App\Support\BudgetRemaining::warnWithin() }}">
@@ -451,6 +464,23 @@
                     <label class="form-check-label" for="editCategoryIrregular">Paid a few times a year</label>
                     <div class="form-text">Such as an annual premium or a property tax bill. The year-end projection
                         then stops scaling this line's payments so far across the whole year.</div>
+                </div>
+                {{-- Hidden and disabled on an income line, which is the pay itself,
+                     so nothing is posted for it. A transfer drops the Tax choice
+                     (App\Enums\PayrollPart::for()). --}}
+                <div class="mb-3" id="editCategoryPayrollRow">
+                    <label class="form-label fw-bold" for="editCategoryPayroll">Taken out of my paycheck
+                        <span class="fw-normal text-muted">(optional)</span></label>
+                    <select class="form-select" name="payroll_part" id="editCategoryPayroll">
+                        <option value="">No</option>
+                        @foreach (\App\Enums\PayrollPart::cases() as $part)
+                            <option value="{{ $part->value }}">{{ $part->label() }}</option>
+                        @endforeach
+                    </select>
+                    <div class="form-text">Only for a budget that holds your pay before deductions: income tax, a 401(k),
+                        health insurance your employer takes out.
+                        {{-- A page of its own: the help dialog cannot open over this one. --}}
+                        <a href="{{ route('help.show', 'budgeting-your-paycheck') }}" target="_blank" rel="noopener">How this works</a></div>
                 </div>
                 {{-- See #newCategoryModal: applyFormErrors owns this modal's errors. --}}
             </div>
@@ -968,6 +998,14 @@ function recomputeBudgetRemaining() {
         const cell = summary.querySelector(`tr.summary-row[data-flow="${flow}"] td:last-child`);
         if (cell) cell.textContent = formatDisplay(totals[flow]);
     }
+
+    // App\Support\TakeHomePay's half: income less the lines marked as taken out
+    // of a paycheck, and nothing at all until one of them holds a figure.
+    const taken = round2([...table.querySelectorAll('.category-row:not(.group-placeholder)')]
+        .reduce((sum, row) => sum + (row.dataset.payroll ? Number(row.dataset.amount || 0) : 0), 0));
+    document.getElementById('takeHomeRow')?.classList.toggle('d-none', taken === 0);
+    const takeHome = document.getElementById('takeHomeTotal');
+    if (takeHome) takeHome.textContent = formatDisplay(round2(totals[0] - taken));
 
     const remaining = round2(totals[0] - totals[1] - totals[2]);
     // "Budgeted" is any non-zero section, matching BudgetRemaining::budgeted():
@@ -2256,6 +2294,21 @@ function spendingStyleBadge(showAs) {
     return badge;
 }
 
+// What each section's lines can be, from PayrollPart::for().
+const payrollParts = @json(collect(\App\Enums\CashFlow::cases())
+    ->mapWithKeys(fn ($flow) => [$flow->value => array_column(\App\Enums\PayrollPart::for($flow), 'value')]));
+
+function syncPayrollField(row) {
+    const allowed = payrollParts[row.dataset.cashflow] ?? [];
+    const select = document.getElementById('editCategoryPayroll');
+    document.getElementById('editCategoryPayrollRow').classList.toggle('d-none', allowed.length === 0);
+    select.disabled = allowed.length === 0;
+    for (const option of select.options) {
+        option.hidden = option.disabled = option.value !== '' && !allowed.includes(option.value);
+    }
+    select.value = row.dataset.payroll ?? '';
+}
+
 function openEditCategoryModal(row) {
     editingCategoryRow = row;
     document.getElementById('editCategoryModalTitle').textContent = `Edit Category — ${row.dataset.name}`;
@@ -2266,6 +2319,7 @@ function openEditCategoryModal(row) {
     document.getElementById('editCategoryContextCashFlow').textContent = cashFlowLabel(Number(row.dataset.cashflow));
     document.getElementById('editCategoryForm').querySelector(`input[name="show_as"][value="${row.dataset.showas}"]`).checked = true;
     document.getElementById('editCategoryIrregular').checked = row.dataset.irregular === '1';
+    syncPayrollField(row);
     window.clearFormErrors(document.getElementById('editCategoryForm'));
     bootstrap.Modal.getOrCreateInstance(document.getElementById('editCategoryModal')).show();
 }
@@ -2288,6 +2342,9 @@ document.getElementById('editCategoryForm').addEventListener('submit', async (e)
         row.dataset.name = body.name;
         row.dataset.showas = body.show_as;
         row.dataset.irregular = body.irregular;
+        // Absent for an income line, whose field is disabled.
+        row.dataset.payroll = body.payroll_part ?? '';
+        recomputeBudgetRemaining();
         const nameCell = row.querySelector('td:first-child');
         nameCell.innerHTML = '<span class="name-flex"><span class="drag-handle" aria-hidden="true"></span></span>';
         const nameFlex = nameCell.querySelector('.name-flex');

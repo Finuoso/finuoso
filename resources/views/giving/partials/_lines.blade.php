@@ -37,7 +37,7 @@
                                         {{ (float) $line->setting->pct }}% of the plan
                                         @break
                                     @case(\App\Enums\GivingLineSource::IncomeShare)
-                                        {{ (float) $line->setting->pct }}% of your {{ $plan->incomeBase() === \App\Enums\GivingIncomeBase::Gross ? 'gross' : 'budgeted' }} income
+                                        {{ (float) $line->setting->pct }}% of your {{ $plan->incomeBase()->phrase() }}
                                         @break
                                     @case(\App\Enums\GivingLineSource::Fixed)
                                         A fixed amount

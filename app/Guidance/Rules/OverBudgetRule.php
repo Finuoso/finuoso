@@ -2,6 +2,7 @@
 
 namespace App\Guidance\Rules;
 
+use App\Enums\PayrollPart;
 use App\Guidance\Cadence;
 use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
@@ -96,7 +97,10 @@ class OverBudgetRule extends GuidanceRule
         $year = (int) UserClock::today()->year;
 
         $budgets = Budget::forUser()->where('year', $year)->pluck('amount', 'category_id');
-        $categories = Category::forUser()->get();
+        // Paycheck tax is left out, as Where to Focus leaves it out: counting it
+        // here would open a page that says nothing is over budget.
+        $categories = Category::forUser()->get()
+            ->reject(fn (Category $category) => $category->payroll_part === PayrollPart::Tax);
         $entries = TrackingEntry::forUser()->where('year', $year)->get()
             ->keyBy(fn (TrackingEntry $entry) => $entry->category_id.'_'.$entry->month);
 

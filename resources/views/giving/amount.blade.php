@@ -20,7 +20,7 @@
      share of. giving.js draws the live figures from the data attributes and
      computes only the preview; the saved pool is worked out by the server. --}}
 <form method="post" action="{{ route('giving.plan.update', $year) }}" id="givingAmountForm" class="mx-auto giving-amount"
-      data-budget-income="{{ $budgetIncome ?? '' }}" data-remaining="{{ $budgetRemaining }}">
+      data-budget-income="{{ $budgetIncome ?? '' }}" data-take-home="{{ $takeHome ?? '' }}" data-remaining="{{ $budgetRemaining }}">
     @csrf @method('PUT')
 
     <div class="card mb-4">
@@ -45,6 +45,16 @@
                         @if ($budgetIncome)<x-money :amount="$budgetIncome" :precision="0" />@else<span class="text-muted">none budgeted yet</span>@endif
                     </label>
                 </div>
+                @if ($takeHome || $base === 'take_home')
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="base" id="baseTakeHome" value="take_home"
+                               @checked($base === 'take_home') @disabled(! $takeHome) data-giving-base>
+                        <label class="form-check-label" for="baseTakeHome">
+                            Your take-home pay for {{ $year }}:
+                            @if ($takeHome)<x-money :amount="$takeHome" :precision="0" />@else<span class="text-muted">none budgeted yet</span>@endif
+                        </label>
+                    </div>
+                @endif
                 <div class="form-check">
                     <input class="form-check-input" type="radio" name="base" id="baseGross" value="gross"
                            @checked($base === 'gross') data-giving-base>
@@ -55,7 +65,7 @@
                     <input type="text" inputmode="decimal" class="form-control money-input" name="gross" id="givingGross"
                            value="{{ $gross }}" placeholder="e.g. 95,000" aria-label="Gross income">
                 </div>
-                <div class="form-text">Your budget's income is usually take-home pay. Giving is often talked about as a share of gross income instead; either is fine.</div>
+                <div class="form-text">{{ $takeHome ? 'Take-home pay is your budgeted income less the lines marked as taken out of your paycheck.' : "Your budget's income is usually take-home pay." }} Giving is often talked about as a share of gross income instead; either is fine.</div>
             </fieldset>
 
             {{-- A share of income --}}

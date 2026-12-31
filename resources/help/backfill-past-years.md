@@ -2,7 +2,7 @@
 title: Adding the years before you arrived
 summary: Three ways to fill in history, because comparison is what makes the report worth reading.
 category: budgeting
-order: 4
+order: 5
 related: [budget-report, import-worksheet-csv, tracking-worksheet]
 cta: Add past years
 cta_route: backfill.index

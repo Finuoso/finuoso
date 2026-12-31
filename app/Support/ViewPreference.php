@@ -7,6 +7,7 @@ use App\Enums\HealthCurveScale;
 use App\Enums\ReportCashGaugeView;
 use App\Enums\ReportGaugeView;
 use App\Enums\RetirementChartSpan;
+use App\Enums\SavingsRateBasis;
 use App\Models\User;
 use App\Models\UserSetting;
 use BackedEnum;
@@ -79,6 +80,7 @@ final class ViewPreference
         'report.amount_display' => BudgetAmountDisplay::Annual,
         'report.gauge_view' => ReportGaugeView::AnnualTotal,
         'report.cash_gauge_view' => ReportCashGaugeView::YearToDate,
+        'report.savings_rate_basis' => SavingsRateBasis::AfterTax,
         // Whether the Overview's payment axis draws each saved plan as its own
         // series. Off by default because it is the one key here that gates
         // *work* rather than styling: each series is a full sweep of

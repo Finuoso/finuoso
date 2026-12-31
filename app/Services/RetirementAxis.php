@@ -5,7 +5,10 @@ namespace App\Services;
 use App\Enums\CashFlow;
 use App\Enums\MilestoneAnchor;
 use App\Enums\PaymentTier;
+use App\Enums\PayrollPart;
 use App\Enums\RiskProfile;
+use App\Models\Budget;
+use App\Models\Category;
 use App\Models\RetirementAccount;
 use App\Models\RetirementMilestone;
 use App\Models\RetirementPlan;
@@ -632,7 +635,14 @@ class RetirementAxis
     {
         $cashFlows = $this->budgets->totalsForYear($today->year)['cashFlows'];
 
-        return round((float) ($cashFlows[CashFlow::Expense->value] ?? 0) / 12, 2);
+        // Tax marked as coming out of a paycheck is not a cost of living, and
+        // stops with the pay. Marked only, never by name, so a budget nobody
+        // marked reads as it always has.
+        $tax = (float) Budget::forUser()->where('year', $today->year)
+            ->whereIn('category_id', Category::forUser()->where('payroll_part', PayrollPart::Tax)->select('id'))
+            ->sum('amount');
+
+        return round(max(0.0, (float) ($cashFlows[CashFlow::Expense->value] ?? 0) - $tax) / 12, 2);
     }
 
     /**

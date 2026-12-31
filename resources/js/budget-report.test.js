@@ -16,6 +16,7 @@ import {
     mergeRequested,
     restoreCards,
     rowColsFor,
+    savingsRateView,
     spendGaugeText,
 } from './budget-report';
 
@@ -368,5 +369,18 @@ describe('initCategoryReport', () => {
         document.body.innerHTML = '<div id="categoryReportChart"></div>';
         initCategoryReport({ ...payload(), categories: {} });
         expect(document.getElementById('categoryReportChart').children).toHaveLength(0);
+    });
+});
+
+describe('savingsRateView', () => {
+    const payload = { years: [2026], rates: [0.3], afterTax: [0.375] };
+
+    test('draws the basis picked and names what it is a share of', () => {
+        expect(savingsRateView(payload, 'after_tax')).toEqual({ rates: [0.375], of: 'income after tax' });
+        expect(savingsRateView(payload, 'before_tax')).toEqual({ rates: [0.3], of: 'income' });
+    });
+
+    test('with no marked tax there is one rate, whatever is asked for', () => {
+        expect(savingsRateView({ ...payload, afterTax: null }, 'after_tax')).toEqual({ rates: [0.3], of: 'income' });
     });
 });

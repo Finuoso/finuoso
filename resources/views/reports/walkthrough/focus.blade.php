@@ -15,6 +15,10 @@
 
 <h2 class="h5 mb-3">Where {{ $walk->year }} is running over</h2>
 
+@if ($report['paycheckTax'] !== [])
+    <p class="text-muted small">Leaves out tax taken from your pay ({{ implode(', ', $report['paycheckTax']) }}).</p>
+@endif
+
 @if ($report['state'] !== 'ready')
     <p>Nothing in {{ $walk->year }} can be measured against its budget yet.</p>
 @elseif ($over->isEmpty())

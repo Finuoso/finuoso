@@ -513,6 +513,9 @@ class BudgetReportCsvService
         yield ["Finuoso — Where to Focus {$year}"];
         yield ['Months tracked', (string) $focus['trackedMonths']];
         yield from $this->estimatedLines($focus['estimated']);
+        if ($focus['paycheckTax'] !== []) {
+            yield ['Left out: tax taken from your pay', implode('; ', $focus['paycheckTax'])];
+        }
 
         yield [];
         yield ['Over budget'];
@@ -839,12 +842,29 @@ class BudgetReportCsvService
             return;
         }
 
-        yield ['Year', 'Savings rate (%)'];
+        $percent = fn (?float $rate): string => $rate === null ? '' : (string) round($rate * 100, 2);
+
+        // Both bases whenever the card offers both, as the gauges export every
+        // view they carry. The assistant's budget summary reads this block, so
+        // each heading says which one it is.
+        if ($savingsRate['afterTax'] === null) {
+            yield ['Year', 'Savings rate (%)'];
+
+            foreach ($savingsRate['years'] as $index => $year) {
+                yield [(string) $year, $percent($savingsRate['rates'][$index] ?? null)];
+            }
+
+            return;
+        }
+
+        yield ['Year', 'Savings rate, share of income after tax (%)', 'Savings rate, share of income before tax (%)'];
 
         foreach ($savingsRate['years'] as $index => $year) {
-            $rate = $savingsRate['rates'][$index] ?? null;
-
-            yield [(string) $year, $rate === null ? '' : (string) round($rate * 100, 2)];
+            yield [
+                (string) $year,
+                $percent($savingsRate['afterTax'][$index] ?? null),
+                $percent($savingsRate['rates'][$index] ?? null),
+            ];
         }
     }
 }

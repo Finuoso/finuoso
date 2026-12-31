@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\CashFlow;
 use App\Enums\Employment;
 use App\Enums\GoalTargetSource;
+use App\Enums\PayrollPart;
 use App\Guidance\Arrival;
 use App\Guidance\FollowThrough;
 use App\Models\Account;
@@ -112,7 +113,10 @@ class SavingsGoalController extends Controller
             'targetSources' => GoalTargetSource::available(),
             // Someone who sets tax aside from their own pay stops owing it when
             // the pay stops, so a new fund of theirs opens with it left out.
-            'selfEmployed' => Situation::current()->employment === Employment::SelfEmployed,
+            // Leaving income tax out starts ticked for someone who sets their own
+            // aside, and for someone who has said which lines come out of a paycheck.
+            'skipTaxByDefault' => Situation::current()->employment === Employment::SelfEmployed
+                || Category::forUser()->where('payroll_part', PayrollPart::Tax)->exists(),
             // The pickers a derived target needs. Money-out only for the budget
             // line, the same filter the debt and retirement funding links use:
             // an income line has an annual figure too, and saving up a year of

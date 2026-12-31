@@ -3,7 +3,7 @@ title: The budget planner
 summary: One row per category, one number each — what you expect across the year.
 category: budgeting
 order: 1
-related: [tracking-worksheet, budget-report, backfill-past-years]
+related: [budgeting-your-paycheck, tracking-worksheet, budget-report, backfill-past-years]
 cta: Open the planner
 cta_route: budget.index
 pages: [budget.index, budget.manage]

@@ -35,7 +35,8 @@ silently move what someone decided to give.
 - When the recipe would now give a different figure, the Overview says so
   (`GivingPoolAdvisor::drift()`) and offers *Update to $X*. It never updates by itself.
 - **The income base is the user's choice** (`App\Enums\GivingIncomeBase`): the budget's Cash In
-  for the year (take-home for most people) or a typed gross figure, stored in the derivation.
+  for the year (take-home for most people), that less the lines marked as taken out of a paycheck
+  (offered only when there are some), or a typed gross figure, stored in the derivation.
   Every reference point names the base it is a share of.
 
 ## The lines rule

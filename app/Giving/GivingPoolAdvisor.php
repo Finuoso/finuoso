@@ -11,6 +11,7 @@ use App\Models\GivingPlan;
 use App\Models\TrackingEntry;
 use App\Services\BudgetSummaryService;
 use App\Support\BudgetRemaining;
+use App\Support\TakeHomePay;
 use Illuminate\Support\Collection;
 
 /**
@@ -29,6 +30,19 @@ final class GivingPoolAdvisor
         $income = (float) ($this->summary->totalsForYear($year)['cashFlows'][CashFlow::Income->value] ?? 0);
 
         return $income > 0 ? round($income, 2) : null;
+    }
+
+    /**
+     * The same income less what comes out of a paycheck. Null when nothing does,
+     * and when nothing is left. With the last mark taken off, the budget's
+     * income is take-home pay again, so a plan based on this reads that rather
+     * than losing its figure.
+     */
+    public function takeHome(int $year): ?float
+    {
+        $pay = TakeHomePay::budgeted($year) ?? $this->budgetIncome($year);
+
+        return $pay !== null && $pay > 0 ? $pay : null;
     }
 
     /** The planner's Budget Remaining for the year, through the planner's own arithmetic. */
@@ -168,9 +182,11 @@ final class GivingPoolAdvisor
     private function shareOf(float $pct, array $derivation, int $year): ?float
     {
         $base = GivingIncomeBase::tryFrom($derivation['base'] ?? '') ?? GivingIncomeBase::Budget;
-        $income = $base === GivingIncomeBase::Gross
-            ? (isset($derivation['gross']) ? (float) $derivation['gross'] : null)
-            : $this->budgetIncome($year);
+        $income = match ($base) {
+            GivingIncomeBase::Gross => isset($derivation['gross']) ? (float) $derivation['gross'] : null,
+            GivingIncomeBase::TakeHome => $this->takeHome($year),
+            GivingIncomeBase::Budget => $this->budgetIncome($year),
+        };
 
         return $income === null ? null : round($income * $pct / 100, 2);
     }

@@ -11,6 +11,7 @@ use App\Models\RetirementPlan;
 use App\Models\Situation;
 use App\Support\StarterLineItem;
 use App\Support\UserClock;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 
 /**
@@ -182,9 +183,17 @@ class InsuranceNeedsStarter
         // twice; left only in living expenses, it would run to the end of the
         // scenario instead of stopping when the youngest no longer needs it.
         $childcare = round($this->spend->conceptSpend($today, 'childcare') * 12, 2);
-        $annual = round(array_sum($groups) * 12 - $childcare, 2);
+        // Tax marked as coming out of a paycheck stops with that paycheck, so it
+        // is not a cost the family carries on with.
+        $tax = $this->spend->paycheckTax($today);
+        $taxed = round(array_sum(array_column($tax, 'monthly')) * 12, 2);
+        $annual = round(array_sum($groups) * 12 - $childcare - $taxed, 2);
         $childcareNote = $childcare > 0
             ? ' It leaves out your childcare spending, which has its own row below; if you untick that row, add it back here.'
+            : '';
+        $taxNote = $taxed > 0
+            ? ' It leaves out '.Arr::join(array_merge(...array_values(array_column($tax, 'names'))), ', ', ' and ')
+                .', since tax on your pay stops with it.'
             : '';
 
         $situation = Situation::current();
@@ -204,7 +213,7 @@ class InsuranceNeedsStarter
                     // constant here would be this service inventing one.
                     ? 'This is what the whole household spends today. Adjust it down for the costs '
                         .'that go away — but not by one person’s full share, since rent and utilities do not halve.'
-                        .$childcareNote
+                        .$childcareNote.$taxNote
                     : 'What the surviving household would still spend each year. Your budget’s annual '
                         .'expense total is a good starting point.',
                 checked: $annual > 0,

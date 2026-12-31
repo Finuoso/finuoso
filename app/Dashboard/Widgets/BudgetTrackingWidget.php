@@ -4,6 +4,7 @@ namespace App\Dashboard\Widgets;
 
 use App\Dashboard\WidgetType;
 use App\Enums\CashFlow;
+use App\Enums\PayrollPart;
 use App\Models\DashboardWidget;
 use App\Services\BudgetSummaryService;
 use App\Support\CurrentUser;
@@ -91,7 +92,9 @@ class BudgetTrackingWidget extends WidgetType
             'expense_expected' => round($expenses->sum('expected_ytd'), 2),
             'income_actual' => round($income->sum('actual_ytd'), 2),
             'income_expected' => round($income->sum('expected_ytd'), 2),
+            // Without paycheck tax, as Where to Focus lists them.
             'top_over_budget' => $expenses
+                ->reject(fn ($row) => $row->payroll_part === PayrollPart::Tax)
                 ->filter(fn ($row) => $row->expected_ytd > 0 && $row->actual_ytd > $row->expected_ytd)
                 ->sortByDesc(fn ($row) => $row->actual_ytd / $row->expected_ytd)
                 ->take(3)

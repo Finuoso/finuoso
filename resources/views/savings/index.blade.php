@@ -338,9 +338,10 @@
                             Pick a few to size the fund on essentials alone.</div>
                     @endif
                     {{-- Shown once the estimate says there is income tax in the
-                         figure. Ticked for a new goal only by someone who is
-                         self-employed, and never on a goal already saved. --}}
-                    <div class="form-check mt-3 d-none" id="goalSkipTaxRow" data-default="{{ $selfEmployed ? '1' : '' }}">
+                         figure. Ticked for a new goal only for someone who is
+                         self-employed or has marked their paycheck tax, and
+                         never on a goal already saved. --}}
+                    <div class="form-check mt-3 d-none" id="goalSkipTaxRow" data-default="{{ $skipTaxByDefault ? '1' : '' }}">
                         <input class="form-check-input" type="checkbox" id="goalSkipTax"
                                name="target_params[skip_income_tax]" value="1" disabled>
                         <label class="form-check-label" for="goalSkipTax">

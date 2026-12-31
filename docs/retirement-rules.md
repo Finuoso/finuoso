@@ -612,7 +612,8 @@ the worksheet writes it back. $0 says a category goes away; a bigger number says
 inflation. Three pre-fills rest on data rather than guesses: income tax comes out of its group's figure
 when the plan takes a tax rate off withdrawals, since keeping it taxed the same money twice (which
 categories count is the income-tax rule in `docs/savings-goal-rules.md`, and the row's reason names
-them); a **debt that clears before the retirement year** takes its linked category's spending out, and
+them), and tax the reader marked as taken out of a paycheck comes out at any rate, since it stops with
+the pay; a **debt that clears before the retirement year** takes its linked category's spending out, and
 only that; and a `Discretionary` group keeps today's figure with a reason
 to reconsider it.
 
@@ -1165,7 +1166,9 @@ sits. Netting was written first, by analogy, and
 
 **An unlinked account is not assumed to be funded out of budgeted income** — the one place the two
 reconcilers differ in kind. A pre-tax payroll deduction never touches take-home pay, so the budget
-cannot see it by construction. Null means *the budget does not fund this*, not *not filled in yet*,
+cannot see it by construction. A budget that holds pay before deductions can: when a line marked
+*Another deduction* reads as retirement by name and funds no account, the Accounts tab says so and asks
+(`unlinkedDeductions()`), and links nothing itself. Null means *the budget does not fund this*, not *not filled in yet*,
 which is why `Unlinked` is the mildest of the four `FundingGap` states on this surface.
 
 The tier is **null with a reason** in the two states that earn it — nothing linked, and linked to a

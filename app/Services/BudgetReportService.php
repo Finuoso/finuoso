@@ -4,9 +4,11 @@ namespace App\Services;
 
 use App\Enums\BudgetAmountDisplay;
 use App\Enums\CashFlow;
+use App\Enums\PayrollPart;
 use App\Enums\ReportCashGaugeView;
 use App\Enums\ReportGaugeView;
 use App\Models\Budget;
+use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Support\UserClock;
 use Illuminate\Support\Carbon;
@@ -347,8 +349,12 @@ class BudgetReportService
      * a year whose income is zero or negative — a rate against no income is
      * not a number. Ratios never scale with the display unit.
      *
+     * `afterTax` is the same money saved as a share of income once the lines
+     * marked as paycheck tax are taken off it (App\Enums\SavingsRateBasis).
+     * Null when no tracked year holds one, since the two would be the same.
+     *
      * @param  list<int>  $trackedYears
-     * @return array{years: list<int>, rates: list<float|null>}
+     * @return array{years: list<int>, rates: list<float|null>, afterTax: list<float|null>|null}
      */
     public function savingsRate(array $trackedYears): array
     {
@@ -359,7 +365,17 @@ class BudgetReportService
             ->get()
             ->groupBy('year');
 
+        $taxes = TrackingEntry::forUser()
+            ->whereIn('year', $trackedYears)
+            ->whereIn('category_id', Category::forUser()->where('payroll_part', PayrollPart::Tax)->select('id'))
+            ->groupBy('year')
+            ->selectRaw('year, SUM(amount) as total')
+            ->pluck('total', 'year')
+            ->map(fn ($total) => round((float) $total, 2))
+            ->filter();
+
         $rates = [];
+        $afterTax = [];
         foreach ($trackedYears as $year) {
             // Joined rows come back through TrackingEntry, which carries no
             // cash_flow cast — compare the enum's backing value, loosely.
@@ -367,9 +383,11 @@ class BudgetReportService
             $income = (float) ($byFlow->firstWhere('cash_flow', CashFlow::Income->value)->total ?? 0);
             $expense = (float) ($byFlow->firstWhere('cash_flow', CashFlow::Expense->value)->total ?? 0);
             $rates[] = $income > 0 ? round(($income - $expense) / $income, 4) : null;
+            $kept = $income - (float) ($taxes[$year] ?? 0);
+            $afterTax[] = $kept > 0 ? round(($income - $expense) / $kept, 4) : null;
         }
 
-        return ['years' => $trackedYears, 'rates' => $rates];
+        return ['years' => $trackedYears, 'rates' => $rates, 'afterTax' => $taxes->isEmpty() ? null : $afterTax];
     }
 
     /**

@@ -318,6 +318,35 @@ between browsers, with enum defaults. The section select and Category by Year ca
 were reading* and stay in `localStorage` (the view-preference rule in `docs/architecture.md`). The
 report selector stores nothing.
 
+### The paycheck rule
+
+A budget starts from take-home pay, and most stay there. One that holds pay **before** deductions marks
+the lines that come out of it: `categories.payroll_part` (`App\Enums\PayrollPart`), *Taken out of my
+paycheck* in the planner's edit modal. *Tax* is for spending lines, *Another deduction* for spending
+and transfers, and an income line takes neither. There is **no mode**: nothing is switched on, and a
+budget with no mark reads exactly as it did (`PaycheckLinesTest`).
+
+**The two parts differ in what happens when the pay stops.** Tax stops with it. A deduction may carry on
+(health insurance usually does), so it counts toward take-home pay and changes nothing else.
+
+| Reader | What a mark changes |
+|---|---|
+| Planner Summary | *Take-home pay* under Cash In (`App\Support\TakeHomePay`), a reading of the row above and no part of the sum. `recomputeBudgetRemaining()` is its browser half |
+| Savings Rate card | a second basis, after tax (default) or before (`report.savings_rate_basis`), offered only once a tracked year holds marked tax. The CSV carries both |
+| Where to Focus | marked tax is left out and named. The `over-budget` nudge and the dashboard's *Most over budget* leave it out too, or they would open a page that says nothing is over |
+| Retirement | marked tax comes out of the spend worksheet whatever the plan's tax rate, and out of the axis's budget marker |
+| Emergency fund | *leave income tax out* finds it, and starts ticked on a new goal |
+| Life insurance setup | marked tax comes out of living expenses, and the row says so |
+| Giving | a *Take-home pay* base; an existing plan keeps its own |
+
+**A mark beats the name** (`RetirementSpendEstimator::incomeTax()`): a line the reader called another
+deduction is not tax, whatever it is called. A line with no mark is still read by name where it always
+was, and the readers that never read names (the axis, the insurance setup) read marks alone.
+**Not:** guessing a mark from a name, which would move figures nobody asked to move.
+
+**The section check is `Rule::in()`.** `Rule::enum()->only([])` reads an empty list as no limit, and so
+let an income line be marked.
+
 ### The report-selector rule
 
 Each budget report is **its own route and its own server render**: a case of `App\Enums\BudgetReport`,
@@ -708,7 +737,7 @@ same two `BudgetReportService` methods the controller calls, with the same argum
 cannot drift from the page. **Not:** recomputing the scaling rule (budgets ÷ 12, actuals ÷ tracked
 months, ratios never) in a second place. Amounts arrive scaled to `report.amount_display`, so the file
 names its unit in row two. The monthly over/under block stays per-month and savings rates stay
-ratios; both gauges export **every** view (the card-select rule). Blank means untracked, never `0.00`.
+ratios; both gauges and the savings rate export **every** view (the card-select and paycheck rules). Blank means untracked, never `0.00`.
 Category by Year is absent: the year-by-year block already carries every category × year.
 
 ### The category-cards rule

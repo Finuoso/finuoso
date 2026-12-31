@@ -145,7 +145,7 @@ function drawSpendGauge(el, spendGauge, year, viewKey) {
     });
 }
 
-// Both gauges are drawn from a select in their own card header rather than from
+// Both gauges, and the savings rate, are drawn from a select in their own card header rather than from
 // the page's View menu: the payload carries every view, so a change repaints one
 // card instead of reloading the page. view-prefs.js saves the choice off the same
 // change event — this only draws. The fallback key is for the card rendering
@@ -576,17 +576,32 @@ export function initCategoryReport(history) {
     });
 }
 
+/** One basis of the savings rate (App\Enums\SavingsRateBasis): its figures, and what they are a share of. */
+export function savingsRateView({ rates, afterTax }, basis) {
+    return basis === 'after_tax' && afterTax
+        ? { rates: afterTax, of: 'income after tax' }
+        : { rates, of: 'income' };
+}
+
 function initSavingsRate(savingsRate) {
     const el = document.getElementById('savingsRateChart');
     if (!el || !savingsRate || savingsRate.years.length === 0) return;
 
-    renderColumns(el, {
-        labels: savingsRate.years.map(String),
-        values: savingsRate.rates,
-        tones: { positive: 'good', negative: 'bad' },
-        axisFloor: 0.05,
-        format: percent,
-        tooltipLabel: 'of income kept',
-        label: 'Savings rate by year',
+    const of = document.getElementById('savingsRateOf');
+
+    // No select means no line is marked as paycheck tax, and one rate to draw.
+    wireCardGauge(document.getElementById('savingsRateBasis'), 'before_tax', (basis) => {
+        const { rates, of: share } = savingsRateView(savingsRate, basis);
+        if (of) of.textContent = share;
+
+        renderColumns(el, {
+            labels: savingsRate.years.map(String),
+            values: rates,
+            tones: { positive: 'good', negative: 'bad' },
+            axisFloor: 0.05,
+            format: percent,
+            tooltipLabel: `of ${share} kept`,
+            label: 'Savings rate by year',
+        });
     });
 }

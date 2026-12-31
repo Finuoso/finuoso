@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\CashFlow;
+use App\Enums\PayrollPart;
 use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Support\UserClock;
@@ -51,7 +52,7 @@ class BudgetSummaryService
      * counts, matching how people check mid-month spending).
      *
      * @return Collection<int, object{category_id:int, name:string, group_name:string,
-     *   cash_flow:CashFlow, annual_budget:float, expected_ytd:float, actual_ytd:float}>
+     *   cash_flow:CashFlow, payroll_part:?PayrollPart, annual_budget:float, expected_ytd:float, actual_ytd:float}>
      */
     public function ytdComparison(int $year, ?Carbon $today = null): Collection
     {
@@ -69,7 +70,7 @@ class BudgetSummaryService
                 $join->on('budgets.category_id', '=', 'categories.id')
                     ->where('budgets.year', '=', $year);
             })
-            ->select('categories.id as category_id', 'budgets.amount', 'categories.name', 'categories.group_name', 'categories.cash_flow')
+            ->select('categories.id as category_id', 'budgets.amount', 'categories.name', 'categories.group_name', 'categories.cash_flow', 'categories.payroll_part')
             ->orderBy('categories.cash_flow')->orderBy('categories.group_name')
             ->orderBy('categories.sort_order')->orderBy('categories.name')
             ->get()
@@ -78,6 +79,7 @@ class BudgetSummaryService
                 'name' => $row->name,
                 'group_name' => $row->group_name,
                 'cash_flow' => $row->cash_flow,
+                'payroll_part' => $row->payroll_part,
                 'annual_budget' => (float) ($row->amount ?? 0),
                 'expected_ytd' => round((float) ($row->amount ?? 0) * $monthsElapsed / 12, 2),
                 'actual_ytd' => (float) ($actuals[$row->category_id] ?? 0),

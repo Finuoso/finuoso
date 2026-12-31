@@ -45,7 +45,8 @@
     data-note="{{ $budget?->note }}"
     data-cashflow="{{ $category->cash_flow->value }}"
     data-showas="{{ $category->show_as->value }}"
-    data-irregular="{{ $category->irregular ? 1 : 0 }}">
+    data-irregular="{{ $category->irregular ? 1 : 0 }}"
+    data-payroll="{{ $category->payroll_part?->value }}">
     {{-- The flex layout goes on the inner .name-flex span, never the <td> itself
          — see the detail-col comment in app.scss on why un-celling a <td> is the
          wrong move. .category-name (styled in app.scss — see its comment for why

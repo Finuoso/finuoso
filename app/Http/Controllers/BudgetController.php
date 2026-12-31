@@ -9,6 +9,7 @@ use App\Services\BudgetSummaryService;
 use App\Services\BudgetVarianceService;
 use App\Services\YearNavigationService;
 use App\Support\CurrentUser;
+use App\Support\TakeHomePay;
 use App\Support\ViewPreference;
 use App\Support\YearParam;
 use Illuminate\View\View;
@@ -78,6 +79,7 @@ class BudgetController extends Controller
             'prevLevels' => $prevLevels,
             'viewPrefs' => ViewPreference::all(),
             'totals' => $summary->totalsForYear($year),
+            'takeHomePay' => TakeHomePay::budgeted($year),
             'budgetExists' => $years->budgetExistsFor($year),
             'prevYear' => $years->previousYearWithData($year),
             'nextYear' => $years->nextYearWithData($year),

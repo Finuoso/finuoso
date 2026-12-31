@@ -201,12 +201,13 @@ class BudgetPageTest extends TestCase
 
         $hint = fn (string $period) => 'Enter your pay as it lands in your bank account, counting every paycheck in the '
             .$period.'. If you pay your own income tax (self-employed or a side business), enter the full amount '
-            .'you receive and record the tax you set aside under Taxes.';
+            .'you receive and record the tax you set aside under Taxes. You can also plan your pay before tax and deductions.';
         $text = fn () => Str::squish(strip_tags($this->get('/budget/2026')->assertOk()->getContent()));
 
         $page = $text();
         $this->assertSame(1, substr_count($page, $hint('year')));
-        $this->assertStringNotContainsStringIgnoringCase('take-home', $page);
+        // The one mention is the Summary's own row, hidden until a line is marked.
+        $this->assertSame(1, substr_count(strtolower($page), 'take-home'));
 
         $this->putJson('/settings/view-preference', [
             'key' => 'budget.amount_display', 'value' => 'monthly',

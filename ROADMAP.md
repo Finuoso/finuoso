@@ -285,6 +285,22 @@ built: adding a bill by hand, its due dates, marking one paid, skipped or change
 rules are in `docs/bills-rules.md`. What is left extends the recurring-charge rule
 (`docs/budget-planner-rules.md`), which reads what repeats in one budget line and stores nothing.
 
+### Paychecks (0.6.0), ahead of Phase 1
+
+Agreed 2026-12-31. A user may budget the whole paycheck instead of take-home pay, and nobody has to. The
+mark on a line is built (the paycheck rule in `docs/budget-planner-rules.md`). Next, in order:
+
+1. **Break down a deposit by hand.** A button in the split editor: enter the deductions and the gross is
+   worked out. Split lines may be negative on a **deposit only**, with no new table. Both `abs()` calls on
+   split lines in `LedgerExportService` drop the sign and must go.
+2. **Save it as my paycheck.** A `bills` row with money coming in, its lines in a new `bill_lines` table,
+   and a Paychecks section on `/bills` that the yearly cost leaves out. *Use my paycheck* fills a later
+   deposit, puts the difference on gross, and marks that payday received. *Twice a month* arrives here, on
+   Add Bill as well.
+
+Phase 1 below then covers both directions: a matched payday **offers** the breakdown and never applies it,
+and the budget link offers yearly figures line by line.
+
 ### Phase 1 (0.6.0), in build order
 
 1. **Suggestions from the ledger.** `RecurringChargeObserver` reads the lines it is handed and skips
@@ -337,11 +353,9 @@ Three more things ship in 0.6.0:
 
 ### Phase 2 (a later 0.6.x)
 
-- **Paychecks and a low-balance warning.** Income as scheduled dates, suggested from what repeats (never
-  from the merchant table, which is declined below), then the lowest an account will reach before the next
-  payday. Paydays are the data the candidate guidance rules lack. Settle first what it says when an
-  account's spending is mostly unscheduled: bills alone understate what leaves, so the figure must say
-  what it leaves out.
+- **A low-balance warning.** The lowest an account will reach before the next payday. Paydays are the
+  data the candidate guidance rules lack. Settle first what it says when an account's spending is mostly
+  unscheduled: bills alone understate what leaves, so the figure must say what it leaves out.
 - **Debt payments as bills.** A debt has a minimum payment and a budget line but no due day. The debt
   stays the owner of the amount. A synced card payment is two rows until pairing is built ("Pairing a card
   payment"), so build on that and do not match around it.

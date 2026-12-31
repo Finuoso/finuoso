@@ -168,6 +168,14 @@
     @endif
 </div>
 
+@if ($unlinkedDeductions !== [])
+    <div class="alert alert-info">
+        Your budget takes {{ Arr::join($unlinkedDeductions, ', ', ' and ') }} out of your paycheck. If that pays
+        into one of these accounts, edit the account and choose it under <strong>Funded by</strong>, so the
+        Overview counts it as money you have already budgeted.
+    </div>
+@endif
+
 @if ($unlinkedLedgers->isNotEmpty() && $unlinkedRetirement->isNotEmpty())
     @include('retirement.partials._unlinked-investments')
 @endif

@@ -2,7 +2,7 @@
 title: The budget report
 summary: Plan against reality, from the vantage point of one year.
 category: budgeting
-order: 3
+order: 4
 related: [budget-planner, tracking-worksheet, backfill-past-years]
 cta: Open the report
 cta_route: reports.budget

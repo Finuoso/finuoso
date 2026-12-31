@@ -155,6 +155,12 @@ function initCauseModal(root) {
     });
 }
 
+/** The income a share is taken of; GivingPoolAdvisor::shareOf() is the server's half. */
+export function incomeFor(base, { gross, takeHome, budgetIncome }) {
+    if (base === 'gross') return gross;
+    return base === 'take_home' ? takeHome : budgetIncome;
+}
+
 /**
  * The preview the "How much" step shows while the reader moves the slider:
  * the pool, its month, and Budget Remaining once it is given. Pure, so the
@@ -162,12 +168,12 @@ function initCauseModal(root) {
  *
  * @returns {{pool: number|null, remaining: number|null}}
  */
-export function previewPool({ source, base, pct, gross, fixed, budgetIncome, lineBudget, remaining }) {
+export function previewPool({ source, base, pct, gross, fixed, budgetIncome, takeHome = null, lineBudget, remaining }) {
     let pool = null;
     if (source === 'fixed') pool = fixed;
     else if (source === 'budget') pool = lineBudget;
     else {
-        const income = base === 'gross' ? gross : budgetIncome;
+        const income = incomeFor(base, { gross, takeHome, budgetIncome });
         pool = income === null || pct === null ? null : Math.round(income * pct) / 100;
     }
 
@@ -305,6 +311,7 @@ function initAmountForm(root) {
             || (source !== 'budget' && lines.some((line) => line.source === 'income_share'));
         form.querySelector('[data-giving-income]').classList.toggle('d-none', !sharesIncome);
         const budgetIncome = number(form.dataset.budgetIncome);
+        const takeHome = number(form.dataset.takeHome);
         const gross = number(form.querySelector('[name="gross"]').value);
 
         const { pool, remaining } = previewPool({
@@ -314,10 +321,11 @@ function initAmountForm(root) {
             gross,
             fixed: number(form.querySelector('[name="amount"]').value),
             budgetIncome,
+            takeHome,
             lineBudget: budgeted.length ? round2(budgeted.reduce((sum, amount) => sum + amount, 0)) : null,
             remaining: remainingNow,
         });
-        paintLines({ source, pool, income: base === 'gross' ? gross : budgetIncome, rows, lines });
+        paintLines({ source, pool, income: incomeFor(base, { gross, takeHome, budgetIncome }), rows, lines });
 
         const out = (key) => root.querySelector(`[data-giving-preview="${key}"]`);
         out('pool').textContent = pool === null ? '—' : dollars.format(pool);

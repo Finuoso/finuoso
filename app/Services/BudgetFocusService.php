@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\CashFlow;
+use App\Enums\PayrollPart;
 use App\Models\TrackingEntry;
 use App\Support\EstimatedLines;
 use App\Support\UserClock;
@@ -29,6 +30,9 @@ use Illuminate\Support\Collection;
  * in its paying months and under in the rest; the pattern column exists so the
  * reader can tell that apart from a line that is over every month.
  *
+ * Tax marked as coming out of a paycheck is left out and named: it is nobody's
+ * habit, and a raise puts it over budget without anything having gone wrong.
+ *
  * Amounts are always the tracked dollars for the window. Nothing here takes the
  * Summary report's `report.amount_display` unit: an overage divided by twelve is
  * not a figure anybody acts on.
@@ -54,7 +58,8 @@ class BudgetFocusService
      *   year:int, state:string, trackedMonths:int, inProgress:bool,
      *   over:Collection<int, object>, totalOver:float, totalUnder:float,
      *   concentration:?array{count:int, pct:int},
-     *   unbudgeted:Collection<int, object>, unbudgetedTotal:float
+     *   unbudgeted:Collection<int, object>, unbudgetedTotal:float,
+     *   estimated:list<string>, paycheckTax:list<string>
      * }
      */
     public function report(int $year, ?Carbon $today = null): array
@@ -64,6 +69,7 @@ class BudgetFocusService
 
         $categories = $this->summary->ytdComparison($year, $today)
             ->where('cash_flow', CashFlow::Expense);
+        [$tax, $categories] = $categories->partition(fn (object $row) => $row->payroll_part === PayrollPart::Tax);
 
         // categoryId => [month => amount], the selected year's elapsed months only.
         $byCategory = [];
@@ -94,7 +100,14 @@ class BudgetFocusService
             'concentration' => null,
             'unbudgeted' => collect(),
             'unbudgetedTotal' => 0.0,
-            'estimated' => EstimatedLines::names($year, $monthsElapsed, CashFlow::Expense),
+            'estimated' => array_values(array_diff(
+                EstimatedLines::names($year, $monthsElapsed, CashFlow::Expense),
+                $tax->pluck('name')->all(),
+            )),
+            // Only the ones that hold a figure this year: naming an empty line
+            // would explain an absence nobody noticed.
+            'paycheckTax' => $tax->filter(fn (object $row) => $row->annual_budget > 0 || $row->actual_ytd != 0)
+                ->pluck('name')->values()->all(),
         ];
 
         if ($categories->sum('annual_budget') <= 0) {

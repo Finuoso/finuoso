@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PayrollPart;
 use App\Http\Controllers\Concerns\BuildsRetirementContext;
 use App\Models\Account;
 use App\Models\Category;
@@ -89,7 +90,33 @@ class RetirementController extends Controller
             // carries that modal — the same scope the controller validates
             // against, so the two cannot disagree about what is on offer.
             'categories' => Category::forUser()->moneyOut()->ordered()->get(),
+            'unlinkedDeductions' => $this->unlinkedDeductions($context['accounts'], UserClock::today()->year),
         ]);
+    }
+
+    /**
+     * Budgeted paycheck deductions that look like retirement saving and fund
+     * none of the accounts, offered while an account with a contribution names
+     * no line. Without the link the Overview cannot count that money as
+     * budgeted. By name, because a deduction may as easily be an HSA; the page
+     * asks and links nothing itself.
+     *
+     * @param  Collection<int, RetirementAccount>  $accounts
+     * @return list<string>
+     */
+    private function unlinkedDeductions(Collection $accounts, int $year): array
+    {
+        if (! $accounts->contains(fn (RetirementAccount $a) => $a->category_id === null && (float) $a->monthly_contribution > 0)) {
+            return [];
+        }
+
+        return Category::forUser()
+            ->where('payroll_part', PayrollPart::Deduction)
+            ->whereNotIn('id', $accounts->pluck('category_id')->filter())
+            ->whereHas('budgets', fn ($query) => $query->where('year', $year)->where('amount', '>', 0))
+            ->ordered()->pluck('name')
+            ->filter(fn (string $name) => preg_match('/retire|pension|401|403\s*\(?b|457|\b(ira|tsp|roth)\b/i', $name) === 1)
+            ->values()->all();
     }
 
     /**

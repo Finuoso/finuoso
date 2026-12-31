@@ -106,6 +106,11 @@ describe('previewPool', () => {
         expect(previewPool({ ...base, source: 'income_share', base: 'gross' })).toEqual({ pool: null, remaining: null });
     });
 
+    it('takes a share of take-home pay when that is the base', () => {
+        expect(previewPool({ ...base, source: 'income_share', base: 'take_home', takeHome: 60000 }).pool).toBe(4800);
+        expect(previewPool({ ...base, source: 'income_share', base: 'take_home' }).pool).toBeNull();
+    });
+
     it('takes a fixed amount or the line itself as typed', () => {
         expect(previewPool({ ...base, source: 'fixed', fixed: 2500 }).pool).toBe(2500);
         expect(previewPool({ ...base, source: 'budget', lineBudget: 1800 })).toEqual({ pool: 1800, remaining: 9100 });

@@ -78,6 +78,7 @@ class ReportController extends Controller
             'display' => $display,
             'gaugeView' => $gaugeView,
             'cashGaugeView' => $cashGaugeView,
+            'savingsRateBasis' => ViewPreference::get('report.savings_rate_basis'),
             'summary' => $summary,
             ...$page,
             'categories' => $categories,

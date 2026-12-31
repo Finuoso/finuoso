@@ -52,6 +52,12 @@
         dollars over, so the top of the list is where a change moves the year the most.
     </p>
     @include('reports.partials.estimated-lines', ['estimated' => $focus['estimated']])
+    @if ($focus['paycheckTax'] !== [])
+        <p class="text-muted small">
+            {{ Arr::join($focus['paycheckTax'], ', ', ' and ') }} {{ count($focus['paycheckTax']) === 1 ? 'is' : 'are' }}
+            left out: tax taken from your pay is not spending you can cut back.
+        </p>
+    @endif
 
     @if ($over->isEmpty())
         <div class="alert alert-success text-center">

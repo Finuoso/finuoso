@@ -411,12 +411,25 @@
         </div>
         <div class="col-lg-6">
             <div class="card h-100">
-                <div class="card-header">Savings Rate by Year</div>
+                {{-- Both rates ride in the payload, so the select repaints this
+                     card alone. It is drawn only once a tracked year holds a line
+                     marked as paycheck tax: without one the two are the same. --}}
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span>Savings Rate by Year</span>
+                    @if ($savingsRate['afterTax'] !== null)
+                        <select id="savingsRateBasis" class="form-select form-select-sm w-auto"
+                                aria-label="Savings rate as a share of" data-view-pref="report.savings_rate_basis">
+                            @foreach (\App\Enums\SavingsRateBasis::cases() as $option)
+                                <option value="{{ $option->value }}" @selected($savingsRateBasis === $option)>{{ $option->label() }}</option>
+                            @endforeach
+                        </select>
+                    @endif
+                </div>
                 <div class="card-body">
                     @if (empty($savingsRate['years']))
                         <p class="text-secondary text-center my-4 mb-0">Appears once a year has tracked income.</p>
                     @else
-                        <p class="text-muted small mb-2">How much of each year's income stayed — income minus expenses, as a share of income.</p>
+                        <p class="text-muted small mb-2">How much of each year's income stayed — income minus expenses, as a share of <span id="savingsRateOf">{{ $savingsRate['afterTax'] !== null && $savingsRateBasis === \App\Enums\SavingsRateBasis::AfterTax ? 'income after tax' : 'income' }}</span>.</p>
                         <div id="savingsRateChart" class="report-chart report-columns viz-chart"></div>
                     @endif
                 </div>

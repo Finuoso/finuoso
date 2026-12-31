@@ -2,7 +2,7 @@
 title: The tracking worksheet
 summary: What actually happened — category down the side, month across the top.
 category: budgeting
-order: 2
+order: 3
 related: [budget-planner, budget-report, import-worksheet-csv, backfill-past-years]
 cta: Open the worksheet
 cta_route: tracking.index

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\CashFlow;
+use App\Enums\PayrollPart;
 use App\Enums\SpendingStyle;
 use App\Models\Budget;
 use App\Models\Category;
@@ -63,7 +64,9 @@ use Illuminate\Support\Number;
  *   reconciliation card, and it means the app can say "your mortgage is gone by
  *   then" from the user's own figures rather than from an assumption.
  * - **Tax on income** comes out of its group's figure, because the plan already
- *   taxes pre-tax money on the way out. Counting both charged it twice.
+ *   taxes pre-tax money on the way out. Counting both charged it twice. Tax the
+ *   reader marked as coming out of a paycheck goes whatever rate the plan has,
+ *   since it stops with the pay.
  * - A **Discretionary** group keeps its today's figure, but carries a reason —
  *   `categories.show_as` is the user's own classification, and discretionary
  *   spending is precisely the kind that moves at retirement, usually up, on the
@@ -262,15 +265,44 @@ class RetirementSpendEstimator
      * and the categories it was read from. Two readers leave it out, because
      * neither owes it: an emergency fund covers the months the income stopped,
      * and a retirement projection already takes its own tax off withdrawals.
-     * By the category's own name only: a group called Taxes can hold property
-     * tax, which both of them do owe.
+     * A line's own mark answers first (App\Enums\PayrollPart), and its name
+     * only where there is none, so "Social Security & Medicare Tax" is found once
+     * it is marked. By the category's own name and never its group's: a group
+     * called Taxes can hold property tax, which both of them do owe.
      *
      * @return array<string, array{monthly: float, names: list<string>}>
      */
     public function incomeTax(Carbon $today): array
     {
+        return $this->taxSpend($today, self::isIncomeTax(...));
+    }
+
+    /**
+     * incomeTax() for the lines the reader marked and no others. What a reader
+     * who marked nothing must see no change in asks this one.
+     *
+     * @return array<string, array{monthly: float, names: list<string>}>
+     */
+    public function paycheckTax(Carbon $today): array
+    {
+        return $this->taxSpend($today, fn (Category $c) => $c->payroll_part === PayrollPart::Tax);
+    }
+
+    private static function isIncomeTax(Category $category): bool
+    {
+        return $category->payroll_part === null
+            ? CategorySynonyms::isIncomeTax(CategoryMatcher::normalize((string) $category->name))
+            : $category->payroll_part === PayrollPart::Tax;
+    }
+
+    /**
+     * @param  callable(Category): bool  $matches
+     * @return array<string, array{monthly: float, names: list<string>}>
+     */
+    private function taxSpend(Carbon $today, callable $matches): array
+    {
         return array_filter(
-            $this->categorySpend($today, fn (Category $c) => CategorySynonyms::isIncomeTax(CategoryMatcher::normalize((string) $c->name))),
+            $this->categorySpend($today, $matches),
             fn (array $share) => $share['monthly'] > 0,
         );
     }
@@ -293,7 +325,7 @@ class RetirementSpendEstimator
         $categories = Category::forUser()
             ->where('cash_flow', CashFlow::Expense)
             ->ordered()
-            ->get(['id', 'name', 'group_name'])
+            ->get(['id', 'name', 'group_name', 'payroll_part'])
             ->filter($matches);
 
         if ($categories->isEmpty()) {
@@ -438,13 +470,26 @@ class RetirementSpendEstimator
         // the reason is shown beside either.
         $out = [];
 
+        // Tax the reader marked as coming out of a paycheck ends with the last
+        // one, whatever the plan takes off withdrawals.
+        $marked = $this->paycheckTax($today);
+
+        foreach ($marked as $group => $tax) {
+            $one = count($tax['names']) === 1;
+            $out[$group]['monthly'] = $tax['monthly'];
+            $out[$group]['reasons'][] = Arr::join($tax['names'], ', ', ' and ').' ('.Number::currency($tax['monthly'])
+                .' a month) '.($one ? 'comes' : 'come').' out of your pay, so '.($one ? 'it stops' : 'they stop')
+                .' when your pay does.';
+        }
+
         // Tax on income is already in the projection, as the rate taken off
         // pre-tax money when it comes out, so a row that kept it would be
         // taxed twice. Only where the plan does take a rate.
         $rate = (float) ($plan?->retirement_tax_rate_pct ?? 0);
+        $named = fn (Category $c) => $c->payroll_part === null && self::isIncomeTax($c);
 
-        foreach ($rate > 0 ? $this->incomeTax($today) : [] as $group => $tax) {
-            $out[$group]['monthly'] = $tax['monthly'];
+        foreach ($rate > 0 ? $this->taxSpend($today, $named) : [] as $group => $tax) {
+            $out[$group]['monthly'] = ($out[$group]['monthly'] ?? 0.0) + $tax['monthly'];
             $out[$group]['reasons'][] = 'Your plan already takes '.rtrim(rtrim(number_format($rate, 2), '0'), '.')
                 .'% tax off pre-tax money as you withdraw it, so '.Arr::join($tax['names'], ', ', ' and ').' ('
                 .Number::currency($tax['monthly']).' a month) need not be counted here. If that includes '
@@ -548,7 +593,8 @@ class RetirementSpendEstimator
         }
 
         $spend = $this->categorySpend($today, fn (Category $c) => $cleared->has($c->id)
-            && ! ($taxOut && CategorySynonyms::isIncomeTax(CategoryMatcher::normalize((string) $c->name))));
+            && $c->payroll_part !== PayrollPart::Tax
+            && ! ($taxOut && self::isIncomeTax($c)));
 
         return $cleared->flatten(1)
             ->groupBy(fn (DebtAccount $debt) => $debt->category->group_name)

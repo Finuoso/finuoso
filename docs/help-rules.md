@@ -95,6 +95,8 @@ invariant.
 - Household expenses reuse **`RetirementSpendEstimator::groupSpend()`** (tracked, then budgeted, then
   the bare category groups at zero), not a second implementation. It answers monthly and this question
   is annual; the ×12 is pinned by a test, since a factor-of-twelve error is invisible on screen.
+- **Tax marked as taken out of a paycheck is left out of living expenses**, and the prompt names it
+  (the paycheck rule in `docs/budget-planner-rules.md`). Unmarked tax stays, whatever it is called.
 - **Childcare the household already pays for is moved, not copied.** Categories whose name or group
   means childcare (`CategorySynonyms`), read from the same tier by
   `RetirementSpendEstimator::conceptSpend()`, are taken out of the living-expenses figure and seed the

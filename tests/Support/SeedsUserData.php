@@ -81,7 +81,7 @@ trait SeedsUserData
         $ids = [];
         $mine = ['user_id' => $user->id];
 
-        $category = Category::factory()->create($mine + ['id' => $id(), 'name' => 'Groceries']);
+        $category = Category::factory()->create($mine + ['id' => $id(), 'name' => 'Groceries', 'payroll_part' => 'deduction']);
         $account = Account::factory()->create($mine + ['id' => $id(), 'name' => 'Everyday']);
         $savings = Account::factory()->create($mine + ['id' => $id(), 'name' => 'Savings']);
         $account->markNotForRetirement(true);

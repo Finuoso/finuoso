@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CashFlow;
+use App\Enums\PayrollPart;
 use App\Enums\SpendingStyle;
 use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,7 +15,7 @@ class Category extends Model
 {
     use BelongsToUser, HasFactory;
 
-    protected $fillable = ['name', 'group_name', 'cash_flow', 'show_as', 'irregular', 'sort_order'];
+    protected $fillable = ['name', 'group_name', 'cash_flow', 'show_as', 'irregular', 'payroll_part', 'sort_order'];
 
     // sort_order has no validation rule in Store/UpdateCategoryRequest, so
     // $request->validated() never carries a user-supplied value for it — it's
@@ -63,6 +64,7 @@ class Category extends Model
             'cash_flow' => CashFlow::class,
             'show_as' => SpendingStyle::class,
             'irregular' => 'boolean',
+            'payroll_part' => PayrollPart::class,
         ];
     }
 

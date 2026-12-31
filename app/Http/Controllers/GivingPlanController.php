@@ -18,6 +18,7 @@ use App\Models\GivingPlanLine;
 use App\Models\Situation;
 use App\Support\Data\GivingBenchmarks;
 use App\Support\NumericInput;
+use App\Support\TakeHomePay;
 use App\Support\YearParam;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,6 +61,10 @@ class GivingPlanController extends Controller
             'categories' => $categories,
             'rows' => $rows,
             'budgetIncome' => $advisor->budgetIncome($year),
+            // Null unless the budget marks what comes out of a paycheck, or this
+            // plan already reads it.
+            'takeHome' => TakeHomePay::budgeted($year) !== null || $plan?->incomeBase() === GivingIncomeBase::TakeHome
+                ? $advisor->takeHome($year) : null,
             'budgetRemaining' => $advisor->budgetRemaining($year),
             // Each line's amount, so the live preview can answer for whichever lines are chosen.
             'budgets' => Budget::forUser()->where('year', $year)->pluck('amount', 'category_id')->map(fn ($a) => (float) $a),

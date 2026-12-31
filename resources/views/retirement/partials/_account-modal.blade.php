@@ -58,8 +58,8 @@
                         </select>
                         <div class="form-text">Which budget line this contribution comes out of —
                             the default set ships a <strong>To Retirement</strong> transfer for
-                            exactly this. Leave it unset for a pre-tax payroll deduction, which
-                            never touches the income your budget can see.</div>
+                            exactly this. Leave it unset for a pre-tax payroll deduction, unless your
+                            budget holds your pay before deductions and has a line for it.</div>
                     </div>
                 @endif
                 <div class="mb-3">

@@ -255,14 +255,6 @@ See `docs/module-rules.md` and `docs/giving-rules.md`.
   data it is shown, badged and read-only; reports must keep it.
 - **Aliases on rename.** An alias follows the id, so an old import name can read oddly after a
   rename. Low stakes.
-- **The ledger filter's *To* date leaves out that day on SQLite.** The column is stored with a time, and
-  `LedgerFilter` compares it with a plain day (`'2026-11-16 00:00:00' <= '2026-11-16'` is false). `HeldReview`'s
-  two duplicate windows lose their last day the same way. Pass a Carbon, as `BillMatcher` does. Production is
-  on MySQL and is not affected. Found 2026-12-31.
-- **Deleting a category leaves split lines behind.** `CategoryController::destroy()` moves transactions to the
-  replacement but not `transaction_splits.category_id`, which the schema then clears, so those lines read as
-  uncategorized. `CategoryDeletionImpact`'s transaction count misses them too. Move and count both. Found
-  2026-12-31.
 
 ## Budget planner
 

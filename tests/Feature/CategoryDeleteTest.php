@@ -11,7 +11,9 @@ use App\Models\CategoryAlias;
 use App\Models\DashboardWidget;
 use App\Models\TrackingEntry;
 use App\Models\Transaction;
+use App\Models\TransactionSplit;
 use App\Models\User;
+use App\Services\TransactionSummaryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -160,6 +162,27 @@ class CategoryDeleteTest extends TestCase
         $this->deleteJson("/categories/{$category->id}")->assertOk();
 
         $this->assertNull(Bill::forUser()->sole()->category_id);
+    }
+
+    /** A split's own lines hold its categories, so they move and are counted as the plain rows are. */
+    public function test_a_replacement_takes_over_split_lines_too(): void
+    {
+        $category = $this->categoryWithEverything();
+        $other = Category::factory()->for($this->user)->create(['name' => 'Household']);
+        $replacement = Category::factory()->for($this->user)->create(['name' => 'Dining Out']);
+        $parent = Transaction::factory()->for($this->user)->for(Account::factory()->for($this->user))
+            ->create(['date' => '2026-03-10', 'amount' => -100, 'category_id' => null]);
+        // Two lines on the one transaction, which is still one transaction.
+        $moved = TransactionSplit::factory()->count(2)->for($parent)->create(['category_id' => $category->id, 'amount' => 30]);
+        $kept = TransactionSplit::factory()->for($parent)->create(['category_id' => $other->id, 'amount' => 40]);
+
+        $this->getJson("/categories/{$category->id}/deletion-impact")->assertOk()->assertJson(['transactions' => 5]);
+        $this->deleteJson("/categories/{$category->id}", ['replacement_category_id' => $replacement->id])
+            ->assertOk()->assertJson(['reassigned_transactions' => 5]);
+
+        $this->assertSame([$replacement->id, $replacement->id], $moved->map(fn ($line) => $line->fresh()->category_id)->all());
+        $this->assertSame($other->id, $kept->fresh()->category_id);
+        $this->assertSame('60.00', app(TransactionSummaryService::class)->cellBreakdown($replacement, 2026, 3)['total']);
     }
 
     public function test_delete_rejects_a_replacement_from_a_different_cash_flow(): void

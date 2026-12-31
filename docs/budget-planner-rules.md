@@ -133,11 +133,12 @@ before changing anything it covers.
     never rendered onto every row: that is six counts on the hottest page for a rarely opened
     modal, and a baked-in count goes stale.
   - **Budgets, with their items, and the whole tracking history are destroyed.** There is no merge,
-    because summing into another category silently restates *its* history. Transactions
-    (`nullOnDelete`) may be handed to a replacement of the **same cash flow**, since
+    because summing into another category silently restates *its* history. Transactions and split
+    lines (`nullOnDelete`) may be handed to a replacement of the **same cash flow**, since
     `TransactionSummaryService` reads sign from the category. Aliases, bills and any Category Spotlight
     widget follow the replacement; with none, aliases cascade, a bill is left with no category and the
-    widget shows its "no longer exists" card.
+    widget shows its "no longer exists" card. A split's lines were once left behind, and dropped out of
+    the worksheet as uncategorized.
   - In the planner's JS the delete **reloads when `categories_remaining` is 0** (the empty state, the
     setup modal and `hasCategories` are server-rendered; use the server's count, since a
     `.group-placeholder` row also carries `.category-row`). It calls `recomputeCashFlowTotal` as well

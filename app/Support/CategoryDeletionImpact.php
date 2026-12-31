@@ -9,6 +9,7 @@ use App\Models\CategoryAlias;
 use App\Models\DashboardWidget;
 use App\Models\TrackingEntry;
 use App\Models\Transaction;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -44,7 +45,7 @@ class CategoryDeletionImpact
             // (category_id, year, month), so the row counts *are* years and months.
             'budget_years' => Budget::forUser()->where('category_id', $category->id)->count(),
             'tracked_months' => TrackingEntry::forUser()->where('category_id', $category->id)->count(),
-            'transactions' => Transaction::forUser()->where('category_id', $category->id)->count(),
+            'transactions' => self::transactions($category)->count(),
             'aliases' => CategoryAlias::forUser()->where('category_id', $category->id)->count(),
             'widgets' => self::spotlights($category)->count(),
             'bills' => Bill::forUser()->where(fn ($either) => $either
@@ -52,6 +53,19 @@ class CategoryDeletionImpact
                 ->orWhereHas('lines', fn ($lines) => $lines->where('category_id', $category->id)))->count(),
             'replacements' => self::replacements($category),
         ];
+    }
+
+    /**
+     * The ledger transactions filed under this category, one for each however
+     * many of a split's lines name it.
+     *
+     * @return Builder<Transaction>
+     */
+    public static function transactions(Category $category): Builder
+    {
+        return Transaction::forUser()->where(fn (Builder $either) => $either
+            ->where('category_id', $category->id)
+            ->orWhereHas('splits', fn (Builder $lines) => $lines->where('category_id', $category->id)));
     }
 
     /**

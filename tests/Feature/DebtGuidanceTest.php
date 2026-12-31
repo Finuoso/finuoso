@@ -677,7 +677,7 @@ class DebtGuidanceTest extends TestCase
 
         for ($i = 1; $i <= 4; $i++) {
             Transaction::factory()->for($this->user)->for($account)->create([
-                'amount' => -400, 'date' => Carbon::now()->subMonths($i)->startOfMonth()->addDays(3),
+                'amount' => -400, 'date' => Carbon::now()->startOfMonth()->subMonths($i)->addDays(3),
             ]);
         }
 

@@ -71,7 +71,7 @@ class DebtProgressTest extends TestCase
             'name' => 'Visa', 'balance' => 500, 'apr_pct' => 0, 'minimum_payment' => 100,
         ]);
         $debt->balance = 1000;
-        DebtBalanceReading::record($debt, BalanceReadingKind::Reported, now()->subMonths(3));
+        DebtBalanceReading::record($debt, BalanceReadingKind::Reported, now()->subMonthsNoOverflow(3));
         $debt->balance = 500;
         DebtBalanceReading::record($debt, BalanceReadingKind::Reported);
 
@@ -136,12 +136,12 @@ class DebtProgressTest extends TestCase
             'minimum_payment' => 100, 'account_id' => $card->id,
         ]);
         $debt->balance = 3000;
-        DebtBalanceReading::record($debt, BalanceReadingKind::Reported, now()->subMonths(3));
+        DebtBalanceReading::record($debt, BalanceReadingKind::Reported, now()->subMonthsNoOverflow(3));
         $debt->balance = 2600;
         DebtBalanceReading::record($debt, BalanceReadingKind::Reported);
 
         $payment = Transaction::factory()->for($this->user)->for($card)->create([
-            'date' => now()->subMonth()->toDateString(), 'amount' => 900,
+            'date' => now()->subMonthNoOverflow()->toDateString(), 'amount' => 900,
         ]);
         $payment->update(['transfer_id' => $payment->id]);
 
@@ -161,7 +161,7 @@ class DebtProgressTest extends TestCase
             'minimum_payment' => 100, 'account_id' => $card->id,
         ]);
         $debt->balance = 1000;
-        DebtBalanceReading::record($debt, BalanceReadingKind::Reported, now()->subMonths(3));
+        DebtBalanceReading::record($debt, BalanceReadingKind::Reported, now()->subMonthsNoOverflow(3));
         $debt->balance = 500;
         DebtBalanceReading::record($debt, BalanceReadingKind::Reported);
 
@@ -181,16 +181,16 @@ class DebtProgressTest extends TestCase
             'minimum_payment' => 100, 'account_id' => $card->id,
         ]);
         $debt->balance = 3000;
-        DebtBalanceReading::record($debt, BalanceReadingKind::Reported, now()->subMonths(3));
+        DebtBalanceReading::record($debt, BalanceReadingKind::Reported, now()->subMonthsNoOverflow(3));
         $debt->balance = 2600;
         DebtBalanceReading::record($debt, BalanceReadingKind::Reported);
 
         $payment = Transaction::factory()->for($this->user)->for($card)->create([
-            'date' => now()->subMonth()->toDateString(), 'amount' => 900,
+            'date' => now()->subMonthNoOverflow()->toDateString(), 'amount' => 900,
         ]);
         $payment->update(['transfer_id' => $payment->id]);
         Transaction::factory()->for($this->user)->for($card)->create([
-            'date' => now()->subMonth()->toDateString(), 'amount' => -350, 'transfer_id' => null,
+            'date' => now()->subMonthNoOverflow()->toDateString(), 'amount' => -350, 'transfer_id' => null,
         ]);
     }
 

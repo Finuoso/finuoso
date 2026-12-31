@@ -302,17 +302,19 @@
                                          icon is all that says it is one. The payee is only a name:
                                          a bank writes its own and a reader may change it. So the
                                          link's title says which account the money went to or came
-                                         from, always by the name that account has now. The leading
+                                         from, always by the name that account has now, after the
+                                         payee in full, since the line may be trimmed. The leading
                                          "Transfer " of a generated name is dropped, since the icon
                                          says it; the stored payee keeps it for the fingerprint, CSV
                                          and the edit dialog. --}}
                                     @if ($transaction->isTransfer() && $transaction->transferPeer)
                                         <a href="{{ route('ledger.index', ['account' => $transaction->transferPeer->account, 'highlight' => $transaction->transferPeer->id]) }}#txn-{{ $transaction->transferPeer->id }}"
-                                           class="link-body-emphasis text-decoration-none" title="{{ $transaction->transferLabel() }}">
+                                           class="ledger-clip link-body-emphasis text-decoration-none"
+                                           title="{{ $transaction->payee === $transaction->transferLabel() ? $transaction->payee : $transaction->payee.' ('.$transaction->transferLabel().')' }}">
                                             <span class="text-muted" aria-hidden="true">&#8646;</span> {{ preg_replace('/^Transfer (?=to |from )/', '', $transaction->payee) }}
                                         </a>
                                     @else
-                                        {{ $transaction->payee }}
+                                        <span class="ledger-clip" title="{{ $transaction->payee }}">{{ $transaction->payee }}</span>
                                     @endif
                                     {{-- Below md the Category column is gone, and its fact comes
                                          back here rather than off the screen (the ledger columns
@@ -336,12 +338,14 @@
                                                    aria-label="Splits for {{ $transaction->payee }}">Split &middot; {{ $transaction->splits->count() }} categories</a>
                                             @elseif ($hasCategoryLine && $transaction->isTransfer())
                                                 <button type="button" class="ledger-subline-link" data-transfer-category="{{ $transaction->id }}"
+                                                        title="{{ $transaction->category?->name }}"
                                                         aria-label="{{ $transaction->category ? 'Change' : 'Add' }} category for {{ $transaction->payee }}">{{ $transaction->category?->name ?? 'Add category' }}</button>
                                             @elseif ($hasCategoryLine)
                                                 <button type="button" @class(['ledger-subline-link', 'text-warning-emphasis' => ! $transaction->category])
                                                         data-subline-category="{{ $transaction->id }}"
                                                         data-category="{{ $transaction->category_id }}"
                                                         data-payee="{{ $transaction->payee }}"
+                                                        title="{{ $transaction->category?->name }}"
                                                         aria-label="Change category for {{ $transaction->payee }}">{{ $transaction->category?->name ?? 'Uncategorized' }}</button>
                                             @endif
                                             @if (filled($transaction->memo))
@@ -362,7 +366,8 @@
                                         {{-- Not a picker: most transfers need no category, and an empty
                                              select on every one read as a job left undone. --}}
                                         <button type="button" data-transfer-category="{{ $transaction->id }}"
-                                                @class(['btn btn-link btn-sm p-0 text-start text-decoration-none', $transaction->category ? 'link-body-emphasis' : 'link-secondary'])
+                                                title="{{ $transaction->category?->name }}"
+                                                @class(['ledger-clip btn btn-link btn-sm p-0 text-start text-decoration-none', $transaction->category ? 'link-body-emphasis' : 'link-secondary'])
                                                 aria-label="{{ $transaction->category ? 'Change' : 'Add' }} category for {{ $transaction->payee }}">{{ $transaction->category?->name ?? 'Add category' }}</button>
                                     @elseif ($transaction->splits->isNotEmpty())
                                         {{-- The transaction's own category_id is left untouched by
@@ -379,6 +384,7 @@
                                              capped at 2 lines rather than left free to grow the row. --}}
                                         <a href="#" class="link-body-emphasis split-summary"
                                            data-id="{{ $transaction->id }}"
+                                           title="{{ $transaction->splitSummarySentence() }}"
                                            aria-label="Splits for {{ $transaction->payee }}"
                                         >@if ($transaction->splits->count() === 2)<span class="split-summary-lines">@foreach ($transaction->splits as $split)<span class="split-summary-line">{{ $split->category->name ?? 'Uncategorized' }} &middot; <x-money :amount="$split->amount" /></span>@endforeach</span>@else<span class="split-summary-sentence">{{ $transaction->splitSummarySentence() }}</span>@endif</a>
                                     @else
@@ -420,6 +426,7 @@
                                     <span @class(['memo-preview', 'd-none', 'd-xl-inline-block', 'text-muted fst-italic memo-empty' => blank($transaction->memo)])
                                           role="button" tabindex="0"
                                           data-id="{{ $transaction->id }}"
+                                          title="{{ $transaction->memo }}"
                                           aria-label="{{ filled($transaction->memo) ? 'Edit memo for '.$transaction->payee : 'Add a memo to '.$transaction->payee }}"
                                     >{{ filled($transaction->memo) ? $transaction->memo : 'Add memo' }}</span>
                                 </td>
@@ -1144,6 +1151,7 @@ async function saveMemo(memo) {
         const label = data.memo ? `Show memo for ${payee}` : `Add a memo to ${payee}`;
         btn.setAttribute('aria-label', label);
         preview.textContent = data.memo || 'Add memo';
+        preview.title = data.memo ?? '';
         preview.classList.toggle('text-muted', ! data.memo);
         preview.classList.toggle('fst-italic', ! data.memo);
         preview.classList.toggle('memo-empty', ! data.memo);

@@ -336,6 +336,25 @@ class LedgerTest extends TestCase
         $this->assertStringNotContainsString('data-subline-category="'.$split->id.'"', $html);
     }
 
+    /** A bank's payee can run past a hundred characters: the row trims it, and the title keeps it whole. */
+    public function test_long_names_are_trimmed_and_keep_their_full_text_in_the_title(): void
+    {
+        $payee = 'PURCHASE AUTHORIZED ON 03/14 AMAZON MARKETPLACE*2K4TY81Z0 SEATTLE WA CARD 4821';
+        $memo = 'What this purchase was for, at some length';
+        $category = Category::factory()->for($this->user)->create(['name' => 'Homeowners Insurance and Dues']);
+        Transaction::factory()->for($this->user)->for($this->account)
+            ->create(['payee' => $payee, 'memo' => $memo, 'category_id' => $category->id]);
+        $split = Transaction::factory()->for($this->user)->for($this->account)->create(['amount' => -40, 'payee' => 'Big Box']);
+        TransactionSplit::factory()->count(2)->create(['transaction_id' => $split->id, 'category_id' => $category->id, 'amount' => -20]);
+
+        $html = $this->get("/accounts/{$this->account->id}/ledger")->assertOk()->getContent();
+
+        $this->assertStringContainsString('<span class="ledger-clip" title="'.$payee.'">'.$payee.'</span>', $html);
+        $this->assertMatchesRegularExpression('/class="memo-preview[^>]*title="'.$memo.'"/', $html);
+        $this->assertMatchesRegularExpression('/data-subline-category=[^>]*title="'.$category->name.'"/', $html);
+        $this->assertStringContainsString('title="'.$split->fresh()->splitSummarySentence().'"', $html);
+    }
+
     /**
      * Every write on this page that is not a modal form repaints by *reloading*,
      * and a browser restores form controls on a reload of the same history entry

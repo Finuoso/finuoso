@@ -411,6 +411,13 @@ one without reading its paragraph first.
   is a **doorway rather than a second picker**: a tap opens the bulk category dialog for that row (the
   bulk-edit rule), a split opens the split editor, and a transfer opens its own Edit on the picker — an inline `<select>` would be another
   category-options render per row, which `CategoryOptionsTest` counts.
+  **A long name is one line with an ellipsis, and its full text is the element's `title`**, the
+  planner's `.category-name` pattern. `.ledger-clip` does it for the payee and a transfer's category;
+  the split summary, the memo preview and the subline clamp themselves and carry the `title` too. A
+  transfer's says the payee and then the other account. `.ledger-clip` adds `word-break: break-all`,
+  since one unbroken web address or reference number set the column's narrowest width and scrolled the
+  table at every size (538px, measured), and a `max-width`, since a clamped box still asks for its
+  full length and took it from Category. A phone has no hover: the row's Edit shows the whole payee.
 - **Table-stack rule**: a table with no `table-layout: fixed` is never narrower than the sum of
   its columns' *narrowest* widths, so one cell that cannot wrap — a `text-nowrap` row of buttons, a
   `min-width` figure cell, a `<select>` sized to its widest option — sets that sum on its own. On a

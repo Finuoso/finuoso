@@ -162,7 +162,7 @@ class TransferTest extends TestCase
         $this->savings->update(['name' => 'Rainy Day']);
 
         $this->get("/accounts/{$this->checking->id}/ledger")->assertOk()
-            ->assertSee('title="Transfer to Rainy Day"', false)
+            ->assertSee('title="Online Transfer to SAV 1234 (Transfer to Rainy Day)"', false)
             ->assertSee('Online Transfer to SAV 1234');
         $this->get("/accounts/{$this->savings->id}/ledger")->assertOk()
             ->assertSee('title="Transfer from Checking"', false);

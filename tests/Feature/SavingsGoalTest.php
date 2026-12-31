@@ -681,14 +681,15 @@ class SavingsGoalTest extends TestCase
      */
     public function test_the_estimate_endpoint_offers_the_promo_end_date(): void
     {
+        $ends = now()->addMonthsNoOverflow(3)->toDateString();
         DebtAccount::factory()->for($this->user)->create([
             'name' => 'Promo Card', 'balance' => 4000, 'apr_pct' => 26,
-            'promo_apr_pct' => 0, 'promo_ends_on' => '2027-03-15',
+            'promo_apr_pct' => 0, 'promo_ends_on' => $ends,
         ]);
 
         $this->getJson('/savings-goals/target-estimate?target_source=debt_balances')
             ->assertOk()
-            ->assertJson(['caution' => ['level' => 'favorable', 'suggested_date' => '2027-03-15']]);
+            ->assertJson(['caution' => ['level' => 'favorable', 'suggested_date' => $ends]]);
     }
 
     public function test_no_other_source_carries_a_caution(): void

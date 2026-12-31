@@ -44,9 +44,9 @@ use Illuminate\Support\Str;
  * reports the date of the last one, and a charge that landed on the 3rd is as
  * real as any other.
  *
- * **Cadence comes from the gaps, not the amounts.** A utility bill moves every
- * month and is still a monthly bill, so the amount is reported as a typical
- * figure with its spread and plays no part in recognition.
+ * **Cadence comes from the gaps first.** A utility bill moves every month and is
+ * still a monthly bill, so its amount is reported as a typical figure with its
+ * spread. Only the short cadences and twice a year ask the amount to hold too.
  */
 class RecurringChargeObserver
 {
@@ -178,23 +178,18 @@ class RecurringChargeObserver
     }
 
     /**
+     * One merchant's charges read as a repeating one, or null. Also asked by
+     * App\Bills\BillFinder about a merchant across the whole ledger, so a bill
+     * and a budget line can never disagree about what repeats.
+     *
      * @param  array<string, float>  $byDate  date => amount
      */
-    private function read(string $key, array $byDate, Carbon $asOf): ?RecurringCharge
+    public function read(string $key, array $byDate, Carbon $asOf, bool $pay = false): ?RecurringCharge
     {
         ksort($byDate);
         $dates = array_map(fn (string $date) => Carbon::parse($date), array_keys($byDate));
 
-        if (count($dates) < 2) {
-            return null;
-        }
-
-        $gaps = [];
-        for ($i = 1; $i < count($dates); $i++) {
-            $gaps[] = (float) $dates[$i - 1]->diffInDays($dates[$i]);
-        }
-
-        $cadence = ChargeCadence::fromCharges(count($dates), ChargeStat::Median->of($gaps));
+        $cadence = ChargeCadence::read($dates, array_values($byDate), $pay);
         if ($cadence === null) {
             return null;
         }

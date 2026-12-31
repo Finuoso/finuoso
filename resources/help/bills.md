@@ -47,6 +47,13 @@ Marking bills paid is optional. If one goes by without an answer the page says *
 paid**, which is all it knows: it is not telling you the bill is late. Only the most recent one is
 ever mentioned.
 
+## Bills found in your ledger
+
+If you keep a ledger, the page lists charges and paychecks that repeat in it. Nothing is added until you
+choose **Add**, which opens the form filled in so you can check the date. **Not now** hides one for about
+three months. **Don't suggest again** hides it for good, and you can undo that in Settings, under Import
+Memory.
+
 ## Paychecks
 
 A paycheck you saved from your ledger has its own list here, with the next payday, your pay before

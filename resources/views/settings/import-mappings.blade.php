@@ -240,6 +240,49 @@
             </div>
         @endif
 
+        {{-- Turned down on the bills page (the bill-suggestion rule in
+             docs/bills-rules.md). --}}
+        @if ($refusedBills->isNotEmpty())
+            <div class="card mb-4">
+                <div class="card-header">Bills Not Suggested</div>
+                <div class="card-body">
+                    <p class="text-body-secondary mb-0">
+                        Repeating charges and paychecks you turned down on the Bills page. Forget one to
+                        let Finuoso suggest it again.
+                    </p>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th scope="col">Name</th>
+                                <th scope="col">How often</th>
+                                <th scope="col">Turned down</th>
+                                <th scope="col" class="text-end">Forget</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($refusedBills as $refusal)
+                                <tr>
+                                    <td class="text-break">{{ $refusal->name }}</td>
+                                    <td>{{ ucfirst($refusal->frequency->label()) }}</td>
+                                    <td>{{ $refusal->until ? 'Until '.$refusal->until->format('M j, Y') : 'For good' }}</td>
+                                    <td class="text-end">
+                                        <form method="post" action="{{ route('refused-bill-suggestions.destroy', $refusal) }}">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                    aria-label="Forget turning down {{ $refusal->name }}">&times;</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
+
         <div class="card mb-4">
             <div class="card-header section-head">
                 <span>Categorization Rules</span>

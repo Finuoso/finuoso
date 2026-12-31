@@ -136,6 +136,10 @@
     @include('bills.partials._paychecks')
 @endif
 
+@if ($suggestions !== [])
+    @include('bills.partials._suggestions')
+@endif
+
 @if ($stopped->isNotEmpty())
     <div class="card mb-4">
         <div class="card-header">Paused and ended</div>
@@ -179,6 +183,8 @@
         <form class="modal-content" method="post" data-modal-form id="billForm" action="{{ route('bills.store') }}">
             @csrf
             <input type="hidden" name="_method" id="billMethod" value="POST">
+            {{-- The merchant a suggestion named. Read when a bill is added and never after. --}}
+            <input type="hidden" name="merchant" id="billMerchant">
             <div class="modal-header">
                 <h5 class="modal-title" id="billModalTitle">Add Bill</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>

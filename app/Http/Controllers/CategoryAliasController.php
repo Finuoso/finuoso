@@ -9,9 +9,11 @@ use App\Models\CategoryAlias;
 use App\Models\CategoryRule;
 use App\Models\DismissedSuggestion;
 use App\Models\ImportLayout;
+use App\Models\RefusedBillSuggestion;
 use App\Models\RefusedTransferPair;
 use App\Support\CurrentUser;
 use App\Support\Data\MerchantLexicon;
+use App\Support\UserClock;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -59,6 +61,9 @@ class CategoryAliasController extends Controller
             ->whereHas('in', fn ($q) => $q->whereIn('account_id', Account::visible()->select('id')))
             ->with(['out.account', 'in.account'])
             ->latest('id')->get();
+        $refusedBills = RefusedBillSuggestion::forUser()
+            ->where(fn ($either) => $either->whereNull('until')->orWhere('until', '>', UserClock::today()->toDateString()))
+            ->orderBy('name')->get();
         $matchFields = RuleMatchField::cases();
         // The provenance of the merchant half of this list. It used to sit under
         // the standing merchant card; retiring that left no screen naming the
@@ -70,7 +75,7 @@ class CategoryAliasController extends Controller
         $merchantCount = MerchantLexicon::count();
 
         return view('settings.import-mappings', compact(
-            'aliases', 'rules', 'layouts', 'dismissals', 'refusedPairs', 'categories', 'matchFields',
+            'aliases', 'rules', 'layouts', 'dismissals', 'refusedPairs', 'refusedBills', 'categories', 'matchFields',
             'merchantSource', 'merchantAsOf', 'merchantCount',
         ));
     }

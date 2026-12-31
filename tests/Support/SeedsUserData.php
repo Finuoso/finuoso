@@ -42,6 +42,7 @@ use App\Models\InsurancePolicyPlan;
 use App\Models\InsuranceScenario;
 use App\Models\InsuranceYearOverride;
 use App\Models\InsuredPerson;
+use App\Models\RefusedBillSuggestion;
 use App\Models\RefusedTransferPair;
 use App\Models\RemoteAccount;
 use App\Models\RemoteTransaction;
@@ -109,6 +110,7 @@ trait SeedsUserData
         $bill = Bill::factory()->create($mine + ['id' => $id(), 'name' => 'Internet', 'category_id' => $category->id, 'account_id' => $account->id]);
         BillDate::factory()->create($mine + ['id' => $id(), 'bill_id' => $bill->id]);
         BillLine::factory()->create($mine + ['id' => $id(), 'bill_id' => $bill->id, 'category_id' => $category->id]);
+        (new RefusedBillSuggestion)->forceFill($mine + ['id' => $id(), 'merchant_key' => 'corner gym', 'direction' => 'out', 'frequency' => 'monthly', 'name' => 'Corner Gym'])->save();
 
         $debt = DebtAccount::factory()->create($mine + [
             'id' => $id(), 'name' => 'Visa', 'account_id' => $account->id, 'category_id' => $category->id,

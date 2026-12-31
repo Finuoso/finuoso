@@ -1,8 +1,8 @@
 # Bills & Subscriptions
 
 What comes round, when it is next due, and what it costs a year. This covers `App\Models\Bill`,
-`App\Models\BillDate`, `app/Bills/` and `/bills`. The page and its records are built; suggestions
-from the ledger, matching, the budget link and the budget by month are in `ROADMAP.md`'s "Bills &
+`App\Models\BillDate`, `app/Bills/` and `/bills`. The page and its records are built, with
+suggestions from the ledger; matching, the budget link and the budget by month are in `ROADMAP.md`'s "Bills &
 Subscriptions", in the order they are to be built.
 
 ## The bill rule
@@ -70,6 +70,32 @@ because the deposit is what the bank shows. What a deduction means to the budget
 - **A deduction is never also a bill.** Insurance taken out of pay is a line; the same premium paid from
   checking is a bill.
 - Deleting the deposit leaves the payday answered. Deleting a category with a replacement moves the lines.
+
+## The bill-suggestion rule
+
+`App\Bills\BillFinder` offers what repeats in the ledger and is not on the page. **Offered, never added.**
+*Add* opens the ordinary dialog filled in, because the reader knows the real due date. A paycheck is kept
+from its latest deposit instead, as one line until the reader breaks a deposit down.
+
+- **A merchant is read across the whole ledger**, whatever its rows were filed under, and at what the bank
+  took, so a split counts once and whole. **Not:** the budget line's reading, which misses a merchant filed
+  under two lines or none.
+- **Whether it repeats is `ChargeCadence::read()`, for this and for a budget line**, or the two would
+  disagree about one merchant. The short cadences and twice a year also need the amount to hold, or every
+  grocery store is a bill. Pay may move by half.
+- **Every two weeks and twice a month have nearly the same gaps.** The first keeps to a weekday. The second
+  keeps to two days of the month, give or take a weekend (`App\Support\TwiceAMonth`).
+- **The latest price is offered, not the typical one**, unless the last three differ. One rise is a new
+  price, not an amount that varies.
+- **Not suggested:** card payments and transfers, anything that has stopped, money arriving on a card or
+  loan, and a deposit that is interest or was filed as anything but income.
+- **A bill covers its merchant**, ended ones included. `bills.merchant_key` keeps the merchant it was
+  suggested from, since the name is the owner's to change. A bill typed by hand is read by its name.
+- **A refusal is per merchant and frequency**, so a yearly charge refused does not silence a monthly one.
+  *Not now* lasts 90 days. *Don't suggest again* is for good. Both are in Settings → Import Memory with Forget.
+
+Two charges a month from one merchant, such as two app-store subscriptions, read as no cadence and are not
+offered.
 
 ## The past-date rule
 

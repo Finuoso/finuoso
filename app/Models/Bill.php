@@ -8,6 +8,7 @@ use App\Enums\BillDateStatus;
 use App\Enums\BillDirection;
 use App\Enums\BillFrequency;
 use App\Models\Concerns\BelongsToUser;
+use App\Support\MerchantNormalizer;
 use App\Support\UserClock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -94,6 +95,15 @@ class Bill extends Model
     public function gross(): float
     {
         return round((float) $this->lines->filter(fn (BillLine $line) => (float) $line->amount > 0)->sum('amount'), 2);
+    }
+
+    /**
+     * The merchant a bank row would name: the one it was suggested from, or its
+     * own name read the way a payee is. "Car insurance" typed by hand names none.
+     */
+    public function merchant(): string
+    {
+        return $this->merchant_key ?? mb_substr(MerchantNormalizer::key($this->name), 0, 191);
     }
 
     public function schedule(): BillSchedule

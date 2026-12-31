@@ -8,6 +8,7 @@ use App\Enums\BillFrequency;
 use App\Models\Bill;
 use App\Models\BillDate;
 use App\Models\Transaction;
+use App\Support\MerchantNormalizer;
 use Illuminate\Support\Carbon;
 
 /**
@@ -36,7 +37,11 @@ class PaycheckRecorder
             'second_day' => $secondDay,
             'account_id' => $deposit->account_id,
         ]);
-        $paycheck->forceFill(['direction' => BillDirection::In, 'anchor_on' => $deposit->date])->save();
+        $paycheck->forceFill([
+            'direction' => BillDirection::In,
+            'anchor_on' => $deposit->date,
+            'merchant_key' => mb_substr(MerchantNormalizer::key((string) $deposit->payee), 0, 191) ?: null,
+        ])->save();
 
         $this->writeLines($paycheck, $lines);
 

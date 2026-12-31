@@ -480,7 +480,7 @@ flag already is for the one report that suggests a figure from a past year.
 ### The recurring-charge rule
 
 `App\Services\RecurringChargeObserver` reads a budget line's **ledger** and lists what repeats in it:
-merchant, cadence (`App\Enums\ChargeCadence`: monthly, every three months, once a year), typical
+merchant, cadence (`App\Enums\ChargeCadence`, from weekly to once a year), typical
 amount, and the date last charged, each an `App\Support\RecurringCharge`, never stored. A budget line
 is a lump sum and cannot say that $600 of it was a gym that stopped charging in August.
 
@@ -489,9 +489,11 @@ is a lump sum and cannot say that $600 of it was a gym that stopped charging in 
   charges) reads *"last charged Aug 3, 2026, none since"*. A cancellation, a changed card and a
   stopped sync look identical in the ledger. The word "cancelled" appears in no copy, which both test
   files assert.
-- **Cadence comes from the gaps, not the amounts.** The median gap decides it, so one late or doubled
-  charge changes nothing and a varying utility bill is still monthly ("about $310.00"). A merchant
-  visited every few days has no cadence and is not reported.
+- **Cadence comes from the gaps first.** The median gap decides it, so one late or doubled charge
+  changes nothing and a varying utility bill is still monthly ("about $310.00"). Anything more often
+  than monthly, and twice a year, also needs the amount to hold: a merchant visited every few days is a
+  habit. The same test decides what the bills page suggests (the bill-suggestion rule in
+  `docs/bills-rules.md`).
 - **Grouped by `MerchantNormalizer::key()` on the payee**, as the classifier's history tier groups, so
   `PLANET FITNESS #1234` and `#0871` are one merchant. Grouped in PHP for `CardChargeObserver`'s reason
   (date arithmetic is dialect-specific). The current partial month **counts**: this counts

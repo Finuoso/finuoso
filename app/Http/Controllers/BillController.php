@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Bills\BillFinder;
 use App\Enums\BillFrequency;
 use App\Models\Account;
 use App\Models\Bill;
@@ -24,6 +25,8 @@ use Illuminate\View\View;
  */
 class BillController extends Controller
 {
+    public function __construct(private readonly BillFinder $finder) {}
+
     public function index(): View
     {
         $today = UserClock::today();
@@ -46,6 +49,7 @@ class BillController extends Controller
             'paychecks' => $paychecks->sortBy(fn (array $row) => $row['agenda']->current()->on->toDateString())->values(),
             'active' => $active->sortBy(fn (array $row) => $row['agenda']->current()->on->toDateString())->values(),
             'stopped' => $stopped->values(),
+            'suggestions' => $this->finder->suggestions($today),
             'annual' => round($active->sum(fn (array $row) => $row['bill']->annual()), 2),
             'categories' => Category::forUser()->moneyOut()->ordered()->get(),
             'accounts' => Account::visible()->ordered()->get(),
@@ -58,7 +62,12 @@ class BillController extends Controller
         $data = $this->validated($request);
 
         (new Bill(Arr::except($data, 'next_due_on')))
-            ->forceFill(['anchor_on' => Carbon::parse($data['next_due_on'])])
+            ->forceFill([
+                'anchor_on' => Carbon::parse($data['next_due_on']),
+                // Sent by a bill added from a suggestion, so matching knows the
+                // merchant whatever the reader calls it.
+                'merchant_key' => $request->validate(['merchant' => ['nullable', 'string', 'max:191']])['merchant'] ?? null,
+            ])
             ->save();
 
         return redirect()->route('bills.index')->with('status', 'Bill added.');

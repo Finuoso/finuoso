@@ -41,6 +41,7 @@ function initBillModal(root) {
         form.action = editing ? `${storeUrl}/${from.id}` : storeUrl;
 
         set('#billName', from.name);
+        set('#billMerchant', from.merchant);
         set('#billAmount', from.amount);
         set('#billFrequency', from.frequency || 'monthly');
         set('#billNextDue', from.nextDue);

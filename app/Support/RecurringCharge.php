@@ -41,9 +41,10 @@ final readonly class RecurringCharge
 
     /**
      * Where the figure came from, in one line: the source sentence every
-     * surface prints beside it, and the note an item made from it keeps.
+     * surface prints beside it, and the note an item made from it keeps. $received
+     * is for money coming in, which App\Bills\BillFinder reads the same way.
      */
-    public function sentence(): string
+    public function sentence(bool $received = false): string
     {
         $amount = Number::currency($this->typical);
         if (abs($this->high - $this->low) >= 0.01) {
@@ -51,7 +52,7 @@ final readonly class RecurringCharge
         }
 
         return sprintf(
-            '%s %s, %d charges since %s, last charged %s%s',
+            $received ? '%s %s, %d deposits since %s, last received %s%s' : '%s %s, %d charges since %s, last charged %s%s',
             $amount,
             $this->cadence->label(),
             $this->count,

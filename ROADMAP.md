@@ -299,14 +299,7 @@ The budget by month reads bills only in 0.6.0, so months with three paychecks wa
 
 ### Phase 1 (0.6.0), in build order
 
-1. **Suggestions from the ledger.** `RecurringChargeObserver` reads the lines it is handed and skips
-   uncategorized rows, so a merchant filed under two lines, or none, is missed. Read a merchant across the
-   whole ledger, keeping one cadence test for both callers.
-   - Add twice a year (car insurance). Add weekly and every two weeks only where the amount holds steady,
-     or every grocery store becomes a bill.
-   - **Add**, **Not now**, or **Don't suggest again**, kept per merchant and frequency so a yearly charge
-     refused does not silence a monthly one, and listed in Settings → Import Memory with Forget. It needs
-     its own table, since `dismissed_suggestions` requires a category.
+1. **Suggestions from the ledger.** Built (the bill-suggestion rule in `docs/bills-rules.md`).
 2. **Matching.** Merchant, a window of days around the due date, and the amount (loosely where it varies)
    mark a date paid, due or not seen. A match can be undone, and one transaction pays one bill. On an
    account kept by hand, **Record payment** opens the transaction form filled in. An Upcoming dashboard

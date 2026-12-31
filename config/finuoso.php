@@ -684,13 +684,11 @@ return [
         | governing_law: the jurisdiction, written to follow "the laws of", e.g.
         | "the State of Illinois".
         |
-        | fees: which preset paragraph the Fees section carries. `free` says the
-        | instance costs nothing and nothing is charged without agreement;
-        | `grandfathered` says it is free today, that paid plans may come, and
-        | that an account opened before they begin keeps a free plan. Any other
-        | value renders nothing. There are no more of these to add: anything else
-        | an operator charges or promises is their own `fees.md`, below, which
-        | wins over a preset.
+        | fees: `free` gives the Fees section one preset paragraph, that the
+        | instance costs nothing and nothing is charged without agreement. Any
+        | other value renders nothing. There are no more of these to add: anything
+        | else an operator charges or promises is their own `fees.md`, below, which
+        | wins over the preset (docs/fees-examples.md has wording to start from).
         */
         'governing_law' => env('FINUOSO_GOVERNING_LAW', ''),
         'fees' => env('FINUOSO_TERMS_FEES', ''),

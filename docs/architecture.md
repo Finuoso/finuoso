@@ -151,6 +151,7 @@ undo.
 | `docs/google-sign-in.md` | Google sign-in: what it needs first, the Cloud console setup, checking it works, and every failure mode |
 | `docs/routes.md` | every page and endpoint, with its controller |
 | `docs/testing.md` | why the tests need the dev stack, running the PHP and JavaScript suites, MySQL in CI and locally, the Blade lint |
+| `docs/fees-examples.md` | sample wording for an operator's own `fees.md`, the Fees section of the terms |
 | `docs/upgrade-notes.md` | how a self-hoster upgrades and rolls back, keeping their own compose changes, and what each release needs from them |
 
 Everything below this line is cross-cutting: it applies wherever you are working.

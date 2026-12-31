@@ -49,6 +49,27 @@ To change a compose setting, put only the change in a file of your own, such as
 the original with `git checkout -- compose.yaml`. `docker compose config` shows the result. To
 deploy a changed host file anyway, add `--allow-local-changes`.
 
+## 0.6.0
+
+**If you set `FINUOSO_TERMS_FEES=grandfathered`**, that wording is gone, and your terms will show no
+Fees section. You still owe your users what it promised. To keep it on the page, put this in a
+`fees.md` of your own before you upgrade, dated the day you write it:
+
+```markdown
+---
+updated: 2027-01-31
+---
+Finuoso is free to use today. Paid plans may be introduced in the future. If they are, you will be
+told before any of them begins, and **an account opened before paid plans begin keeps a free plan**:
+you can stay on it, or choose to upgrade then or at any later time. Nothing will be charged without
+your agreement.
+```
+
+Then mount its directory into the `app` service and set `FINUOSO_LEGAL_PATH`, as
+`.env.selfhost.example` shows, and remove the `FINUOSO_TERMS_FEES` line. This works on 0.5.0 and
+later, so you can do it before the upgrade. `FINUOSO_TERMS_FEES=free` works as before, and
+[fees-examples.md](fees-examples.md) has wording for other arrangements.
+
 ## 0.5.1
 
 **Before you deploy:** nothing. The one migration adds a table that 0.5.0 never reads.

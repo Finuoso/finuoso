@@ -125,8 +125,8 @@ class LegalController extends Controller
      * Fill the placeholders these documents carry.
      *
      * `{{fees}}` and `{{governing_law}}` are whole sections of the terms, absent
-     * until the operator states them: the fees in their own `fees.md` or one of
-     * the presets in `about.fees`, the law in `about.governing_law`. They are
+     * until the operator states them: the fees in their own `fees.md` or the
+     * preset in `about.fees`, the law in `about.governing_law`. They are
      * the operator's commitments rather than the software's, so the public text
      * cannot make them on anybody's behalf.
      *
@@ -184,19 +184,15 @@ class LegalController extends Controller
     }
 
     /**
-     * The presets. **Not** where a new one goes: an operator's own terms are
-     * their own file, and these two stay for the installs already using them.
+     * The one preset, for an install that costs nothing. **Not** where another
+     * goes: any other terms are the operator's own, in their `fees.md`, and
+     * docs/fees-examples.md has wording to start from.
      */
     private static function feesSection(string $policy): string
     {
         $body = match ($policy) {
             'free' => 'Using this instance of Finuoso costs nothing. If that ever changes, you '
                 .'will be told before any fee applies, and nothing will be charged without your '
-                .'agreement.',
-            'grandfathered' => 'Finuoso is free to use today. Paid plans may be introduced in the '
-                .'future. If they are, you will be told before any of them begins, and **an account '
-                .'opened before paid plans begin keeps a free plan**: you can stay on it, or choose '
-                .'to upgrade then or at any later time. Nothing will be charged without your '
                 .'agreement.',
             default => null,
         };

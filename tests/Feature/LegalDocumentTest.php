@@ -237,16 +237,16 @@ class LegalDocumentTest extends TestCase
         $this->get('/terms')->assertOk()->assertDontSee('<h2>Fees</h2>', false);
     }
 
-    public function test_a_grandfathered_instance_promises_early_accounts_a_free_plan(): void
+    public function test_the_retired_grandfathered_preset_renders_nothing(): void
     {
+        // Removed in 0.6: a free plan for good is one operator's promise, so it
+        // is theirs to write in a fees.md (docs/upgrade-notes.md, 0.6.0).
         config()->set('finuoso.about.fees', 'grandfathered');
 
         $this->get('/terms')
             ->assertOk()
-            ->assertSee('<h2>Fees</h2>', false)
-            ->assertSee('Finuoso is free to use today')
-            ->assertSee('keeps a free plan')
-            ->assertSee('Nothing will be charged without your agreement');
+            ->assertDontSee('<h2>Fees</h2>', false)
+            ->assertDontSee('keeps a free plan');
     }
 
     /** A directory of the operator's own sections, as FINUOSO_LEGAL_PATH would name it. */
@@ -265,14 +265,14 @@ class LegalDocumentTest extends TestCase
 
     public function test_an_operators_own_fees_replace_the_preset(): void
     {
-        config()->set('finuoso.about.fees', 'grandfathered');
+        config()->set('finuoso.about.fees', 'free');
         $this->operatorWrites(['fees' => "---\nupdated: 2031-02-03\n---\nIt costs **two coconuts** a month.\n"]);
 
         $this->get('/terms')
             ->assertOk()
             ->assertSee('<h2>Fees</h2>', false)
             ->assertSee('It costs <strong>two coconuts</strong> a month.', false)
-            ->assertDontSee('keeps a free plan')
+            ->assertDontSee('Using this instance of Finuoso costs nothing')
             // Newer than the bundled text, so it is the date the page states.
             ->assertSee('Last updated 3 February 2031.');
 

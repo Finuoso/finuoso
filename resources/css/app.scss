@@ -825,6 +825,25 @@ h1, h2, h3, h4, h5, h6,
         min-width: 9rem;
     }
 
+    // A payee, or a transfer's category, on one line whatever its length: a bank's
+    // payee can run past a hundred characters. .category-name's technique, with the
+    // full text in the element's `title`. Two things it adds. `break-all` lets a
+    // web address or a reference number with no space in it break, or that one word
+    // sets the column's narrowest width and scrolls the whole table. It also fills
+    // the line: broken at words, a phone showed "PURCHASE…" with half the column
+    // empty. The cap is what
+    // keeps one long payee from taking the width Category needs, since a clamped box
+    // still asks for its full length when the browser shares the row out.
+    .ledger-clip {
+        display: -webkit-box;
+        -webkit-line-clamp: 1;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        word-break: break-all;
+        width: fit-content;
+        max-width: 24rem;
+    }
+
     // Category's own fact below md, where its column is gone: one quiet line under
     // the payee. Line-clamped rather than nowrap for .category-name's reason — a
     // nowrap line's min-content is the whole string and would widen the table past

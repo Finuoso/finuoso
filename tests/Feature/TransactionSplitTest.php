@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AccountType;
+use App\Enums\PayrollPart;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\TransactionSplit;
 use App\Models\User;
+use App\Services\TransactionSummaryService;
 use App\Services\TransferService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -90,6 +93,79 @@ class TransactionSplitTest extends TestCase
         $this->assertNull($transaction->category_id);
         $this->assertSame(2, $transaction->splits()->count());
         $this->assertNull($transaction->splits[1]->category_id);
+    }
+
+    /** Gross 5,000, less 1,000 of tax and 500 of saving: a 3,500 deposit. */
+    private function paycheck(array $overrides = []): array
+    {
+        return $this->form($overrides + [
+            'payee' => 'Employer', 'amount' => '3500.00', 'direction' => 'inflow', 'split_mode' => '1',
+            'splits' => [
+                ['category_id' => $this->groceries->id, 'amount' => '5000.00'],
+                ['category_id' => $this->household->id, 'amount' => '1000.00', 'deduction' => '1'],
+                ['amount' => '500.00', 'deduction' => '1'],
+            ],
+        ]);
+    }
+
+    public function test_a_deposits_deductions_are_stored_negative(): void
+    {
+        $this->post("/accounts/{$this->account->id}/transactions", $this->paycheck())
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $transaction = $this->account->transactions()->sole();
+        $this->assertSame('3500.00', $transaction->amount);
+        $this->assertSame([5000.0, -1000.0, -500.0], $transaction->splits->map(fn ($s) => (float) $s->amount)->all());
+        $this->assertSame(3500.0, $transaction->allocatedSplitTotal());
+    }
+
+    public function test_only_a_deposit_can_hold_deductions(): void
+    {
+        $this->postJson("/accounts/{$this->account->id}/transactions", $this->paycheck(['direction' => 'outflow']))
+            ->assertStatus(422)->assertJsonValidationErrors('splits');
+        $this->assertSame(0, $this->account->transactions()->count());
+
+        // A typed minus sign is not a second way in.
+        $this->postJson("/accounts/{$this->account->id}/transactions", $this->paycheck(['splits' => [['amount' => '-5']]]))
+            ->assertStatus(422)->assertJsonValidationErrors('splits.0.amount');
+    }
+
+    public function test_a_broken_down_deposit_cannot_be_turned_into_a_payment_by_a_plain_edit(): void
+    {
+        $this->post("/accounts/{$this->account->id}/transactions", $this->paycheck());
+        $transaction = $this->account->transactions()->sole();
+
+        $this->putJson("/transactions/{$transaction->id}", $this->form(['amount' => '3500.00', 'direction' => 'outflow']))
+            ->assertStatus(422)->assertJsonValidationErrors('amount');
+        $this->assertSame('3500.00', $transaction->refresh()->amount);
+    }
+
+    public function test_the_worksheet_reads_gross_pay_and_each_deduction(): void
+    {
+        $salary = Category::factory()->income()->for($this->user)->create();
+        $saving = Category::factory()->transfer()->for($this->user)->create();
+        $this->post("/accounts/{$this->account->id}/transactions", $this->paycheck(['splits' => [
+            ['category_id' => $salary->id, 'amount' => '5000'],
+            ['category_id' => $this->household->id, 'amount' => '1000', 'deduction' => '1'],
+            ['category_id' => $saving->id, 'amount' => '500', 'deduction' => '1'],
+        ]]));
+
+        $service = app(TransactionSummaryService::class);
+        $this->assertEquals([
+            "{$salary->id}_9" => '5000.00', "{$this->household->id}_9" => '1000.00', "{$saving->id}_9" => '500.00',
+        ], $service->totalsForYear(2026));
+        $this->assertSame('1000.00', $service->cellBreakdown($this->household, 2026, 9)['total']);
+    }
+
+    public function test_the_ledger_offers_a_breakdown_except_on_a_card(): void
+    {
+        $this->household->update(['payroll_part' => PayrollPart::Tax]);
+        $this->get("/accounts/{$this->account->id}/ledger")->assertOk()
+            ->assertSee('id="txnPaycheckBtn"', false)
+            ->assertSee('data-payroll-categories="['.$this->household->id.']"', false);
+
+        $card = Account::factory()->for($this->user)->create(['type' => AccountType::CreditCard]);
+        $this->get("/accounts/{$card->id}/ledger")->assertOk()->assertDontSee('id="txnPaycheckBtn"', false);
     }
 
     public function test_a_new_transaction_cannot_name_existing_split_rows(): void

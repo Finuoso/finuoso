@@ -110,7 +110,7 @@ class FindTransactions extends Tool
                 'splits' => $schema->array()->items($schema->object([
                     'category' => $schema->string()->nullable(),
                     'amount' => $schema->string(),
-                ]))->description('The lines of a split transaction; empty otherwise.'),
+                ]))->description('The lines of a split transaction; empty otherwise. Negative lines on a deposit are deductions taken out of a paycheck.'),
                 'status' => $schema->string()->description('cleared, uncleared or pending.'),
                 'transfer' => $schema->boolean()->description('True when the transaction is one leg of a transfer between the user\'s own accounts.'),
             ]))->required(),

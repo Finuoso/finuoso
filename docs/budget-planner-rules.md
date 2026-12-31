@@ -344,6 +344,19 @@ deduction is not tax, whatever it is called. A line with no mark is still read b
 was, and the readers that never read names (the axis, the insurance setup) read marks alone.
 **Not:** guessing a mark from a name, which would move figures nobody asked to move.
 
+**A deposit can be broken down by hand** (*Break down paycheck* in the split editor, the split editor rule in
+`docs/frontend-rules.md`). The bank only ever records the deposit, so its split is gross pay, positive, and
+each deduction, **negative**: 5,000 − 1,000 − 500 comes to the 3,500 that landed. The worksheet, the cell
+popover and the payee list convert a split by its parent's sign, so gross reads as income and a deduction as
+spending with nothing added to them. Three things hold it together:
+
+- **Only a deposit holds a negative row.** The form refuses one on a payment, and
+  `TransactionSplitWriter::refuseAmountBelowSplits()` refuses a plain edit, here or from the API, that
+  would turn a broken-down deposit into one. So no reader of outflows ever meets one.
+- **A deduction is typed and posted positive**, beside a `deduction` flag, and the server negates it.
+  **Not:** a typed minus sign, which is easy to forget and stores a deduction as more pay.
+- **Gross is worked out, never typed**, so the rows cannot disagree with the bank.
+
 **The section check is `Rule::in()`.** `Rule::enum()->only([])` reads an empty list as no limit, and so
 let an income line be marked.
 

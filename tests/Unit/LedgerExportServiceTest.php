@@ -216,4 +216,17 @@ class LedgerExportServiceTest extends TestCase
 
         $this->assertSame('2026-01-01', $records[0]->date);
     }
+
+    public function test_a_paychecks_deductions_keep_their_sign_in_both_files(): void
+    {
+        $deposit = Transaction::factory()->for($this->user)->for($this->account)->create(['date' => '2026-01-05', 'amount' => 3500]);
+        foreach ([5000, -1000, -500] as $order => $amount) {
+            TransactionSplit::factory()->for($deposit)->create(['category_id' => null, 'amount' => $amount, 'sort_order' => $order]);
+        }
+
+        $qif = iterator_to_array($this->service->qifRecords($this->account, new LedgerFilter), false);
+        $this->assertSame(['5000.00', '-1000.00', '-500.00'], array_map(fn ($split) => $split->amount, $qif[0]->splits));
+
+        $this->assertSame(['5000.00', '-1000.00', '-500.00'], array_column(array_slice($this->rows(), 1), 4));
+    }
 }

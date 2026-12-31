@@ -1268,7 +1268,7 @@ components:
         split: { type: boolean, description: "The amount is divided across categories; read-only here." }
         splits:
           type: array
-          description: The lines of a split, in the user's order; empty otherwise. Added after v1 shipped; older servers omit it.
+          description: The lines of a split, in the user's order; empty otherwise. Signed like `amount`, except that a paycheck's deductions are negative lines on a deposit. Added after v1 shipped; older servers omit it.
           items: { $ref: "#/components/schemas/SplitLine" }
         split_unallocated:
           description: The part of `amount` no line covers, signed like it; `0.00` when they cover it all, null when not split. Added after v1 shipped; older servers omit it.

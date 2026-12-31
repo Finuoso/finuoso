@@ -49,10 +49,18 @@ class TransactionSplitWriter
      * down below what is already allocated. Without it an edit that leaves the
      * split alone could store a transaction whose allocated total exceeds its
      * own amount, which nothing on the ledger row surfaces. For the ledger form
-     * posted with no split_mode, and the client API's edit.
+     * posted with no split_mode, and the client API's edit. It refuses turning a
+     * broken-down paycheck into a payment for the same reason: its deductions
+     * are negative rows, which only a deposit can hold.
      */
     public function refuseAmountBelowSplits(Transaction $transaction, float $amount): void
     {
+        if ($amount < 0 && $transaction->splits()->where('amount', '<', 0)->exists()) {
+            throw ValidationException::withMessages([
+                'amount' => 'This deposit is broken down into pay and deductions, so it has to stay a deposit. Remove the split first.',
+            ]);
+        }
+
         $allocated = $transaction->allocatedSplitTotal();
 
         if (round(abs($amount), 2) >= $allocated) {

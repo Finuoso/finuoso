@@ -418,6 +418,11 @@ class TransactionController extends Controller
      * fact, and nothing on the ledger row could surface a stored transaction
      * allocated past it.
      *
+     * A row flagged `deduction` is money taken out of a paycheck before it
+     * landed: typed and checked as a positive figure like any other, and stored
+     * negative, so gross pay less its deductions comes to the deposit. Only a
+     * deposit can hold one (the paycheck rule in docs/budget-planner-rules.md).
+     *
      * @return array<int, array{id: int|null, category_id: int|null, amount: float}>
      */
     private function validatedSplits(Request $request, ?Transaction $transaction, float $amount): array
@@ -441,6 +446,7 @@ class TransactionController extends Controller
                 Rule::exists('categories', 'id')->where('user_id', CurrentUser::id()),
             ],
             'splits.*.amount' => ['required', 'numeric', 'gt:0', 'max:999999999'],
+            'splits.*.deduction' => ['sometimes', 'boolean'],
         ], [
             'splits.required' => 'Give at least one split an amount, or remove the split.',
             'splits.min' => 'Give at least one split an amount, or remove the split.',
@@ -449,8 +455,14 @@ class TransactionController extends Controller
         $rows = array_map(fn ($row) => [
             'id' => isset($row['id']) ? (int) $row['id'] : null,
             'category_id' => $row['category_id'] ?? null,
-            'amount' => (float) $row['amount'],
+            'amount' => ($row['deduction'] ?? false) ? -(float) $row['amount'] : (float) $row['amount'],
         ], array_values($validated['splits']));
+
+        if ($amount < 0 && min(array_column($rows, 'amount')) < 0) {
+            throw ValidationException::withMessages([
+                'splits' => 'Only a deposit can have paycheck deductions. Remove them, or change this back to a deposit.',
+            ]);
+        }
 
         $total = round(array_sum(array_column($rows, 'amount')), 2);
         $target = round(abs($amount), 2);

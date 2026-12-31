@@ -13,6 +13,7 @@ function mount() {
         <div class="modal" id="transactionModal">
             <form id="transactionForm">
                 <input id="txnAmount" name="amount" value="">
+                <select id="txnDirection" name="direction"><option value="outflow">Out</option><option value="inflow">In</option></select>
                 <input type="checkbox" id="txnIsTransfer" name="is_transfer" value="1">
                 <input type="hidden" name="split_mode" id="txnSplitMode" value="0">
                 <div id="txnCategoryField">
@@ -20,10 +21,14 @@ function mount() {
                         <option value="">— Uncategorized —</option>
                         <option value="4">Groceries</option>
                         <option value="7">Household</option>
+                        <option value="20">Salary</option>
+                        <option value="21">Tax</option>
+                        <option value="22">401(k)</option>
                     </select>
                     <button type="button" id="txnSplitBtn">Split</button>
                 </div>
-                <div id="txnSplitField" class="d-none">
+                <div id="txnSplitField" class="d-none" data-payroll-categories="[21,22]">
+                    <div id="txnSplitTakenRow" class="d-none"><span id="txnSplitTaken"></span></div>
                     <button type="button" id="txnRemoveSplitBtn">Remove split</button>
                     <span id="txnSplitTarget"></span>
                     <span id="txnSplitAllocated"></span>
@@ -31,6 +36,9 @@ function mount() {
                     <span id="txnSplitUnallocated"></span>
                     <div id="txnSplitList"></div>
                     <button type="button" id="txnAddSplitBtn">+ Add split</button>
+                    <button type="button" id="txnAddDeductionBtn" class="d-none">+ Add deduction</button>
+                    <button type="button" id="txnPaycheckBtn" class="d-none">Break down paycheck</button>
+                    <div id="txnPaycheckHint" class="d-none"></div>
                 </div>
             </form>
         </div>
@@ -202,6 +210,89 @@ describe('editing a split', () => {
 
         expect(posted().split_mode).toBe('0');
         expect($('#txnSplitBtn').classList.contains('d-none')).toBe(true);
+    });
+});
+
+describe('breaking down a paycheck', () => {
+    const amount = (row) => row.querySelector('.split-amount');
+    const hidden = (sel) => $(sel).classList.contains('d-none');
+
+    /** Bootstrap's order: this module's show handler, the page's fields, then shown. */
+    function openDeposit(splits = [], direction = 'inflow') {
+        Object.assign($('#editBtn').dataset, { amount: '3500.00', category: '20', splits: JSON.stringify(splits) });
+        $('#txnDirection').value = direction;
+        open($('#editBtn'), { split: true });
+    }
+
+    beforeEach(mount);
+
+    test('is offered on a deposit and not on a payment', () => {
+        openDeposit([], 'outflow');
+        expect(hidden('#txnPaycheckBtn')).toBe(true);
+
+        $('#txnDirection').value = 'inflow';
+        $('#txnDirection').dispatchEvent(new Event('change'));
+        expect(hidden('#txnPaycheckBtn')).toBe(false);
+    });
+
+    test('works gross pay out from the deposit and what was taken out', () => {
+        openDeposit();
+        $('#txnPaycheckBtn').click();
+
+        // Gross on the row's own category, then the marked lines, blank.
+        expect(rows().map((r) => r.querySelector('.split-category').value)).toEqual(['20', '21', '22']);
+        type(amount(rows()[1]), '1000');
+        type(amount(rows()[2]), '500');
+
+        expect(amount(rows()[0]).value).toBe('5000.00');
+        expect(amount(rows()[0]).readOnly).toBe(true);
+        expect($('#txnSplitTaken').textContent).toBe('$1,500.00');
+        expect($('#txnSplitAllocated').textContent).toBe('$3,500.00');
+        expect($('#txnSplitUnallocated').textContent).toBe('$0.00');
+
+        const data = posted();
+        const deductions = Object.entries(data).filter(([key]) => key.endsWith('[deduction]'));
+        expect(deductions.map(([, value]) => value)).toEqual(['1', '1']);
+        expect(data[`splits[${rows()[1].dataset.index}][amount]`]).toBe('1000');
+        expect(data).not.toHaveProperty(`splits[${rows()[0].dataset.index}][deduction]`);
+    });
+
+    test('a marked line left blank is not posted', () => {
+        openDeposit();
+        $('#txnPaycheckBtn').click();
+        type(amount(rows()[1]), '1000');
+
+        expect(Object.keys(posted()).filter((key) => key.endsWith('[amount]'))).toHaveLength(2);
+    });
+
+    test('a second kind of pay comes out of gross', () => {
+        openDeposit();
+        $('#txnPaycheckBtn').click();
+        type(amount(rows()[1]), '1000');
+        $('#txnAddSplitBtn').click();
+        type(amount(rows().at(-1)), '700');
+
+        expect(amount(rows()[0]).value).toBe('3800.00');
+        type(amount(rows().at(-1)), '9000');
+        expect(amount(rows()[0]).value).toBe('');
+        expect($('#txnSplitUnallocatedLabel').textContent).toBe('Over by');
+    });
+
+    test('a saved paycheck reopens as one, and changing the deposit moves gross', () => {
+        openDeposit([
+            { id: 1, category_id: 20, amount: '5000.00' },
+            { id: 2, category_id: 21, amount: '-1000.00' },
+            { id: 3, category_id: 22, amount: '-500.00' },
+        ]);
+
+        expect(rows()).toHaveLength(3);
+        expect(hidden('#txnPaycheckBtn')).toBe(true);
+        expect(hidden('#txnAddDeductionBtn')).toBe(false);
+        expect(rows().map((r) => amount(r).value)).toEqual(['5000.00', '1000.00', '500.00']);
+        expect(posted()).toMatchObject({ 'splits[1][id]': '2', 'splits[1][deduction]': '1' });
+
+        type($('#txnAmount'), '3600');
+        expect(amount(rows()[0]).value).toBe('5100.00');
     });
 });
 

@@ -146,8 +146,8 @@ class TransactionSummaryService
                 'payee' => $row->payee,
                 'memo' => $row->memo ?? $row->transaction_memo,
                 'account' => (string) $row->account_name,
-                // totalsForYear()'s conversion: a split stores an unsigned
-                // magnitude in its parent's direction.
+                // totalsForYear()'s conversion: a split is stored in its
+                // parent's direction, a paycheck's deduction negative.
                 'signed' => (float) $row->transaction_amount < 0 ? -(float) $row->amount : (float) $row->amount,
                 'split' => true,
             ]);
@@ -192,8 +192,9 @@ class TransactionSummaryService
 
     /**
      * Categorized split rows whose parent falls in the range, joined to the
-     * parent and the split's category. Split rows store an unsigned magnitude
-     * in the parent's direction, so callers convert with the parent's sign.
+     * parent and the split's category. Split rows are stored in the parent's
+     * direction (a paycheck's deductions negative), so callers convert with the
+     * parent's sign.
      */
     private function split(string $from, string $to): Builder
     {

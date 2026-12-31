@@ -88,7 +88,7 @@ class LedgerExportService
                 // QIF splits are native, so they are always written; the CSV's
                 // split-rows toggle has no counterpart here.
                 splits: $splits->map(fn (TransactionSplit $split) => new QifSplit(
-                    amount: Money::plain($sign * abs((float) $split->amount)),
+                    amount: Money::plain($sign * (float) $split->amount),
                     category: $split->category
                         ? $this->qualified($split->category->group_name, $split->category->name)
                         : null,
@@ -135,8 +135,9 @@ class LedgerExportService
         LedgerExportOptions $options,
         ?float $balance,
     ): array {
-        // A split row carries an unsigned magnitude by design, always in the
-        // parent's direction, so the sign is taken from the parent here.
+        // A split row is stored in its parent's direction, so the parent's sign
+        // is applied here. A paycheck's deduction is stored negative and must
+        // keep it: abs() would export the rows adding up to more than was paid.
         $sign = (float) $transaction->amount < 0 ? -1 : 1;
 
         return $this->compose(
@@ -147,7 +148,7 @@ class LedgerExportService
             // A split without its own memo falls back to the parent's rather
             // than exporting blank — the note is still about this money.
             memo: (string) ($split->memo ?: $transaction->memo),
-            amount: $sign * abs((float) $split->amount),
+            amount: $sign * (float) $split->amount,
         );
     }
 

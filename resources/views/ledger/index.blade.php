@@ -675,7 +675,8 @@
                      one committed on its own Save). The amount is a fixed bank fact: rows
                      allocate into it, and going past it is refused on Save rather than
                      absorbed. See the split editor rule in docs/frontend-rules.md. --}}
-                <div class="mb-3 d-none" id="txnSplitField">
+                <div class="mb-3 d-none" id="txnSplitField"
+                     data-payroll-categories="{{ $categories->whereNotNull('payroll_part')->pluck('id')->values()->toJson() }}">
                     <div class="d-flex justify-content-between align-items-baseline">
                         <span class="form-label fw-bold">Category split</span>
                         <button type="button" class="btn btn-link btn-sm p-0" id="txnRemoveSplitBtn">Remove split</button>
@@ -684,6 +685,10 @@
                         <div class="d-flex justify-content-between small text-muted">
                             <span>Transaction total</span>
                             <span id="txnSplitTarget">$0.00</span>
+                        </div>
+                        <div class="d-flex justify-content-between small text-muted d-none" id="txnSplitTakenRow">
+                            <span>Taken out before it reached you</span>
+                            <span id="txnSplitTaken">$0.00</span>
                         </div>
                         <div class="d-flex justify-content-between small fw-bold">
                             <span>Allocated</span>
@@ -694,7 +699,15 @@
                             <span class="text-muted" id="txnSplitUnallocated">$0.00</span>
                         </div>
                         <div id="txnSplitList"></div>
-                        <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="txnAddSplitBtn">+ Add split</button>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="txnAddSplitBtn">+ Add split</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary d-none" id="txnAddDeductionBtn">+ Add deduction</button>
+                            {{-- A deposit's only. A liability takes payments and refunds, never pay. --}}
+                            @unless ($account->type->isLiability())
+                                <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="txnPaycheckBtn">Break down paycheck</button>
+                            @endunless
+                        </div>
+                        <div class="form-text d-none" id="txnPaycheckHint">Enter what was taken out. Gross pay is worked out from the deposit.</div>
                     </div>
                 </div>
                 {{-- A payee rule from this row (the ledger-rule rule in

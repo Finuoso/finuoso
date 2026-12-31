@@ -520,7 +520,8 @@ QIF, the first format that is not CSV: a second *writer* beside `CsvWriter`, not
 - **Split rows are the default, and losing them is the option.** A split exported as one line reads
   `— Split —`; the stored `category_id` survives splitting and must not be presented in its place. With
   splits expanded, the balance lands on the row that completes the transaction and is blank on the
-  others. A split carries an unsigned magnitude and takes the parent's direction.
+  others. A split is stored in the parent's direction and takes its sign; a paycheck's deductions are stored
+  negative and export as money leaving (**not** `abs()`, which made the rows add up to more than was paid).
 - **The CSV writes a bare category name; the QIF writes `Group:Name`.** `CategoryMatcher` resolves the
   bare name on re-import, so qualifying it in the CSV would break the round trip. QIF has its own
   subcategory syntax, which `group_name` + `name` fits.

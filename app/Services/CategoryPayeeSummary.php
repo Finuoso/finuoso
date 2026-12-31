@@ -74,7 +74,8 @@ class CategoryPayeeSummary
             $signed[] = [(string) $row->payee, $row->date->toDateString(), (float) $row->amount, (int) $row->account_id];
         }
         foreach ($splitRows as $row) {
-            // Split rows store an unsigned magnitude in the parent's direction.
+            // Split rows are stored in the parent's direction; a paycheck's
+            // deductions are negative, and so come out as money leaving.
             $amount = (float) $row->transaction_amount < 0 ? -(float) $row->amount : (float) $row->amount;
             $signed[] = [(string) $row->payee, substr((string) $row->date, 0, 10), $amount, (int) $row->account_id];
         }

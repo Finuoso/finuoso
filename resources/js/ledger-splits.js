@@ -28,6 +28,13 @@
 // holds the previous transaction. That is also why the Category slot — picker
 // value included — is filled here and nowhere else.
 
+// **A paycheck** is the one split whose rows add up to more than the amount and
+// then come back down to it: gross pay, less what was taken out before the
+// deposit landed. A deduction row is typed positive, posted positive beside a
+// `deduction` flag, and stored negative by the server, so a stored negative is
+// what reopens a row as one. The gross row is worked out and never typed. See
+// the paycheck rule in docs/budget-planner-rules.md.
+
 import { cleanMoneyValue } from './money-input';
 
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -48,6 +55,10 @@ export function initLedgerSplits(root = document) {
     const splitBtn = form.querySelector('#txnSplitBtn');
     const addBtn = form.querySelector('#txnAddSplitBtn');
     const removeBtn = form.querySelector('#txnRemoveSplitBtn');
+    // Both absent on an account that takes no pay, such as a credit card.
+    const paycheckBtn = form.querySelector('#txnPaycheckBtn');
+    const addDeductionBtn = form.querySelector('#txnAddDeductionBtn');
+    const directionInput = form.querySelector('#txnDirection');
     const el = (id) => form.querySelector(`#${id}`);
 
     // Row indexes only ever grow within one sitting, so a deleted row leaves a
@@ -56,6 +67,8 @@ export function initLedgerSplits(root = document) {
     let nextIndex = 0;
 
     const inSplitMode = () => modeInput.value === '1';
+    const grossRow = () => list.querySelector('.split-row[data-gross]');
+    const isDeduction = (row) => row.dataset.deduction === '1';
 
     /** The transaction's own amount, always positive — splits allocate into it. */
     function target(raw = amountInput?.value ?? '') {
@@ -79,14 +92,32 @@ export function initLedgerSplits(root = document) {
         }
     }
 
+    const cents = (value) => Math.round(value * 100) / 100;
+    const signed = (row) => (rowAmount(row) ?? 0) * (isDeduction(row) ? -1 : 1);
+
+    // Gross is whatever makes the rows come to the deposit. Blank when the other
+    // rows already pass it, which leaves recompute() to say by how much.
+    function fillGross() {
+        const gross = grossRow();
+        if (!gross) return;
+        const others = [...list.querySelectorAll('.split-row')].filter((row) => row !== gross);
+        const amount = cents(others.reduce((left, row) => left - signed(row), target()));
+        gross.querySelector('.split-amount').value = amount > 0 ? amount.toFixed(2) : '';
+    }
+
     function recompute() {
+        fillGross();
         let allocated = 0;
+        let taken = 0;
         for (const row of list.querySelectorAll('.split-row')) {
             syncNames(row);
-            allocated += rowAmount(row) ?? 0;
+            allocated += signed(row);
+            if (isDeduction(row)) taken += rowAmount(row) ?? 0;
         }
-        allocated = Math.round(allocated * 100) / 100;
-        const total = Math.round(target() * 100) / 100;
+        allocated = cents(allocated);
+        el('txnSplitTakenRow')?.classList.toggle('d-none', !grossRow());
+        if (el('txnSplitTaken')) el('txnSplitTaken').textContent = currency.format(cents(taken));
+        const total = cents(target());
         const unallocated = Math.round((total - allocated) * 100) / 100;
         const over = allocated > total;
 
@@ -106,15 +137,16 @@ export function initLedgerSplits(root = document) {
         return { allocated, unallocated, over };
     }
 
-    /** @param {{id?: number|null, category_id?: number|string|null, amount?: string|number|null}|null} split */
+    /** @param {{id?: number|null, category_id?: number|string|null, amount?: string|number|null, deduction?: boolean, gross?: boolean}|null} split */
     function buildRow(split) {
+        const deduction = Boolean(split?.deduction) || Number(split?.amount) < 0;
         const row = document.createElement('div');
         row.className = 'input-group input-group-sm mt-1 split-row';
         row.dataset.index = String(nextIndex++);
         row.innerHTML = `
             <select class="form-select split-category" data-category-picker data-split-field="category_id" aria-label="Split category">${picker.innerHTML}</select>
-            <span class="input-group-text">$</span>
-            <input type="text" class="form-control split-amount text-end font-monospace" data-split-field="amount" inputmode="decimal" placeholder="0.00" aria-label="Split amount">
+            <span class="input-group-text">${deduction ? '&minus;$' : '$'}</span>
+            <input type="text" class="form-control split-amount text-end font-monospace" data-split-field="amount" inputmode="decimal" placeholder="0.00" aria-label="${deduction ? 'Amount taken out' : 'Split amount'}">
             <button type="button" class="btn btn-outline-danger split-delete" aria-label="Remove this split row">&times;</button>`;
 
         if (split?.id) {
@@ -124,11 +156,19 @@ export function initLedgerSplits(root = document) {
             id.value = String(split.id);
             row.prepend(id);
         }
+        if (deduction) {
+            row.dataset.deduction = '1';
+            const flag = document.createElement('input');
+            flag.type = 'hidden';
+            flag.dataset.splitField = 'deduction';
+            flag.value = '1';
+            row.prepend(flag);
+        }
 
         const category = row.querySelector('.split-category');
         const amount = row.querySelector('.split-amount');
         category.value = split?.category_id != null ? String(split.category_id) : '';
-        amount.value = split?.amount != null && split.amount !== '' ? Number(split.amount).toFixed(2) : '';
+        amount.value = split?.amount != null && split.amount !== '' ? Math.abs(Number(split.amount)).toFixed(2) : '';
 
         amount.addEventListener('input', recompute);
         amount.addEventListener('blur', () => {
@@ -144,8 +184,49 @@ export function initLedgerSplits(root = document) {
             row.remove();
             recompute();
         });
+        if (split?.gross) markGross(row);
 
         return row;
+    }
+
+    /** The row every other one is taken from: read-only, and not removable on its own. */
+    function markGross(row) {
+        row.dataset.gross = '1';
+        const amount = row.querySelector('.split-amount');
+        amount.readOnly = true;
+        amount.setAttribute('aria-label', 'Gross pay');
+        row.querySelector('.input-group-text').textContent = 'Gross $';
+        row.querySelector('.split-delete').remove();
+    }
+
+    const isDeposit = () => directionInput?.value === 'inflow';
+
+    function syncPaycheck() {
+        const paycheck = Boolean(grossRow());
+        paycheckBtn?.classList.toggle('d-none', paycheck || !isDeposit());
+        addDeductionBtn?.classList.toggle('d-none', !paycheck);
+        el('txnPaycheckHint')?.classList.toggle('d-none', !paycheck);
+    }
+
+    /**
+     * Turning the rows on screen into a paycheck. The first becomes gross pay,
+     * any other that holds a figure stays, and the lines the reader marked as
+     * taken out of a paycheck are offered blank: an empty one is never posted.
+     */
+    function breakDown() {
+        const [first, ...rest] = list.querySelectorAll('.split-row');
+        for (const row of rest) if (rowAmount(row) === null) row.remove();
+        if (first) markGross(first);
+        else list.appendChild(buildRow({ category_id: picker.value, gross: true }));
+
+        const used = new Set([...list.querySelectorAll('.split-category')].map((select) => select.value));
+        const marked = parseSplits(splitField.dataset.payrollCategories).filter((id) => !used.has(String(id)));
+        for (const id of marked.length ? marked : [null]) {
+            list.appendChild(buildRow({ category_id: id, deduction: true }));
+        }
+        recompute();
+        syncPaycheck();
+        list.querySelector('.split-row[data-deduction] .split-amount')?.focus();
     }
 
     /** A new row pre-filled with whatever is still unallocated. */
@@ -182,8 +263,14 @@ export function initLedgerSplits(root = document) {
         splitField.classList.remove('d-none');
         list.innerHTML = '';
         nextIndex = 0;
-        for (const split of splits) list.appendChild(buildRow(split));
+        // Stored deductions mean a paycheck, whose gross is the first row that
+        // is not one.
+        const paycheck = splits.some((split) => Number(split?.amount) < 0);
+        const gross = paycheck ? splits.findIndex((split) => Number(split?.amount) > 0) : -1;
+        if (paycheck && gross < 0) list.appendChild(buildRow({ gross: true }));
+        splits.forEach((split, i) => list.appendChild(buildRow(i === gross ? { ...split, gross: true } : split)));
         recompute();
+        syncPaycheck();
     }
 
     function leave() {
@@ -223,6 +310,8 @@ export function initLedgerSplits(root = document) {
     modal.addEventListener('shown.bs.modal', () => {
         if (!inSplitMode()) return;
         recompute();
+        // The direction is the page's own field, filled after enter() ran.
+        syncPaycheck();
         const rows = list.querySelectorAll('.split-row');
         const last = rows[rows.length - 1];
         (rowAmount(last) === null ? last.querySelector('.split-category') : last.querySelector('.split-amount'))?.focus();
@@ -236,8 +325,23 @@ export function initLedgerSplits(root = document) {
     addBtn.addEventListener('click', () => {
         const last = list.lastElementChild;
         // One blank row at a time, the same guard the old split modal had.
-        const row = last && rowAmount(last) === null ? last : appendDraft();
+        const row = last && rowAmount(last) === null && !isDeduction(last) ? last : appendDraft();
         row.querySelector('.split-category').focus();
+    });
+
+    paycheckBtn?.addEventListener('click', breakDown);
+
+    addDeductionBtn?.addEventListener('click', () => {
+        const last = list.lastElementChild;
+        const blank = last && isDeduction(last) && rowAmount(last) === null;
+        const row = blank ? last : buildRow({ deduction: true });
+        if (!blank) list.appendChild(row);
+        recompute();
+        row.querySelector('.split-category').focus();
+    });
+
+    directionInput?.addEventListener('change', () => {
+        if (inSplitMode()) syncPaycheck();
     });
 
     removeBtn.addEventListener('click', () => {
@@ -257,7 +361,7 @@ export function initLedgerSplits(root = document) {
     return { enter, leave, recompute, inSplitMode };
 }
 
-/** @returns {Array<{id: number, category_id: number|null, amount: string}>} */
+/** The stored rows, or the marked category ids: a JSON list off a dataset, empty when it is not one. */
 function parseSplits(raw) {
     if (!raw) return [];
     try {

@@ -672,8 +672,12 @@ one without reading its paragraph first.
   And the module's `show.bs.modal` handler **reads the trigger's dataset, never a form field**:
   `app.js` binds first, so the form still holds the previous row — which is also why the picker's
   value is set by the module alone. The Edit button carries the rows as `data-splits` JSON. The row's
-  summary sentence is `Transaction::splitSummarySentence()`. `ledger-splits.test.js` pins the posted
-  names, the three open paths and the readout; `TransactionSplitTest` pins the three server states.
+  summary sentence is `Transaction::splitSummarySentence()`. **On a deposit the editor offers *Break down
+  paycheck*** (not on a liability): the first row becomes gross pay, read-only and worked out from the
+  deposit, and the lines marked as taken out of a paycheck are offered blank (`data-payroll-categories`). A
+  stored negative row is what reopens a split that way (the paycheck rule in
+  `docs/budget-planner-rules.md`). `ledger-splits.test.js` pins the posted
+  names, the three open paths, the paycheck and the readout; `TransactionSplitTest` pins the three server states.
 - **Grid zoom rule**: `<x-grid-zoom>` + `resources/js/grid-zoom.js` let the reader shrink a grid to
   fit; on a phone in landscape it is the *only* thing that fits twelve months on screen, since the
   per-column budget there is 57px and "9999.99" is ~49px of glyphs before padding. CSS `zoom` on the

@@ -48,8 +48,15 @@ If you pay your own income tax, you can mark that category as tax too.
 
 ## Tracking it
 
-Your bank only sees the deposit, so your ledger offers take-home pay for your salary and nothing
-for the deductions. Type the full figures into the tracking worksheet from your payslip.
+Your bank only sees the deposit, so your ledger starts with take-home pay for your salary and nothing
+for the deductions. To record the rest, edit the deposit in your ledger, choose **Split**, then
+**Break down paycheck**. Enter what was taken out, from your payslip, and your gross pay is worked
+out. The categories you marked are already listed.
+
+The deposit keeps the amount your bank reported. Your worksheet then reads the full pay and each
+deduction from it.
+
+If you don't keep a ledger, type the full figures into the tracking worksheet instead.
 
 ## Start at the beginning of a year
 

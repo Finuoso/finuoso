@@ -454,6 +454,13 @@ Everything below this line is cross-cutting: it applies wherever you are working
   rounds before formatting and adds `0.0` so `-0.0` folds. That matters because the worksheet
   compares two producers' figures **as strings** (see the ledger → worksheet rule); it is the PHP
   mirror of `round2()`'s `|| 0` in `tracking-totals.js`.
+- **Day-range rule**: a span of days on a `date` column is asked for with
+  `App\Support\DayRange::between()`, and a single day with `on()`. **Why:** SQLite stores the column as
+  text with a time on the end, so `<=` or `whereBetween` against a plain `Y-m-d` string leaves out the
+  last day, and `=` matches nothing. The worksheet lost December 31 and every running balance could
+  slip at a page break, on SQLite only, which is what a self-hosted install runs by default. A plain
+  day is safe with `>=` and `<`. **Not:** `whereDate`, which wraps the column in a function and gives
+  up its index on the ledger. `DayRangeTest` covers the readers.
 - **Years** are plain small integers clamped by `App\Support\YearParam` (1900 … current+2).
 - **Services** hold the domain logic and are unit-tested. Most live in `app/Services/`; the
   others are named by namespace. One line each here. The rules live in the doc named.

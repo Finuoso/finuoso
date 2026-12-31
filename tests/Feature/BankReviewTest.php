@@ -353,6 +353,20 @@ class BankReviewTest extends TestCase
         $this->get('/bank-review')->assertSee('Nothing to pair it with')->assertDontSee('The same one');
     }
 
+    /** The day-range rule, for the page's own two searches: the window's last day is in it. */
+    public function test_a_ledger_row_three_days_later_is_still_found(): void
+    {
+        [$typed, $held] = $this->holdOne();
+        $typed->update(['date' => '2026-03-15']);
+        $held->forceFill(['matched_transaction_id' => null])->save();
+
+        $this->get('/bank-review')->assertSee('name="transaction_id" value="'.$typed->id.'"', false);
+
+        // Carrying another bank id it cannot be the same one, and is still pointed at.
+        $typed->forceFill(['external_id' => 'OTHER'])->save();
+        $this->get('/bank-review')->assertSee("highlight={$typed->id}#txn-{$typed->id}", false)->assertDontSee('The same one');
+    }
+
     /**
      * Two identical rows in one sync: the first is written with its own bank
      * id, the second held with no recorded match, and The same one cannot pair

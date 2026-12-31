@@ -13,6 +13,7 @@ use App\Services\GuidanceEvaluator;
 use App\Services\HistoryPlausibilityService;
 use App\Services\TransactionSummaryService;
 use App\Support\CurrentUser;
+use App\Support\DayRange;
 use App\Support\MonthKeys;
 use App\Support\MonthParam;
 use App\Support\TrackingCoverage;
@@ -481,7 +482,7 @@ class BackfillController extends Controller
 
         return Transaction::forUser()
             ->whereNotNull('category_id')
-            ->whereBetween('date', [$from, $to])
+            ->where(DayRange::between('date', $from, $to))
             ->selectRaw('DISTINCT '.$this->yearExpression().' as tx_year')
             ->pluck('tx_year')
             ->map(fn ($year) => (int) $year)

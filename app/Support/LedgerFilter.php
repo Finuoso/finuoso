@@ -97,16 +97,13 @@ final class LedgerFilter
     }
 
     /**
-     * The six clauses, verbatim from the page. Takes and returns the builder so
+     * The six clauses. Takes and returns the builder so
      * a caller can keep chaining.
      */
     public function apply(Builder $query): Builder
     {
-        if ($this->from !== null) {
-            $query->where('date', '>=', $this->from);
-        }
-        if ($this->to !== null) {
-            $query->where('date', '<=', $this->to);
+        if ($this->from !== null || $this->to !== null) {
+            $query->where(DayRange::between('date', $this->from, $this->to));
         }
         if ($this->category !== null) {
             // Also matches a split transaction whose relevant category only

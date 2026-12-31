@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\TransactionSplit;
 use App\Support\ChargeObservation;
+use App\Support\DayRange;
 use App\Support\InterestCharges;
 use App\Support\UserClock;
 use Illuminate\Support\Carbon;
@@ -82,7 +83,7 @@ class CardChargeObserver
             // A card payment is the inflow leg of a transfer. Excluding
             // transfers is what leaves `charged` describing spending only.
             ->whereNull('transfer_id')
-            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->where(DayRange::between('date', $start, $end))
             ->get(['id', 'date', 'amount', 'category_id', 'payee']);
 
         if ($rows->isEmpty()) {
@@ -238,7 +239,7 @@ class CardChargeObserver
     {
         $sum = (float) Transaction::forUser()
             ->where('account_id', $account->id)
-            ->where('date', '<=', $date->toDateString())
+            ->where(DayRange::between('date', null, $date))
             ->sum('amount');
 
         return round(max(0.0, -((float) $account->starting_balance + $sum)), 2);

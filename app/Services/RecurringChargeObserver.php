@@ -9,6 +9,7 @@ use App\Models\Account;
 use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\TransactionSplit;
+use App\Support\DayRange;
 use App\Support\MerchantNormalizer;
 use App\Support\RecurringCharge;
 use App\Support\UserClock;
@@ -78,7 +79,7 @@ class RecurringChargeObserver
 
         $start = $asOf->copy()
             ->subMonthsNoOverflow((int) config('finuoso.recurring_charges.window_months'));
-        $window = [$start->toDateString(), $asOf->toDateString()];
+        $window = [$start, $asOf];
         $accounts = Account::visible()->select('id');
 
         // [category id][merchant key][date] => amount charged that day
@@ -93,7 +94,7 @@ class RecurringChargeObserver
             ->whereIn('category_id', $ids)
             ->whereDoesntHave('splits')
             ->where('amount', '<', 0)
-            ->whereBetween('date', $window)
+            ->where(DayRange::between('date', ...$window))
             ->get(['category_id', 'date', 'payee', 'amount']);
 
         foreach ($rows as $row) {
@@ -108,7 +109,7 @@ class RecurringChargeObserver
             ->whereNull('transactions.transfer_id')
             ->whereIn('transaction_splits.category_id', $ids)
             ->where('transactions.amount', '<', 0)
-            ->whereBetween('transactions.date', $window)
+            ->where(DayRange::between('transactions.date', ...$window))
             ->get([
                 'transaction_splits.category_id',
                 'transactions.date',

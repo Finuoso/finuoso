@@ -38,7 +38,18 @@ function mount() {
                     <button type="button" id="txnAddSplitBtn">+ Add split</button>
                     <button type="button" id="txnAddDeductionBtn" class="d-none">+ Add deduction</button>
                     <button type="button" id="txnPaycheckBtn" class="d-none">Break down paycheck</button>
+                    <button type="button" id="useBtn" data-use-paycheck="6" class="d-none"
+                        data-lines='[{"category_id":20,"amount":"5000.00"},{"category_id":21,"amount":"-1000.00"},{"category_id":22,"amount":"-500.00"}]'>Use my paycheck</button>
                     <div id="txnPaycheckHint" class="d-none"></div>
+                    <fieldset id="txnPaycheckSave" class="d-none" disabled>
+                        <input type="hidden" name="paycheck_id" id="txnPaycheckId">
+                        <input type="checkbox" id="txnSavePaycheck" name="save_paycheck" value="1">
+                        <label id="txnSavePaycheckLabel" data-new="Save as my paycheck" data-update="Save these amounts to my paycheck"></label>
+                        <div id="txnPaycheckSchedule" class="d-none">
+                            <select id="txnPaycheckFrequency" name="paycheck_frequency"><option value="biweekly"></option><option value="semimonthly"></option></select>
+                            <div id="txnPaycheckSecondDayField" class="d-none"><select id="txnPaycheckSecondDay" name="paycheck_second_day"><option value=""></option></select></div>
+                        </div>
+                    </fieldset>
                 </div>
             </form>
         </div>
@@ -293,6 +304,60 @@ describe('breaking down a paycheck', () => {
 
         type($('#txnAmount'), '3600');
         expect(amount(rows()[0]).value).toBe('5100.00');
+    });
+});
+
+describe('keeping a paycheck', () => {
+    const amounts = () => rows().map((r) => r.querySelector('.split-amount').value);
+    const hidden = (sel) => $(sel).classList.contains('d-none');
+    function openDeposit(data = {}) {
+        Object.assign($('#editBtn').dataset, { amount: '3600.00', category: '20', splits: '[]', paycheck: '', ...data });
+        $('#txnDirection').value = 'inflow';
+        open($('#editBtn'), { split: true });
+    }
+
+    beforeEach(mount);
+
+    test('a plain split posts nothing about a paycheck', () => {
+        openDeposit();
+        expect(Object.keys(posted()).some((key) => key.includes('paycheck'))).toBe(false);
+        expect(hidden('#txnPaycheckSave')).toBe(true);
+    });
+
+    test('a saved paycheck fills the lines and puts the difference on gross', () => {
+        openDeposit();
+        expect(hidden('#useBtn')).toBe(false);
+        $('#useBtn').click();
+
+        expect(amounts()).toEqual(['5100.00', '1000.00', '500.00']);
+        expect(posted().paycheck_id).toBe('6');
+        expect(posted()).not.toHaveProperty('save_paycheck');
+        expect($('#txnSavePaycheckLabel').textContent).toBe('Save these amounts to my paycheck');
+        expect(hidden('#useBtn')).toBe(true);
+    });
+
+    test('a new paycheck asks how often, and for the second day only twice a month', () => {
+        openDeposit();
+        $('#txnPaycheckBtn').click();
+        expect(hidden('#txnPaycheckSchedule')).toBe(true);
+
+        $('#txnSavePaycheck').checked = true;
+        $('#txnSavePaycheck').dispatchEvent(new Event('change'));
+        expect(hidden('#txnPaycheckSchedule')).toBe(false);
+        expect(hidden('#txnPaycheckSecondDayField')).toBe(true);
+
+        $('#txnPaycheckFrequency').value = 'semimonthly';
+        $('#txnPaycheckFrequency').dispatchEvent(new Event('change'));
+        expect(hidden('#txnPaycheckSecondDayField')).toBe(false);
+    });
+
+    test('a deposit that answered a payday updates that paycheck, and the next one opened does not', () => {
+        const splits = JSON.stringify([{ id: 1, category_id: 20, amount: '4600.00' }, { id: 2, category_id: 21, amount: '-1000.00' }]);
+        openDeposit({ paycheck: '6', splits });
+        expect(posted().paycheck_id).toBe('6');
+
+        openDeposit({ splits });
+        expect(posted().paycheck_id).toBe('');
     });
 });
 

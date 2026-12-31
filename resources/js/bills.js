@@ -21,11 +21,22 @@ function initBillModal(root) {
         if (field) field.value = value ?? '';
     };
 
+    const frequency = modal.querySelector('#billFrequency');
+    const show = (block, on) => {
+        block.classList.toggle('d-none', !on);
+        // Disabled as well as hidden: a hidden required field blocks the submit.
+        for (const field of block.querySelectorAll('input, select')) field.disabled = !on;
+    };
+    const secondDay = modal.querySelector('#billSecondDayField');
+    const syncSecondDay = () => show(secondDay, frequency.value === 'semimonthly');
+    frequency.addEventListener('change', syncSecondDay);
+
     modal.addEventListener('show.bs.modal', (event) => {
         const from = event.relatedTarget?.dataset ?? {};
+        const paycheck = from.direction === 'in';
         const editing = from.mode === 'edit';
 
-        modal.querySelector('#billModalTitle').textContent = editing ? 'Edit Bill' : 'Add Bill';
+        modal.querySelector('#billModalTitle').textContent = editing ? (paycheck ? 'Edit Paycheck' : 'Edit Bill') : 'Add Bill';
         modal.querySelector('#billMethod').value = editing ? 'PUT' : 'POST';
         form.action = editing ? `${storeUrl}/${from.id}` : storeUrl;
 
@@ -33,6 +44,10 @@ function initBillModal(root) {
         set('#billAmount', from.amount);
         set('#billFrequency', from.frequency || 'monthly');
         set('#billNextDue', from.nextDue);
+        set('#billSecondDay', from.secondDay);
+        syncSecondDay();
+        for (const block of modal.querySelectorAll('[data-bill-only]')) show(block, !paycheck);
+        modal.querySelector('[data-paycheck-only]')?.classList.toggle('d-none', !paycheck);
         set('#billEnds', from.ends);
         set('#billCategory', from.category);
         set('#billAccount', from.account);
@@ -73,6 +88,8 @@ function initDateModal(root) {
         const from = event.relatedTarget?.dataset ?? {};
 
         form.action = from.action;
+        const way = from.direction === 'in' ? 'in' : 'out';
+        for (const label of modal.querySelectorAll('[data-in]')) label.textContent = label.dataset[way];
         modal.querySelector('#billDateTitle').textContent = from.name;
         modal.querySelector('#billDateDue').textContent = `Due ${from.dueLabel}`;
         modal.querySelector('#billDateAmount').value = from.amount;

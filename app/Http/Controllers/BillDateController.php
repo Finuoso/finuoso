@@ -43,7 +43,7 @@ class BillDateController extends Controller
                 'before:'.$scheduled->copy()->addYear()->toDateString(),
             ],
         ], [
-            'paid_on.before_or_equal' => 'The day it was paid is in the future.',
+            'paid_on.before_or_equal' => $bill->isPaycheck() ? 'The day it arrived is in the future.' : 'The day it was paid is in the future.',
         ], [
             'paid_on' => 'day it was paid',
             'moved_to' => 'new due date',
@@ -72,7 +72,7 @@ class BillDateController extends Controller
         $row->save();
 
         return redirect()->route('bills.index')->with('status', match ($status) {
-            BillDateStatus::Paid => 'Marked paid.',
+            BillDateStatus::Paid => $bill->isPaycheck() ? 'Marked received.' : 'Marked paid.',
             BillDateStatus::Skipped => 'Skipped.',
             BillDateStatus::Changed => 'Due date updated.',
         });
@@ -85,7 +85,7 @@ class BillDateController extends Controller
         abort_unless($row->exists, 404);
 
         if ($row->moved_to !== null && $row->status->isAnswer()) {
-            $row->forceFill(['status' => BillDateStatus::Changed, 'paid_on' => null])->save();
+            $row->forceFill(['status' => BillDateStatus::Changed, 'paid_on' => null, 'transaction_id' => null])->save();
         } else {
             $row->delete();
         }

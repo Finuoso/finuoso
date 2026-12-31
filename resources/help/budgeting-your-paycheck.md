@@ -3,7 +3,7 @@ title: Budgeting your whole paycheck
 summary: Plan your salary, tax and deductions as separate lines, instead of only the pay that reaches your account.
 category: budgeting
 order: 2
-related: [budget-planner, tracking-worksheet, retirement]
+related: [budget-planner, tracking-worksheet, bills, retirement]
 cta: Open the planner
 cta_route: budget.index
 ---
@@ -57,6 +57,16 @@ The deposit keeps the amount your bank reported. Your worksheet then reads the f
 deduction from it.
 
 If you don't keep a ledger, type the full figures into the tracking worksheet instead.
+
+## Saving your paycheck
+
+Before you save a deposit you broke down, tick **Save as my paycheck** and choose how often it comes.
+On the next deposit, choose **Split**, then **Use my paycheck**. The lines are filled in, and any
+difference goes on your gross pay. If your pay changed for good, tick **Save these amounts to my
+paycheck**.
+
+Your paychecks are listed on the Bills page with the next payday. A deposit you fill from one marks
+that payday received.
 
 ## Start at the beginning of a year
 

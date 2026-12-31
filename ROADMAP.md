@@ -255,6 +255,10 @@ See `docs/module-rules.md` and `docs/giving-rules.md`.
   data it is shown, badged and read-only; reports must keep it.
 - **Aliases on rename.** An alias follows the id, so an old import name can read oddly after a
   rename. Low stakes.
+- **Deleting a category leaves split lines behind.** `CategoryController::destroy()` moves transactions to the
+  replacement but not `transaction_splits.category_id`, which the schema then clears, so those lines read as
+  uncategorized. `CategoryDeletionImpact`'s transaction count misses them too. Move and count both. Found
+  2026-12-31.
 
 ## Budget planner
 
@@ -285,17 +289,13 @@ built: adding a bill by hand, its due dates, marking one paid, skipped or change
 rules are in `docs/bills-rules.md`. What is left extends the recurring-charge rule
 (`docs/budget-planner-rules.md`), which reads what repeats in one budget line and stores nothing.
 
-### Paychecks (0.6.0), ahead of Phase 1
+### Paychecks (0.6.0)
 
-Agreed 2026-12-31. A user may budget the whole paycheck instead of take-home pay, and nobody has to. The
-mark on a line and breaking down a deposit by hand are built (the paycheck rule in
-`docs/budget-planner-rules.md`). Next is **Save it as my paycheck**: a `bills` row with money coming in, its
-lines in a new `bill_lines` table, and a Paychecks section on `/bills` that the yearly cost leaves out. *Use
-my paycheck* fills a later deposit, puts the difference on gross, and marks that payday received. *Twice a
-month* arrives here, on Add Bill as well.
-
-Phase 1 below then covers both directions: a matched payday **offers** the breakdown and never applies it,
-and the budget link offers yearly figures line by line.
+Built: marking a budget line as taken out of a paycheck, breaking a deposit down, and saving it as a paycheck
+to use again (the paycheck rules in `docs/budget-planner-rules.md` and `docs/bills-rules.md`). What is left
+rides on Phase 1, which covers both directions: a repeating deposit can be suggested as a paycheck, a matched
+payday **offers** the breakdown and never applies it, and the budget link offers yearly figures line by line.
+The budget by month reads bills only in 0.6.0, so months with three paychecks wait.
 
 ### Phase 1 (0.6.0), in build order
 

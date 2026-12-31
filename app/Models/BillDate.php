@@ -29,6 +29,12 @@ class BillDate extends Model
         ];
     }
 
+    /** The transaction that answered it, when one did. Written by PaycheckRecorder. */
+    public function transaction(): BelongsTo
+    {
+        return $this->belongsTo(Transaction::class);
+    }
+
     public function bill(): BelongsTo
     {
         return $this->belongsTo(Bill::class);

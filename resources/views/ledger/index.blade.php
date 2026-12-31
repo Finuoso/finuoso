@@ -483,6 +483,7 @@
                                                  (ledger-splits.js); an empty list opens the plain
                                                  picker. Never rewritten in place: every split change
                                                  is a save of the modal's form, which reloads. --}}
+                                            data-paycheck="{{ $answeredBy[$transaction->id] ?? '' }}"
                                             data-splits="{{ $transaction->splits->map(fn ($split) => ['id' => $split->id, 'category_id' => $split->category_id, 'amount' => \App\Support\Money::plain($split->amount)])->values()->toJson() }}"
                                             aria-label="Edit {{ $transaction->payee }}" title="Edit"
                                     ><span class="d-none d-md-inline">Edit</span><x-icon-pencil class="d-md-none" /></button>
@@ -704,10 +705,18 @@
                             <button type="button" class="btn btn-sm btn-outline-primary d-none" id="txnAddDeductionBtn">+ Add deduction</button>
                             {{-- A deposit's only. A liability takes payments and refunds, never pay. --}}
                             @unless ($account->type->isLiability())
+                                @foreach ($paychecks as $paycheck)
+                                    <button type="button" class="btn btn-sm btn-outline-secondary d-none" data-use-paycheck="{{ $paycheck->id }}"
+                                            data-lines="{{ $paycheck->lines->map(fn ($line) => ['category_id' => $line->category_id, 'amount' => \App\Support\Money::plain($line->amount)])->values()->toJson() }}"
+                                    >{{ $paychecks->count() === 1 ? 'Use my paycheck' : 'Use '.$paycheck->name }}</button>
+                                @endforeach
                                 <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="txnPaycheckBtn">Break down paycheck</button>
                             @endunless
                         </div>
                         <div class="form-text d-none" id="txnPaycheckHint">Enter what was taken out. Gross pay is worked out from the deposit.</div>
+                        @unless ($account->type->isLiability())
+                            @include('ledger.partials._paycheck-save')
+                        @endunless
                     </div>
                 </div>
                 {{-- A payee rule from this row (the ledger-rule rule in

@@ -124,8 +124,10 @@ reads it (run their tests too), and its test filter. The JavaScript tests run wi
 - **Owns:** `Bill*`, `app/Bills/`, `routes/tools/bills.php`, views `bills/`, `bills.js`, help
   `bills.md`, `docs/bills-rules.md`.
 - **Reads:** accounts, for the names a bill can be paid from.
-- **Read by:** nothing yet. `CategoryController` moves a bill's category when one is deleted.
-- **Tests:** `--filter='\b(Bill|CategoryDelete)'`
+- **Read by:** the ledger, whose split editor saves and uses paychecks (`PaycheckRecorder`, called from
+  `TransactionController`). `CategoryController` moves a bill's category, and a paycheck line's, when one
+  is deleted.
+- **Tests:** `--filter='\b(Bill|Paycheck|TransactionSplit|CategoryDelete)'`
 
 ### Tracking worksheet and backfill
 

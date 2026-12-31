@@ -6,6 +6,8 @@ use App\BankSync\BankBalance;
 use App\BankSync\HeldReview;
 use App\BankSync\SuggestionReview;
 use App\Models\Account;
+use App\Models\Bill;
+use App\Models\BillDate;
 use App\Models\Category;
 use App\Models\CategoryRule;
 use App\Models\RemoteAccount;
@@ -129,6 +131,12 @@ class LedgerController extends Controller
             // Where a feed's bank disagrees with that figure (the drift-notice rule).
             'bankDrift' => BankBalance::driftNote($account),
             'categories' => Category::forUser()->ordered()->get(),
+            // For the split editor's "Use my paycheck", and which of them each
+            // deposit on the page already answered (the paycheck rule in
+            // docs/bills-rules.md).
+            'paychecks' => Bill::forUser()->incoming()->whereNull('paused_at')->with(['lines', 'dates'])->orderBy('name')->get()
+                ->reject(fn (Bill $bill) => $bill->hasEnded())->values(),
+            'answeredBy' => BillDate::forUser()->whereIn('transaction_id', $transactions->modelKeys())->pluck('bill_id', 'transaction_id'),
             'accounts' => Account::forUser()->where('active', true)
                 ->ordered()->get(),
         ]);

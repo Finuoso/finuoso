@@ -83,11 +83,29 @@ class BillTest extends TestCase
             ->assertSeeInOrder(['Netflix', 'Total', '$191.88', 'Paused and ended', 'Gym', 'paused Dec 30, 2026', 'Old phone', 'ended Nov 30, 2026']);
     }
 
-    public function test_money_coming_in_is_not_on_the_page(): void
+    public function test_money_coming_in_is_in_no_total(): void
     {
-        $this->bill(['name' => 'Paycheck', 'direction' => BillDirection::In]);
+        $this->bill();
+        $this->bill(['name' => 'Employer', 'amount' => 3500, 'direction' => BillDirection::In]);
 
-        $this->get('/bills')->assertOk()->assertDontSee('Paycheck');
+        $this->get('/bills')->assertOk()->assertSeeInOrder(['Total', '$191.88', 'Paychecks', 'Employer']);
+    }
+
+    public function test_a_bill_can_come_twice_a_month(): void
+    {
+        $twice = $this->payload(['frequency' => 'semimonthly', 'next_due_on' => '2027-01-01']);
+        $this->postJson('/bills', $twice)->assertJsonValidationErrors('second_day');
+        $this->postJson('/bills', $twice + ['second_day' => '1'])->assertJsonValidationErrors('second_day');
+
+        $this->post('/bills', $twice + ['second_day' => '15'])->assertSessionHasNoErrors();
+        $bill = Bill::forUser()->sole();
+        $this->assertSame(383.76, $bill->annual());
+        $this->travelTo('2027-01-02 12:00:00');
+        $this->assertSame('2027-01-15', $this->next($bill));
+
+        // Another frequency has no second day, posted or not.
+        $this->put("/bills/{$bill->id}", $this->payload(['second_day' => '15']))->assertSessionHasNoErrors();
+        $this->assertNull($bill->fresh()->second_day);
     }
 
     public function test_a_bill_is_escaped_into_the_edit_button(): void

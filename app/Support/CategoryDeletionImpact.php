@@ -47,7 +47,9 @@ class CategoryDeletionImpact
             'transactions' => Transaction::forUser()->where('category_id', $category->id)->count(),
             'aliases' => CategoryAlias::forUser()->where('category_id', $category->id)->count(),
             'widgets' => self::spotlights($category)->count(),
-            'bills' => Bill::forUser()->where('category_id', $category->id)->count(),
+            'bills' => Bill::forUser()->where(fn ($either) => $either
+                ->where('category_id', $category->id)
+                ->orWhereHas('lines', fn ($lines) => $lines->where('category_id', $category->id)))->count(),
             'replacements' => self::replacements($category),
         ];
     }

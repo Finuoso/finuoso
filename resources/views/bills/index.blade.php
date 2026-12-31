@@ -132,6 +132,10 @@
     </div>
 </div>
 
+@if ($paychecks->isNotEmpty())
+    @include('bills.partials._paychecks')
+@endif
+
 @if ($stopped->isNotEmpty())
     <div class="card mb-4">
         <div class="card-header">Paused and ended</div>
@@ -158,7 +162,7 @@
                         <button type="button" class="btn btn-sm btn-outline-primary" id="editBill{{ $bill->id }}"
                                 @include('bills.partials._edit-data') data-stopped="1">Edit</button>
                         <form method="post" action="{{ route('bills.destroy', $bill) }}"
-                              data-confirm="Delete this bill? What you marked paid goes with it.">
+                              data-confirm="Delete this {{ $bill->isPaycheck() ? 'paycheck? What you marked received' : 'bill? What you marked paid' }} goes with it.">
                             @csrf @method('DELETE')
                             <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
                         </form>
@@ -185,7 +189,7 @@
                     <input type="text" class="form-control" id="billName" name="name" maxlength="60" required>
                 </div>
                 <div class="row">
-                    <div class="col-sm-6 mb-3">
+                    <div class="col-sm-6 mb-3" data-bill-only>
                         <label class="form-label fw-bold" for="billAmount">Amount</label>
                         <div class="input-group"><span class="input-group-text">$</span>
                             <input type="text" inputmode="decimal" class="form-control money-input" id="billAmount" name="amount" required></div>
@@ -199,7 +203,9 @@
                         </select>
                     </div>
                 </div>
-                <div class="form-check mb-3">
+                {{-- A paycheck's amount and categories are its lines, saved from a
+                     deposit, so the dialog leaves these out for one (bills.js). --}}
+                <div class="form-check mb-3" data-bill-only>
                     <input class="form-check-input" type="checkbox" id="billVaries" name="amount_varies" value="1">
                     <label class="form-check-label" for="billVaries">The amount changes from one bill to the next</label>
                     <div class="form-text">For a utility or a card. Enter what it usually comes to.</div>
@@ -214,8 +220,15 @@
                         <input type="date" class="form-control" id="billEnds" name="ends_on">
                     </div>
                 </div>
+                <div class="mb-3 d-none" id="billSecondDayField">
+                    <label class="form-label fw-bold" for="billSecondDay">And on the</label>
+                    <select class="form-select" id="billSecondDay" name="second_day" required disabled>
+                        @include('bills.partials._second-day-options')
+                    </select>
+                    <div class="form-text">The other day of the month. If the next one falls on the last day of its month, it stays on the last day of every month.</div>
+                </div>
                 @if ($categories->isNotEmpty())
-                    <div class="mb-3">
+                    <div class="mb-3" data-bill-only>
                         <label class="form-label fw-bold" for="billCategory">Category</label>
                         <select class="form-select" id="billCategory" name="category_id" data-category-picker required>
                             <x-category-options :categories="$categories" placeholder="Choose a category" />
@@ -223,7 +236,7 @@
                     </div>
                 @endif
                 @if ($accounts->isNotEmpty())
-                    <div class="mb-3">
+                    <div class="mb-3" data-bill-only>
                         <label class="form-label fw-bold" for="billAccount">Paid from <span class="fw-normal text-muted">(optional)</span></label>
                         <select class="form-select" id="billAccount" name="account_id">
                             <option value="">— none —</option>
@@ -237,10 +250,11 @@
                     <label class="form-label fw-bold" for="billNote">Note <span class="fw-normal text-muted">(optional)</span></label>
                     <textarea class="form-control" id="billNote" name="note" rows="2" maxlength="2000"></textarea>
                 </div>
+                <p class="form-text mb-0 mt-3 d-none" data-paycheck-only>To change the amounts, break down a newer deposit in your ledger and save it to this paycheck.</p>
                 {{-- Buttons for the two small forms below the modal: a form cannot
                      nest, and these act at once rather than waiting for Save. --}}
                 <div class="border-top mt-3 pt-3 d-none" id="billStop">
-                    <div class="form-text mt-0 mb-2">Pausing or ending keeps the bill and what you marked paid. Deleting removes both.</div>
+                    <div class="form-text mt-0 mb-2">Pausing or ending keeps the record and what you marked. Deleting removes both.</div>
                     <div class="d-flex flex-wrap gap-2">
                         <button type="submit" class="btn btn-sm btn-outline-secondary" form="billStateForm" name="state" value="paused">Pause</button>
                         <button type="submit" class="btn btn-sm btn-outline-secondary" form="billStateForm" name="state" value="ended">End</button>
@@ -256,7 +270,7 @@
     </div>
 </div>
 <form method="post" id="billStateForm">@csrf @method('PUT')</form>
-<form method="post" id="billDeleteForm" data-confirm="Delete this bill? What you marked paid goes with it.">@csrf @method('DELETE')</form>
+<form method="post" id="billDeleteForm" data-confirm="Delete this? What you marked goes with it.">@csrf @method('DELETE')</form>
 
 {{-- What became of one due date. Opens on "paid", the answer nearly every time. --}}
 <div class="modal fade" id="billDateModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
@@ -279,7 +293,7 @@
                         <div class="form-check">
                             <input class="form-check-input" type="radio" name="status" id="billDate{{ ucfirst($status->value) }}"
                                    value="{{ $status->value }}" @checked($loop->first)>
-                            <label class="form-check-label" for="billDate{{ ucfirst($status->value) }}">{{ $label }}</label>
+                            <label class="form-check-label" for="billDate{{ ucfirst($status->value) }}" @if ($status === $statuses::Paid) data-out="I paid it" data-in="It arrived" @endif>{{ $label }}</label>
                         </div>
                     @endforeach
                 </fieldset>
@@ -292,7 +306,7 @@
                             <input type="text" inputmode="decimal" class="form-control money-input" id="billDateAmount" name="amount" required></div>
                     </div>
                     <div class="col-sm-6 mb-3" data-bill-answers="paid">
-                        <label class="form-label fw-bold" for="billDatePaidOn">Paid on</label>
+                        <label class="form-label fw-bold" for="billDatePaidOn" data-out="Paid on" data-in="Arrived on">Paid on</label>
                         <input type="date" class="form-control" id="billDatePaidOn" name="paid_on" required
                                max="{{ $today->toDateString() }}" data-today="{{ $today->toDateString() }}">
                     </div>

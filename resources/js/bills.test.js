@@ -20,13 +20,19 @@ beforeEach(() => {
                 data-frequency="bimonthly" data-next-due="2027-01-20" data-ends="" data-category="3" data-account=""
                 data-note="Meter 2"></button>
         <button id="editStopped" data-mode="edit" data-id="8" data-stopped="1" data-name="Gym"></button>
+        <button id="editPaycheck" data-mode="edit" data-id="9" data-direction="in" data-name="Employer"
+                data-frequency="semimonthly" data-second-day="31" data-next-due="2027-01-15"></button>
+        <button id="payday" data-direction="in" data-action="http://localhost/bills/9/dates/2026-12-15" data-name="Employer"
+                data-due-label="December 15, 2026" data-due="2026-12-15" data-amount="3500.00"></button>
         <div id="billModal"><form id="billForm" action="http://localhost/bills">
             <h5 id="billModalTitle"></h5>
             <input id="billMethod"><input id="billName"><input id="billAmount">
-            <select id="billFrequency"><option value="monthly"></option><option value="bimonthly"></option></select>
+            <select id="billFrequency"><option value="monthly"></option><option value="bimonthly"></option><option value="semimonthly"></option></select>
+            <div id="billSecondDayField" class="d-none"><select id="billSecondDay" required disabled><option value=""></option><option value="31"></option></select></div>
             <input type="checkbox" id="billVaries">
             <input type="date" id="billNextDue"><input type="date" id="billEnds">
-            <select id="billCategory"><option value=""></option><option value="3"></option></select>
+            <div data-bill-only><select id="billCategory" required><option value=""></option><option value="3"></option></select></div>
+            <p data-paycheck-only class="d-none"></p>
             <textarea id="billNote"></textarea>
             <div id="billStop" class="d-none"></div>
         </form></div>
@@ -38,7 +44,7 @@ beforeEach(() => {
                 data-due-label="February 20, 2027" data-due="2027-02-20" data-amount="65.00"></button>
         <div id="billDateModal"><form id="billDateForm">
             <h5 id="billDateTitle"></h5><p id="billDateDue"></p>
-            <input type="radio" name="status" value="paid" checked>
+            <input type="radio" name="status" value="paid" checked><label id="paidLabel" data-out="I paid it" data-in="It arrived"></label>
             <input type="radio" name="status" value="skipped">
             <input type="radio" name="status" value="changed">
             <div data-bill-answers="paid changed"><input id="billDateAmount" name="amount"></div>
@@ -82,6 +88,39 @@ test('adding after an edit starts clean', () => {
     expect(el('billFrequency').value).toBe('monthly');
     expect(el('billVaries').checked).toBe(false);
     expect(el('billStop').classList.contains('d-none')).toBe(true);
+});
+
+test('a paycheck asks when it comes and not what it is made of', () => {
+    open('billModal', '#editPaycheck');
+
+    expect(el('billModalTitle').textContent).toBe('Edit Paycheck');
+    expect(el('billSecondDay').value).toBe('31');
+    expect(el('billSecondDay').disabled).toBe(false);
+    expect(el('billCategory').disabled).toBe(true);
+    expect(document.querySelector('[data-paycheck-only]').classList.contains('d-none')).toBe(false);
+
+    // The next one opened is an ordinary bill again.
+    open('billModal', '#edit');
+    expect(el('billSecondDay').disabled).toBe(true);
+    expect(el('billCategory').disabled).toBe(false);
+    expect(document.querySelector('[data-paycheck-only]').classList.contains('d-none')).toBe(true);
+});
+
+test('the second day is asked for only twice a month', () => {
+    open('billModal', '#add');
+    expect(el('billSecondDayField').classList.contains('d-none')).toBe(true);
+
+    el('billFrequency').value = 'semimonthly';
+    el('billFrequency').dispatchEvent(new Event('change'));
+    expect(el('billSecondDayField').classList.contains('d-none')).toBe(false);
+    expect(el('billSecondDay').disabled).toBe(false);
+});
+
+test('a payday arrives where a bill is paid', () => {
+    open('billDateModal', '#payday');
+    expect(el('paidLabel').textContent).toBe('It arrived');
+    open('billDateModal', '#late');
+    expect(el('paidLabel').textContent).toBe('I paid it');
 });
 
 test('a bill already stopped is not offered Pause and End again', () => {

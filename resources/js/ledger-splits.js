@@ -59,6 +59,8 @@ export function initLedgerSplits(root = document) {
     const paycheckBtn = form.querySelector('#txnPaycheckBtn');
     const addDeductionBtn = form.querySelector('#txnAddDeductionBtn');
     const directionInput = form.querySelector('#txnDirection');
+    const useBtns = [...form.querySelectorAll('[data-use-paycheck]')];
+    const saveBox = form.querySelector('#txnPaycheckSave');
     const el = (id) => form.querySelector(`#${id}`);
 
     // Row indexes only ever grow within one sitting, so a deleted row leaves a
@@ -203,9 +205,38 @@ export function initLedgerSplits(root = document) {
 
     function syncPaycheck() {
         const paycheck = Boolean(grossRow());
-        paycheckBtn?.classList.toggle('d-none', paycheck || !isDeposit());
+        for (const btn of [paycheckBtn, ...useBtns]) btn?.classList.toggle('d-none', paycheck || !isDeposit());
+        if (saveBox) {
+            // Disabled as well as hidden, so a plain split posts none of it.
+            saveBox.disabled = !paycheck;
+            saveBox.classList.toggle('d-none', !paycheck);
+            syncSave();
+        }
         addDeductionBtn?.classList.toggle('d-none', !paycheck);
         el('txnPaycheckHint')?.classList.toggle('d-none', !paycheck);
+    }
+
+    /** Keeping these rows: as a new paycheck, which needs a schedule, or onto the one they came from. */
+    function syncSave() {
+        const known = el('txnPaycheckId').value !== '';
+        const label = el('txnSavePaycheckLabel');
+        label.textContent = known ? label.dataset.update : label.dataset.new;
+        const asks = el('txnSavePaycheck').checked && !known;
+        el('txnPaycheckSchedule').classList.toggle('d-none', !asks);
+        el('txnPaycheckSecondDayField').classList.toggle('d-none', el('txnPaycheckFrequency').value !== 'semimonthly');
+    }
+
+    function resetSave(paycheckId = '') {
+        if (!saveBox) return;
+        el('txnPaycheckId').value = paycheckId;
+        el('txnSavePaycheck').checked = false;
+    }
+
+    /** A saved paycheck's lines over this deposit. Gross takes whatever differs. */
+    function usePaycheck(btn) {
+        resetSave(btn.dataset.usePaycheck);
+        enter(parseSplits(btn.dataset.lines), true);
+        list.querySelector('.split-row[data-deduction] .split-amount')?.focus();
     }
 
     /**
@@ -252,7 +283,7 @@ export function initLedgerSplits(root = document) {
         ];
     }
 
-    function enter(splits) {
+    function enter(splits, asPaycheck = false) {
         modeInput.value = '1';
         // recompute() reads #txnAmount, which may not be filled yet when this
         // runs from show.bs.modal (see the header); `shown` recomputes again.
@@ -265,7 +296,7 @@ export function initLedgerSplits(root = document) {
         nextIndex = 0;
         // Stored deductions mean a paycheck, whose gross is the first row that
         // is not one.
-        const paycheck = splits.some((split) => Number(split?.amount) < 0);
+        const paycheck = asPaycheck || splits.some((split) => Number(split?.amount) < 0);
         const gross = paycheck ? splits.findIndex((split) => Number(split?.amount) > 0) : -1;
         if (paycheck && gross < 0) list.appendChild(buildRow({ gross: true }));
         splits.forEach((split, i) => list.appendChild(buildRow(i === gross ? { ...split, gross: true } : split)));
@@ -279,6 +310,7 @@ export function initLedgerSplits(root = document) {
         pickerField.classList.remove('d-none');
         splitField.classList.add('d-none');
         list.innerHTML = '';
+        if (saveBox) saveBox.disabled = true;
     }
 
     function syncSplitButton(isTransfer = Boolean(transferBox?.checked)) {
@@ -300,6 +332,8 @@ export function initLedgerSplits(root = document) {
         // again if the reader removes the split.
         picker.value = isEdit ? (data.category ?? '') : '';
         syncSplitButton(isTransfer);
+        // A deposit that already answered a payday updates that paycheck.
+        resetSave(isEdit ? (data.paycheck ?? '') : '');
         if (splits.length) enter(splits);
         else if (wantSplit && !isTransfer) enter(seed(target(isEdit ? data.amount : '')));
         else leave();
@@ -330,6 +364,11 @@ export function initLedgerSplits(root = document) {
     });
 
     paycheckBtn?.addEventListener('click', breakDown);
+    for (const btn of useBtns) btn.addEventListener('click', () => usePaycheck(btn));
+    if (saveBox) {
+        el('txnSavePaycheck').addEventListener('change', syncSave);
+        el('txnPaycheckFrequency').addEventListener('change', syncSave);
+    }
 
     addDeductionBtn?.addEventListener('click', () => {
         const last = list.lastElementChild;

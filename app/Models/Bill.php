@@ -32,7 +32,7 @@ class Bill extends Model
      * has a writer that keeps the rest in step: `startFrom()`, `pause()`,
      * `end()` and `restart()`.
      */
-    protected $fillable = ['name', 'amount', 'amount_varies', 'frequency', 'ends_on', 'category_id', 'account_id', 'note'];
+    protected $fillable = ['name', 'amount', 'amount_varies', 'frequency', 'second_day', 'ends_on', 'category_id', 'account_id', 'note'];
 
     protected $attributes = ['direction' => 'out', 'amount_varies' => false];
 
@@ -44,6 +44,7 @@ class Bill extends Model
             'amount_varies' => 'boolean',
             'frequency' => BillFrequency::class,
             'anchor_on' => 'date',
+            'second_day' => 'integer',
             'active_from' => 'date',
             'ends_on' => 'date',
             'paused_at' => 'datetime',
@@ -66,15 +67,38 @@ class Bill extends Model
         return $this->hasMany(BillDate::class);
     }
 
+    /** What a paycheck is made of; a bill has none. */
+    public function lines(): HasMany
+    {
+        return $this->hasMany(BillLine::class)->orderBy('sort_order')->orderBy('id');
+    }
+
     /** Money going out. Every reader of bills asks through here; see BillDirection. */
     public function scopeOutgoing(Builder $query): Builder
     {
         return $query->where('direction', BillDirection::Out);
     }
 
+    /** Paychecks. */
+    public function scopeIncoming(Builder $query): Builder
+    {
+        return $query->where('direction', BillDirection::In);
+    }
+
+    public function isPaycheck(): bool
+    {
+        return $this->direction === BillDirection::In;
+    }
+
+    /** Pay before anything was taken out: a paycheck's positive lines. */
+    public function gross(): float
+    {
+        return round((float) $this->lines->filter(fn (BillLine $line) => (float) $line->amount > 0)->sum('amount'), 2);
+    }
+
     public function schedule(): BillSchedule
     {
-        return new BillSchedule($this->anchor_on, $this->frequency, $this->ends_on);
+        return new BillSchedule($this->anchor_on, $this->frequency, $this->ends_on, $this->second_day);
     }
 
     public function agenda(?Carbon $today = null): BillAgenda

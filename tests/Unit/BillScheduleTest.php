@@ -78,4 +78,40 @@ class BillScheduleTest extends TestCase
         $this->assertFalse($schedule->includes(Carbon::parse('2026-04-15')));
         $this->assertSame('2026-04-15', $schedule->withoutEnd()->onOrAfter(Carbon::parse('2026-03-16'))->toDateString());
     }
+
+    /** @return list<array{string, int, list<string>}> */
+    public static function twiceAMonth(): array
+    {
+        return [
+            'the 1st and 15th' => ['2027-01-01', 15, ['2027-01-01', '2027-01-15', '2027-02-01', '2027-02-15', '2027-03-01']],
+            'from the later of the two' => ['2027-01-15', 1, ['2027-01-15', '2027-02-01', '2027-02-15', '2027-03-01', '2027-03-15']],
+            'the 15th and the last day' => ['2027-01-15', 31, ['2027-01-15', '2027-01-31', '2027-02-15', '2027-02-28', '2027-03-15', '2027-03-31']],
+            'starting on a short last day' => ['2027-02-28', 15, ['2027-02-28', '2027-03-15', '2027-03-31', '2027-04-15', '2027-04-30']],
+        ];
+    }
+
+    /** @param  list<string>  $dates */
+    #[DataProvider('twiceAMonth')]
+    public function test_twice_a_month_alternates_between_its_two_days(string $anchor, int $secondDay, array $dates): void
+    {
+        $schedule = new BillSchedule(Carbon::parse($anchor), BillFrequency::Semimonthly, null, $secondDay);
+        $previous = null;
+
+        for ($day = Carbon::parse($dates[0]); $day->toDateString() <= end($dates); $day->addDay()) {
+            $key = $day->toDateString();
+            $this->assertSame(current(array_filter($dates, fn ($date) => $date >= $key)), $schedule->onOrAfter($day)->toDateString(), "on or after {$key}");
+            $this->assertSame($previous, $schedule->before($day)?->toDateString(), "before {$key}");
+            $this->assertSame(in_array($key, $dates, true), $schedule->includes($day), "includes {$key}");
+            $previous = in_array($key, $dates, true) ? $key : $previous;
+        }
+    }
+
+    public function test_two_days_a_short_month_would_join_are_known(): void
+    {
+        $this->assertTrue(BillFrequency::daysCollide(Carbon::parse('2027-01-15'), 15));
+        $this->assertTrue(BillFrequency::daysCollide(Carbon::parse('2027-01-30'), 31));
+        $this->assertTrue(BillFrequency::daysCollide(Carbon::parse('2027-02-28'), 29));
+        $this->assertFalse(BillFrequency::daysCollide(Carbon::parse('2027-01-31'), 1));
+        $this->assertFalse(BillFrequency::daysCollide(Carbon::parse('2027-01-15'), 31));
+    }
 }

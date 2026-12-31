@@ -3,7 +3,7 @@ title: Bills and subscriptions
 summary: What comes round, when it is next due, and what it costs in a year.
 category: budgeting
 order: 10
-related: [budget-planner, tracking-worksheet]
+related: [budget-planner, tracking-worksheet, budgeting-your-paycheck]
 cta: Open bills
 cta_route: bills.index
 pages: [bills.index]
@@ -23,6 +23,8 @@ itself where you always do.
 - **Next due** is the date that matters. The dates after it are worked out from that one and
   **How often**. A bill due on the 31st falls on the last day of a shorter month and goes back to
   the 31st after it.
+- **Twice a month** asks for the other day as well, such as the 1st and the 15th. If the next due date is
+  the last day of a month, it stays on the last day of every month.
 - Tick **The amount changes from one bill to the next** for a utility or a card, and enter what
   it usually comes to.
 - **Ends** is for something with a last payment, such as a loan or a trial.
@@ -44,6 +46,12 @@ Press **Mark paid** and choose what happened:
 Marking bills paid is optional. If one goes by without an answer the page says **Not marked
 paid**, which is all it knows: it is not telling you the bill is late. Only the most recent one is
 ever mentioned.
+
+## Paychecks
+
+A paycheck you saved from your ledger has its own list here, with the next payday, your pay before
+deductions and what reaches you. It is not part of the bills total. **Edit** changes when it comes; the
+amounts come from the deposit you saved it from.
 
 ## When it changes or stops
 

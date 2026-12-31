@@ -19,12 +19,14 @@ final readonly class BillSchedule
         private Carbon $anchor,
         private BillFrequency $frequency,
         private ?Carbon $endsOn = null,
+        /** The other day of the month, for twice a month alone. */
+        private ?int $secondDay = null,
     ) {}
 
     /** The first due date on or after this day, or null once the bill has ended. */
     public function onOrAfter(Carbon $day): ?Carbon
     {
-        return $this->withinEnd($this->frequency->after($this->anchor, $this->indexOnOrAfter($day)));
+        return $this->withinEnd($this->date($this->indexOnOrAfter($day)));
     }
 
     /** The last due date before this day, or null when there was none. */
@@ -36,7 +38,7 @@ final readonly class BillSchedule
 
         $index = $this->indexOnOrAfter($day) - 1;
 
-        return $index < 0 ? null : $this->frequency->after($this->anchor, $index);
+        return $index < 0 ? null : $this->date($index);
     }
 
     public function includes(Carbon $day): bool
@@ -47,7 +49,12 @@ final readonly class BillSchedule
     /** The same dates carrying on past the end, for a bill about to be started again. */
     public function withoutEnd(): self
     {
-        return new self($this->anchor, $this->frequency);
+        return new self($this->anchor, $this->frequency, null, $this->secondDay);
+    }
+
+    private function date(int $index): Carbon
+    {
+        return $this->frequency->after($this->anchor, $index, $this->secondDay);
     }
 
     private function withinEnd(Carbon $date): ?Carbon
@@ -68,9 +75,13 @@ final readonly class BillSchedule
         // Rounded down, so the date before this one is always in an earlier
         // month than $day and the first hit going up is the answer.
         $months = ($day->year - $this->anchor->year) * 12 + $day->month - $this->anchor->month;
-        $index = intdiv($months, $this->frequency->months());
+        // Twice a month has two to a month, and either may come first, so it
+        // starts a month earlier.
+        $index = ($step = $this->frequency->months()) === null
+            ? max(0, ($months - 1) * 2)
+            : intdiv($months, $step);
 
-        while ($this->frequency->after($this->anchor, $index)->lessThan($day)) {
+        while ($this->date($index)->lessThan($day)) {
             $index++;
         }
 

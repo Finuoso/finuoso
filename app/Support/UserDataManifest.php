@@ -10,6 +10,7 @@ use App\Models\BankConnection;
 use App\Models\BankConsent;
 use App\Models\Bill;
 use App\Models\BillDate;
+use App\Models\BillLine;
 use App\Models\Budget;
 use App\Models\BudgetItem;
 use App\Models\Category;
@@ -222,11 +223,14 @@ final class UserDataManifest
                 refs: ['bank_connection_id' => 'bank-connections']),
 
             new UserDataSection('bills', 'bill', $own(Bill::class),
-                keep: ['name', 'direction', 'amount', 'amount_varies', 'frequency', 'anchor_on', 'active_from', 'ends_on', 'paused_at', 'note'],
+                keep: ['name', 'direction', 'amount', 'amount_varies', 'frequency', 'anchor_on', 'second_day', 'active_from', 'ends_on', 'paused_at', 'note'],
                 refs: ['category_id' => 'categories', 'account_id' => 'accounts']),
             new UserDataSection('bill-dates', 'bill-date', $own(BillDate::class),
                 keep: ['due_on', 'status', 'moved_to', 'amount', 'paid_on'],
-                refs: ['bill_id' => 'bills']),
+                refs: ['bill_id' => 'bills', 'transaction_id' => 'transactions']),
+            new UserDataSection('bill-lines', 'bill-line', $own(BillLine::class),
+                keep: ['amount', 'sort_order'],
+                refs: ['bill_id' => 'bills', 'category_id' => 'categories']),
 
             new UserDataSection('savings-goals', 'goal', $own(SavingsGoal::class),
                 keep: ['name', 'target_amount', 'target_date', 'current_amount', 'started_on', 'target_source', 'closed_at', 'closed_spent', 'closed_note'],

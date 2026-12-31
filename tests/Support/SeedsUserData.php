@@ -9,6 +9,7 @@ use App\Models\BankConnection;
 use App\Models\BankConsent;
 use App\Models\Bill;
 use App\Models\BillDate;
+use App\Models\BillLine;
 use App\Models\Budget;
 use App\Models\BudgetItem;
 use App\Models\Category;
@@ -107,6 +108,7 @@ trait SeedsUserData
 
         $bill = Bill::factory()->create($mine + ['id' => $id(), 'name' => 'Internet', 'category_id' => $category->id, 'account_id' => $account->id]);
         BillDate::factory()->create($mine + ['id' => $id(), 'bill_id' => $bill->id]);
+        BillLine::factory()->create($mine + ['id' => $id(), 'bill_id' => $bill->id, 'category_id' => $category->id]);
 
         $debt = DebtAccount::factory()->create($mine + [
             'id' => $id(), 'name' => 'Visa', 'account_id' => $account->id, 'category_id' => $category->id,

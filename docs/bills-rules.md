@@ -21,8 +21,8 @@ marking one paid writes nothing to the ledger.
 - **A bill outlives its category and its account** (`nullOnDelete`). Deleting a category with a
   replacement chosen moves its bills there, and the confirm counts them.
 - A category is required when the reader has one that takes money out, and not asked for otherwise.
-- `direction` is there so paychecks need no migration later. Nothing sets it to `in` yet, and every
-  reader asks through `Bill::outgoing()`.
+- `direction` tells a bill from a paycheck. Every total asks for one or the other
+  (`Bill::outgoing()`, `Bill::incoming()`), so none can mix money in with money out.
 
 ## The schedule rule
 
@@ -38,10 +38,38 @@ answered (paid, skipped) or changed (due on another day, or for another amount, 
   Otherwise renaming that bill in February would make the 28th its day. A new date or frequency goes
   through `Bill::startFrom()`, which keeps the answers given before that day and drops what is
   stored from it on, along with any unanswered change: both described the old schedule.
+- **Twice a month takes two days**: the anchor's own and `second_day`, where 31 is the last day. The
+  anchor is read as the last day when it is the last of its month, or a next due date of February 28
+  would become the 28th for good; someone paid on the 30th gives the other day as the next date. Two
+  days that a short month would pull onto one date are refused (`BillFrequency::daysCollide()`),
+  because `due_on` is what names a date. **Not:** every 15 days, which is on no payslip.
 - `anchor_on`, `active_from`, `paused_at` and `direction` are out of `$fillable`. Each has a method
   that keeps the rest in step.
 - `BillFrequency` is not `ChargeCadence`. That one is what the ledger can recognize; this is what
   the owner says. The cases both have share their values.
+
+## The paycheck rule
+
+**A paycheck is a bill whose money comes in**, so it has the same schedule, answers, pausing and ending,
+and still writes nothing to the ledger. Bills owns when it comes. What is inside it is `bill_lines`: gross
+pay, positive, and each deduction, negative, coming to `amount`, **which is the deposit** and not the gross,
+because the deposit is what the bank shows. What a deduction means to the budget is the paycheck rule in
+`docs/budget-planner-rules.md`.
+
+- **It is saved from a deposit and nowhere else.** *Break down paycheck* in the ledger's split editor offers
+  *Save as my paycheck*, and `App\Bills\PaycheckRecorder` writes it in the deposit's own transaction. The
+  deposit's date is the first payday, so only the frequency is asked. **Not:** an Add Paycheck form, which
+  would ask for every figure on a payslip with nothing to check them against.
+- ***Use my paycheck* fills the lines, and gross takes whatever differs.** Nothing is ever applied to a
+  deposit without that click. Using one leaves it as it was; *Save these amounts to my paycheck* is how a
+  raise reaches it, and the edit dialog on `/bills` changes only when it comes.
+- **Saving a deposit from a paycheck marks the nearest payday received**, with the deposit in
+  `bill_dates.transaction_id`, which is unique: one deposit answers one payday. Nearest means within five
+  days, and never as far as halfway to the next. A bonus lands near none and marks none.
+- **Its own card on the page, and in no total there.** Not drawn without one.
+- **A deduction is never also a bill.** Insurance taken out of pay is a line; the same premium paid from
+  checking is a bill.
+- Deleting the deposit leaves the payday answered. Deleting a category with a replacement moves the lines.
 
 ## The past-date rule
 

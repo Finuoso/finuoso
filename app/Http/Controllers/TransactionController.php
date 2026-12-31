@@ -3,11 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\BankSync\BankBalance;
+use App\Bills\PaycheckRecorder;
+use App\Enums\BillDirection;
+use App\Enums\BillFrequency;
 use App\Enums\RuleMatchField;
 use App\Enums\TransactionStatus;
 use App\Exceptions\CodedHttpException;
 use App\Http\Resources\TransactionResource;
 use App\Models\Account;
+use App\Models\Bill;
 use App\Models\Category;
 use App\Models\CategoryRule;
 use App\Models\Transaction;
@@ -32,6 +36,7 @@ class TransactionController extends Controller
         private readonly TransferService $transfers,
         private readonly TransactionSplitWriter $splits,
         private readonly LedgerRuleService $rules,
+        private readonly PaycheckRecorder $paychecks,
     ) {}
 
     public function store(Request $request, Account $account): RedirectResponse
@@ -57,9 +62,12 @@ class TransactionController extends Controller
             // Nothing was picked: the form disables the picker in split mode, and
             // a new split transaction's dormant category is simply none.
             $validated['category_id'] = null;
+            $paycheck = $this->validatedPaycheck($request, $rows, $validated);
 
-            DB::transaction(function () use ($account, $validated, $rows) {
-                $this->splits->replace($account->transactions()->create($validated), $rows);
+            DB::transaction(function () use ($account, $validated, $rows, $paycheck) {
+                $transaction = $account->transactions()->create($validated);
+                $this->splits->replace($transaction, $rows);
+                $this->recordPaycheck($transaction, $rows, $paycheck);
             });
 
             return redirect()->route('ledger.index', $account)->with('status', 'Transaction added.');
@@ -90,10 +98,12 @@ class TransactionController extends Controller
             // Dormant while split rows exist, and what comes back if the split
             // is ever removed — splitting never writes it.
             unset($validated['category_id']);
+            $paycheck = $this->validatedPaycheck($request, $rows, $validated);
 
-            DB::transaction(function () use ($transaction, $validated, $rows) {
+            DB::transaction(function () use ($transaction, $validated, $rows, $paycheck) {
                 $transaction->update($validated);
                 $this->splits->replace($transaction, $rows);
+                $this->recordPaycheck($transaction, $rows, $paycheck);
             });
 
             return redirect()->route('ledger.index', $transaction->account_id)
@@ -474,6 +484,65 @@ class TransactionController extends Controller
         }
 
         return $rows;
+    }
+
+    /**
+     * What the split editor asks to do with these rows as a paycheck: which
+     * saved one they came from, and whether to keep them (the paycheck rule in
+     * docs/bills-rules.md). Null when it asks nothing.
+     *
+     * @param  array<int, array{id: int|null, category_id: int|null, amount: float}>  $rows
+     * @param  array<string, mixed>  $transaction
+     * @return array{from: Bill|null, save: bool, frequency: BillFrequency|null, second_day: int|null}|null
+     */
+    private function validatedPaycheck(Request $request, array $rows, array $transaction): ?array
+    {
+        if (! $request->filled('paycheck_id') && ! $request->boolean('save_paycheck')) {
+            return null;
+        }
+
+        $new = ! $request->filled('paycheck_id');
+        $data = $request->validate([
+            'paycheck_id' => ['nullable', 'integer', Rule::exists('bills', 'id')->where('user_id', CurrentUser::id())->where('direction', BillDirection::In->value)],
+            'save_paycheck' => ['sometimes', 'boolean'],
+            'paycheck_frequency' => [$new ? 'required' : 'exclude', Rule::enum(BillFrequency::class)],
+            'paycheck_second_day' => $new
+                ? BillController::secondDayRules('paycheck_frequency', (string) $request->input('date'))
+                : ['exclude'],
+        ], [
+            'paycheck_second_day.required_if' => 'Choose the other payday.',
+        ], ['paycheck_frequency' => 'how often it comes']);
+
+        // A paycheck's lines come to its deposit, or the next one filled from it
+        // would start wrong.
+        if ((float) $transaction['amount'] <= 0
+            || round(array_sum(array_column($rows, 'amount')), 2) !== round((float) $transaction['amount'], 2)) {
+            throw ValidationException::withMessages(['splits' => 'A paycheck has to be a deposit whose lines add up to it.']);
+        }
+
+        return [
+            'from' => $new ? null : Bill::forUser()->findOrFail($data['paycheck_id']),
+            'save' => $request->boolean('save_paycheck'),
+            'frequency' => $new ? BillFrequency::from($data['paycheck_frequency']) : null,
+            'second_day' => isset($data['paycheck_second_day']) ? (int) $data['paycheck_second_day'] : null,
+        ];
+    }
+
+    /** @param  array{from: Bill|null, save: bool, frequency: BillFrequency|null, second_day: int|null}|null  $choice */
+    private function recordPaycheck(Transaction $deposit, array $rows, ?array $choice): void
+    {
+        if ($choice === null) {
+            return;
+        }
+
+        $paycheck = $choice['from'];
+        if ($paycheck === null) {
+            $paycheck = $this->paychecks->create($deposit, $rows, $choice['frequency'], $choice['second_day']);
+        } elseif ($choice['save']) {
+            $this->paychecks->replace($paycheck, $deposit, $rows);
+        }
+
+        $this->paychecks->markReceived($paycheck, $deposit);
     }
 
     private function authorizeTransaction(Transaction $transaction): void

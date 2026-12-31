@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Support\CurrentUser;
 use App\Support\NumericInput;
 use App\Support\UserClock;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -27,8 +28,8 @@ class BillController extends Controller
     {
         $today = UserClock::today();
 
-        $bills = Bill::forUser()->outgoing()
-            ->with(['dates', 'category', 'account'])
+        $bills = Bill::forUser()
+            ->with(['dates', 'category', 'account', 'lines.category'])
             ->orderBy('name')->get()
             ->map(fn (Bill $bill) => ['bill' => $bill, 'agenda' => $bill->agenda($today)]);
 
@@ -38,7 +39,11 @@ class BillController extends Controller
             fn (array $row) => $row['bill']->isPaused() || $row['agenda']->next === null,
         );
 
+        // Paychecks are listed on their own and counted in no total here.
+        [$paychecks, $active] = $active->partition(fn (array $row) => $row['bill']->isPaycheck());
+
         return view('bills.index', [
+            'paychecks' => $paychecks->sortBy(fn (array $row) => $row['agenda']->current()->on->toDateString())->values(),
             'active' => $active->sortBy(fn (array $row) => $row['agenda']->current()->on->toDateString())->values(),
             'stopped' => $stopped->values(),
             'annual' => round($active->sum(fn (array $row) => $row['bill']->annual()), 2),
@@ -75,7 +80,7 @@ class BillController extends Controller
             // The schedule restarts only when the reader changed it. Saving the
             // date the form was opened with keeps the anchor, which is what
             // remembers that a bill shown as due February 28 is due on the 31st.
-            if ($bill->isDirty('frequency') || ! $nextDue->isSameDay($shown)) {
+            if ($bill->isDirty(['frequency', 'second_day']) || ! $nextDue->isSameDay($shown)) {
                 $bill->startFrom($nextDue);
             } elseif ($ended && $bill->isDirty('ends_on')) {
                 // Brought back by its end date: see Bill::restart().
@@ -85,7 +90,7 @@ class BillController extends Controller
             $bill->save();
         });
 
-        return redirect()->route('bills.index')->with('status', 'Bill updated.');
+        return redirect()->route('bills.index')->with('status', $bill->isPaycheck() ? 'Paycheck updated.' : 'Bill updated.');
     }
 
     /** Pause, end, or start again. The record and its history stay either way. */
@@ -100,10 +105,12 @@ class BillController extends Controller
             'active' => $bill->restart(),
         });
 
+        $what = $bill->isPaycheck() ? 'Paycheck' : 'Bill';
+
         return redirect()->route('bills.index')->with('status', match ($state) {
-            'paused' => 'Bill paused.',
-            'ended' => 'Bill ended.',
-            'active' => 'Bill started again.',
+            'paused' => "{$what} paused.",
+            'ended' => "{$what} ended.",
+            'active' => "{$what} started again.",
         });
     }
 
@@ -112,7 +119,7 @@ class BillController extends Controller
         $this->owns($bill);
         $bill->delete();
 
-        return redirect()->route('bills.index')->with('status', 'Bill deleted.');
+        return redirect()->route('bills.index')->with('status', $bill->isPaycheck() ? 'Paycheck deleted.' : 'Bill deleted.');
     }
 
     /** @return array<string, mixed> */
@@ -128,12 +135,13 @@ class BillController extends Controller
         // must not be refused over that.
         $settingEnd = $request->input('ends_on') !== $bill?->ends_on?->toDateString();
 
-        return $request->validate([
+        $rules = [
             'name' => ['required', 'string', 'max:60'],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:999999999'],
             'amount_varies' => ['boolean'],
             'frequency' => ['required', Rule::enum(BillFrequency::class)],
             'next_due_on' => ['required', 'date_format:Y-m-d', 'after:1999-12-31', 'before:2100-01-01'],
+            'second_day' => self::secondDayRules('frequency', $request->input('next_due_on')),
             'ends_on' => array_filter([
                 'nullable', 'date_format:Y-m-d', 'before:2100-01-01',
                 $settingEnd ? 'after_or_equal:next_due_on' : null,
@@ -148,7 +156,16 @@ class BillController extends Controller
                 Rule::in(Account::visible()->pluck('id')),
             ],
             'note' => ['nullable', 'string', 'max:2000'],
-        ], [
+        ];
+
+        // A paycheck's figures and categories are its lines, saved from a
+        // deposit. A posted one is not a decision anybody made here.
+        if ($bill?->isPaycheck()) {
+            $rules = Arr::except($rules, ['amount', 'amount_varies', 'category_id', 'account_id']);
+        }
+
+        $data = $request->validate($rules, [
+            'second_day.required_if' => 'Choose the other day of the month.',
             'ends_on.after_or_equal' => 'The end date is before the next due date.',
         ], [
             'next_due_on' => 'next due date',
@@ -156,6 +173,28 @@ class BillController extends Controller
             'category_id' => 'category',
             'account_id' => 'account',
         ]);
+
+        return ['second_day' => $data['frequency'] === BillFrequency::Semimonthly->value ? $data['second_day'] : null] + $data;
+    }
+
+    /**
+     * The other day of something that comes twice a month: asked for then and
+     * ignored otherwise, and never one that falls on the same date as the first.
+     *
+     * @return list<mixed>
+     */
+    public static function secondDayRules(string $frequencyField, mixed $first): array
+    {
+        return [
+            'exclude_unless:'.$frequencyField.','.BillFrequency::Semimonthly->value,
+            'required_if:'.$frequencyField.','.BillFrequency::Semimonthly->value,
+            'integer', 'between:1,31',
+            function (string $attribute, mixed $value, Closure $fail) use ($first) {
+                if (is_string($first) && Carbon::hasFormat($first, 'Y-m-d') && BillFrequency::daysCollide(Carbon::parse($first), (int) $value)) {
+                    $fail('Choose a day further from the first one. In a short month these two would be the same day.');
+                }
+            },
+        ];
     }
 
     private function owns(Bill $bill): void

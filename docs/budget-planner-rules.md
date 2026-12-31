@@ -357,6 +357,8 @@ spending with nothing added to them. Three things hold it together:
   **Not:** a typed minus sign, which is easy to forget and stores a deduction as more pay.
 - **Gross is worked out, never typed**, so the rows cannot disagree with the bank.
 
+Keeping those lines for the next deposit is the paycheck rule in `docs/bills-rules.md`.
+
 **The section check is `Rule::in()`.** `Rule::enum()->only([])` reads an empty list as no limit, and so
 let an income line be marked.
 

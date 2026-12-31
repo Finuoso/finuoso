@@ -187,8 +187,8 @@
                 </table>
             </div>
             <div class="card-footer small text-secondary">
-                A month counts as over when it is above one-twelfth of the year's budget, so a bill paid
-                a few times a year shows as over in the months it lands.
+                A month counts as over when it is above that month's budget: a twelfth of the year's, with
+                your <a href="{{ route('bills.index') }}">bills</a> counted in the months they are due.
                 @if ($focus['inProgress'])
                     <em>To land on budget</em> is what each remaining month can carry and still finish the
                     year on its budget.

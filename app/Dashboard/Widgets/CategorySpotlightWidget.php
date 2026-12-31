@@ -5,6 +5,7 @@ namespace App\Dashboard\Widgets;
 use App\Dashboard\WidgetType;
 use App\Models\Category;
 use App\Models\DashboardWidget;
+use App\Services\BudgetByMonth;
 use App\Services\BudgetSummaryService;
 use App\Support\CurrentUser;
 use App\Support\UserClock;
@@ -12,7 +13,7 @@ use Illuminate\Validation\Rule;
 
 class CategorySpotlightWidget extends WidgetType
 {
-    public function __construct(private BudgetSummaryService $summary) {}
+    public function __construct(private BudgetSummaryService $summary, private BudgetByMonth $byMonth) {}
 
     public function key(): string
     {
@@ -67,15 +68,15 @@ class CategorySpotlightWidget extends WidgetType
 
         $year = (int) UserClock::today()->year;
         // The Tracking to Budget widget's measure, so the two agree: over the
-        // months that carry tracking (BudgetSummaryService::overTrackedMonths()).
-        $months = count($this->summary->trackedMonths($year));
+        // months that carry tracking (BudgetSummaryService::overMonths()).
+        $months = $this->summary->trackedMonths($year);
 
         return [
             'missing' => false,
             'category' => $category,
             'year' => $year,
-            'tracked_months' => $months,
-            'row' => $this->summary->overTrackedMonths($this->summary->ytdComparison($year), $months)
+            'tracked_months' => count($months),
+            'row' => $this->summary->overMonths($this->summary->ytdComparison($year), $this->byMonth->forYear($year), $months)
                 ->firstWhere('category_id', $category->id),
         ];
     }

@@ -25,7 +25,7 @@ class CategoryDetailTool extends BudgetReportTool
 
     protected string $description = <<<'MARKDOWN'
         Returns one budget category for a year: its annual budget and group, and each
-        month's actual against a twelfth of the budget, with the difference and the
+        month's actual against its budget (a twelfth, with bills in the months they are due), with the difference and the
         running totals of both. The category is asked for by name.
     MARKDOWN;
 

@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Bills\BillMonths;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
+use App\Support\BudgetMonths;
 use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -32,6 +34,12 @@ use Illuminate\Support\Collection;
  * since its budget is a year of payments rather than a monthly rate, and its
  * `expected` is seasonal, then that, then what is tracked so far.
  *
+ * A line whose **bills** give some months more than others runs neither `pace`
+ * nor `seasonal`, irregular or not. Its `expected` is what is tracked, plus the
+ * dates still to come, plus the line's usual month beside its bills
+ * (`besideBills()`). A premium that moved from October to March was counted
+ * twice by `seasonal`, once as paid and once from last year.
+ *
  * `expected` is seasonal where it exists and pace otherwise. Before anything
  * is tracked it is last year's total, then the budget. A year that is over
  * needs no method at all, and neither does one with an entry in all twelve
@@ -55,7 +63,7 @@ use Illuminate\Support\Collection;
  * pace down) nor prorated by the day (which read rent paid on the 2nd as a
  * fifteenth of a month and pushed it up). Each method takes the month as **at
  * least** what that method expects of it: the line's rate over the finished
- * months for `pace`, a twelfth of the budget for `budget`, last year's same
+ * months for `pace`, the month's own budget for `budget`, last year's same
  * month for `seasonal`, or what is entered already when that is more. A line
  * with nothing entered yet this month is then projected to reach its usual
  * month rather than $0. An entry of $0 is an entry: that line is finished for
@@ -64,7 +72,11 @@ use Illuminate\Support\Collection;
  */
 class BudgetProjectionService
 {
-    public function __construct(private BudgetSummaryService $summary) {}
+    public function __construct(
+        private BudgetSummaryService $summary,
+        private BudgetByMonth $byMonth,
+        private BillMonths $bills,
+    ) {}
 
     /**
      * @return array{
@@ -105,6 +117,21 @@ class BudgetProjectionService
         $categories = [];
 
         $irregular = Category::forUser()->pluck('irregular', 'id');
+        $budgetMonths = $this->byMonth->forYear($year, $budgets);
+        // Lines whose bills give some months more than others, at what is still
+        // going to be paid: a skipped date makes its month a quiet one, and
+        // does not send the line back to last year's calendar.
+        $billed = [];
+        if (! $settled) {
+            $none = array_fill(1, 12, 0.0);
+            $payable = $this->bills->payable($year);
+            foreach ($this->bills->due($year) as $id => $due) {
+                if (! BudgetMonths::isEven(array_replace($none, $due))) {
+                    $billed[$id] = array_replace($none, $payable[$id] ?? []);
+                }
+            }
+        }
+        $finishedMonths = array_values(array_diff($months, [$partial]));
 
         foreach ($irregular->keys() as $id) {
             $actual = round(array_sum($current[$id] ?? []), 2);
@@ -133,8 +160,22 @@ class BudgetProjectionService
             $rest = fn (float $expected): float => $partial === null || $answeredZero ? 0.0 : max($now, $expected);
 
             $budgetWay = $budget > 0
-                ? round($done + $rest($budget / 12) + $budget / 12 * count($untracked), 2)
+                ? round($done + $rest($partial === null ? 0.0 : $budgetMonths->month($id, $partial)) + $budgetMonths->over($id, $untracked), 2)
                 : null;
+
+            // The bills say when the big months are, so neither this year's pace
+            // nor last year's calendar is asked. They outrank the irregular mark.
+            if (isset($billed[$id])) {
+                $rate = $this->besideBills($billed[$id], $current[$id] ?? [], $finishedMonths);
+                $expected = round(
+                    $done + $rest($partial === null ? 0.0 : $billed[$id][$partial] + $rate)
+                        + array_sum(array_intersect_key($billed[$id], array_flip($untracked))) + $rate * count($untracked),
+                    2,
+                );
+                $categories[$id] = $this->figure($actual, null, null, $budgetWay, $expected, 'bills');
+
+                continue;
+            }
 
             if ($tracked === 0) {
                 $lastTotal = $lastMonths !== [] ? round(array_sum($last[$id] ?? []), 2) : null;
@@ -191,6 +232,29 @@ class BudgetProjectionService
     }
 
     /**
+     * What a line with bills comes to in a month besides them: its finished
+     * months with nothing due, which hold nothing else, or where a bill falls in
+     * every one, what each ran past its bills by.
+     *
+     * @param  array<int, float>  $due  1..12 => what its bills put there
+     * @param  array<int, float>  $entered  month => amount
+     * @param  list<int>  $finished
+     */
+    private function besideBills(array $due, array $entered, array $finished): float
+    {
+        $clear = array_filter($finished, fn (int $month) => $due[$month] <= 0);
+        $read = $clear ?: $finished;
+
+        if ($read === []) {
+            return 0.0;
+        }
+
+        return array_sum(array_map(
+            fn (int $month) => max(0.0, ($entered[$month] ?? 0.0) - $due[$month]), $read,
+        )) / count($read);
+    }
+
+    /**
      * What an open year's figures cover. They run to the end of the latest
      * tracked month, or to today inside it. A line in use (budgeted, or tracked
      * earlier in the year) with no entry in that month is named, because a bill
@@ -242,7 +306,8 @@ class BudgetProjectionService
 
     private function figure(float $actual, ?float $pace, ?float $seasonal, ?float $budget, ?float $expected, string $basis): object
     {
-        $known = array_filter([$pace, $seasonal, $budget], fn (?float $value) => $value !== null);
+        // Its bills are a method of their own, with no column.
+        $known = array_filter([$pace, $seasonal, $budget, $basis === 'bills' ? $expected : null], fn (?float $value) => $value !== null);
 
         return (object) [
             'actual' => $actual,

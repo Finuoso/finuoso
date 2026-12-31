@@ -7,7 +7,6 @@ use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Models\User;
 use App\Services\BudgetProjectionService;
-use App\Services\BudgetSummaryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -26,7 +25,7 @@ class BudgetProjectionServiceTest extends TestCase
     {
         parent::setUp();
         $this->user = $this->signIn();
-        $this->service = new BudgetProjectionService(new BudgetSummaryService);
+        $this->service = app(BudgetProjectionService::class);
         $this->today = Carbon::create(2026, 8, 9);
     }
 

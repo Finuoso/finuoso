@@ -45,18 +45,19 @@ answers one question: of everything that is over budget, which few lines matter?
   the report can count those.
 - Choose a line's name to read it month by month on **Category Detail**.
 
-A budget is one figure for the year, so a month counts as over when it is above one-twelfth of
-it. A bill paid a few times a year will show as over in the months it lands.
+A month counts as over when it is above that month's budget. A budget is one figure for the year,
+spread evenly, except that a [bill](/help/bills) counts in the months it is due. A payment that comes a
+few times a year shows as over in the months it lands unless you save it as a bill.
 
 ## Month in Review
 
 **Month in Review** takes one month and sets it beside three things it can be measured against:
-a twelfth of the year's budget, the average of the tracked months just before it, and the same
+that month's budget, the average of the tracked months just before it, and the same
 month last year. Choose the month from the strip at the top; it opens on the latest month you
 have tracked.
 
-No single comparison is the right one. A twelfth of the budget is unfair to a bill that comes a
-few times a year, recent months know nothing about the season, and last year knows nothing about
+No single comparison is the right one. The month's budget is unfair to a payment that comes a
+few times a year and is not saved as a bill, recent months know nothing about the season, and last year knows nothing about
 what has changed since. A line that is far from all three is worth a look.
 
 **Walk through** a month from its toolbar for a guided review: the month, then where the year is
@@ -102,9 +103,9 @@ for. Each year is measured over the months it tracked, so a part year is compare
 ## Seasonality
 
 **Seasonality** shows which months each line lands in, averaged over the years you have tracked.
-A budget is one figure for the year and each month is measured against a twelfth of it, so a
-premium paid twice a year reads as over in those two months without anything being wrong. This
-report shows which lines those are.
+A budget is one figure for the year, spread evenly unless a bill says when it is due, so a
+premium you have not saved as a bill reads as over in the months it is paid without anything being
+wrong. This report shows which lines those are.
 
 Each row of the table is shaded against its own heaviest month, so the shading shows the shape
 of a line through the year and says nothing about how large it is.
@@ -144,7 +145,7 @@ suggestion says one category is running over budget, this is where it takes you.
 
 - **Month by month** is a strip of the twelve months showing what each one came to. The darker
   a month, the more of the line it carried. Hover over a month, or tap it, for how far it ran
-  from its twelfth of the budget and the running total so far. A month underlined here is
+  from its share of the budget and the running total so far. A month underlined here is
   shaded on the Tracking worksheet too. A month you tracked for other lines but not this one
   counts as nothing spent; a month nobody has tracked is a dash.
 - The line's **history** is its Category by Year chart. *Compare on the Summary* opens that chart

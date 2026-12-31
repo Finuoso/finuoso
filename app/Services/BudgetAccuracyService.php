@@ -54,7 +54,7 @@ class BudgetAccuracyService
     /** How many lines each "every year" list names. */
     private const REPEATS = 6;
 
-    public function __construct(private BudgetSummaryService $summary) {}
+    public function __construct(private BudgetSummaryService $summary, private BudgetByMonth $byMonth) {}
 
     public function report(int $year, ?Carbon $today = null): array
     {
@@ -94,16 +94,15 @@ class BudgetAccuracyService
                 $months[$entry->year][$entry->month] = true;
             });
 
-        // year => category => estimated months that fall in a tracked month,
-        // the months to take off that line's share of its budget. An estimate
-        // in a month nothing real was entered for is already outside the count.
+        // year => category => estimated months, to take off that line's months of
+        // budget.
         $estimatedMonths = [];
         $estimated = [];
         foreach ($estimates as $y => $byCategory) {
             $estimated[$y] = true;
 
             foreach ($byCategory as $categoryId => $list) {
-                $estimatedMonths[$y][$categoryId] = count(array_intersect_key(array_flip($list), $months[$y] ?? []));
+                $estimatedMonths[$y][$categoryId] = $list;
             }
         }
 
@@ -123,12 +122,17 @@ class BudgetAccuracyService
             return ['state' => 'no-history'] + $base;
         }
 
-        $rows = $categories->map(function (Category $category) use ($years, $months, $actuals, $budgets, $estimatedMonths) {
+        $byMonth = [];
+        foreach ($years as $y) {
+            $byMonth[$y] = $this->byMonth->forYear($y, $budgets[$y]);
+        }
+
+        $rows = $categories->map(function (Category $category) use ($years, $months, $actuals, $byMonth, $estimatedMonths) {
             $cells = [];
 
             foreach ($years as $y) {
-                $share = (count($months[$y]) - ($estimatedMonths[$y][$category->id] ?? 0)) / 12;
-                $budget = round(($budgets[$y][$category->id] ?? 0) * $share, 2);
+                $measured = array_diff(array_keys($months[$y]), $estimatedMonths[$y][$category->id] ?? []);
+                $budget = round($byMonth[$y]->over($category->id, $measured), 2);
                 $actual = round($actuals[$y][$category->id] ?? 0, 2);
                 $cells[$y] = $this->cell($budget, $actual);
             }

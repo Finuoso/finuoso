@@ -44,7 +44,7 @@ class BudgetSeasonalityService
     /** How many seasonal lines the list names. */
     private const LISTED = 8;
 
-    public function __construct(private BudgetSummaryService $summary) {}
+    public function __construct(private BudgetSummaryService $summary, private BudgetByMonth $byMonth) {}
 
     public function report(int $year, ?Carbon $today = null): array
     {
@@ -113,10 +113,11 @@ class BudgetSeasonalityService
             $totals[$flow->value] = (object) $this->shape($months);
         }
 
-        // Months over a twelfth of the budget: what the worksheet will tint.
-        $rows->each(function (object $row) {
+        // Months over their own budget: what the worksheet will tint.
+        $budgetMonths = $this->byMonth->forYear($year, $budgets);
+        $rows->each(function (object $row) use ($budgetMonths) {
             $row->months_over_budget = $row->monthly_budget > 0
-                ? count(array_filter($row->months, fn (float $amount) => $amount > $row->monthly_budget + 0.005))
+                ? count(array_filter($row->months, fn (float $amount, int $month) => $amount > $budgetMonths->month($row->category_id, $month) + 0.005, ARRAY_FILTER_USE_BOTH))
                 : null;
         });
 

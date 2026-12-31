@@ -37,12 +37,14 @@ class GlanceSnapshot
         $unsaved = new DashboardWidget;
 
         $worth = $this->registry->get('net-worth')->data($unsaved);
-        // Both readings of BudgetTrackingWidget::data(). v1 shipped the calendar
-        // one (months elapsed) under these names, and the API compatibility rule
-        // forbids changing what a field means, so it keeps them; the tracked one,
-        // which the widget draws, sits beside it under names of its own.
-        ['calendar' => $budget, 'budget' => $tracked] = $this->registry->get('budget-tracking')->data($unsaved);
+        // Every reading of BudgetTrackingWidget::data(). v1 shipped the calendar
+        // one (months elapsed) under the first names and the tracked one, at an
+        // even twelfth a month, under `_tracked`. The API compatibility rule
+        // forbids changing what a field means, so both keep them, and what the
+        // widget draws now goes out as `_by_month`.
+        ['calendar' => $budget, 'tracked' => $tracked, 'budget' => $byMonth] = $this->registry->get('budget-tracking')->data($unsaved);
         $spending = $tracked === null ? null : BudgetProgress::of($tracked['expense_actual'], $tracked['expense_expected']);
+        $drawn = $byMonth === null ? null : BudgetProgress::of($byMonth['expense_actual'], $byMonth['expense_expected']);
 
         return [
             'net_worth' => $worth['has_data'] ? [
@@ -63,16 +65,23 @@ class GlanceSnapshot
                 'income_expected' => Money::plain($budget['income_expected']),
                 'top_over_budget' => $this->overBudget($budget['top_over_budget']),
                 // Added after v1 shipped, additively: the same year measured over
-                // the months that carry tracking, as the web widget draws it.
-                // Actuals are shared, since every entry is in a tracked month.
+                // the months that carry tracking, at a twelfth each. Actuals are
+                // shared, since every entry is in a tracked month.
                 'months_tracked' => $tracked['months'],
-                'untracked_months' => $tracked['untracked_months'],
+                'untracked_months' => $byMonth['untracked_months'],
                 'expense_expected_tracked' => Money::plain($tracked['expense_expected']),
                 'income_expected_tracked' => Money::plain($tracked['income_expected']),
                 'top_over_budget_tracked' => $this->overBudget($tracked['top_over_budget']),
-                // The widget's bar, so no client has a rule of its own for it.
+                // The bar for it, so no client has a rule of its own.
                 'expense_percent_tracked' => $spending->percent,
                 'expense_tone_tracked' => $spending->tone->value,
+                // Added in 0.6, additively: those months against their own
+                // budgets, bills in the months they fall due. What the web draws.
+                'expense_expected_by_month' => Money::plain($byMonth['expense_expected']),
+                'income_expected_by_month' => Money::plain($byMonth['income_expected']),
+                'top_over_budget_by_month' => $this->overBudget($byMonth['top_over_budget']),
+                'expense_percent_by_month' => $drawn->percent,
+                'expense_tone_by_month' => $drawn->tone->value,
             ],
             'savings_goals' => SavingsGoal::forUser()->open()->with('accounts')->ordered()->get()
                 ->map(fn (SavingsGoal $goal) => [

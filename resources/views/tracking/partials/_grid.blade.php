@@ -3,7 +3,7 @@
 
     Expects $year, $months (1..12, or a single month in single-month mode),
     $monthMode, $monthStatus, $showGroups, $categories (grouped by cash flow, then optionally by
-    group name), $entries, $actuals, $variance, $budgets, $categoryAvgPerMonth,
+    group name), $entries, $actuals, $variance, $budgetMonths, $categoryAvgPerMonth,
     $flowAvgPerMonth.
 
     Single-month mode is a render-time narrowing and nothing more: every query
@@ -31,7 +31,17 @@
      at all, so the summary is a complete statement rather than a partial one. --}}
 @php($totals = array_fill_keys(array_map(fn ($f) => $f->value, $flows), array_fill_keys($months, 0.0)))
 @php($tracked = array_fill_keys(array_map(fn ($f) => $f->value, $flows), array_fill_keys($months, false)))
+{{-- $monthlyBudget is the Budget/mo column: a twelfth of the year, or in
+     single-month mode that month's own budget. $budgetRate is always the
+     twelfth, and $budgetByMonth is what each month is judged against, which a
+     line's bills can make uneven (the budget-by-month rule). $trackedYear is
+     $tracked over the whole year, whatever this render shows. --}}
 @php($monthlyBudget = array_fill_keys(array_map(fn ($f) => $f->value, $flows), 0.0))
+@php($budgetRate = $monthlyBudget)
+@php($budgetByMonth = array_fill_keys(array_keys($monthlyBudget), array_fill(1, 12, 0.0)))
+@php($trackedYear = array_fill_keys(array_keys($monthlyBudget), []))
+@php($unevenFlows = [])
+@php($avgOf = fn (array $budgets, array $in) => $in === [] ? null : array_sum(array_intersect_key($budgets, array_flip($in))) / count($in))
 
 <div class="table-responsive text-nowrap zoomable-grid sticky-head">
     {{-- data-month-select opts the month headings into being clickable, and it is
@@ -104,9 +114,20 @@
                 @endif
 
                 @foreach ($group as $category)
-                    @php($annualBudget = (float) ($budgets[$category->id] ?? 0))
-                    @php($categoryMonthlyBudget = $annualBudget !== 0.0 ? $annualBudget / 12 : null)
+                    @php($annualBudget = $budgetMonths->annual($category->id))
+                    @php($uneven = $budgetMonths->isUneven($category->id))
+                    @php($rowBudgets = $budgetMonths->total([$category->id]))
+                    @php($categoryMonthlyBudget = $annualBudget === 0.0 ? null : ($monthMode ? $rowBudgets[$months[0]] : $annualBudget / 12))
                     @php($monthlyBudget[$flow->value] += $categoryMonthlyBudget ?? 0.0)
+                    @php($budgetRate[$flow->value] += $annualBudget / 12)
+                    @php($rowTracked = array_values(array_filter(range(1, 12), fn ($m) => isset($entries[$category->id.'_'.$m]))))
+                    @php($trackedYear[$flow->value] = array_values(array_unique([...$trackedYear[$flow->value], ...$rowTracked])))
+                    @foreach ($rowBudgets as $m => $amount)
+                        @php($budgetByMonth[$flow->value][$m] += $amount)
+                    @endforeach
+                    @if ($uneven)
+                        @php($unevenFlows[$flow->value] = true)
+                    @endif
                     @php($categoryAvg = $categoryAvgPerMonth[$category->id] ?? null)
                     {{-- The months this render leaves out, so tracking-totals.js can
                          average a whole year from a grid showing one month of it. A
@@ -122,10 +143,11 @@
                             : [])
                         ->all())
                     <tr class="tracking-row" data-flow="{{ $flow->value }}"
+                        @if ($uneven) data-budget-months="{{ json_encode($rowBudgets) }}" @endif
                         @if ($offMonths) data-off-months="{{ json_encode($offMonths) }}" @endif>
                         <td class="sticky-col">{{ $category->name }}</td>
                         <td class="text-end table-secondary"
-                            @if ($categoryMonthlyBudget !== null) title="Annual: {{ number_format($annualBudget, 2) }}" @endif>
+                            @if ($categoryMonthlyBudget !== null) title="Annual: {{ number_format($annualBudget, 2) }}{{ $uneven ? '. Its bills count in the months they are due.' : '' }}" @endif>
                             @if ($categoryMonthlyBudget !== null)
                                 <x-money :amount="$categoryMonthlyBudget" />
                             @else
@@ -215,12 +237,19 @@
                         @endif
 
                         <x-tracking-avg :flow="$flow" :avg="$categoryAvg"
-                                        :target="$categoryMonthlyBudget" class="table-secondary" />
+                                        :target="$annualBudget === 0.0 ? null : ($uneven ? $avgOf($rowBudgets, $rowTracked) : $annualBudget / 12)" class="table-secondary" />
                     </tr>
                 @endforeach
             @endforeach
 
-            <tr class="table-secondary fw-semibold section-total" data-flow="{{ $flow->value }}">
+            {{-- Handed to the browser only where the months differ; without it the
+                 cells' own data-target is every month's. --}}
+            @php($sectionMonths = isset($unevenFlows[$flow->value]) ? json_encode($budgetByMonth[$flow->value]) : null)
+            @php($sectionTarget[$flow->value] = $budgetRate[$flow->value] === 0.0 ? null : $budgetByMonth[$flow->value][$months[0]])
+            @php($sectionAvgTarget[$flow->value] = $budgetRate[$flow->value] === 0.0 ? null
+                : ($sectionMonths === null ? $budgetRate[$flow->value] : $avgOf($budgetByMonth[$flow->value], $trackedYear[$flow->value])))
+            <tr class="table-secondary fw-semibold section-total" data-flow="{{ $flow->value }}"
+                @if ($sectionMonths) data-budget-months="{{ $sectionMonths }}" @endif>
                 <td class="sticky-col">Total</td>
                 <td class="text-end">
                     @if ($monthlyBudget[$flow->value] !== 0.0)
@@ -235,14 +264,15 @@
                 @if ($monthMode)
                     <td></td>
                     <x-tracking-delta :flow="$flow" :actual="$totals[$flow->value][$months[0]]"
-                                      :target="$monthlyBudget[$flow->value] ?: null"
+                                      :target="$sectionTarget[$flow->value] ?? null"
                                       :tracked="$tracked[$flow->value][$months[0]]" />
                 @endif
                 <x-tracking-avg :flow="$flow" :avg="$flowAvgPerMonth[$flow->value] ?? null"
-                                :target="$monthlyBudget[$flow->value] ?: null" />
+                                :target="$sectionAvgTarget[$flow->value] ?? null" />
             </tr>
             <tr class="fw-semibold over-under" data-flow="{{ $flow->value }}"
-                data-monthly-budget="{{ $monthlyBudget[$flow->value] }}"
+                data-monthly-budget="{{ $budgetRate[$flow->value] }}"
+                @if ($sectionMonths) data-budget-months="{{ $sectionMonths }}" @endif
                 data-unfavorable-when-over="{{ $flow->unfavorableWhenOver() ? '1' : '0' }}">
                 <td class="sticky-col">Over/Under Budget</td>
                 <td class="text-end">&mdash;</td>
@@ -250,12 +280,12 @@
                     {{-- A month nobody in the section has tracked yet is "not tracked",
                          not "zero spent" — same convention BudgetVarianceService uses per
                          cell, so an un-filled-in rest of the year doesn't paint red. --}}
-                    @php($noTarget = $monthlyBudget[$flow->value] === 0.0 || ! $tracked[$flow->value][$month])
-                    {{-- Rounded before its sign is read: $monthlyBudget is a sum of
+                    @php($noTarget = $budgetRate[$flow->value] === 0.0 || ! $tracked[$flow->value][$month])
+                    {{-- Rounded before its sign is read: the target is a sum of
                          annual/12 divisions, so a section tracked exactly to its budget
                          lands a whisker off zero and would print a red "+$0.00". The JS
                          half rounds identically, or a reload would flip the tint. --}}
-                    @php($diff = round($totals[$flow->value][$month] - $monthlyBudget[$flow->value], 2))
+                    @php($diff = round($totals[$flow->value][$month] - $budgetByMonth[$flow->value][$month], 2))
                     @php($over = $noTarget ? null : ($flow->unfavorableWhenOver() ? $diff > 0 : $diff < 0))
                     {{-- class stays the LAST attribute: TrackingTest's muted-dash
                          assertion anchors on `class="…">`. --}}
@@ -291,7 +321,8 @@
             <td colspan="{{ $colCount }}" class="align-bottom"><h3 class="section-heading">Summary</h3></td>
         </tr>
         @foreach ($flows as $flow)
-            <tr class="summary-row" data-flow="{{ $flow->value }}">
+            <tr class="summary-row" data-flow="{{ $flow->value }}"
+                @isset ($unevenFlows[$flow->value]) data-budget-months="{{ json_encode($budgetByMonth[$flow->value]) }}" @endisset>
                 <td class="sticky-col">{{ $flow->totalLabel() }}</td>
                 <td class="text-end table-secondary">
                     @if ($monthlyBudget[$flow->value] !== 0.0)
@@ -306,11 +337,11 @@
                 @if ($monthMode)
                     <td></td>
                     <x-tracking-delta :flow="$flow" :actual="$totals[$flow->value][$months[0]]"
-                                      :target="$monthlyBudget[$flow->value] ?: null"
+                                      :target="$sectionTarget[$flow->value] ?? null"
                                       :tracked="$tracked[$flow->value][$months[0]]" />
                 @endif
                 <x-tracking-avg :flow="$flow" :avg="$flowAvgPerMonth[$flow->value] ?? null"
-                                :target="$monthlyBudget[$flow->value] ?: null" class="table-secondary" />
+                                :target="$sectionAvgTarget[$flow->value] ?? null" class="table-secondary" />
             </tr>
         @endforeach
         @php($budgetRemaining = $monthlyBudget[$in] - $monthlyBudget[$out] - $monthlyBudget[$moved])

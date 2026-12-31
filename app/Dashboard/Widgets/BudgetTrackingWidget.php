@@ -6,7 +6,9 @@ use App\Dashboard\WidgetType;
 use App\Enums\CashFlow;
 use App\Enums\PayrollPart;
 use App\Models\DashboardWidget;
+use App\Services\BudgetByMonth;
 use App\Services\BudgetSummaryService;
+use App\Support\BudgetMonths;
 use App\Support\CurrentUser;
 use App\Support\TrackingStart;
 use App\Support\UserClock;
@@ -14,7 +16,7 @@ use Illuminate\Support\Collection;
 
 class BudgetTrackingWidget extends WidgetType
 {
-    public function __construct(private BudgetSummaryService $summary) {}
+    public function __construct(private BudgetSummaryService $summary, private BudgetByMonth $byMonth) {}
 
     public function key(): string
     {
@@ -32,11 +34,12 @@ class BudgetTrackingWidget extends WidgetType
     }
 
     /**
-     * Two readings of one query, because two audiences hold different promises.
+     * Three readings of one query, because two audiences hold different promises.
      *
      * `budget` is what the widget draws: the year measured over the months that
-     * carry tracking (BudgetSummaryService::overTrackedMonths()), the way the
-     * Forecast and Plan Accuracy reports measure it, plus the earlier months the
+     * carry tracking, against the budget of those months
+     * (BudgetSummaryService::overMonths()), the way the Forecast and Plan
+     * Accuracy reports measure it, plus the earlier months the
      * calendar has passed with nothing tracked, so the widget can name the gap
      * rather than count it as $0 spent.
      *
@@ -44,8 +47,11 @@ class BudgetTrackingWidget extends WidgetType
      * is what `/api/v1/glance` and `financial_snapshot` have always published as
      * `months_elapsed` and `expense_expected`. The API compatibility rule
      * (docs/api-rules.md) forbids a change of meaning under the same name, so
-     * GlanceSnapshot keeps those names on this block and publishes `budget`
-     * beside them under names of its own (`months_tracked`, `…_tracked`).
+     * GlanceSnapshot keeps those names on this block.
+     *
+     * `tracked` is the tracked months at an even twelfth each, published as
+     * `…_tracked` before bills gave a line's months different budgets, and kept
+     * for the same reason. `budget` goes out beside both as `…_by_month`.
      */
     public function data(DashboardWidget $widget): array
     {
@@ -53,11 +59,12 @@ class BudgetTrackingWidget extends WidgetType
         $ytd = $this->summary->ytdComparison($year);
 
         if ($ytd->isEmpty()) {
-            return ['budget' => null, 'calendar' => null];
+            return ['budget' => null, 'calendar' => null, 'tracked' => null];
         }
 
         $elapsed = $this->summary->monthsElapsed($year);
         $tracked = $this->summary->trackedMonths($year);
+        $annual = $ytd->pluck('annual_budget', 'category_id');
 
         // Earlier months only: the month in progress is supposed to be half
         // empty (TrackLastMonthRule's reasoning), so it is never called missing.
@@ -69,10 +76,11 @@ class BudgetTrackingWidget extends WidgetType
         ));
 
         return [
-            'budget' => $this->figures($year, $this->summary->overTrackedMonths($ytd, count($tracked)), count($tracked)) + [
+            'budget' => $this->figures($year, $this->summary->overMonths($ytd, $this->byMonth->forYear($year, $annual), $tracked), count($tracked)) + [
                 'untracked_months' => $untracked,
             ],
             'calendar' => $this->figures($year, $ytd, $elapsed),
+            'tracked' => $this->figures($year, $this->summary->overMonths($ytd, BudgetMonths::even($annual), $tracked), count($tracked)),
         ];
     }
 

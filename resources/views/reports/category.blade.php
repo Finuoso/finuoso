@@ -72,7 +72,7 @@
     <h2 class="h4 mb-0">{{ $category->name }} — {{ $year }}</h2>
     <p class="text-muted small">
         {{ $category->group_name }} · {{ $flow->label() }}.
-        Each month against a twelfth of the year's budget, then the line's own history, what it is made of
+        Each month against its share of the year's budget, then the line's own history, what it is made of
         and where the money went.
     </p>
 
@@ -113,7 +113,7 @@
                         <div class="text-secondary small">{{ $overIsBad ? 'Months over their share' : 'Months short of their share' }}</div>
                         @if ($budgeted)
                             <div class="fs-3 fw-semibold">{{ $detail['monthsOff'] }} <span class="fs-6 text-secondary fw-normal">of {{ $tracked }}</span></div>
-                            <div class="small text-secondary">a month's share is <x-money :amount="$detail['share']" /></div>
+                            <div class="small text-secondary">@if ($detail['share'] !== null)a month's share is <x-money :amount="$detail['share']" />@else its bills count in the months they are due @endif</div>
                         @else
                             <div class="fs-3 fw-semibold text-muted">&mdash;</div>
                             <div class="small text-secondary">no monthly amount budgeted</div>
@@ -161,8 +161,13 @@
             <div class="card-body">
                 <p class="small text-secondary mb-2">
                     @if ($budgeted)
-                        A month's share of the <x-money :amount="$detail['budget']" /> budget is
-                        <strong class="text-body"><x-money :amount="$detail['share']" /></strong>.
+                        @if ($detail['share'] !== null)
+                            A month's share of the <x-money :amount="$detail['budget']" /> budget is
+                            <strong class="text-body"><x-money :amount="$detail['share']" /></strong>.
+                        @else
+                            Each month's share of the <x-money :amount="$detail['budget']" /> budget is what your
+                            <a href="{{ route('bills.index') }}">bills</a> put in it, and the rest spread evenly.
+                        @endif
                     @else
                         No monthly amount is budgeted for comparison.
                     @endif
@@ -188,7 +193,7 @@
                                     <span><x-money :amount="$row->actual" />@unless ($row->entered) — nothing entered for this line @endunless</span>
                                     @if ($row->diff !== null)
                                         <span class="{{ $tone($row->diff, $row->unfavorable) }}">
-                                            {{ abs($row->diff) < 0.005 ? 'On its share' : $signed($row->diff).' against its share' }}
+                                            {{ abs($row->diff) < 0.005 ? 'On its share' : $signed($row->diff).' against its share' }}@if ($detail['share'] === null) of <x-money :amount="$row->budget" />@endif
                                         </span>
                                     @endif
                                     <span>To date <x-money :amount="$row->cum_actual" />@if ($row->cum_budget !== null) of <x-money :amount="$row->cum_budget" />@endif</span>
@@ -199,7 +204,10 @@
                 </ol>
             </div>
             <div class="card-footer small text-secondary">
-                A bill paid a few times a year is over its share in the months it lands and under in the rest.
+                @if ($detail['share'] !== null)
+                    A bill paid a few times a year is over its share in the months it lands and under in the rest,
+                    unless you add it to <a href="{{ route('bills.index') }}">Bills</a>.
+                @endif
                 A month tracked for other lines but not this one counts as nothing spent; a month nobody has
                 tracked is a dash. Underlined months are the ones the
                 <a href="{{ route('tracking.index', ['year' => $year]) }}">Tracking worksheet</a> shades.

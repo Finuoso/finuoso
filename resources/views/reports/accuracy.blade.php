@@ -56,7 +56,7 @@
     <h2 class="h4">Plan Accuracy — {{ count($years) === 1 ? $years[0] : $years[0].'–'.end($years) }}</h2>
     <p class="text-muted small">
         How close each year's budget came to the year it was written for. Every year is measured over
-        the months it tracked, against that many twelfths of its budget, so a part year is compared
+        the months it tracked, against the budget of those months, so a part year is compared
         fairly. A line within {{ $tolerance }}% of its budget counts as on plan.
     </p>
 

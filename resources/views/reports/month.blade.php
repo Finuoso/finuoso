@@ -74,7 +74,7 @@
 
     <h2 class="h4">Month in Review — {{ $full[$month] }} {{ $year }}</h2>
     <p class="text-muted small">
-        {{ $full[$month] }} beside three things it can be measured against: a twelfth of the year's budget,
+        {{ $full[$month] }} beside three things it can be measured against: the month's budget,
         the months just before it, and the same month last year. <em>Left over</em> is money in, less money
         out, less transfers.
     </p>
@@ -97,10 +97,10 @@
         <div class="col-md-4">
             <div class="card h-100">
                 <div class="card-body text-center">
-                    <div class="text-secondary small">Against a twelfth of the budget</div>
+                    <div class="text-secondary small">Against the month's budget</div>
                     @if ($review['budgeted'])
                         <div class="fs-3 fw-semibold {{ $leftTone($left['actual'] - $left['budget']) }}">{{ $signed($left['actual'] - $left['budget']) }}</div>
-                        <div class="small text-secondary">the budget leaves <x-money :amount="$left['budget']" /> a month</div>
+                        <div class="small text-secondary">the budget leaves <x-money :amount="$left['budget']" /> for {{ $full[$month] }}</div>
                     @else
                         <div class="fs-3 fw-semibold text-muted">&mdash;</div>
                         <div class="small text-secondary">{{ $year }} has no budget to compare with</div>
@@ -132,7 +132,7 @@
     <div class="row g-3 mb-4">
         <div class="col-lg-6">
             <div class="card h-100">
-                <div class="card-header">Furthest over a twelfth of budget</div>
+                <div class="card-header">Furthest over the month's budget</div>
                 @if ($review['overBudget']->isEmpty())
                     <div class="card-body">
                         <p class="text-secondary text-center my-4 mb-0">No budgeted spending line ran past its share this month.</p>

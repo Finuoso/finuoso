@@ -2,7 +2,7 @@
 
 What comes round, when it is next due, and what it costs a year. This covers `App\Models\Bill`,
 `App\Models\BillDate`, `app/Bills/` and `/bills`. The page and its records are built, with
-suggestions and matching from the ledger; the budget link and the budget by month are in `ROADMAP.md`'s "Bills &
+suggestions and matching from the ledger; what is left is in `ROADMAP.md`'s "Bills &
 Subscriptions", in the order they are to be built.
 
 ## The bill rule

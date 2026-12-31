@@ -5,18 +5,19 @@ namespace App\Services;
 use App\Enums\CashFlow;
 use App\Models\Category;
 use App\Models\TrackingEntry;
+use App\Support\BudgetMonths;
 use Illuminate\Support\Collection;
 
 /**
  * Per-cell budget variance for the tracking worksheet: how far a tracked month
  * ran from its share of the year's budget, and in which direction.
  *
- * Budgets are annual (one row per category+year), so a month's target is the
- * flat annual/12 share — the same proration BudgetSummaryService already uses
- * for its year-to-date comparison. Only the *unfavorable* direction colors, per
+ * Budgets are annual (one row per category+year), so a month's target is
+ * BudgetByMonth's: a twelfth, except where the line's bills say which months
+ * they fall in. Only the *unfavorable* direction colors, per
  * CashFlow::unfavorableWhenOver(); coming in under on an expense is not a
  * problem the grid needs to shout about. The hint carries the cumulative YTD
- * figures too, so a lumpy month (an annual premium) is explainable rather than
+ * figures too, so a lumpy month (a premium saved as no bill) is explainable rather than
  * a mystery red cell.
  *
  * A *credit* — a month whose tracked amount is negative — is judged not at all;
@@ -29,10 +30,9 @@ class BudgetVarianceService
     /**
      * @param  Collection<int, Category>  $categories  flat, in any order
      * @param  Collection<string, TrackingEntry>  $entries  keyed "{categoryId}_{month}"
-     * @param  Collection<int, float|string>  $budgets  annual amount keyed by category id
      * @return array<string, array{level: string, hint: string}> keyed "{categoryId}_{month}"
      */
-    public function cellStates(Collection $categories, Collection $entries, Collection $budgets): array
+    public function cellStates(Collection $categories, Collection $entries, BudgetMonths $budgets): array
     {
         $warnPct = (float) config('finuoso.budget_variance.warn_pct', 5);
         $alertPct = (float) config('finuoso.budget_variance.alert_pct', 25);
@@ -40,17 +40,20 @@ class BudgetVarianceService
         $states = [];
 
         foreach ($categories as $category) {
-            $annual = (float) ($budgets[$category->id] ?? 0);
+            $annual = $budgets->annual($category->id);
             // No budget, or a zero one, means there is no target to deviate
             // from — and nothing to divide by.
             if ($annual === 0.0) {
                 continue;
             }
 
-            $monthly = $annual / 12;
             $ytd = 0.0;
+            $ytdTarget = 0.0;
 
             for ($month = 1; $month <= 12; $month++) {
+                $monthly = $budgets->month($category->id, $month);
+                $ytdTarget += $monthly;
+
                 $entry = $entries[$category->id.'_'.$month] ?? null;
                 // A blank cell means "not tracked yet", not "spent nothing" —
                 // without this every future month of the year would light up.
@@ -68,11 +71,9 @@ class BudgetVarianceService
                     continue;
                 }
 
-                $pct = abs($delta) / $monthly * 100;
-
                 $states[$category->id.'_'.$month] = [
                     'level' => $level,
-                    'hint' => $this->hint($monthly, $delta, $pct, $ytd, $monthly * $month),
+                    'hint' => $this->hint($monthly, $delta, $ytd, $ytdTarget),
                 ];
             }
         }
@@ -129,6 +130,12 @@ class BudgetVarianceService
             return null;
         }
 
+        // A month with none of the line's budget in it has nothing to take a
+        // share of, and anything there is all of it over.
+        if (round($target, 2) === 0.0) {
+            return 'alert';
+        }
+
         $pct = abs($delta) / $target * 100;
 
         return match (true) {
@@ -138,13 +145,15 @@ class BudgetVarianceService
         };
     }
 
-    private function hint(float $monthly, float $delta, float $pct, float $ytd, float $ytdTarget): string
+    private function hint(float $monthly, float $delta, float $ytd, float $ytdTarget): string
     {
         return sprintf(
-            "Budget/mo: %s · %s%s%%\nYTD: %s of %s",
+            "Budget/mo: %s · %s%s\nYTD: %s of %s",
             number_format($monthly, 2),
             $delta > 0 ? '+' : '−',
-            number_format($pct, 0),
+            round($monthly, 2) === 0.0
+                ? number_format(abs($delta), 2)
+                : number_format(abs($delta) / $monthly * 100, 0).'%',
             number_format($ytd, 2),
             number_format($ytdTarget, 2),
         );

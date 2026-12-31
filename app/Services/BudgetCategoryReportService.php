@@ -39,6 +39,7 @@ class BudgetCategoryReportService
         private BudgetReportService $report,
         private BudgetProjectionService $projection,
         private BudgetVarianceService $variance,
+        private BudgetByMonth $byMonth,
         private YearNavigationService $years,
         private CategoryMakeup $makeup,
         private CategoryPayeeSummary $payees,
@@ -100,7 +101,7 @@ class BudgetCategoryReportService
 
         $line = $this->summary->ytdComparison($year, $today)->firstWhere('category_id', $category->id);
         $budget = (float) ($line->annual_budget ?? 0.0);
-        $share = $budget / 12;
+        $budgetMonths = $this->byMonth->forYear($year, [$category->id => $budget]);
 
         // The months that carry tracking in this line's own section, elapsed
         // months only — the Where to Focus count for a spending line.
@@ -118,13 +119,14 @@ class BudgetCategoryReportService
 
         // The tint comes from the service that paints the worksheet and feeds
         // the nudge, so a red month here is a red cell there.
-        $states = $this->variance->cellStates(collect([$category]), $entries, collect([$category->id => $budget]));
+        $states = $this->variance->cellStates(collect([$category]), $entries, $budgetMonths);
 
         $months = [];
         $cumActual = 0.0;
         $cumBudget = 0.0;
         $monthsOff = 0;
         foreach (range(1, 12) as $month) {
+            $share = $budgetMonths->month($category->id, $month);
             $tracked = in_array($month, $trackedMonths, true);
             $entry = $entries->get($category->id.'_'.$month);
             $actual = $tracked ? round((float) ($entry->amount ?? 0), 2) : null;
@@ -172,7 +174,7 @@ class BudgetCategoryReportService
         $remaining = 12 - $tracked;
         $inProgress = $year === $today->year && $remaining > 0;
         $actual = round($cumActual, 2);
-        $expected = round($share * $tracked, 2);
+        $expected = round($budgetMonths->over($category->id, $trackedMonths), 2);
         $difference = $budget > 0 ? round($actual - $expected, 2) : null;
         $leftForYear = round($budget - $actual, 2);
 
@@ -188,7 +190,8 @@ class BudgetCategoryReportService
             'category' => $category,
             'flow' => $flow,
             'budget' => $budget,
-            'share' => round($share, 2),
+            // One figure for every month, or null where its bills make them differ.
+            'share' => $budgetMonths->isUneven($category->id) ? null : round($budget / 12, 2),
             'months' => $months,
             'trackedMonths' => $tracked,
             'inProgress' => $inProgress,

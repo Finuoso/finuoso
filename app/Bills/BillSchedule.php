@@ -46,6 +46,33 @@ final readonly class BillSchedule
         return $this->onOrAfter($day)?->isSameDay($day) ?? false;
     }
 
+    /**
+     * Every date in a span, both ends included, reading the pattern back past
+     * the anchor too. The anchor is only the date the reader gave: a premium
+     * saved in November as next due in March was due last March as well.
+     *
+     * @return list<Carbon>
+     */
+    public function between(Carbon $from, Carbon $to): array
+    {
+        if (($days = $this->frequency->days()) !== null) {
+            $index = (int) floor(round($this->anchor->diffInDays($from)) / $days);
+        } else {
+            $months = ($from->year - $this->anchor->year) * 12 + $from->month - $this->anchor->month;
+            $step = $this->frequency->months();
+            $index = $step === null ? ($months - 1) * 2 : (int) floor($months / $step);
+        }
+
+        $dates = [];
+        while (($date = $this->withinEnd($this->date($index++))) !== null && $date->lessThanOrEqualTo($to)) {
+            if ($date->greaterThanOrEqualTo($from)) {
+                $dates[] = $date;
+            }
+        }
+
+        return $dates;
+    }
+
     /** The same dates carrying on past the end, for a bill about to be started again. */
     public function withoutEnd(): self
     {

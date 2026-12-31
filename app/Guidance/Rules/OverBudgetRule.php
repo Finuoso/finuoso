@@ -11,6 +11,7 @@ use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Models\User;
+use App\Services\BudgetByMonth;
 use App\Services\BudgetVarianceService;
 use App\Support\UserClock;
 use Illuminate\Support\Collection;
@@ -45,7 +46,7 @@ use Illuminate\Support\Collection;
  */
 class OverBudgetRule extends GuidanceRule
 {
-    public function __construct(private BudgetVarianceService $variance) {}
+    public function __construct(private BudgetVarianceService $variance, private BudgetByMonth $byMonth) {}
 
     public function key(): string
     {
@@ -104,7 +105,7 @@ class OverBudgetRule extends GuidanceRule
         $entries = TrackingEntry::forUser()->where('year', $year)->get()
             ->keyBy(fn (TrackingEntry $entry) => $entry->category_id.'_'.$entry->month);
 
-        $states = $this->variance->cellStates($categories, $entries, $budgets);
+        $states = $this->variance->cellStates($categories, $entries, $this->byMonth->forYear($year, $budgets));
 
         // Counted per category rather than per cell: three bad months in one
         // category is one thing to look at, not three, and "3 categories" is what

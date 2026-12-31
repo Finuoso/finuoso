@@ -462,6 +462,7 @@ Everything below this line is cross-cutting: it applies wherever you are working
   |---|---|---|
   | `YearNavigationService` | which budget years exist; copy a year (with its items), start a blank one | `budget-planner-rules.md` |
   | `BudgetSummaryService` | grouped budget totals; year-to-date budget vs actual, prorated by month | `budget-planner-rules.md` |
+  | `BudgetByMonth` | what each line's budget is in each month: bills where they fall due, the rest spread evenly. Everything that judges a month asks it | `budget-planner-rules.md` (budget by month) |
   | `BudgetVarianceService` | how far each worksheet cell is from its budget | `tracking-worksheet-rules.md` |
   | `TransactionSummaryService` | the ledger rolled up to category × month, signed by cash flow and unclamped | `tracking-worksheet-rules.md` (ledger → worksheet) |
   | `PaymentCapacityService` | how much this person could pay each month, as five tiers; a missing tier is null with a reason, never zero | `debt-rules.md` (payment capacity), `retirement-rules.md` (shared capacity) |

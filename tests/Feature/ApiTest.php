@@ -666,7 +666,7 @@ class ApiTest extends TestCase
         $this->api('GET', "/accounts/{$to->id}/transactions")->assertJsonPath('data.0.transfer_account_id', $from->id);
     }
 
-    public function test_the_budget_lines_are_whole_year_figures(): void
+    public function test_the_budget_lines_give_the_year_and_its_months(): void
     {
         $this->travelTo('2026-03-20 12:00:00');
         $owner = ['user_id' => $this->user->id];
@@ -680,12 +680,12 @@ class ApiTest extends TestCase
 
         $this->api('GET', '/budget/2026')->assertOk()
             ->assertJsonPath('data.has_budget', true)
-            ->assertJsonPath('data.totals.expense', ['budget' => '1200.00', 'actual' => '1400.50', 'remaining' => '-200.50'])
+            ->assertJsonPath('data.totals.expense', ['budget' => '1200.00', 'actual' => '1400.50', 'remaining' => '-200.50', 'budget_by_month' => array_fill(0, 12, '100.00')])
             ->assertJsonPath('data.totals.income.remaining', '60000.00')
             ->assertJsonPath('data.totals.transfer.budget', '0.00')
             ->assertJsonCount(2, 'data.lines')
             ->assertJsonFragment(['category_id' => $food->id, 'name' => 'Groceries', 'group' => 'Food', 'cash_flow' => 'expense',
-                'budget' => '1200.00', 'actual' => '1400.50', 'remaining' => '-200.50']);
+                'budget' => '1200.00', 'actual' => '1400.50', 'remaining' => '-200.50', 'budget_by_month' => array_fill(0, 12, '100.00')]);
         $this->api('GET', '/budget/2025')->assertOk()->assertJsonPath('data.has_budget', false);
         $this->api('GET', '/budget/2199')->assertNotFound();
         $this->api('GET', '/budget/2026', token: $this->apiToken($this->user, ['read:dashboard'])[1])->assertJsonPath('code', 'missing_scope');

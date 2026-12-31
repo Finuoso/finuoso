@@ -302,24 +302,7 @@ The budget by month reads bills only in 0.6.0, so months with three paychecks wa
 2. **Matching.** Built, with *Record payment* and the Upcoming Bills card (the matching rule in
    `docs/bills-rules.md`).
 3. **The budget link.** Built (the bill-item rule in `docs/bills-rules.md`).
-4. **The budget by month.** One shared service answers what a line's budget is in a given month: its bills
-   in the months they fall due, the rest of the budget spread evenly. It lands alone, because it moves
-   figures on most reports.
-   - Every reader that divides a budget by 12 to judge a month moves to it together, or two reports
-     disagree about one line: `BudgetSummaryService`, `BudgetProjectionService`, `BudgetFocusService`,
-     `BudgetVarianceService` (and so `OverBudgetRule`), `BudgetMonthReviewService`,
-     `BudgetCategoryReportService`, `BudgetAccuracyService`, `BudgetSeasonalityService`,
-     `BudgetReportService`, `BackfillEstimator` (Fill from budget), the worksheet's `_grid` and the
-     "Budget / 12" CSV headings. A reader that wants a monthly *rate* (`PaymentCapacityService`, the debt,
-     goal and retirement reconcilers) keeps 12.
-   - **The client API keeps its old figures' meaning.** `/glance`'s `expected` fields are published as the
-     budget prorated by months, and v1 cannot change what a field means, so publish the new measure under
-     names of its own, there and on `GET /budget/{year}` (the budget-lines rule in `docs/api-rules.md`).
-   - The projection reads what is paid plus the dates still to come. That fixes two limits of *Paid a few
-     times a year* (`categories.irregular`): it stops `pace` and nothing else, so the line still reads as
-     over budget for months, and a premium that moved from October to March is counted twice, once as paid
-     and once from last year. **Keep the checkbox** for lines with no fixed dates, such as travel; a line's
-     bills win over it.
+4. **The budget by month.** Built (the budget-by-month rule in `docs/budget-planner-rules.md`).
 
 Three more things ship in 0.6.0:
 

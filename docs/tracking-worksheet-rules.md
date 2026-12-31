@@ -98,10 +98,11 @@ Read this before changing anything it covers.
     budget-variance rule declines to judge a credit.
   - **A budget stays a magnitude**: a plan for negative spending is meaningless and the figure is
     `levelFor()`'s divisor, so `BudgetEntryController` and `BudgetItemController` keep `min:0`.
-- **Budget-variance rule**: a tracked cell tints when it deviates *unfavorably* from `annual budget ÷ 12`:
+- **Budget-variance rule**: a tracked cell tints when it deviates *unfavorably* from its month's budget
+  (`BudgetByMonth`; the budget-by-month rule in `docs/budget-planner-rules.md`):
   `budget-warn` at 15%, `budget-alert` at 25% (`config('finuoso.budget_variance')`), "unfavorable" being
   `CashFlow::unfavorableWhenOver()`, the budget report's predicate. Only cells with a stored entry are
-  evaluated, and a zero or absent budget yields no state.
+  evaluated, and a line with no budget yields no state.
   - **A credit is excluded exactly as a missing cell is.** Once actual and target sit on opposite sides
     of zero, `abs($delta) / $target` measures the crossing, not an overrun: on Income and Transfer every
     credit painted red at a meaningless percentage, while on Expense it never tinted. The guard is in
@@ -139,11 +140,13 @@ Read this before changing anything it covers.
     `applyVariance()`, which is row-scoped and driven by the save payload, whose `variance[month]` is null
     for a category with no budget, exactly a cell that can hold a credit.
   - **Policy reaches it as data attributes** (`data-flow`, `data-month`, `data-monthly-budget`,
-    `data-unfavorable-when-over`, `<x-tracking-delta>`'s `data-target`), never restated in JS.
+    `data-unfavorable-when-over`, `<x-tracking-delta>`'s `data-target`), never restated in JS. Where bills
+    make the months differ, the row also carries `data-budget-months`, twelve figures. Avg/mo then averages
+    the ones for the months tracked, so its target moves as months are filled in.
     `tracking-totals.test.js` covers the month status alone, so `TrackingTest` pins the rest of that
     contract, and `class` must stay the **last attribute** on the Over/Under cells because the muted-dash
     assertion anchors on `class="…">`.
-  - **The diff is rounded to cents on both sides**: `$monthlyBudget` sums `annual / 12`, so a section
+  - **The diff is rounded to cents on both sides**: the target is a sum of twelfths, so a section
     tracked exactly to budget lands a whisker off zero and printed a red `+$0.00`, and rounding only the
     JS half would let a reload flip a tint the user just watched settle.
   - **Never reach the grid with a bare `.tracking-table`**: `sticky-head.js` clones the table *with its
@@ -230,8 +233,9 @@ Read this before changing anything it covers.
     gated**, since removing your own figures has nothing to do with the ledger.
   - **Fill from budget is the same rule with the budget as its source** (`App\Support\WorksheetFill`,
     `TrackingController::budgetImpact()`/`fillFromBudget()`): each ticked month's **empty** cells get
-    that month's share of the year's budget, spread as the wizard spreads an estimate (flat, December
-    carrying the rounding remainder, so twelve filled months sum to the budget), and the confirm shows
+    that month's share of the year's budget, as `BudgetByMonth` lays it out (the last month with anything in
+    it carries the rounding remainder, so twelve filled months sum to the budget). The backfill wizard spreads
+    flat instead, since a guess at a past year has no months to claim, and the confirm shows
     `WorksheetFill::impact()`, the ledger fill's shape. A line with no budget, or a share that rounds
     to nothing, offers no cell, for the exact-zero rule's reason. Rows are stored as **`Estimate`**, so
     typing over one promotes it to `Manual` and the reports that flag estimated years flag these.

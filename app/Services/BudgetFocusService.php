@@ -51,6 +51,7 @@ class BudgetFocusService
     public function __construct(
         private BudgetSummaryService $summary,
         private BudgetProjectionService $projection,
+        private BudgetByMonth $byMonth,
     ) {}
 
     /**
@@ -122,6 +123,8 @@ class BudgetFocusService
         // here, so this report and the Next-Year Planner cannot disagree.
         $yearEnd = $inProgress ? $this->projection->yearEnd($year, $today)['categories'] : [];
 
+        $budgetMonths = $this->byMonth->forYear($year, $categories->pluck('annual_budget', 'category_id'));
+
         $over = collect();
         $unbudgeted = collect();
         $totalUnder = 0.0;
@@ -145,8 +148,7 @@ class BudgetFocusService
                 continue;
             }
 
-            $share = $budget / 12;
-            $expected = round($share * $tracked, 2);
+            $expected = round($budgetMonths->over($category->category_id, $months), 2);
             $difference = round($actual - $expected, 2);
 
             if ($difference <= 0) {
@@ -155,7 +157,7 @@ class BudgetFocusService
                 continue;
             }
 
-            $monthsOver = count(array_filter($amounts, fn (float $amount) => $amount > $share + 0.005));
+            $monthsOver = count(array_filter(array_combine($months, $amounts), fn (float $amount, int $month) => $amount > $budgetMonths->month($category->category_id, $month) + 0.005, ARRAY_FILTER_USE_BOTH));
             $leftForYear = round($budget - $actual, 2);
 
             $over->push((object) [

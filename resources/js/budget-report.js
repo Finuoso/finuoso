@@ -219,11 +219,11 @@ function initMonthlyDeltas(summary) {
     const el = document.getElementById('monthlyDeltaChart');
     if (!el || !summary?.monthly) return;
 
-    const { budgetPerMonth, actuals } = summary.monthly;
+    const { budgets, actuals } = summary.monthly;
     // Over budget is the positive direction here, and it is the bad one.
     const values = MONTHS.map((_, i) => {
         const actual = actuals[i + 1];
-        return actual === null || actual === undefined ? null : Math.round((actual - budgetPerMonth) * 100) / 100;
+        return actual === null || actual === undefined ? null : Math.round((actual - budgets[i + 1]) * 100) / 100;
     });
 
     renderColumns(el, {

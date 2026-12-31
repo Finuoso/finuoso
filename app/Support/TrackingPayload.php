@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
+use App\Services\BudgetByMonth;
 use App\Services\BudgetVarianceService;
 
 /**
@@ -33,7 +34,9 @@ class TrackingPayload
             ->where(['category_id' => $category->id, 'year' => $year])
             ->pluck('amount', 'category_id');
 
-        $states = $variance->cellStates(collect([$category]), $entries, $budgets);
+        $states = $variance->cellStates(
+            collect([$category]), $entries, app(BudgetByMonth::class)->forYear($year, $budgets),
+        );
 
         $months = [];
         for ($month = 1; $month <= 12; $month++) {

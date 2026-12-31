@@ -69,7 +69,7 @@ enum BillFrequency: string
     }
 
     /**
-     * The due date $n periods after the anchor. Always counted from the anchor
+     * The due date $n periods after the anchor, or before it when negative. Always counted from the anchor
      * and never from the date before, so a bill due on the 31st is due on
      * February 28 and then on March 31 again.
      *
@@ -82,8 +82,8 @@ enum BillFrequency: string
         if ($this === self::Semimonthly) {
             $first = self::dayOfMonth($anchor);
             $second = $secondDay ?? $first;
-            $odd = $n % 2 === 1;
-            $month = $anchor->copy()->startOfMonth()->addMonths(intdiv($n, 2) + ($odd && $second < $first ? 1 : 0));
+            $odd = $n % 2 !== 0;
+            $month = $anchor->copy()->startOfMonth()->addMonths((int) floor($n / 2) + ($odd && $second < $first ? 1 : 0));
 
             return $month->day(min($odd ? $second : $first, $month->daysInMonth));
         }

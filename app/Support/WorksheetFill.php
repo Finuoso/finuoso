@@ -5,7 +5,7 @@ namespace App\Support;
 use App\Enums\TrackingSource;
 use App\Models\Budget;
 use App\Models\TrackingEntry;
-use App\Services\BackfillEstimator;
+use App\Services\BudgetByMonth;
 
 /**
  * The worksheet's fill actions' one rule and one preview: a source of figures
@@ -162,10 +162,11 @@ class WorksheetFill
     }
 
     /**
-     * Each month's share of the year's budget, as worksheet cells: the year
-     * spread flat with December carrying the rounding remainder, exactly as
-     * the backfill wizard spreads an estimate (BackfillEstimator::months()), so
-     * twelve filled months sum to the budget the planner shows.
+     * Each month's share of the year's budget, as worksheet cells: what
+     * BudgetByMonth gives it, in cents, so twelve filled months sum to the
+     * budget the planner shows and a filled month is never over it. The backfill
+     * wizard spreads flat instead (BackfillEstimator::months()): an estimate of
+     * a past year has no monthly shape to claim.
      *
      * A line with no budget, and a month whose share rounds to nothing, offer
      * no cell: a $0.00 row would be a claim that nothing happened, and would
@@ -176,14 +177,13 @@ class WorksheetFill
     public static function budgetCells(int $year): array
     {
         $annual = Budget::forUser()->where('year', $year)->where('amount', '>', 0)
-            ->pluck('amount', 'category_id')
-            ->map(fn ($amount) => (float) $amount)
-            ->all();
+            ->pluck('amount', 'category_id');
+        $budget = app(BudgetByMonth::class)->forYear($year, $annual);
 
         $cells = [];
 
-        foreach (app(BackfillEstimator::class)->months($annual) as $categoryId => $months) {
-            foreach ($months as $month => $amount) {
+        foreach ($annual->keys() as $categoryId) {
+            foreach ($budget->cents($categoryId) as $month => $amount) {
                 if ($amount > 0) {
                     $cells[$categoryId.'_'.$month] = Money::plain($amount);
                 }

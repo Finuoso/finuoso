@@ -258,7 +258,7 @@ nothing spent (three tracked months in December read as $30,354 left), so the re
 tracked months' share of the budget, the readout says *"$120 over budget for 3 tracked months"*, the
 caption keeps the full-year figure, and the CSV's label carries the count. The month in progress is
 never missing. **Monthly
-average** is a pace dial: the actual over the months that carry data, against `annual ÷ 12`. The cash
+average** is a pace dial: the actual over the months that carry data, against the average budget of those months. The cash
 gauge's two are one reading in two units: its net and its plan divide by the same months, so the
 needle lands in the same place either way. One enum would put a label on one card that lies about
 its select.
@@ -301,7 +301,7 @@ answer.
 **The dashboard's Tracking to Budget and Category Spotlight widgets measure over tracked months too**,
 counted as the Forecast and Plan Accuracy reports count them: a month of the current year, up to
 the one in progress, that holds any entry (`BudgetSummaryService::trackedMonths()`), and each line's
-budget-to-date is that many twelfths of its annual figure (`overTrackedMonths()`). The caption says
+budget-to-date is the budget of those months (`overMonths()`). The caption says
 *for N tracked months*. **Not:** `ytdComparison()`'s calendar proration, which showed five tracked
 months in December as "$15,345 of $37,332 … 41%", hid a line spending at twice its pace from *Most
 over budget*, and showed a December newcomer "$0 of $33,216 budgeted through 12 months". The months
@@ -317,6 +317,36 @@ Both gauge keys are view preferences because they are how the page draws itself,
 between browsers, with enum defaults. The section select and Category by Year cards record *where you
 were reading* and stay in `localStorage` (the view-preference rule in `docs/architecture.md`). The
 report selector stores nothing.
+
+### The budget-by-month rule
+
+**`App\Services\BudgetByMonth` is the one answer to what a line's budget is in a given month**: its bills in
+the months they fall due, and the rest of the year's figure spread evenly. The twelve months always come to
+the figure on the planner. A line with no bills is a twelfth a month, exactly as before bills existed.
+
+- **Everything that judges a month asks it**, or two reports disagree about one line: the worksheet's tint,
+  Over/Under row, *vs Budget* and *Avg/mo*, `OverBudgetRule`, Fill from budget, the dashboard's two budget
+  widgets, the projection, and every budget report. **A monthly *rate* still divides by twelve**: the
+  worksheet's *Budget/mo* over a whole year, the *a month* display units, payment capacity, and the debt,
+  goal and retirement reconcilers.
+- **The pattern runs back past the anchor** (`BillSchedule::between()`). The anchor is only the date the
+  reader gave, so a premium saved in November as next due in March was due last March as well. Without it,
+  adding a monthly bill in December put a double share in December.
+- **A year that was over before the bill was saved keeps its even months.** Nothing says the bill was being
+  paid then, and a closed year's reports should not move because of a bill added today.
+- **A bill with a date in every month leaves its line even.** So does a paused bill from the day it was
+  paused, and a bill with no category. Weekly and two-weekly bills do vary, by how many dates a month has.
+- **Bills that come to more than the budget share it.** The figure the reader wrote is the budget, and a bill
+  is not.
+- **A premium moved, or paid on another day, counts where it went**, so one paid in April is not over in
+  April and under in March. Not for a bill that comes round monthly or oftener: rent for February paid on
+  January 31 is February's.
+- **A month can have no budget in it.** Spending there is over by all of it, and is shown as an amount, there
+  being nothing to take a percentage of.
+- **Only bills are read.** `BudgetMonths` takes dated amounts by category, so paychecks can join in
+  `BudgetByMonth` later.
+- **The client API keeps what its old fields mean**: even twelfths (the endpoint-shape rule in
+  `docs/api-rules.md`).
 
 ### The paycheck rule
 
@@ -392,8 +422,8 @@ for the year's overage. Five decisions, each the opposite of a plausible default
   entered in a month other lines have entries for counts as zero spent that month.
 - **No display unit.** It ignores `report.amount_display`; an overage divided by twelve is not a
   figure anybody acts on.
-- **A month is "over" above annual ÷ 12**, since a budget is one annual figure, so a lumpy bill reads
-  as over in its paying months. The pattern column (most / some / one month, *about the same each
+- **A month is "over" above its own budget** (the budget-by-month rule). A lumpy payment nobody saved as a
+  bill still reads as over in its paying months. The pattern column (most / some / one month, *about the same each
   month*) is how the reader tells that from a real problem, and no pattern is claimed from fewer than
   three tracked months. The Seasonality report is the fuller answer.
 - **Unbudgeted spending is listed apart and never ranked**: at "100% over" every forgotten line would
@@ -430,7 +460,7 @@ line.
 
 **The month under way is not a month.** When the reader's current month holds entries it is still
 filling, so each method takes it as **at least** what that method expects of it: the line's rate over
-the finished months (`pace`), a twelfth of the budget (`budget`), last year's same month (`seasonal`),
+the finished months (`pace`), the month's own budget (`budget`), last year's same month (`seasonal`),
 or what is already entered when that is more. `pace` is then `rate × 11 + max(entered, rate)`, and
 `seasonal` needs last year to have tracked the month under way too. A line with nothing entered yet
 this month is projected to reach its usual month, not $0, and `open.partial` says so in the wording.
@@ -451,6 +481,13 @@ paid when that is more, since its budget is a year of payments rather than a mon
 it, because the recurring-charge rule's ledger reading is optional and silent more often than not.
 **Not:** reading a season off Seasonality's peak ratio, which needs six covered months and calls a
 line seasonal that is merely lumpy.
+
+**A line's bills win over all of that**, irregular or not, where they give some months more than others
+(`basis` is `bills`). It runs no `pace` and no `seasonal`. `expected` is what is tracked, plus the dates still
+to come, plus the line's usual month beside its bills (`besideBills()`: its finished months with nothing due,
+or where every month has a date, what each ran past its bills by). A premium that moved from October to March
+was counted twice by `seasonal`, once as paid and once from last year. A skipped date is not still to come.
+The irregular mark stays for a line with no fixed dates, such as travel.
 
 **A year is `complete` once it has ended on the reader's clock** (`UserClock`), never because twelve
 months hold an entry. One entry in December makes twelve, and on December 27 the bills still to come
@@ -555,9 +592,9 @@ much is left over.
 `/reports/budget/{year}/accuracy`, `App\Services\BudgetAccuracyService`. How well past budgets
 predicted their years.
 
-- **Each year is measured over the months it tracked**, against that many twelfths of its budget
-  (Where to Focus's proration per year). A bill paid a few times a year is weighed against a share
-  its calendar does not follow; Seasonality says which lines those are. **Not:** a seasonal proration
+- **Each year is measured over the months it tracked**, against the budget of those months
+  (the budget-by-month rule, as Where to Focus reads it). A lumpy payment nobody saved as a bill is weighed
+  against a share its calendar does not follow; Seasonality says which lines those are. **Not:** a seasonal proration
   here, which would disagree with Where to Focus about the same line.
 - **Two figures, never merged.** *Off by* is net and cancels; the *typical miss* is every budgeted
   spending line's distance from budget, either way, over those budgets. A year can land on its total
@@ -586,15 +623,15 @@ lands in: a premium paid twice a year is "over" twice and "under" ten times with
 - **A season is a line measured against itself**: heaviest month ≥ 2× its own average, with at least
   six covered months and an average worth calling. Shading is per row against its own peak, so it
   shows shape, not size.
-- **History from the window, budget from the vantage year.** Budget ÷ 12 and "over in N" are
-  `{year}`'s, the yardstick the worksheet tints against.
+- **History from the window, budget from the vantage year.** The average month of budget and "over in N"
+  are `{year}`'s, and each month is counted against its own budget, as the worksheet tints it.
 
 ### The Month in Review rule
 
 `/reports/budget/{year}/month?month=`, `App\Services\BudgetMonthReviewService`. One month beside three
 yardsticks.
 
-- **Three yardsticks and no grade.** A twelfth of the budget is wrong for anything not monthly; the
+- **Three yardsticks and no grade.** The month's budget is wrong for a lumpy line with no bill; the
   recent average knows the line's level and not the calendar; the same month last year knows the
   calendar and not what changed. The page shows all three and tints only the difference from budget.
 - **The recent average is over tracked months**: the three before this one, skipping untracked ones,
@@ -603,7 +640,8 @@ yardsticks.
 - **A line with no entry is not a zero.** The totals count it as $0, there being nothing else to
   count, so the report, the walk-through and the CSV name it, its row reads *Not entered* with no
   difference, and it is never "unusual": a blank utility bill had read as a $209 saving. An entered
-  zero is a figure. A line marked *Paid a few times a year* is not named and its blank is a dash, or
+  zero is a figure. A line whose bills put nothing in the month, or one with no bills that is marked *Paid a few
+  times a year*, is not named and its blank is a dash, or
   a March premium warns in every other month. The month under way says "No entry yet" as plain text;
   only a month that is over raises the alert.
 - **"Unlike recent months" needs both** a distance from the recent average (25% and $25) *and* a
@@ -679,7 +717,8 @@ Focus links each row here.
   navigation.
 - **The months are one strip, not a table.** Twelve cells (two rows of six below `md`) each carry the
   month's actual in whole dollars, **shaded by weight** (share of the line's heaviest month, the
-  Seasonality shading on one row). The share (annual ÷ 12) is said **once** above the strip; each
+  Seasonality shading on one row). The share is said **once** above the strip, or in words
+  where bills make the months differ; each
   month's difference and running total are in its **tip** on hover *or focus*, CSS only
   (`.category-month-tip`), so a tap opens it on a phone and the server render holds it. Edge cells
   anchor the tip inward. The strip prints its backgrounds (`print-color-adjust: exact`). **Not:** a

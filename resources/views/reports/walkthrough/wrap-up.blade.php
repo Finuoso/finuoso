@@ -26,7 +26,7 @@
     <li class="list-group-item">
         <span class="fw-semibold">The month.</span>
         @if ($topMonth !== null)
-            {{ $topMonth->name }} ran furthest past its twelfth of the budget, {{ $signed($topMonth->vs_budget) }}.
+            {{ $topMonth->name }} ran furthest past its budget for the month, {{ $signed($topMonth->vs_budget) }}.
             <a href="{{ route('reports.budget.category', ['year' => $walk->year, 'category' => $topMonth->category_id]) }}">See {{ $topMonth->name }} month by month</a>
             to tell a bill that lands once from a line that has grown.
         @else

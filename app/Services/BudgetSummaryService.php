@@ -6,6 +6,7 @@ use App\Enums\CashFlow;
 use App\Enums\PayrollPart;
 use App\Models\Category;
 use App\Models\TrackingEntry;
+use App\Support\BudgetMonths;
 use App\Support\UserClock;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -49,7 +50,9 @@ class BudgetSummaryService
     /**
      * YTD budget-vs-actual per category. Budget is annual, actuals monthly:
      * the annual amount is prorated by elapsed months (the in-progress month
-     * counts, matching how people check mid-month spending).
+     * counts, matching how people check mid-month spending). `expected_ytd` is
+     * that even proration whatever bills the line holds, because the client API
+     * published it as such; overMonths() is what a page judges a line by.
      *
      * @return Collection<int, object{category_id:int, name:string, group_name:string,
      *   cash_flow:CashFlow, payroll_part:?PayrollPart, annual_budget:float, expected_ytd:float, actual_ytd:float}>
@@ -104,23 +107,24 @@ class BudgetSummaryService
     }
 
     /**
-     * ytdComparison()'s rows with each line's budget-to-date re-weighed to
-     * $months twelfths of its annual figure: the comparison over the months that
-     * carry tracking rather than the calendar months elapsed. The calendar
-     * version read five tracked months in December as five months of spending
-     * against twelve of budget, so the dashboard showed 41% and its over-budget
-     * list could not see a line spending at twice its pace. Actuals are
-     * unchanged, since every entry in an elapsed month is in a tracked month.
+     * ytdComparison()'s rows with each line's budget-to-date re-weighed to the
+     * budget of the months given, normally those that carry tracking rather than
+     * the calendar months elapsed. The calendar version read five tracked months
+     * in December as five months of spending against twelve of budget, so the
+     * dashboard showed 41% and its over-budget list could not see a line
+     * spending at twice its pace. Actuals are unchanged, since every entry in an
+     * elapsed month is in a tracked month.
      *
      * Copies, never the rows handed in, because a caller keeps both readings.
      *
      * @param  Collection<int, object>  $ytd
+     * @param  array<int, int>  $months
      * @return Collection<int, object>
      */
-    public function overTrackedMonths(Collection $ytd, int $months): Collection
+    public function overMonths(Collection $ytd, BudgetMonths $budget, array $months): Collection
     {
         return $ytd->map(fn ($row) => (object) ([
-            'expected_ytd' => round($row->annual_budget * $months / 12, 2),
+            'expected_ytd' => round($budget->over($row->category_id, $months), 2),
         ] + (array) $row));
     }
 

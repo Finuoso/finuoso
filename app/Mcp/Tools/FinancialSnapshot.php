@@ -39,15 +39,18 @@ class FinancialSnapshot extends Tool
         Returns the user's current figures from Finuoso: net worth (with its account,
         retirement and debt totals), this budget year so far, and each open savings goal
         with its target, amount saved, target date and status. The budget year is
-        measured two ways. The calendar fields (months_elapsed, expense_expected,
+        measured three ways. The calendar fields (months_elapsed, expense_expected,
         income_expected, top_over_budget) prorate the budget over every calendar month
         so far, tracked or not. The tracked fields (months_tracked,
         expense_expected_tracked, income_expected_tracked, top_over_budget_tracked,
         expense_percent_tracked, expense_tone_tracked) prorate it over only the months
-        that hold tracking, as Finuoso's dashboard does, and untracked_months lists the
-        earlier months they leave out. An untracked month counts as nothing spent in the
+        that hold tracking, and untracked_months lists the earlier months they leave
+        out. The by-month fields (expense_expected_by_month, income_expected_by_month,
+        top_over_budget_by_month, expense_percent_by_month, expense_tone_by_month) take
+        those tracked months at their own budgets, with bills in the months they fall
+        due, as Finuoso's dashboard does: prefer them. An untracked month counts as nothing spent in the
         calendar fields and is left out of the tracked ones. Actuals are the same for
-        both. Amounts are decimal strings in the user's currency. A section is null when
+        all three. Amounts are decimal strings in the user's currency. A section is null when
         the user has not set that feature up.
     MARKDOWN;
 
@@ -96,6 +99,12 @@ class FinancialSnapshot extends Tool
                     ->description('Tracked months: up to three spending categories furthest over their budget for months_tracked months.'),
                 'expense_percent_tracked' => $schema->integer()->description('Tracked months: expense_actual as a whole percentage of expense_expected_tracked. Over 100 when over budget, below 0 for a net credit, 0 when nothing is budgeted.'),
                 'expense_tone_tracked' => $schema->string()->description('Tracked months: good up to 100 percent, warning up to 110, danger past that.'),
+                'expense_expected_by_month' => $schema->string()->description('By month: the spending budget of the tracked months themselves.'),
+                'income_expected_by_month' => $schema->string()->description('By month: the income budget of the tracked months themselves.'),
+                'top_over_budget_by_month' => $schema->array()->items($this->overBudgetRow($schema))
+                    ->description('By month: up to three spending categories furthest over the budget of the tracked months.'),
+                'expense_percent_by_month' => $schema->integer()->description('By month: expense_actual as a whole percentage of expense_expected_by_month.'),
+                'expense_tone_by_month' => $schema->string()->description('By month: good up to 100 percent, warning up to 110, danger past that.'),
             ])->nullable()->description('Null when the user has no budget for the current year.'),
             'savings_goals' => $schema->array()->items($schema->object([
                 'id' => $schema->integer(),

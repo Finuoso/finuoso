@@ -278,14 +278,16 @@ before changing any of it.
   - **Reuse the arithmetic, restate the contract.** `/glance` asks the net-worth and
     budget-tracking widgets for their figures and restates every one: a widget's `data()` is
     shaped for its Blade partial, and the savings-goals widget hands its partial whole models.
-    The budget figures come from **both** of the budget-tracking widget's readings: the widget
-    moved to tracked months (the dashboard widget measure in `docs/budget-planner-rules.md`), and
+    The budget figures come from **all three** of the budget-tracking widget's readings: the widget
+    moved to tracked months, then to those months' own budgets (the budget-by-month rule in
+    `docs/budget-planner-rules.md`), and
     v1's `months_elapsed`, `expense_expected`, `income_expected` and `top_over_budget` keep the
-    calendar meaning they shipped with, from its `calendar` block. The tracked reading it draws is
-    published beside them under names of its own (`months_tracked`, `untracked_months`,
+    calendar meaning they shipped with, from its `calendar` block. The tracked months at an even twelfth
+    each are published beside them under names of its own (`months_tracked`, `untracked_months`,
     `expense_expected_tracked`, `income_expected_tracked`, `top_over_budget_tracked`,
-    `expense_percent_tracked`, `expense_tone_tracked`), and the
-    spec and the MCP output schema label each figure *calendar year so far* or *tracked months*.
+    `expense_percent_tracked`, `expense_tone_tracked`), and what the widget draws now beside those, as
+    `…_by_month`. The spec and the MCP output schema label each figure *calendar year so far*, *tracked
+    months* or *by month*.
     **Not:** moving the old names to the tracked meaning, which an installed build would have read
     as a sudden jump in its gauge with nothing to tell it why.
   - **Send the figure or the judgment, not the parts to work it out from.** When the web app states
@@ -331,10 +333,11 @@ before changing any of it.
   - **Not here:** connecting, repairing and linking, which open the provider's page and ask the
     consent; and the per-ledger *Add all* and *Dismiss all*, until an app wants them.
 
-- **Budget-lines rule: whole-year figures only.** `GET /budget/{year}` gives a line's budget, actual and
-  remainder for the year. **Not:** a month's budget, or an "expected by now". Both are a twelfth of the
-  year today and stop being so once bills fall in their own months (ROADMAP, "The budget by month"),
-  and a published field cannot change its meaning. Publish them once that service exists.
+- **Budget-lines rule.** `GET /budget/{year}` gives a line's budget, actual and remainder for the year, and
+  `budget_by_month`, twelve figures that add up to the budget (the budget-by-month rule in
+  `docs/budget-planner-rules.md`). **Not:** an "expected by now", which is their sum over the months the
+  client is showing. It was held back until bills fell in their own months, because a published field cannot
+  change its meaning.
 
 - **The edge.** The API's ordinary 401s (an expired access token, hourly) and 403s (a missing
   scope) pass through Caddy, whose `caddy-abuse` and `caddy-probe` jails count those statuses;

@@ -62,6 +62,10 @@ In the budget planner, open **Itemize** on a line and choose **Suggest items** t
 they cost in a year. If a price changes later, the item offers the new figure with **Use it**. Your
 budget does not change until you do.
 
+A bill also tells Finuoso which months its money goes out. An insurance premium due in March counts
+against March's budget, and the rest of the line is spread evenly over the year, so the worksheet and the
+reports do not call March over budget for paying it. The year's budget stays the figure you wrote.
+
 ## Bills found in your ledger
 
 If you keep a ledger, the page lists charges and paychecks that repeat in it. Nothing is added until you

@@ -80,7 +80,7 @@ class BudgetReportCsvService
         yield ['Annual budget', $page['budget'] > 0 ? Money::plain($page['budget']) : ''];
 
         yield [];
-        yield ['Month', 'Budget / 12', 'Actual', 'Difference', 'Actual to date', 'Budget to date'];
+        yield ['Month', 'Budget', 'Actual', 'Difference', 'Actual to date', 'Budget to date'];
         foreach ($page['months'] as $row) {
             yield [
                 self::MONTHS[$row->month - 1], $money($row->budget), $money($row->actual),
@@ -99,7 +99,7 @@ class BudgetReportCsvService
     }
 
     /**
-     * Month in Review: every line of one month beside a twelfth of its budget,
+     * Month in Review: every line of one month beside that month of its budget,
      * its recent average and the same month last year.
      *
      * @return Generator<int, list<string>>
@@ -139,7 +139,7 @@ class BudgetReportCsvService
 
             yield [];
             yield [$flow->sectionHeading()];
-            yield ['Category', 'Group', $name, 'Budget / 12', 'Difference', 'Recent average', $name.' '.($year - 1)];
+            yield ['Category', 'Group', $name, 'Budget', 'Difference', 'Recent average', $name.' '.($year - 1)];
 
             foreach ($review['sections'][$flow->value] as $row) {
                 yield [
@@ -255,7 +255,7 @@ class BudgetReportCsvService
         yield ['Years averaged', implode(', ', $seasonality['years'])];
 
         $months = array_keys($seasonality['coverage']);
-        $header = ['Category', 'Group', ...array_map(fn (int $m) => self::MONTHS[$m - 1], $months), 'Average month', 'Budget / 12', 'Seasonal'];
+        $header = ['Category', 'Group', ...array_map(fn (int $m) => self::MONTHS[$m - 1], $months), 'Average month', 'Average month of budget', 'Seasonal'];
 
         yield ['Years behind each month', '', ...array_map('strval', array_values($seasonality['coverage']))];
 
@@ -669,12 +669,11 @@ class BudgetReportCsvService
             return;
         }
 
-        $budget = $summary['monthly']['budgetPerMonth'];
-
-        yield ['Month', 'Actual', 'Budget per month', 'Over / Under'];
+        yield ['Month', 'Actual', 'Budget', 'Over / Under'];
 
         foreach (self::MONTHS as $index => $name) {
             $actual = $summary['monthly']['actuals'][$index + 1] ?? null;
+            $budget = $summary['monthly']['budgets'][$index + 1];
 
             yield $actual === null
                 ? [$name, '', '', '']

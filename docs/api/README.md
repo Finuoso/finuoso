@@ -175,8 +175,8 @@ accounts and the review again afterwards.
 ## The budget year
 
 `GET /budget/{year}` gives each line's budget for the year, what is tracked so far and what is left.
-**Do not divide `budget` by twelve** to judge a month or the year so far. A line can be paid a few times a
-year, and the server will publish its own figure for that when it has one.
+**Do not divide `budget` by twelve** to judge a month or the year so far. `budget_by_month` is what each
+month was given, January first, with bills in the months they fall due. An older server omits it.
 
 ## What v1 does not cover
 

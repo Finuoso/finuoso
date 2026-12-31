@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Models\User;
 use App\Services\BudgetVarianceService;
+use App\Support\BudgetMonths;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -42,7 +43,7 @@ class BudgetVarianceServiceTest extends TestCase
         return $this->service->cellStates(
             collect([$category]),
             $entries,
-            collect([$category->id => $annualBudget]),
+            BudgetMonths::even([$category->id => $annualBudget]),
         );
     }
 
@@ -95,7 +96,7 @@ class BudgetVarianceServiceTest extends TestCase
         $category = Category::factory()->for($this->user)->create(['cash_flow' => CashFlow::Expense]);
         $this->assertSame(
             [],
-            $this->service->cellStates(collect([$category]), collect(), collect([$category->id => 6000])),
+            $this->service->cellStates(collect([$category]), collect(), BudgetMonths::even([$category->id => 6000])),
             'an untracked month is "no data yet", not "spent nothing"',
         );
     }

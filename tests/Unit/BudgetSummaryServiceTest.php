@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Models\User;
 use App\Services\BudgetSummaryService;
+use App\Support\BudgetMonths;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -52,7 +53,7 @@ class BudgetSummaryServiceTest extends TestCase
         $this->assertSame([], $this->service->trackedMonths(2027, $today));
     }
 
-    public function test_over_tracked_months_reweighs_the_budget_and_copies_the_rows(): void
+    public function test_over_months_reweighs_the_budget_and_copies_the_rows(): void
     {
         $today = Carbon::create(2026, 12, 14);
         $category = Category::factory()->for($this->user)->create();
@@ -61,7 +62,7 @@ class BudgetSummaryServiceTest extends TestCase
         ]);
 
         $ytd = $this->service->ytdComparison(2026, $today);
-        $tracked = $this->service->overTrackedMonths($ytd, 5);
+        $tracked = $this->service->overMonths($ytd, BudgetMonths::even([$category->id => 12000]), range(1, 5));
 
         $this->assertSame(5000.0, $tracked->first()->expected_ytd, 'five twelfths, not twelve');
         $this->assertSame(12000.0, $ytd->first()->expected_ytd, 'the calendar rows are left as they were');

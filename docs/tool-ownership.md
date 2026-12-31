@@ -105,7 +105,7 @@ reads it (run their tests too), and its test filter. The JavaScript tests run wi
 
 ### Budget planner and reports
 
-- **Owns:** `Budget*` and `Report*` (but not `BudgetVarianceService`, which is tracking's), `app/BudgetPlanning/`,
+- **Owns:** `Budget*` and `Report*` (but not `BudgetVarianceService`, which is tracking's; `BudgetByMonth` reads Bills through `BillMonths`), `app/BudgetPlanning/`,
   `CategoryController`, `CategorySetupController`, `StarterSetupController`, `RecurringCharge*`,
   the report MCP tools (`Budget*Tool`, `MonthInReviewTool`, `NextYearPlanTool`, `PlanAccuracyTool`,
   `SeasonalityTool`, `WhereToFocusTool`, `YearEndForecastTool`, `ReportSections`,

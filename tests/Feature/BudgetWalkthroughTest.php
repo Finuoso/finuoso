@@ -75,7 +75,7 @@ class BudgetWalkthroughTest extends TestCase
             ->assertOk()
             ->assertSee('How March went')
             ->assertSee('Left over in March')
-            ->assertSeeInOrder(['Furthest over a twelfth of budget', 'Groceries', '+$150.00'])
+            ->assertSeeInOrder(["Furthest over the month's budget", 'Groceries', '+$150.00'])
             ->assertSee(route('reports.budget.month', ['year' => 2026, 'month' => 3]), false)
             ->assertSee('Next: where to focus');
 

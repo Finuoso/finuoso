@@ -38,7 +38,7 @@
         <div class="card h-100">
             <div class="card-body">
                 @if ($report['budgeted'])
-                    <div class="text-secondary small">Against a twelfth of the budget</div>
+                    <div class="text-secondary small">Against the month's budget</div>
                     <div class="fs-4 fw-semibold {{ $tone($left['actual'] - $left['budget']) }}">{{ $signed($left['actual'] - $left['budget']) }}</div>
                     <div class="small text-secondary">the budget leaves <x-money :amount="$left['budget']" /> a month</div>
                 @elseif ($left['last_year'] !== null)
@@ -58,7 +58,7 @@
 <div class="row g-3 mb-3">
     <div class="col-lg-6">
         <div class="card h-100">
-            <div class="card-header">Furthest over a twelfth of budget</div>
+            <div class="card-header">Furthest over the month's budget</div>
             @if ($report['overBudget']->isEmpty())
                 <div class="card-body small text-secondary">No budgeted spending line ran past its share this month.</div>
             @else

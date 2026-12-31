@@ -54,7 +54,25 @@
                     }
                 ],
                 "expense_percent_tracked": 116,
-                "expense_tone_tracked": "danger"
+                "expense_tone_tracked": "danger",
+                "expense_expected_by_month": "10000.00",
+                "income_expected_by_month": "60000.00",
+                "top_over_budget_by_month": [
+                    {
+                        "category_id": 3,
+                        "name": "Dining Out",
+                        "actual": "3100.00",
+                        "expected": "2000.00"
+                    },
+                    {
+                        "category_id": 2,
+                        "name": "Groceries",
+                        "actual": "8500.00",
+                        "expected": "8000.00"
+                    }
+                ],
+                "expense_percent_by_month": 116,
+                "expense_tone_by_month": "danger"
             },
             "savings_goals": [
                 {

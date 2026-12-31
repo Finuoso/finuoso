@@ -50,7 +50,7 @@ class BudgetMonthReviewService
 
     private const UNUSUAL_DOLLARS = 25.0;
 
-    public function __construct(private BudgetSummaryService $summary) {}
+    public function __construct(private BudgetSummaryService $summary, private BudgetByMonth $byMonth) {}
 
     public function report(int $year, ?int $month = null, ?Carbon $today = null): array
     {
@@ -89,12 +89,13 @@ class BudgetMonthReviewService
         $trailing = $this->trailingMonths($entries, $year, $month);
         $hasLastYear = isset($entries[$year - 1][$month]);
         $irregular = Category::forUser()->pluck('irregular', 'id');
+        $budgetMonths = $this->byMonth->forYear($year, $categories->pluck('annual_budget', 'category_id'));
 
-        $rows = $categories->map(function (object $row) use ($entries, $year, $month, $trailing, $hasLastYear, $irregular) {
+        $rows = $categories->map(function (object $row) use ($entries, $year, $month, $trailing, $hasLastYear, $irregular, $budgetMonths) {
             $id = $row->category_id;
             $entered = isset($entries[$year][$month][$id]);
             $actual = $entries[$year][$month][$id] ?? 0.0;
-            $budget = round($row->annual_budget / 12, 2);
+            $budget = round($budgetMonths->month($id, $month), 2);
             $before = array_map(fn (array $at) => $entries[$at[0]][$at[1]][$id] ?? 0.0, $trailing);
             $recent = $before === [] ? null : round(array_sum($before) / count($before), 2);
 
@@ -104,10 +105,12 @@ class BudgetMonthReviewService
                 'group_name' => $row->group_name,
                 'cash_flow' => $row->cash_flow,
                 'entered' => $entered,
-                'missing' => ! $entered && ! $irregular[$id],
+                // Its bills know which months it is silent in; the irregular
+                // mark speaks only for a line that has none.
+                'missing' => ! $entered && ($budgetMonths->isUneven($id) ? $budget > 0 : ! $irregular[$id]),
                 'actual' => round($actual, 2),
                 'budget' => $budget,
-                'vs_budget' => $entered && $budget > 0 ? round($actual - $budget, 2) : null,
+                'vs_budget' => $entered && $row->annual_budget > 0 ? round($actual - $budget, 2) : null,
                 'recent' => $recent,
                 'vs_recent' => ! $entered || $recent === null ? null : round($actual - $recent, 2),
                 // Inside the span of those months is a level the line has just

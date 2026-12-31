@@ -55,8 +55,8 @@
     <p class="text-muted small">
         Which months each line lands in. Every month is its average over the
         {{ count($years) === 1 ? 'one year' : count($years).' years' }} that tracked it. A budget is one figure for
-        the year and each month is measured against a twelfth of it, so a line with a season reads as over
-        in its heavy months without anything being wrong.
+        the year, spread evenly unless a <a href="{{ route('bills.index') }}">bill</a> says when it is due, so a line
+        with a season can read as over in its heavy months without anything being wrong.
         @if (count($years) === 1)
             One year is a shape, not yet a pattern.
         @endif

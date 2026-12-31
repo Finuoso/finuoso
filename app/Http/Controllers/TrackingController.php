@@ -6,6 +6,7 @@ use App\Enums\TrackingSource;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\TrackingEntry;
+use App\Services\BudgetByMonth;
 use App\Services\BudgetVarianceService;
 use App\Services\GuidanceEvaluator;
 use App\Services\TransactionSummaryService;
@@ -54,6 +55,7 @@ class TrackingController extends Controller
         YearNavigationService $years,
         TransactionSummaryService $summary,
         BudgetVarianceService $variance,
+        BudgetByMonth $byMonth,
         ?int $year = null,
     ): View {
         $year = YearParam::resolve($year);
@@ -63,7 +65,7 @@ class TrackingController extends Controller
         $entries = TrackingEntry::forUser()->where('year', $year)->get()
             ->keyBy(fn (TrackingEntry $e) => $e->category_id.'_'.$e->month);
 
-        $budgets = Budget::forUser()->where('year', $year)->pluck('amount', 'category_id');
+        $budgetMonths = $byMonth->forYear($year);
 
         // Monthly average, next to Budget/mo: this year's tracked entries only,
         // divided by the number of distinct months actually tracked — not a
@@ -125,8 +127,8 @@ class TrackingController extends Controller
             // Accounts off neither the button nor its modal is rendered, and the
             // endpoint it would have posted to 404s anyway.
             'accountsEnabled' => CurrentUser::accountsEnabled(),
-            'variance' => $variance->cellStates($categories, $entries, $budgets),
-            'budgets' => $budgets,
+            'variance' => $variance->cellStates($categories, $entries, $budgetMonths),
+            'budgetMonths' => $budgetMonths,
             'categoryAvgPerMonth' => $categoryAvgPerMonth,
             'flowAvgPerMonth' => $flowAvgPerMonth,
             'budgetExists' => $years->budgetExistsFor($year),

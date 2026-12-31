@@ -36,6 +36,7 @@ class BudgetReportService
     public function __construct(
         private BudgetSummaryService $summary,
         private YearNavigationService $years,
+        private BudgetByMonth $byMonth,
     ) {}
 
     /**
@@ -156,6 +157,11 @@ class BudgetReportService
         $expenseBudget = (float) $expense->sum('annual_budget');
         $monthsWithData = $expenseByMonth->count();
 
+        $budgetMonths = $this->byMonth->forYear($year, $rows->pluck('annual_budget', 'category_id'));
+        // What the spending lines were given for the months that hold spending.
+        $dataMonths = $expenseByMonth->keys()->map(fn ($month) => (int) $month)->all();
+        $budgetWithData = (float) $expense->sum(fn ($row) => $budgetMonths->over($row->category_id, $dataMonths));
+
         // Finished months with no spending tracked. The whole-year dial reads
         // "left for 2026" as money not spent, which is only true when every
         // month behind the reader is in it: three tracked months in December
@@ -173,11 +179,11 @@ class BudgetReportService
             'views' => [
                 ReportGaugeView::AnnualTotal->value => [
                     'value' => round($expenseActual, 2),
-                    'reference' => round($missing > 0 ? $expenseBudget * $monthsWithData / 12 : $expenseBudget, 2),
+                    'reference' => round($missing > 0 ? $budgetWithData : $expenseBudget, 2),
                 ],
                 ReportGaugeView::MonthlyAverage->value => [
                     'value' => round($expenseActual / $monthsWithData, 2),
-                    'reference' => round($expenseBudget / 12, 2),
+                    'reference' => round($budgetWithData / $monthsWithData, 2),
                 ],
             ],
             'monthsWithData' => $monthsWithData,
@@ -193,8 +199,9 @@ class BudgetReportService
         // by the same number, so the needle lands in the same place either way
         // and only its unit changes.
         $netActual = (float) $income->sum('actual_ytd') - (float) $expense->sum('actual_ytd');
-        $monthsTracked = count($this->summary->trackedMonths($year, $today));
-        $trackedRows = $this->summary->overTrackedMonths($rows, $monthsTracked);
+        $trackedMonths = $this->summary->trackedMonths($year, $today);
+        $monthsTracked = count($trackedMonths);
+        $trackedRows = $this->summary->overMonths($rows, $budgetMonths, $trackedMonths);
         $netExpected = (float) $trackedRows->where('cash_flow', CashFlow::Income)->sum('expected_ytd')
             - (float) $trackedRows->where('cash_flow', CashFlow::Expense)->sum('expected_ytd');
 
@@ -219,7 +226,7 @@ class BudgetReportService
             'monthsTracked' => $monthsTracked,
             'spendGauge' => $spendGauge,
             'cashGauge' => $cashGauge,
-            'monthly' => $this->monthlyDeltas($expenseByMonth, $monthsElapsed, $expenseBudget),
+            'monthly' => $this->monthlyDeltas($expenseByMonth, $monthsElapsed, $budgetMonths->total($expense->pluck('category_id'))),
         ];
     }
 
@@ -569,10 +576,11 @@ class BudgetReportService
      * nothing".
      *
      * @param  Collection<int, float>  $byMonth  from expenseTotalsByMonth()
+     * @param  array<int, float>  $budgets  1..12 => the month's spending budget
      */
-    private function monthlyDeltas(Collection $byMonth, int $monthsElapsed, float $annualExpenseBudget): ?array
+    private function monthlyDeltas(Collection $byMonth, int $monthsElapsed, array $budgets): ?array
     {
-        if ($monthsElapsed < 1 || $annualExpenseBudget <= 0) {
+        if ($monthsElapsed < 1 || array_sum($budgets) <= 0) {
             return null;
         }
 
@@ -588,7 +596,7 @@ class BudgetReportService
         }
 
         return [
-            'budgetPerMonth' => round($annualExpenseBudget / 12, 2),
+            'budgets' => array_map(fn (float $amount) => round($amount, 2), $budgets),
             'actuals' => $actuals,
             'monthsElapsed' => $monthsElapsed,
         ];

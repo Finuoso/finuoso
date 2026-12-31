@@ -14,13 +14,13 @@
     this cell after an autosave. The three data attributes below are how the
     server stays the single definition of the target and of
     CashFlow::unfavorableWhenOver() — the JS supplies only what actually changes,
-    the new figure and whether it is tracked at all. data-target is empty for
-    both no-target cases: a category with no budget, and a section whose `?: null`
-    collapsed a zero.
+    the new figure and whether it is tracked at all. data-target is empty where
+    nothing is budgeted. A zero is a target: a month none of the line's bills
+    fall in.
 --}}
 @props(['flow', 'actual', 'target', 'tracked' => true])
 
-@php($noTarget = $target === null || (float) $target === 0.0 || ! $tracked || $actual === null)
+@php($noTarget = $target === null || ! $tracked || $actual === null)
 {{-- Rounded before its sign is read, for the reason the Over/Under row states. --}}
 @php($diff = $noTarget ? 0.0 : round((float) $actual - (float) $target, 2))
 @php($bad = $noTarget ? null : ($flow->unfavorableWhenOver() ? $diff > 0 : $diff < 0))

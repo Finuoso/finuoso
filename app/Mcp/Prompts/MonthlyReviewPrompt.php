@@ -52,7 +52,7 @@ class MonthlyReviewPrompt extends GuidedPrompt
 
         $steps = [
             "Call `month_in_review` with {$monthArgs}. Tell me how the month compares with "
-            .'its three yardsticks (a twelfth of the year\'s budget, my recent months, and the '
+            .'its three yardsticks (the month\'s budget, my recent months, and the '
             .'same month last year), what was left over against each, and which lines were '
             .'furthest from them.',
             "Call `where_to_focus` with year {$year}. Name the spending lines furthest over "

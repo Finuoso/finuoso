@@ -125,8 +125,8 @@ class BudgetHistoryReportsTest extends TestCase
         $this->get('/reports/budget/2026/month')
             ->assertOk()
             ->assertSee('Month in Review — October 2026')
-            ->assertSeeInOrder(['Left over in October', '$4,170.00', 'Against a twelfth of the budget', '−$330.00', 'Against October 2025', '+$120.00'])
-            ->assertSeeInOrder(['Furthest over a twelfth of budget', 'Groceries', '+$300.00', 'Unlike recent months', 'Gifts'])
+            ->assertSeeInOrder(['Left over in October', '$4,170.00', "Against the month's budget", '−$330.00', 'Against October 2025', '+$120.00'])
+            ->assertSeeInOrder(["Furthest over the month's budget", 'Groceries', '+$300.00', 'Unlike recent months', 'Gifts'])
             ->assertSee(route('reports.budget.month', ['year' => 2026, 'month' => 8]), false)
             ->assertDontSee(route('reports.budget.month', ['year' => 2026, 'month' => 3]), false);
     }

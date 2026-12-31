@@ -27,7 +27,7 @@
         <x-money :amount="$actual" :precision="0" /> of <x-money :amount="$expected" :precision="0" />
     </p>
     {{-- "for N tracked months", not "through N months": the months are the
-         ones that carry tracking (BudgetSummaryService::overTrackedMonths()),
+         ones that carry tracking (BudgetSummaryService::overMonths()),
          which need not be January onward, and "through 5 months" in December
          read as a calendar span. --}}
     <p class="small text-body-secondary mb-1">{{ $verb }} for {{ $months }}&nbsp;tracked {{ Str::plural('month', $months) }}</p>

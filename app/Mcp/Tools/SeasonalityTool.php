@@ -14,7 +14,7 @@ class SeasonalityTool extends BudgetReportTool
         Returns spending by category and month, each month averaged over up to five
         tracked years at or before `year`: the heaviest and lightest months, the lines
         whose heaviest month is at least twice their own average, and for each line its
-        budget divided by twelve and how many months usually run past it.
+        average month of budget and how many months usually run past their own.
     MARKDOWN;
 
     protected function rows(BudgetReportCsvService $csv, int $year, array $input): iterable

@@ -9,8 +9,6 @@ use App\Models\Category;
 use App\Models\TrackingEntry;
 use App\Models\User;
 use App\Services\BudgetReportService;
-use App\Services\BudgetSummaryService;
-use App\Services\YearNavigationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -27,7 +25,7 @@ class BudgetReportServiceTest extends TestCase
     {
         parent::setUp();
         $this->user = $this->signIn();
-        $this->service = new BudgetReportService(new BudgetSummaryService, new YearNavigationService);
+        $this->service = app(BudgetReportService::class);
     }
 
     private function track(Category $category, int $year, int $month, float $amount): void
@@ -440,7 +438,7 @@ class BudgetReportServiceTest extends TestCase
         $this->assertSame(6000.0, $summary['cashGauge']['trackedViews']['year_to_date']['reference']);
         $this->assertSame(3000.0, $summary['cashGauge']['trackedViews']['monthly_average']['value'], '6000 ÷ 2 tracked months');
         $this->assertSame(3000.0, $summary['cashGauge']['trackedViews']['monthly_average']['reference']);
-        $this->assertSame(2000.0, $summary['monthly']['budgetPerMonth']);
+        $this->assertSame(array_fill(1, 12, 2000.0), $summary['monthly']['budgets']);
         $this->assertSame(1500.0, $summary['monthly']['actuals'][1]);
         $this->assertSame(2500.0, $summary['monthly']['actuals'][2]);
         $this->assertNull($summary['monthly']['actuals'][3], 'months past the window are null');

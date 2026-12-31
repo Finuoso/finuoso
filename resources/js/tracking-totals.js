@@ -183,6 +183,14 @@ function offMonths(row) {
 }
 
 /**
+ * Each month's budget for a row whose bills make them differ, keyed 1..12, or
+ * null where every month is the same and the cells' own target says it.
+ */
+function budgetMonths(row) {
+    return row?.dataset.budgetMonths ? JSON.parse(row.dataset.budgetMonths) : null;
+}
+
+/**
  * The year's tracked figure per month *actually tracked* — not a fixed twelfth
  * like Budget/mo, since a category three months into the year has three months
  * of pace to report — and null with nothing tracked at all, which prints an em
@@ -211,12 +219,12 @@ function paintSigned(cell, diff, noTarget, unfavorableWhenOver) {
 
 // One "vs Budget" cell. It carries its own target and its flow's predicate, so
 // this needs only the new figure and whether it is tracked at all — see the
-// component's own docblock. The zero test is unrounded, mirroring its
-// `(float) $target === 0.0`.
+// component's own docblock. A target of zero is one: a month none of the
+// line's bills fall in.
 function paintDelta(cell, actual, isTracked) {
     const raw = cell.dataset.target;
     const target = raw === '' ? null : Number(raw);
-    const noTarget = target === null || target === 0 || !isTracked || actual === null;
+    const noTarget = target === null || !isTracked || actual === null;
 
     paintSigned(cell, noTarget ? 0 : round2(actual - target), noTarget,
         cell.dataset.unfavorableWhenOver === '1');
@@ -226,7 +234,7 @@ function paintDelta(cell, actual, isTracked) {
 // paintSigned(): the figure is unsigned, an average being a level rather than a
 // gap, and its no-data state is an untinted em dash rather than a muted one.
 // The zero test on the target mirrors the component's `(float) $target === 0.0`.
-function paintAvgCell(cell, avg) {
+function paintAvgCell(cell, avg, months) {
     cell.classList.remove('text-danger', 'text-success');
 
     if (avg === null) {
@@ -237,7 +245,12 @@ function paintAvgCell(cell, avg) {
     cell.textContent = formatMoney(round2(avg));
 
     const raw = cell.dataset.target;
-    const target = raw === '' ? null : Number(raw);
+    const budgets = budgetMonths(cell.closest('tr'));
+    // An uneven line is judged against the months it tracked, so its target
+    // moves as months are filled in.
+    const target = budgets && months.length > 0
+        ? months.reduce((sum, month) => sum + (budgets[month] ?? 0), 0) / months.length
+        : (raw === '' ? null : Number(raw));
     if (target === null || target === 0) return;
 
     // Rounded before its sign is read, for the reason stated on round2.
@@ -254,19 +267,19 @@ function paintCategoryAvgs(table) {
         if (!cell) continue;
 
         let sum = 0;
-        let monthCount = 0;
+        const months = [];
         for (const input of row.querySelectorAll('.currency-input')) {
             const amount = Number.parseFloat(input.value);
             if (!Number.isFinite(amount)) continue;
             sum += amount;
-            monthCount += 1;
+            months.push(Number(input.dataset.month));
         }
-        for (const [, amount] of offMonths(row)) {
+        for (const [month, amount] of offMonths(row)) {
             sum += amount;
-            monthCount += 1;
+            months.push(month);
         }
 
-        paintAvgCell(cell, average(sum, monthCount));
+        paintAvgCell(cell, average(sum, months.length), months);
     }
 }
 
@@ -279,12 +292,17 @@ function paintFlowAvgs(table, totals, tracked) {
         const cell = row.querySelector('td[data-tracking-avg]');
         if (!cell) continue;
 
-        paintAvgCell(cell, flowAverage(totals, tracked, Number(row.dataset.flow)));
+        const flow = Number(row.dataset.flow);
+        paintAvgCell(cell, flowAverage(totals, tracked, flow), trackedMonths(tracked, flow));
     }
 }
 
+function trackedMonths(tracked, flow) {
+    return Object.keys(tracked[flow] ?? {}).filter((month) => tracked[flow][month]);
+}
+
 function flowAverage(totals, tracked, flow) {
-    const months = Object.keys(tracked[flow] ?? {}).filter((month) => tracked[flow][month]);
+    const months = trackedMonths(tracked, flow);
     const sum = months.reduce((carry, month) => carry + (totals[flow][month] ?? 0), 0);
 
     return average(sum, months.length);
@@ -351,14 +369,16 @@ function paintSectionRows(table, totals, tracked) {
 function paintOverUnder(table, totals, tracked) {
     for (const row of table.querySelectorAll('tr.over-under')) {
         const flow = Number(row.dataset.flow);
-        const budget = Number(row.dataset.monthlyBudget);
+        const rate = Number(row.dataset.monthlyBudget);
+        const budgets = budgetMonths(row);
         const unfavorableWhenOver = row.dataset.unfavorableWhenOver === '1';
 
         for (const cell of row.querySelectorAll('td[data-month]')) {
             const month = Number(cell.dataset.month);
             // A month nobody in the section has tracked is "not tracked", not
             // "zero spent", so an un-filled-in rest of the year stays neutral.
-            const noTarget = budget === 0 || !tracked[flow][month];
+            const noTarget = rate === 0 || !tracked[flow][month];
+            const budget = budgets?.[month] ?? rate;
             paintSigned(cell, round2((totals[flow][month] ?? 0) - budget), noTarget, unfavorableWhenOver);
         }
     }

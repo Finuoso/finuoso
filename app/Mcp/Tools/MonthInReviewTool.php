@@ -12,10 +12,10 @@ class MonthInReviewTool extends BudgetReportTool
     protected string $title = 'Month in review';
 
     protected string $description = <<<'MARKDOWN'
-        Returns one tracked month's spending and income beside three yardsticks: a
-        twelfth of the year's budget, the average of the tracked months just before it,
+        Returns one tracked month's spending and income beside three yardsticks: that
+        month's budget (a twelfth of the year's, with bills in the months they are due), the average of the tracked months just before it,
         and the same month last year, with what was left over by each. Also the lines
-        furthest over their twelfth and the ones unlike recent months. `month` is 1 to
+        furthest over their budget and the ones unlike recent months. `month` is 1 to
         12; without it, the latest tracked month.
     MARKDOWN;
 

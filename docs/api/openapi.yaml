@@ -149,8 +149,8 @@ paths:
       operationId: getBudget
       summary: One budget year, line by line.
       description: |
-        Every figure is for the whole year; there is none for a month or for "by now". 404 for a year
-        more than two ahead. Works with the ledger turned off.
+        `budget`, `actual` and `remaining` are for the whole year; `budget_by_month` lays the budget over
+        its months. 404 for a year more than two ahead. Works with the ledger turned off.
       security:
         - oauth: [read:budget]
       responses:
@@ -893,13 +893,23 @@ components:
             version: { type: string, const: "1" }
             min_app_version: { type: [string, "null"], description: "The oldest app build served, or null for any." }
 
+    BudgetByMonth:
+      type: array
+      description: >
+        January to December, adding up to `budget`: bills in the months they fall due, the rest of the
+        budget spread evenly. Added after v1 shipped; older servers omit it.
+      minItems: 12
+      maxItems: 12
+      items: { $ref: "#/components/schemas/Money" }
+
     BudgetFigures:
       type: object
-      required: [budget, actual, remaining]
+      required: [budget, actual, remaining, budget_by_month]
       properties:
         budget: { description: "For the whole year.", $ref: "#/components/schemas/Money" }
         actual: { description: "Tracked this year so far.", $ref: "#/components/schemas/Money" }
         remaining: { description: "`budget` less `actual`; negative when over.", $ref: "#/components/schemas/Money" }
+        budget_by_month: { $ref: "#/components/schemas/BudgetByMonth" }
 
     Budget:
       type: object
@@ -919,7 +929,7 @@ components:
           description: Every category, in the user's order, budgeted or not.
           items:
             type: object
-            required: [category_id, name, group, cash_flow, budget, actual, remaining]
+            required: [category_id, name, group, cash_flow, budget, actual, remaining, budget_by_month]
             properties:
               category_id: { $ref: "#/components/schemas/Id" }
               name: { type: string }
@@ -928,6 +938,7 @@ components:
               budget: { $ref: "#/components/schemas/Money" }
               actual: { $ref: "#/components/schemas/Money" }
               remaining: { $ref: "#/components/schemas/Money" }
+              budget_by_month: { $ref: "#/components/schemas/BudgetByMonth" }
 
     BankRow:
       type: object
@@ -1113,20 +1124,26 @@ components:
         budget:
           description: >
             The current year so far; null when the current year has nothing to compare yet. Measured
-            two ways over one set of actuals. The **calendar year so far** fields (`months_elapsed`,
+            three ways over one set of actuals. The **calendar year so far** fields (`months_elapsed`,
             `expense_expected`, `income_expected`, `top_over_budget`) prorate the budget over every
             month begun, tracked or not, so an untracked month counts as nothing spent. The
             **tracked months** fields (`months_tracked`, `expense_expected_tracked`,
             `income_expected_tracked`, `top_over_budget_tracked`, `expense_percent_tracked`,
-            `expense_tone_tracked`) prorate it over the months that hold tracking, as the web dashboard draws it, and `untracked_months` names the gap.
-            The tracked fields were added after v1 shipped; older servers omit them.
+            `expense_tone_tracked`) prorate it over the months that hold tracking, and `untracked_months` names the gap.
+            The **by month** fields (`expense_expected_by_month`, `income_expected_by_month`,
+            `top_over_budget_by_month`, `expense_percent_by_month`, `expense_tone_by_month`) take those
+            same months at their own budgets, with bills in the months they fall due. That is what the web
+            dashboard draws, so prefer them. The tracked and by month fields were added after v1 shipped;
+            older servers omit them.
           oneOf:
             - type: "null"
             - type: object
               required:
                 [year, months_elapsed, expense_actual, expense_expected, income_actual, income_expected, top_over_budget,
                  months_tracked, untracked_months, expense_expected_tracked, income_expected_tracked, top_over_budget_tracked,
-                 expense_percent_tracked, expense_tone_tracked]
+                 expense_percent_tracked, expense_tone_tracked,
+                 expense_expected_by_month, income_expected_by_month, top_over_budget_by_month,
+                 expense_percent_by_month, expense_tone_by_month]
               properties:
                 year: { type: integer }
                 months_elapsed:
@@ -1175,9 +1192,26 @@ components:
                   type: string
                   enum: [good, warning, danger]
                   description: >
-                    Tracked months: how to color `expense_percent_tracked`, as the web dashboard does.
+                    Tracked months: how to color `expense_percent_tracked`.
                     `good` up to 100, `warning` up to 110, `danger` past that. Draw an unknown value in a
                     neutral color. Added after v1 shipped; older servers omit it.
+                expense_expected_by_month:
+                  description: "By month: the spending budget of the tracked months themselves. Added after v1 shipped; older servers omit it."
+                  $ref: "#/components/schemas/Money"
+                income_expected_by_month:
+                  description: "By month: the income budget of the tracked months themselves. Added after v1 shipped; older servers omit it."
+                  $ref: "#/components/schemas/Money"
+                top_over_budget_by_month:
+                  description: "By month: up to three spending lines furthest over the budget of the tracked months. Added after v1 shipped; older servers omit it."
+                  type: array
+                  items: { $ref: "#/components/schemas/GlanceOverBudget" }
+                expense_percent_by_month:
+                  type: integer
+                  description: "By month: `expense_percent_tracked`'s reading of `expense_expected_by_month`. Added after v1 shipped; older servers omit it."
+                expense_tone_by_month:
+                  type: string
+                  enum: [good, warning, danger]
+                  description: "By month: how to color `expense_percent_by_month`, as the web dashboard does. Added after v1 shipped; older servers omit it."
         savings_goals:
           type: array
           description: Open goals, in the user's order.

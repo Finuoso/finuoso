@@ -4,6 +4,7 @@ namespace App\Import;
 
 use App\Models\Account;
 use App\Models\Transaction;
+use App\Support\DayRange;
 use App\Support\Money;
 use DateTimeImmutable;
 
@@ -93,10 +94,11 @@ final class DuplicateDetector
         $inBatch = array_flip(array_filter(array_column($rows, 'fingerprint')));
 
         $pool = $this->account->transactions()
-            ->whereBetween('date', [
-                (new DateTimeImmutable(min($dates)))->modify("-{$window} days")->format('Y-m-d'),
-                (new DateTimeImmutable(max($dates)))->modify("+{$window} days")->format('Y-m-d'),
-            ])
+            ->where(DayRange::between(
+                'date',
+                (new DateTimeImmutable(min($dates)))->modify("-{$window} days"),
+                (new DateTimeImmutable(max($dates)))->modify("+{$window} days"),
+            ))
             ->orderBy('id')
             ->get(['id', 'date', 'amount', 'payee', 'fingerprint'])
             ->reject(fn (Transaction $existing) => isset($inBatch[$existing->fingerprint]))

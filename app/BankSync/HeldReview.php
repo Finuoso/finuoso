@@ -12,6 +12,7 @@ use App\Models\Account;
 use App\Models\RemoteAccount;
 use App\Models\RemoteTransaction;
 use App\Models\Transaction;
+use App\Support\DayRange;
 use App\Support\Money;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -409,10 +410,11 @@ final class HeldReview
         $window = DuplicateDetector::NEAR_MATCH_DAYS;
         $pool = Transaction::query()
             ->where('account_id', $account->id)
-            ->whereBetween('date', [
-                $rest->min('posted_on')->subDays($window)->toDateString(),
-                $rest->max('posted_on')->addDays($window)->toDateString(),
-            ])
+            ->where(DayRange::between(
+                'date',
+                $rest->min('posted_on')->copy()->subDays($window),
+                $rest->max('posted_on')->copy()->addDays($window),
+            ))
             ->orderBy('id')
             ->get()
             ->groupBy(fn (Transaction $t) => Money::plain($t->amount));
@@ -459,10 +461,11 @@ final class HeldReview
         $window = DuplicateDetector::NEAR_MATCH_DAYS;
         $pool = Transaction::query()
             ->where('account_id', $account->id)
-            ->whereBetween('date', [
-                $unmatched->min('posted_on')->subDays($window)->toDateString(),
-                $unmatched->max('posted_on')->addDays($window)->toDateString(),
-            ])
+            ->where(DayRange::between(
+                'date',
+                $unmatched->min('posted_on')->copy()->subDays($window),
+                $unmatched->max('posted_on')->copy()->addDays($window),
+            ))
             ->orderBy('id')
             ->get()
             ->groupBy(fn (Transaction $t) => Money::plain($t->amount));

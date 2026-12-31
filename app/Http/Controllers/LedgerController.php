@@ -13,6 +13,7 @@ use App\Models\Transaction;
 use App\Services\CardPaymentPairing;
 use App\Support\CategoryRuleMatcher;
 use App\Support\CurrentUser;
+use App\Support\DayRange;
 use App\Support\LedgerFilter;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
@@ -212,7 +213,7 @@ class LedgerController extends Controller
             ->where(function ($q) use ($oldest) {
                 $q->where('date', '<', $oldest->date->toDateString())
                     ->orWhere(function ($q) use ($oldest) {
-                        $q->where('date', $oldest->date->toDateString())->where('id', '<', $oldest->id);
+                        $q->where(DayRange::on('date', $oldest->date))->where('id', '<', $oldest->id);
                     });
             })
             ->sum('amount');

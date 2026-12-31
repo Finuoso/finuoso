@@ -6,6 +6,7 @@ use App\Enums\CashFlow;
 use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\TransactionSplit;
+use App\Support\DayRange;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -186,7 +187,7 @@ class TransactionSummaryService
         return Transaction::forUser()
             ->whereNotNull('transactions.category_id')
             ->whereDoesntHave('splits')
-            ->whereBetween('transactions.date', [$from, $to])
+            ->where(DayRange::between('transactions.date', $from, $to))
             ->join('categories', 'categories.id', '=', 'transactions.category_id');
     }
 
@@ -202,6 +203,6 @@ class TransactionSummaryService
             ->whereNotNull('transaction_splits.category_id')
             ->join('transactions', 'transactions.id', '=', 'transaction_splits.transaction_id')
             ->join('categories', 'categories.id', '=', 'transaction_splits.category_id')
-            ->whereBetween('transactions.date', [$from, $to]);
+            ->where(DayRange::between('transactions.date', $from, $to));
     }
 }

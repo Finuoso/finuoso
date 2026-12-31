@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\TransactionSplit;
+use App\Support\DayRange;
 use App\Support\MerchantNormalizer;
 use App\Support\Money;
 
@@ -49,7 +50,7 @@ class CategoryPayeeSummary
             ->whereIn('account_id', $accounts)
             ->where('category_id', $category->id)
             ->whereDoesntHave('splits')
-            ->whereBetween('date', $window)
+            ->where(DayRange::between('date', ...$window))
             ->get(['account_id', 'date', 'payee', 'amount']);
 
         $splitRows = TransactionSplit::query()
@@ -57,7 +58,7 @@ class CategoryPayeeSummary
             ->join('transactions', 'transactions.id', '=', 'transaction_splits.transaction_id')
             ->whereIn('transactions.account_id', $accounts)
             ->where('transaction_splits.category_id', $category->id)
-            ->whereBetween('transactions.date', $window)
+            ->where(DayRange::between('transactions.date', ...$window))
             ->get([
                 'transactions.account_id',
                 'transactions.date',

@@ -233,6 +233,9 @@ function initMonthlyDeltas(summary) {
         format: signedMoney,
         tooltipLabel: 'vs budget',
         label: 'Monthly spending over or under budget',
+        // Only a tracked month is drawn, so only one Month in Review can open.
+        href: el.dataset.monthUrl ? (i) => `${el.dataset.monthUrl}?month=${i + 1}` : undefined,
+        linkLabel: 'open Month in Review',
     });
 }
 

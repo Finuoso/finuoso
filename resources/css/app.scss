@@ -2920,6 +2920,23 @@ td:focus-within > .memo-preview.memo-empty {
     .viz-hit {
         fill: transparent;
     }
+
+    // A column that opens a page (the monthly over/under chart). The ring is a
+    // stroke on the hit rect because browsers disagree about drawing an outline
+    // on an SVG link.
+    .viz-link {
+        outline: none;
+
+        &:hover .viz-hit {
+            fill: var(--bs-emphasis-color);
+            fill-opacity: 0.06;
+        }
+
+        &:focus-visible .viz-hit {
+            stroke: var(--bs-link-color);
+            stroke-width: 2;
+        }
+    }
 }
 
 .viz-legend {

@@ -171,7 +171,9 @@
                      delta ×12 would be a claim about a year no month made. --}}
                 <div class="card-body">
                     @if ($summary['monthly'])
-                        <div id="monthlyDeltaChart" class="report-chart report-columns viz-chart"></div>
+                        <p class="text-muted small mb-2 d-print-none">Choose a month to open it in Month in Review.</p>
+                        <div id="monthlyDeltaChart" class="report-chart report-columns viz-chart"
+                             data-month-url="{{ route('reports.budget.month', $year) }}"></div>
                     @else
                         <p class="text-secondary text-center my-4">Needs a {{ $year }} budget and some tracked months.</p>
                     @endif

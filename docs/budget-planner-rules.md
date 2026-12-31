@@ -854,6 +854,8 @@ server renders the first card so the section does not jump; the script clones tw
 
 - **Summary block**: the two arc-dial gauges and a Jan–Dec over/under column chart. The over/under
   chart never rescales and each gauge takes its unit from its own select (the card-select rule).
+  Each of its columns links to that month in Month in Review. A month with no bar has no link,
+  because Month in Review answers an untracked month with the latest tracked one.
 - **Totals by Year**: a horizontal stacked bar of group totals per tracked year, calendar-anchored
   (one of the report-vantage exceptions). Slots are assigned server-side by descending total and the
   9th+ groups fold into "Other". Legend buttons filter groups live.

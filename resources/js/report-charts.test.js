@@ -6,7 +6,7 @@
 // this file is the only cover for the swap itself.
 
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { renderGroupedYearBars, renderStackedYears, renderYearBars } from './report-charts';
+import { renderColumns, renderGroupedYearBars, renderStackedYears, renderYearBars } from './report-charts';
 
 beforeEach(() => {
     // jsdom has no ResizeObserver and mount() constructs one unconditionally.
@@ -225,4 +225,35 @@ test('grouped slots draw each mark side by side under one label', () => {
     // One label per slot, not per mark.
     const labels = [...el.querySelectorAll('.viz-tick')].map((t) => t.textContent);
     expect(labels.filter((l) => l === '2024')).toHaveLength(1);
+});
+
+const columns = (extra = {}) => ({
+    labels: ['Jan', 'Feb', 'Mar'],
+    values: [120, null, -40],
+    tones: { positive: 'bad', negative: 'good' },
+    format: String,
+    tooltipLabel: 'vs budget',
+    ...extra,
+});
+
+test('a column links where href says, and an untracked one links nowhere', () => {
+    const el = document.getElementById('chart');
+    renderColumns(el, columns({ href: (i) => `/month?month=${i + 1}`, linkLabel: 'open Month in Review' }));
+
+    const links = [...el.querySelectorAll('a')];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/month?month=1', '/month?month=3']);
+    expect(links[0].getAttribute('aria-label')).toBe('Jan: 120 vs budget, open Month in Review');
+    // The bar and the whole-column target are both inside the link.
+    expect(links.every((a) => a.querySelector('.viz-bar') && a.querySelector('.viz-hit'))).toBe(true);
+    // An img would hide the links from a screen reader.
+    expect(el.querySelector('svg').getAttribute('role')).toBe('group');
+});
+
+test('columns without an href are a plain picture', () => {
+    const el = document.getElementById('chart');
+    renderColumns(el, columns());
+
+    expect(el.querySelectorAll('a')).toHaveLength(0);
+    expect(el.querySelectorAll('.viz-bar')).toHaveLength(2);
+    expect(el.querySelector('svg').getAttribute('role')).toBe('img');
 });

@@ -203,7 +203,11 @@ function drawGauge(el, spec) {
 /**
  * Diverging column chart around a bold zero line. spec: { labels,
  * values (null = not tracked, renders nothing), format,
- * tones: {positive, negative} }.
+ * tones: {positive, negative}, href?, linkLabel? }.
+ *
+ * `href(i)` makes each drawn column a real link, so it opens in a new tab and
+ * takes focus like any other; a null value draws nothing and links nowhere.
+ * `linkLabel` says where it goes, after the column's own figure.
  */
 export function renderColumns(el, spec) {
     mount(el, spec, drawColumns);
@@ -234,7 +238,13 @@ function drawColumns(el, spec) {
     const x = (i) => margin.left + (plotW * (i + 0.5)) / n;
     const barW = Math.min(28, (plotW / n) * 0.6);
 
-    const svg = svgEl('svg', { width, height: COLUMNS_HEIGHT, viewBox: `0 0 ${width} ${COLUMNS_HEIGHT}`, role: 'img' });
+    const svg = svgEl('svg', {
+        width,
+        height: COLUMNS_HEIGHT,
+        viewBox: `0 0 ${width} ${COLUMNS_HEIGHT}`,
+        // An img hides everything inside it from a screen reader, links included.
+        role: spec.href ? 'group' : 'img',
+    });
     svg.setAttribute('aria-label', spec.label ?? 'Column chart');
     el.appendChild(svg);
 
@@ -268,15 +278,28 @@ function drawColumns(el, spec) {
         const top = Math.min(y(v), zero);
         const height = Math.max(2, Math.abs(y(v) - zero));
         const color = toneColor(v >= 0 ? tones.positive : tones.negative);
-        svg.appendChild(svgEl('rect', {
+        const href = spec.href?.(i);
+        const column = href ? svgEl('a', { class: 'viz-link', href }) : svg;
+        if (href) {
+            const figure = [format(v), spec.tooltipLabel].filter(Boolean).join(' ');
+            column.setAttribute('aria-label', [`${labels[i]}: ${figure}`, spec.linkLabel].filter(Boolean).join(', '));
+            svg.appendChild(column);
+        }
+        column.appendChild(svgEl('rect', {
             class: 'viz-bar', x: x(i) - barW / 2, y: top, width: barW, height, rx: 2, fill: color,
         }));
-        // The hit target is the whole column, far bigger than a short bar.
+        // The hit target is the whole column, far bigger than a short bar, and
+        // a link's takes in the label under it, which reads as part of the link.
         const hit = svgEl('rect', {
-            class: 'viz-hit', x: x(i) - (plotW / n) / 2, y: margin.top, width: plotW / n, height: plotH, fill: 'transparent',
+            class: 'viz-hit',
+            x: x(i) - (plotW / n) / 2,
+            y: margin.top,
+            width: plotW / n,
+            height: href ? COLUMNS_HEIGHT - margin.top - 2 : plotH,
+            fill: 'transparent',
         });
         hoverable(hit, tooltip, () => [labels[i], [{ color, value: format(v), label: spec.tooltipLabel ?? '' }]]);
-        svg.appendChild(hit);
+        column.appendChild(hit);
     });
 }
 

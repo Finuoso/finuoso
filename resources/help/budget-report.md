@@ -16,7 +16,7 @@ the year you have selected** — that year is "now" for everything on the page, 
 ## What is on it
 
 - Two gauges — how the year is going against plan.
-- A monthly over/under chart.
+- A monthly over/under chart. Choose a month to open it in **Month in Review**.
 - Group totals per tracked year, so you can see a category group moving over time.
 - A per-year table, collapsed by default.
 - Category by Year — one category's history per chart. **Add chart** puts more side by side, and **+** on a chart compares several categories in it. **Details** opens the chart's category on its own page.

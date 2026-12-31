@@ -68,6 +68,19 @@ class ReportTest extends TestCase
             ->assertSee('initBudgetReport', false);
     }
 
+    public function test_the_over_under_chart_opens_months_of_the_year_on_the_page(): void
+    {
+        $expense = Category::factory()->for($this->user)->create();
+        foreach ([2025, 2026] as $year) {
+            $this->track($expense, $year, 3, 700);
+            Budget::factory()->for($this->user)->create(['category_id' => $expense->id, 'year' => $year, 'amount' => 6000]);
+
+            $this->get("/reports/budget/{$year}")
+                ->assertOk()
+                ->assertSee('data-month-url="'.route('reports.budget.month', $year).'"', false);
+        }
+    }
+
     /**
      * Selecting a past year moves every comparison back with it: the columns
      * stop below it, the pair names it, and its actuals column reads "Actual"

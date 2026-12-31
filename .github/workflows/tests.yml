@@ -167,12 +167,6 @@ jobs:
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v4
 
-      # Names the week, so the app image's Debian upgrade is redone in each new one
-      # and this build finds the layers release.yml cached (Dockerfile.prod).
-      - name: Name the week
-        id: week
-        run: echo "value=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
-
       - name: Build the app image
         uses: docker/build-push-action@v7
         with:
@@ -182,8 +176,6 @@ jobs:
           load: true
           tags: finuoso-app:test
           cache-from: type=gha,scope=app
-          build-args: |
-            DEBIAN_WEEK=${{ steps.week.outputs.value }}
 
       - name: Check the workers' user, and that php-fpm can append to a log root created
         run: docker/php/log-permissions-test.sh finuoso-app:test

@@ -16,17 +16,14 @@ FROM php:8.4.29-fpm AS app
 # The release scan (release.yml) fails on a critical one that has a fix, which is
 # how linux-libc-dev, a build dependency, was found.
 #
-# DEBIAN_WEEK is what makes the upgrade happen again. CI builds through a layer
-# cache, and this command never changes, so without it the step ran once and every
-# later image shipped that day's packages. A hand build may leave it blank.
+# release.yml builds this stage without the layer cache. The command never changes,
+# so a cached build would keep the packages of the day it first ran.
 #
 # The compilers and headers go once the extensions are built: PHP's base image
 # keeps its own ($PHPIZE_DEPS) and nothing compiles after this. The libraries the
 # extensions load are marked as wanted first, or the autoremove takes them too.
 # PHP only warns about an extension it cannot load, so the last check reads for that.
-ARG DEBIAN_WEEK=""
-RUN echo "Debian packages as of week ${DEBIAN_WEEK:-unset}" \
-    && apt-get update && apt-get upgrade -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends \
         git \
         unzip \

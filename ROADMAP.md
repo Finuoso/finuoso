@@ -328,8 +328,8 @@ ledger, which has no date to correct and nothing for a reader without a ledger.
      names of its own, there and on `GET /budget/{year}` (the budget-lines rule in `docs/api-rules.md`).
    - The projection reads what is paid plus the dates still to come. That fixes two limits of *Paid a few
      times a year* (`categories.irregular`): it stops `pace` and nothing else, so the line still reads as
-     over budget for months, and a premium that moved from October to March is counted twice, once as paid
-     and once from last year. **Keep the checkbox** for lines with no fixed dates, such as travel; a line's
+     over budget for months, and a premium that moved *later* in the year is forecast at $0 until it is
+     paid. **Keep the checkbox** for lines with no fixed dates, such as travel; a line's
      bills win over it.
 
 Three more things ship in 0.6.0:

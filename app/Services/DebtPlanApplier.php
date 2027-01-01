@@ -5,6 +5,7 @@ namespace App\Services;
 use App\DebtPlanning\TransferPayments;
 use App\Enactment\DebtPlanEnactment;
 use App\Enums\BalanceReadingKind;
+use App\Enums\RolloverScope;
 use App\Models\DebtAccount;
 use App\Models\DebtBalanceReading;
 use App\Models\DebtPlan;
@@ -158,6 +159,11 @@ class DebtPlanApplier
                 'extra_payment' => $plan->extra_payment,
                 'rollover' => $plan->rollover,
                 'min_cascade_apr' => $plan->min_cascade_apr,
+                // A plan saved with its own limit brings it as the reader's
+                // rate, so the course never holds a limit its rate field denies.
+                'high_interest_apr' => $plan->scope() === RolloverScope::HighInterest
+                    ? $plan->min_cascade_apr
+                    : $settings->high_interest_apr,
             ])->save();
 
             // A label, not a state: the plan stays live, editable and in the
@@ -282,11 +288,10 @@ class DebtPlanApplier
             // row rather than announcing a move to "not set".
             ['Monthly amount for debt', $money($settings->monthly_pool), $money($plan->effectivePool($settings))],
             ['Extra monthly payment', $money($settings->extra_payment), $money($plan->extra_payment)],
-            ['Roll finished payments on', $settings->rollover ? 'yes' : 'no', $plan->rollover ? 'yes' : 'no'],
             [
-                'Cascade only at or above',
-                rtrim(rtrim(number_format((float) $settings->min_cascade_apr, 4), '0'), '.').'%',
-                rtrim(rtrim(number_format((float) $plan->min_cascade_apr, 4), '0'), '.').'%',
+                'Roll finished payments into',
+                $settings->scope()->labelAt((float) $settings->min_cascade_apr),
+                $plan->scope()->labelAt((float) $plan->min_cascade_apr),
             ],
         ];
 

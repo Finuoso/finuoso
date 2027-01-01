@@ -11,6 +11,7 @@ use App\Models\DebtAccount;
 use App\Models\SavingsGoal;
 use App\Models\User;
 use App\Support\EmergencyLadder;
+use App\Support\Rate;
 use Illuminate\Support\Number;
 
 /**
@@ -49,7 +50,7 @@ class EmergencyCushionRule extends GuidanceRule
 
     public function description(): string
     {
-        return 'Whether a starter emergency cushion is in place while a debt costing 15% APR or more is open.';
+        return 'Whether a starter emergency cushion is in place while a high-interest debt is open.';
     }
 
     /** Just ahead of high-apr-vs-savings: the cushion is the step before it. */
@@ -70,8 +71,10 @@ class EmergencyCushionRule extends GuidanceRule
 
     public function dormantReason(User $user): ?string
     {
-        return DebtAccount::forUser()->open()->where('apr_pct', '>=', EmergencyLadder::HIGH_RATE)->doesntExist()
-            ? 'once you have a debt at 15% APR or more'
+        $rate = EmergencyLadder::highRate();
+
+        return DebtAccount::forUser()->open()->payingDown()->where('apr_pct', '>=', $rate)->doesntExist()
+            ? 'once you have a debt at '.Rate::plain($rate).' APR or more'
             : null;
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Explain\Explainers;
 
+use App\Enums\RolloverScope;
 use App\Explain\ExplainContext;
 use App\Explain\Explainer;
 use App\Explain\Explanation;
@@ -12,6 +13,8 @@ use App\Models\DebtPlanSetting;
 use App\Services\DebtPayoffCalculator;
 use App\Services\DebtPlanProjector;
 use App\Support\CurrentUser;
+use App\Support\PromoGoals;
+use App\Support\Rate;
 
 /**
  * Why the "How to pay these off" card lists debts in this order.
@@ -55,7 +58,7 @@ class DebtPayoffOrderExplainer extends Explainer
 
     public function explain(ExplainContext $context): ?Explanation
     {
-        $debts = DebtAccount::forUser()->open()->orderByDesc('apr_pct')->get();
+        $debts = PromoGoals::onto(DebtAccount::forUser()->open()->orderByDesc('apr_pct')->get());
 
         if ($debts->isEmpty()) {
             return null;
@@ -66,7 +69,7 @@ class DebtPayoffOrderExplainer extends Explainer
 
         $strategies = $this->projector->strategies(null, $debts, $settings);
 
-        if ($strategies['avalanche']['never_pays_off'] || $strategies['snowball']['never_pays_off']) {
+        if ($strategies['avalanche']['only_kept'] || $strategies['avalanche']['never_pays_off'] || $strategies['snowball']['never_pays_off']) {
             return null;
         }
 
@@ -76,7 +79,10 @@ class DebtPayoffOrderExplainer extends Explainer
 
         // The same flag strategies() just handed the calculator, so the copy
         // below and the figures above are describing one plan rather than two.
-        $rollover = (bool) $settings->rollover;
+        $scope = $settings->scope();
+        $rollover = $scope !== RolloverScope::None;
+        $limited = $scope === RolloverScope::HighInterest;
+        $limit = Rate::plain((float) $settings->min_cascade_apr);
 
         $rows = [];
 
@@ -100,10 +106,16 @@ class DebtPayoffOrderExplainer extends Explainer
         // to see which way it was set when they were worked out.
         $rows[] = new ExplanationRow(
             label: 'When a debt is paid off',
-            value: $rollover ? 'Its payment rolls on' : 'Its payment leaves the plan',
-            note: $rollover
-                ? 'Your total monthly outlay stays the same until everything is clear.'
-                : 'Your total monthly outlay drops by that payment, so less is left to attack the next debt.',
+            value: match ($scope) {
+                RolloverScope::All => 'Its payment rolls on',
+                RolloverScope::HighInterest => 'Its payment rolls on to debts at '.$limit.' or more',
+                RolloverScope::None => 'Its payment leaves the plan',
+            },
+            note: match ($scope) {
+                RolloverScope::All => 'Your total monthly outlay stays the same until everything is clear.',
+                RolloverScope::HighInterest => 'Once no debt charges that much, your total monthly outlay drops.',
+                RolloverScope::None => 'Your total monthly outlay drops by that payment, so less is left to attack the next debt.',
+            },
         );
 
         $ruleLine = $saved > 0
@@ -121,17 +133,27 @@ class DebtPayoffOrderExplainer extends Explainer
             answerAmount: (float) max(0, $saved),
             summary: 'Every debt gets its minimum payment, then everything left over goes to whichever is top '
                 .'of this list. '
-                .($rollover
+                .($limited ? 'Only debts at '.$limit.' or more get anything past their regular payment. ' : '')
+                .($limited
+                    ? 'When one of those clears, its payment moves down to the next, and once none is left it is yours to save. '
+                    : '')
+                .($limited ? '' : ($rollover
                     ? 'When one clears, its payment moves down to the next, so the same total keeps working for you. '
                     : 'You have rolling switched off, so when one clears its payment leaves the plan rather than moving '
-                        .'down to the next — the figures below are worked out on that basis. ')
+                        .'down to the next — the figures below are worked out on that basis. '))
                 .'Two orders are worth comparing: highest interest rate first (avalanche), or '
                 .'smallest balance first (snowball, which pays off individual debts sooner but usually costs more).',
             rows: $rows,
             ruleLine: $ruleLine,
             movesThis: 'A debt\'s current rate decides its place — a promo ending or a rate changing can move it up or down the list next month. '
-                .'Rolling finished payments into the next debt moves the saving itself, which is the toggle on the Overview.',
+                .'Where finished payments go moves the saving itself, which is the choice on the Overview.',
             caveats: [
+                ...($avalanche['kept'] !== [] ? [implode(' and ', array_column($avalanche['kept'], 'name')).' '
+                    .(count($avalanche['kept']) === 1 ? 'is' : 'are').' on the regular payment only, so no extra goes there and '
+                    .'the saving above leaves '.(count($avalanche['kept']) === 1 ? 'it' : 'them').' out.'] : []),
+                ...($debts->contains(fn ($d) => $d->hasPromo() && ! $d->promoExpired()) ? ['A card on a promotional rate has a date to beat, '
+                    .'so it can sit above a debt with a higher rate. It goes first when its interest is only deferred and waiting would '
+                    .'miss the date. Otherwise it gets what clears it in time, after your high-interest debts.'] : []),
                 'Avalanche re-ranks every month by whichever rate actually applies then, including a promo that is about to end.',
                 'Snowball\'s order is fixed by today\'s balances and never changes, even as balances fall.',
                 ...($rollover ? [] : ['With rolling off, only the extra you pay on top of the minimums moves down the list. '

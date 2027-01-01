@@ -579,7 +579,7 @@ class DebtAdvisorTest extends TestCase
             ->assertDontSee('extra payment')
             ->assertSee('name="monthly_pool" value="600"', false);
 
-        $this->put('/debt-advisor/settings', ['monthly_pool' => 600, 'rollover' => 1])
+        $this->put('/debt-advisor/settings', ['monthly_pool' => 600])
             ->assertRedirect('/debt-advisor');
         $this->assertDatabaseHas('debt_plan_settings', [
             'user_id' => $this->user->id, 'monthly_pool' => 600,
@@ -827,12 +827,12 @@ class DebtAdvisorTest extends TestCase
 
         $this->get('/debt-advisor/plans')
             ->assertOk()
-            ->assertSee('Roll finished payments into the next debt')
-            ->assertSee('name="rollover"', false)
+            ->assertSee('Roll finished payments into')
+            ->assertSee('name="rollover_to"', false)
             ->assertSee('checked', false);
         $this->get('/debt-advisor/debts')->assertOk()->assertSee('its payment rolls');
 
-        $this->put('/debt-advisor/settings', ['rollover' => 0])
+        $this->put('/debt-advisor/settings', ['rollover_to' => 'none'])
             ->assertRedirect('/debt-advisor');
 
         $this->get('/debt-advisor/debts')
@@ -855,7 +855,7 @@ class DebtAdvisorTest extends TestCase
         $settings->update(['min_cascade_apr' => 10]);
         $filtered = $this->get('/debt-advisor')
             ->assertOk()
-            ->assertSee('Cascade only to debts at or above')
+            ->assertSee('High-interest starts at')
             ->assertSee('value="10"', false);
         $filtered = $this->get('/debt-advisor/debts')->assertOk();
 
@@ -882,10 +882,10 @@ class DebtAdvisorTest extends TestCase
             ->assertOk()
             ->assertSee('id="planSettingsForm"', false)
             ->assertSee('Monthly amount for debt')
-            ->assertSee('Roll finished payments into the next debt');
+            ->assertSee('Roll finished payments into');
 
         // Asserted on the course form's own ids, not on its labels: a *plan*
-        // carries a monthly amount and a rollover switch of its own, and that
+        // carries a monthly amount and a finished-payments choice of its own, and that
         // modal rightly stays on this tab.
         $this->get('/debt-advisor/plans')
             ->assertOk()
@@ -906,26 +906,21 @@ class DebtAdvisorTest extends TestCase
         ]);
 
         $this->put('/debt-advisor/settings', [
-            'monthly_pool' => '$500.00', 'rollover' => 1, 'min_cascade_apr' => 10,
+            'monthly_pool' => '$500.00', 'rollover_to' => 'high', 'high_interest_apr' => 10,
         ])->assertRedirect('/debt-advisor');
         $this->assertDatabaseHas('debt_plan_settings', [
             'user_id' => $this->user->id, 'monthly_pool' => 500, 'rollover' => true, 'min_cascade_apr' => 10,
         ]);
 
-        // The form disables (omits) min_cascade_apr while rollover is off:
-        // the stored gate survives for when rollover comes back on
-        $this->put('/debt-advisor/settings', ['monthly_pool' => 500, 'rollover' => 0])
+        // The rate survives a choice that does not use it.
+        $this->put('/debt-advisor/settings', ['monthly_pool' => 500, 'rollover_to' => 'none'])
             ->assertRedirect('/debt-advisor');
         $this->assertDatabaseHas('debt_plan_settings', [
-            'user_id' => $this->user->id, 'rollover' => false, 'min_cascade_apr' => 10,
+            'user_id' => $this->user->id, 'rollover' => false, 'high_interest_apr' => 10,
         ]);
 
-        // While rollover is off the gate is inert (passed as 0) and the input
-        // renders disabled, so the plan matches a plain min_cascade_apr = 0 run
-        $this->get('/debt-advisor/plans')
-            ->assertOk()
-            ->assertSee('name="min_cascade_apr"', false)
-            ->assertSee('disabled', false);
+        // While rollover is off the gate is inert, so the plan matches a plain
+        // min_cascade_apr = 0 run.
         $response = $this->get('/debt-advisor/debts')->assertOk();
         $this->assertSame(1, DebtPlanSetting::count());
 

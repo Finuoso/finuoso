@@ -87,7 +87,12 @@
                             </td>
                             @php($prev[$debt->id] = $paid)
                         @endforeach
-                        <td class="text-end"><x-money :amount="$rowTotal" /></td>
+                        <td class="text-end">
+                            <x-money :amount="$rowTotal" />
+                            @if (($row['from_savings'] ?? 0) > 0)
+                                <div class="small text-muted"><x-money :amount="$row['from_savings']" /> from savings</div>
+                            @endif
+                        </td>
                     </tr>
                 @endforeach
             </tbody>

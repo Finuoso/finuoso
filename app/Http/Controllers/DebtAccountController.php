@@ -11,6 +11,7 @@ use App\Models\Category;
 use App\Models\DebtAccount;
 use App\Models\DebtBalanceReading;
 use App\Services\CardChargeObserver;
+use App\Services\DebtMonthlyAmount;
 use App\Services\DebtPayoffCalculator;
 use App\Services\GuidanceEvaluator;
 use App\Support\ChargeDerivation;
@@ -51,9 +52,16 @@ class DebtAccountController extends Controller
         DebtAccount $debt,
         FollowThrough $followThrough,
         GuidanceEvaluator $guidance,
+        DebtMonthlyAmount $amount,
     ): RedirectResponse {
         $this->authorizeDebt($debt);
-        DB::transaction(fn () => $debt->update($this->validated($request, $debt)));
+        $data = $this->validated($request, $debt);
+        $moved = DB::transaction(function () use ($debt, $data, $amount) {
+            $before = clone $debt;
+            $debt->update($data);
+
+            return $amount->moveFor($before, $debt);
+        });
 
         // Pressing Save is a confirmation even when nothing moved, and
         // DebtBalancesStaleRule reads debt_accounts.updated_at as "when did
@@ -72,7 +80,7 @@ class DebtAccountController extends Controller
 
         $guidance->forget($request->user());
 
-        return redirect()->route('debt-advisor.debts')->with('status', $followThrough->status($request, 'Debt updated.'));
+        return redirect()->route('debt-advisor.debts')->with('status', $followThrough->status($request, trim('Debt updated. '.$moved)));
     }
 
     public function destroy(DebtAccount $debt): RedirectResponse
@@ -225,6 +233,7 @@ class DebtAccountController extends Controller
             // way; storing it regardless keeps the checkbox's state when a
             // promo is cleared and re-added.
             'deferred_interest' => ['nullable', 'boolean'],
+            'regular_payment_only' => ['nullable', 'boolean'],
             'minimum_payment' => ['required', 'numeric', 'gt:0', 'max:999999'],
             // The charge forecast's working, never its result: monthly_charge
             // is recomputed below from basis × pct and a posted one is ignored,
@@ -254,7 +263,9 @@ class DebtAccountController extends Controller
                 : ['nullable', 'integer', Rule::exists('assets', 'id')->where('user_id', CurrentUser::id())],
         ] + ($newAsset ? Asset::rules(prefix: 'asset_') : []), [
             'pay_by_date.after' => 'The pay by date must be a date after today.',
-        ]) + ['deferred_interest' => $request->boolean('deferred_interest')];
+        ]) + ['deferred_interest' => false];
+        $data['deferred_interest'] = $request->boolean('deferred_interest');
+        $data['regular_payment_only'] = $request->boolean('regular_payment_only');
 
         // The modal locks the balance field to the linked account's figure, but
         // a locked field is still a client-supplied value — the server is what

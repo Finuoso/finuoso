@@ -1217,7 +1217,8 @@ Aggressive preset and the ceiling is Info, because holding nothing but shares fo
 real position.
 
 **`retirement-contribution-headroom` defers to high-interest debt.** It stands down entirely while a
-debt at 15% APR or more exists, following the order buffer → high-APR debt → retirement gap → goals,
+debt at the reader's high-interest rate or more exists (one kept to its regular payment aside), following the order buffer → high-APR debt → retirement gap → goals,
 so it and `debt-budget-surplus` never claim the same dollar. It is expressed as **dormancy rather
-than a silent null**, so the guidance page says *why* it stands aside. The 15% is duplicated from
-`HighAprVersusSavingsRule` on purpose: a shared constant would make one rule depend on the other.
+than a silent null**, so the guidance page says *why* it stands aside. The rate is
+`EmergencyLadder::highRate()`, the one every savings and debt rule reads (the finished-payments rule in
+`docs/debt-rules.md`).

@@ -16,6 +16,7 @@
                         read off $baseline, which plans.blade.php only defines
                         inside its own @ if guard while this modal renders
                         outside it.
+    @param $highRate    the reader's high-interest rate, set on the Overview
 --}}
 <div class="modal fade" id="debtPlanModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -52,18 +53,12 @@
                         promotional rate that lowers a required payment then leaves the freed money in the
                         plan instead of shrinking it.</div>
                 </div>
-                <div class="form-check form-switch mb-3">
-                    <input type="hidden" name="rollover" value="0">
-                    <input class="form-check-input" type="checkbox" role="switch" id="debtPlanRollover" name="rollover" value="1" checked>
-                    <label class="form-check-label" for="debtPlanRollover">Roll finished payments into the next debt</label>
-                </div>
                 <div class="mb-3">
-                    <label class="form-label fw-bold" for="debtPlanMinApr">Cascade only to debts at or above</label>
-                    <div class="input-group">
-                        <input type="number" step="0.0001" min="0" max="100" class="form-control"
-                               id="debtPlanMinApr" name="min_cascade_apr" value="0" style="width: 7rem;">
-                        <span class="input-group-text">% APR</span>
-                    </div>
+                    @include('debts.partials._rollover-fields', [
+                        'idPrefix' => 'debtPlan',
+                        'chosen' => App\Enums\RolloverScope::All,
+                        'rate' => $highRate,
+                    ])
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-bold" for="debtPlanNote">Note

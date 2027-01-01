@@ -188,15 +188,15 @@ reads it (run their tests too), and its test filter. The JavaScript tests run wi
   (`ChargeDerivation`, `ChargeObservation`, `ChargeForecastRebaser`), `InterestCharges`,
   `SavingsVersusDebt`, `HighAprVersusSavingsRule`, `PromoRateEndingRule`,
   `DeferredInterestDeadlineRule`, `SuggestDebtPayoffWidgetRule`, `DebtOverviewTool`,
-  `DebtPayoffAtTool`, `PaymentCapacityTool`, `AnalyzeOfferTool`, `DebtCheckInPrompt`, views
-  `debts/`, `debt-advisor.js`, `payment-curve.js`, `charge-forecast.js`, the `debt-free-label`
+  `DebtPayoffAtTool`, `PaymentCapacityTool`, `AnalyzeOfferTool`, `DebtCheckInPrompt`,
+  `RolloverComparison`, `RolloverScope`, `Promo*`, `DebtMonthlyAmount`, views `debts/`, `debt-advisor.js`, `payment-curve.js`, `charge-forecast.js`, the `debt-free-label`
   component, help `debt-*.md`, `docs/debt-rules.md`.
 - **Reads:** the budget, tracking, the ledger (the charge forecast), assets (the asset a loan is
   against), savings goals, retirement (`RetirementBudgetReconciler`, `AssetClass`).
 - **Read by:** retirement (`PaymentCapacityService`, `DebtPayoffCalculator`), life insurance
   (`DebtPayoffCalculator`), savings goals, assets, accounts and the budget.
   `DebtPayoffCalculator` is the most widely read engine in the app.
-- **Tests:** `--filter='\b(Debt|PaymentAxis|PortfolioPaymentAxis|PaymentCapacity|OfferAnalyzer|TransferAnalyzer|TransferOffer|CardCharge|SavingsVersusDebt)'`
+- **Tests:** `--filter='\b(Debt|PaymentAxis|PortfolioPaymentAxis|PaymentCapacity|OfferAnalyzer|TransferAnalyzer|TransferOffer|CardCharge|SavingsVersusDebt|FinishedPayments|PromoDeadline|RegularPayment)'`
 
 ### Retirement
 

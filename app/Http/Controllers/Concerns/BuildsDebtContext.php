@@ -8,6 +8,7 @@ use App\Models\DebtPlanSetting;
 use App\Services\DebtPlanProjector;
 use App\Services\PaymentCapacityService;
 use App\Support\CurrentUser;
+use App\Support\PromoGoals;
 
 /**
  * The payload every debt-advisor tab needs: the user's debts, their plan
@@ -33,7 +34,9 @@ trait BuildsDebtContext
         // budget, stops carrying its stale minimum into `committed` and stops
         // appearing in a projection, in one place. See the close-out rule in
         // docs/debt-rules.md.
-        $debts = DebtAccount::forUser()->open()->with(['category', 'account'])->orderByDesc('apr_pct')->get();
+        $debts = PromoGoals::onto(
+            DebtAccount::forUser()->open()->with(['category', 'account'])->orderByDesc('apr_pct')->get(),
+        );
         $plans = DebtPlan::forUser()->with('actions')->orderBy('name')->get();
 
         return [

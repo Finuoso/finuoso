@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PayoffStrategy;
+use App\Enums\RolloverScope;
 use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Model;
 
@@ -21,8 +22,11 @@ class DebtPlanSetting extends Model
 {
     use BelongsToUser;
 
+    /** Where "high interest" starts until the reader says otherwise. */
+    public const DEFAULT_HIGH_RATE = 8.0;
+
     protected $fillable = [
-        'strategy', 'monthly_pool', 'extra_payment', 'rollover', 'min_cascade_apr',
+        'strategy', 'monthly_pool', 'extra_payment', 'rollover', 'min_cascade_apr', 'high_interest_apr',
     ];
 
     // In step with the migration's column defaults, the settings rule's
@@ -43,7 +47,43 @@ class DebtPlanSetting extends Model
             'extra_payment' => 'decimal:2',
             'rollover' => 'boolean',
             'min_cascade_apr' => 'decimal:4',
+            'high_interest_apr' => 'decimal:4',
         ];
+    }
+
+    /**
+     * The rate at and above which a debt counts as high-interest, for this
+     * reader. One figure for the whole app: where finished payments go, which
+     * debts a promo card waits behind, and the savings advice
+     * (EmergencyLadder). Never set, it is the APR limit they had already saved,
+     * so adding the column moved nobody's projection.
+     */
+    public function highInterestApr(): float
+    {
+        if ((float) $this->high_interest_apr > 0) {
+            return (float) $this->high_interest_apr;
+        }
+
+        $gate = (float) $this->min_cascade_apr;
+
+        return $gate > 0 ? $gate : self::DEFAULT_HIGH_RATE;
+    }
+
+    /** The signed-in reader's rate, for a caller holding no settings row. */
+    public static function highInterestRate(): float
+    {
+        return (self::forUser()->first() ?? new self)->highInterestApr();
+    }
+
+    public function scope(): RolloverScope
+    {
+        return RolloverScope::of((bool) $this->rollover, (float) $this->min_cascade_apr);
+    }
+
+    /** Take a choice and a rate together, so the limit in force is always the reader's rate. */
+    public function choose(RolloverScope $scope, float $rate): static
+    {
+        return $this->fill($scope->columns($rate) + ['high_interest_apr' => $rate]);
     }
 
     /**

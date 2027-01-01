@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToUser;
 use App\Support\ChargeDerivation;
+use App\Support\PromoGoal;
 use App\Support\UserClock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,9 +17,16 @@ class DebtAccount extends Model
 {
     use BelongsToUser, HasFactory;
 
+    /**
+     * The savings that will pay this card off when its promotional rate ends,
+     * when a goal names it. Not a column: App\Support\PromoGoals puts it here
+     * for one projection, and a clone (how a plan reshapes a debt) keeps it.
+     */
+    public ?PromoGoal $promoGoal = null;
+
     protected $fillable = [
         'category_id', 'account_id', 'asset_id', 'name', 'balance', 'apr_pct', 'promo_apr_pct',
-        'promo_ends_on', 'deferred_interest', 'minimum_payment', 'monthly_charge',
+        'promo_ends_on', 'deferred_interest', 'minimum_payment', 'regular_payment_only', 'monthly_charge',
         'charge_derivation', 'balance_target', 'pay_by_date',
         'closed_at', 'closed_balance',
     ];
@@ -32,6 +40,7 @@ class DebtAccount extends Model
             'promo_ends_on' => 'date',
             'deferred_interest' => 'boolean',
             'minimum_payment' => 'decimal:2',
+            'regular_payment_only' => 'boolean',
             'monthly_charge' => 'decimal:2',
             'charge_derivation' => 'array',
             'balance_target' => 'decimal:2',
@@ -56,6 +65,16 @@ class DebtAccount extends Model
     public function scopeOpen(Builder $query): Builder
     {
         return $query->whereNull($query->qualifyColumn('closed_at'));
+    }
+
+    /**
+     * Debts extra money may go to: everything but a loan kept to its regular
+     * payment. What the savings advice asks, since "pay this down first" is no
+     * answer for a debt the reader has said they will not pay down early.
+     */
+    public function scopePayingDown(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('regular_payment_only'), false);
     }
 
     /** Paid off, and kept. Only the Finished section asks for these. */

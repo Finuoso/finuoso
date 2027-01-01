@@ -446,7 +446,9 @@ class DemoSeeder extends Seeder
         );
         DebtAccount::query()->updateOrCreate(
             ['user_id' => $user->id, 'name' => 'Car Loan'],
-            ['balance' => 13500, 'apr_pct' => 5.9, 'minimum_payment' => 425, 'category_id' => $byName['Car Payment']->id, 'asset_id' => $car->id],
+            ['balance' => 13500, 'apr_pct' => 5.9, 'minimum_payment' => 425, 'category_id' => $byName['Car Payment']->id, 'asset_id' => $car->id,
+                // Paid on schedule: the demo's one debt that gets no extra.
+                'regular_payment_only' => true],
         );
         DebtAccount::query()->updateOrCreate(
             ['user_id' => $user->id, 'name' => 'Balance Transfer Card'],
@@ -616,24 +618,24 @@ class DemoSeeder extends Seeder
     {
         DebtPlanSetting::query()->updateOrCreate(
             ['user_id' => $user->id],
-            ['strategy' => PayoffStrategy::Avalanche, 'monthly_pool' => 1425],
+            ['strategy' => PayoffStrategy::Avalanche, 'monthly_pool' => 1000],
         );
 
         DebtPlan::query()->updateOrCreate(
             ['user_id' => $user->id, 'name' => 'Snowball, and $200 a month back'],
-            ['strategy' => PayoffStrategy::Snowball, 'monthly_pool' => 1225, 'note' => 'What easing off would cost.'],
+            ['strategy' => PayoffStrategy::Snowball, 'monthly_pool' => 800, 'note' => 'What easing off would cost.'],
         );
         $transfer = DebtPlan::query()->updateOrCreate(
-            ['user_id' => $user->id, 'name' => 'Move the Visa to a 9.99% card'],
-            ['strategy' => PayoffStrategy::Avalanche, 'monthly_pool' => 1425, 'note' => 'The fee eats most of what the lower rate saves.'],
+            ['user_id' => $user->id, 'name' => 'Move the Visa to a 11.99% card'],
+            ['strategy' => PayoffStrategy::Avalanche, 'monthly_pool' => 1000, 'note' => 'The fee eats most of what the lower rate saves.'],
         );
         DebtPlanAction::query()->firstOrCreate(
             ['plan_id' => $transfer->id, 'type' => 'balance_transfer'],
             [
                 'user_id' => $user->id, 'sort_order' => 0,
                 'params' => [
-                    'from_debt_id' => $visa->id, 'name' => 'New 9.99% card', 'fee_pct' => 5,
-                    'promo_months' => 12, 'promo_apr_pct' => 9.99, 'goto_apr_pct' => 24.99,
+                    'from_debt_id' => $visa->id, 'name' => 'New 11.99% card', 'fee_pct' => 5,
+                    'promo_months' => 12, 'promo_apr_pct' => 11.99, 'goto_apr_pct' => 24.99,
                 ],
             ],
         );

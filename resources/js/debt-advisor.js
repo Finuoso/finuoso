@@ -111,7 +111,17 @@ function initDebtModal() {
     accountSelect?.addEventListener('change', () => {
         syncDebtBalanceField();
         charge?.accountChanged();
+        suggestRegularOnly();
     });
+
+    // A new debt linked to a loan account starts kept to its regular payment.
+    // Only until the reader touches the box, and never on a debt they already have.
+    const regularOnly = document.getElementById('debtRegularOnly');
+    let suggestRegular = false;
+    const suggestRegularOnly = () => {
+        if (suggestRegular) regularOnly.checked = accountSelect?.selectedOptions[0]?.dataset.loan !== undefined;
+    };
+    regularOnly.addEventListener('change', () => { suggestRegular = false; });
 
     const promoFields = document.getElementById('promoFields');
     const promoAdd = document.getElementById('promoAdd');
@@ -277,6 +287,8 @@ function initDebtModal() {
         syncDebtBalanceField();
         set('debtApr', edit ? t.dataset.apr : '');
         set('debtMinimum', edit ? t.dataset.minimum : '');
+        regularOnly.checked = edit && t.dataset.regularOnly === '1';
+        suggestRegular = !edit;
         promoApr.value = edit ? t.dataset.promoApr || '' : '';
         promoEnds.value = edit ? t.dataset.promoEnds || '' : '';
         document.getElementById('debtDeferred').checked = edit && t.dataset.deferred === '1';
@@ -314,9 +326,11 @@ function initPlanModal() {
         document.getElementById('debtPlanForm').action = edit ? `/debt-plans/${t.dataset.id}` : '/debt-plans';
         set('debtPlanName', edit ? t.dataset.name : '');
         set('debtPlanPool', edit ? t.dataset.pool || '' : '');
-        set('debtPlanMinApr', edit ? t.dataset.minApr || '0' : '0');
         set('debtPlanNote', edit ? t.dataset.note || '' : '');
-        document.getElementById('debtPlanRollover').checked = edit ? t.dataset.rollover === '1' : true;
+        const rolloverTo = (edit && t.dataset.rolloverTo) || 'all';
+        modal.querySelectorAll('input[name="rollover_to"]').forEach((radio) => {
+            radio.checked = radio.value === rolloverTo;
+        });
     });
 }
 
@@ -854,16 +868,13 @@ function initOfferForm() {
 }
 
 function initPlanSettings() {
-    // Flipping the rollover switch saves immediately, and the APR gate only
-    // matters while payments cascade, so it greys out when rollover is off
-    // (disabled inputs are not submitted — the stored value survives).
-    const rollover = document.getElementById('rollover');
-    if (!rollover) return;
+    // Picking where finished payments go saves at once, with whatever the
+    // amount and the rate beside it hold.
+    const form = document.getElementById('planSettingsForm');
+    if (!form) return;
 
-    const minApr = document.getElementById('minApr');
-    rollover.addEventListener('change', () => {
-        minApr.disabled = !rollover.checked;
-        rollover.form.requestSubmit();
+    form.addEventListener('change', (e) => {
+        if (e.target.name === 'rollover_to') form.requestSubmit();
     });
 }
 

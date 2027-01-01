@@ -18,7 +18,7 @@
 @else
     <div class="row text-center g-2">
         <div class="col-6 col-lg-3">
-            <div class="text-muted small"><x-debt-free-label :held="$row['held_balance']" /></div>
+            <div class="text-muted small"><x-debt-free-label :held="$row['held_balance']" :kept="$row['leaves_loans']" /></div>
             <div class="fw-bold">{{ $row['debt_free_date'] }}</div>
             @if ($row['held_balance'] > 0)
                 <div class="small text-muted"><x-money :amount="$row['held_balance']" /> still owed</div>
@@ -30,7 +30,7 @@
         </div>
         <div class="col-6 col-lg-3">
             <div class="text-muted small">Monthly</div>
-            <div class="fw-bold"><x-money :amount="$row['monthly_total']" /></div>
+            <div class="fw-bold"><x-money :amount="$row['monthly_total'] + $row['kept_monthly']" /></div>
             {{-- Where the figure came from. Without it a plan following the
                  course and a plan that happens to name the same amount read
                  identically, and the blank field's whole meaning is invisible. --}}

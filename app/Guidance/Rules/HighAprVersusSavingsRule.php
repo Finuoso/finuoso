@@ -10,6 +10,7 @@ use App\Models\DebtAccount;
 use App\Models\SavingsGoal;
 use App\Models\User;
 use App\Support\EmergencyLadder;
+use App\Support\Rate;
 use Illuminate\Support\Number;
 
 /**
@@ -76,7 +77,7 @@ class HighAprVersusSavingsRule extends GuidanceRule
 
     public function description(): string
     {
-        return 'Savings no goal needs right now, beside a debt costing 15% APR or more.';
+        return 'Savings no goal needs right now, beside a high-interest debt.';
     }
 
     public function priority(): int
@@ -110,8 +111,10 @@ class HighAprVersusSavingsRule extends GuidanceRule
      */
     public function dormantReason(User $user): ?string
     {
-        if (DebtAccount::forUser()->open()->where('apr_pct', '>=', EmergencyLadder::HIGH_RATE)->doesntExist()) {
-            return 'once you have a debt at 15% APR or more';
+        $rate = EmergencyLadder::highRate();
+
+        if (DebtAccount::forUser()->open()->payingDown()->where('apr_pct', '>=', $rate)->doesntExist()) {
+            return 'once you have a debt at '.Rate::plain($rate).' APR or more';
         }
 
         return SavingsGoal::forUser()->open()->doesntExist()

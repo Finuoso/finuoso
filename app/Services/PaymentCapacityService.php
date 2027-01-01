@@ -84,7 +84,10 @@ class PaymentCapacityService
         $today ??= UserClock::today();
         $year ??= $today->year;
 
-        $committed = (float) ($scope ?? $debts)->sum(fn (DebtAccount $d) => (float) $d->minimum_payment);
+        // A loan kept to its regular payment is paid on top of the amount being
+        // judged. Its payment still comes off the spare income below. A scope is
+        // the analyzer's own selection, which it pays down whatever its flag.
+        $committed = (float) ($scope ?? $debts->where('regular_payment_only', '!=', true))->sum(fn (DebtAccount $d) => (float) $d->minimum_payment);
 
         $missing = [];
 

@@ -8,6 +8,7 @@ use App\Enums\OfferKind;
 use App\Models\DebtAccount;
 use App\Models\DebtPlan;
 use App\Models\DebtPlanAction;
+use App\Models\DebtPlanSetting;
 use App\Services\OfferAnalyzer;
 use App\Services\PaymentCapacityService;
 use App\Support\CurrentUser;
@@ -124,8 +125,9 @@ class TransferAnalyzerController extends Controller
         // why `for()` takes both.
         $capacity = $capacities->for($debts, $selected);
 
-        $analysis = $analyzer->analyze($selected, $input, $capacity, $input['payment'] ?? null);
-        $analysis['per_debt'] = $analyzer->againstEachDebt($debts, $selected, $input);
+        $rate = ['high_interest_apr' => DebtPlanSetting::highInterestRate()];
+        $analysis = $analyzer->analyze($selected, $input + $rate, $capacity, $input['payment'] ?? null);
+        $analysis['per_debt'] = $analyzer->againstEachDebt($debts, $selected, $input + $rate);
 
         return view('debts.analyzer', [
             'debts' => $debts,

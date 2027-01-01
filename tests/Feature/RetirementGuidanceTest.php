@@ -624,7 +624,7 @@ class RetirementGuidanceTest extends TestCase
 
         $reason = $rule->dormantReason($this->user);
         $this->assertNotNull($reason);
-        $this->assertStringContainsString('15% APR', $reason);
+        $this->assertStringContainsString('8% APR', $reason);
     }
 
     public function test_contribution_headroom_ignores_cheap_debt(): void

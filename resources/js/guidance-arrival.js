@@ -18,7 +18,7 @@
 // different row must not have that save credited to the suggestion.
 // See the arrival rule in docs/guidance-framework.md.
 
-export const PARAMS = ['guidance', 'target', 'focus'];
+export const PARAMS = ['guidance', 'target', 'focus', 'save_for'];
 
 // What each focus opens, looked up inside the opened modal only, so an id a
 // different page happens to reuse can never be reached (the page-module rule).
@@ -32,6 +32,8 @@ export const FOCUSES = {
     insured: { mark: '#scenarioInsured', focus: true },
     closeout: {},
     finish: {},
+    // Not from a nudge: the debt Overview's "save for it", which carries no note.
+    saving: {},
     cushion: { mark: '#goalCushion', focus: true },
     months: { mark: '#goalMonths', focus: true },
     asset: { press: '#assetAdd', mark: '#assetFields', noteBefore: true },

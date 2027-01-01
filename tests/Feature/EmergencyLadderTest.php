@@ -166,7 +166,7 @@ class EmergencyLadderTest extends TestCase
 
     public function test_the_cushion_rule_is_dormant_without_an_expensive_debt(): void
     {
-        $this->assertStringContainsString('15%', app(EmergencyCushionRule::class)->dormantReason($this->user));
+        $this->assertStringContainsString('8%', app(EmergencyCushionRule::class)->dormantReason($this->user));
     }
 
     public function test_with_no_fund_it_says_how_to_mark_one(): void

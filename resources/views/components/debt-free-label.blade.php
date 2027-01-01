@@ -10,13 +10,17 @@
     because there are eight screens naming that date and they had all said
     "debt-free". $held is that figure, 0 when no target is in play.
 
+    $kept says loans kept to their regular payment are still running on that
+    date, so the word is "Paid down by": everything else is clear, and those
+    have end dates of their own.
+
     With $owed, it appends the amount still owed after the word — for the places
     with room for a second clause; the tiles carry it on their own line instead.
 --}}
-@props(['held' => 0, 'owed' => false, 'lower' => false])
+@props(['held' => 0, 'kept' => false, 'owed' => false, 'lower' => false])
 @php
     $targets = (float) $held > 0.005;
-    $word = $targets ? 'Targets met' : 'Debt-free';
+    $word = $targets ? 'Targets met' : ($kept ? 'Paid down by' : 'Debt-free');
     $word = $lower ? lcfirst($word) : $word;
     $still = $targets && $owed
         ? ' ('.\Illuminate\Support\Number::currency((float) $held).' still owed)'

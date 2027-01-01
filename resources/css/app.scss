@@ -202,6 +202,16 @@ body.modal-scroll-lock {
 // title-to-lead gap was Bootstrap's default 0.5rem heading margin. Note body's
 // 4.5rem padding-top above already clears the navbar — this margin is air on
 // top of that, not clearance.
+// The debt Overview's four headline figures, two to a row on a phone, where a
+// mortgage's balance with its cents is wider than half a card.
+.course-figure {
+  white-space: nowrap;
+
+  @include media-breakpoint-down(sm) {
+    font-size: 1.125rem !important;
+  }
+}
+
 .page-header {
     margin-top: 1rem;
 
@@ -1150,6 +1160,17 @@ h1, h2, h3, h4, h5, h6,
         align-items: flex-start;
         padding: 0.75rem 0;
         border-bottom: var(--bs-border-width) solid var(--bs-border-color);
+    }
+
+    // The tint goes on the row: its cells end at their own height, and the one
+    // beside a taller neighbor left a blank patch.
+    tr.table-active {
+        background-color: var(--bs-table-active-bg);
+
+        > * {
+            background-color: transparent;
+            box-shadow: none;
+        }
     }
 
     // `th` too: a row's own heading cell (scope="row") is its first line.

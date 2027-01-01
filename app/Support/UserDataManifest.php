@@ -248,7 +248,7 @@ final class UserDataManifest
             new UserDataSection('assets', 'asset', $own(Asset::class),
                 keep: ['name', 'kind', 'value', 'valued_on']),
             new UserDataSection('debts', 'debt', $own(DebtAccount::class),
-                keep: ['name', 'balance', 'apr_pct', 'minimum_payment', 'promo_apr_pct', 'promo_ends_on', 'balance_target', 'pay_by_date', 'deferred_interest', 'monthly_charge', 'closed_at', 'closed_balance'],
+                keep: ['name', 'balance', 'apr_pct', 'minimum_payment', 'regular_payment_only', 'promo_apr_pct', 'promo_ends_on', 'balance_target', 'pay_by_date', 'deferred_interest', 'monthly_charge', 'closed_at', 'closed_balance'],
                 refs: ['category_id' => 'categories', 'account_id' => 'accounts', 'asset_id' => 'assets'],
                 json: ['charge_derivation' => ['account_id' => 'accounts']]),
             new UserDataSection('debt-balance-readings', 'debt-reading', $own(DebtBalanceReading::class),
@@ -264,7 +264,7 @@ final class UserDataManifest
                 // BalanceTransfer a from_debt_id or sources[].debt_id.
                 json: ['params' => ['debt_id' => 'debts', 'from_debt_id' => 'debts']]),
             new UserDataSection('debt-settings', 'debt-settings', $own(DebtPlanSetting::class),
-                keep: ['extra_payment', 'rollover', 'min_cascade_apr', 'strategy', 'monthly_pool']),
+                keep: ['extra_payment', 'rollover', 'min_cascade_apr', 'high_interest_apr', 'strategy', 'monthly_pool']),
 
             new UserDataSection('situation', 'situation', $own(Situation::class),
                 keep: ['birth_date', 'has_partner', 'child_birth_years', 'employment', 'income_pattern', 'filing_status', 'federal_rate_pct', 'state_rate_pct', 'declined']),

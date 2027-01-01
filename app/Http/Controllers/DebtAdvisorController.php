@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\RolloverScope;
 use App\Guidance\Arrival;
 use App\Http\Controllers\Concerns\BuildsDebtContext;
 use App\Models\Account;
@@ -17,6 +18,8 @@ use App\Services\DebtPayoffCalculator;
 use App\Services\DebtPlanProjector;
 use App\Services\GuidanceEvaluator;
 use App\Services\PaymentAxis;
+use App\Services\PromoOutlook;
+use App\Services\RolloverComparison;
 use App\Support\CloseoutPartners;
 use App\Support\CurrentUser;
 use App\Support\DebtHistory;
@@ -26,6 +29,7 @@ use App\Support\ViewPreference;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class DebtAdvisorController extends Controller
@@ -47,6 +51,8 @@ class DebtAdvisorController extends Controller
         PaymentAxis $axis,
         DebtBudgetReconciler $reconciler,
         CardChargeObserver $observer,
+        RolloverComparison $rollover,
+        PromoOutlook $promos,
     ): View {
         $context = $this->debtContext($projector);
 
@@ -54,6 +60,8 @@ class DebtAdvisorController extends Controller
 
         return view('debts.index', $context + [
             'curve' => $this->paymentCurve($axis, $context),
+            'choices' => $rollover->of($debts, $context['settings']),
+            'promos' => $debts->isEmpty() ? [] : $promos->of($debts, $context['comparison']['baseline']),
             // Whether the budget specifically allocated to these debts even
             // covers their interest — a fact only the reconciler's
             // category-linked scoping can answer, surfaced as an alert here
@@ -117,7 +125,8 @@ class DebtAdvisorController extends Controller
     {
         $debts = $context['debts'];
 
-        if ($debts->isEmpty() || $context['capacity'] === null) {
+        // No amount to choose while every debt is on its regular payment.
+        if ($debts->every(fn (DebtAccount $d) => $d->regular_payment_only) || $context['capacity'] === null) {
             return null;
         }
 
@@ -132,7 +141,7 @@ class DebtAdvisorController extends Controller
             // read against each other, and the card projects through the
             // settings row. Forcing the axis's own defaults here made them
             // quote different month counts for one payment.
-            'settings' => $this->courseSettings($context['settings']),
+            'settings' => $this->courseSettings($context['settings'], $context['settings']),
         ]];
 
         // Each plan's own committed payment — the comparison table's "Monthly"
@@ -169,7 +178,7 @@ class DebtAdvisorController extends Controller
                     // deliberately absent — the axis is the pool, and the
                     // plan's own figure is the marker below instead. See the
                     // plan-payment inheritance rule.
-                    'settings' => $this->courseSettings($plan),
+                    'settings' => $this->courseSettings($plan, $context['settings']),
                 ];
 
                 // Only a plan that named its own monthly amount gets a marker.
@@ -197,7 +206,7 @@ class DebtAdvisorController extends Controller
             $courses,
             $context['capacity'],
             // Nothing above clearing every balance this month is worth plotting.
-            round((float) $debts->sum(fn ($d) => (float) $d->balance), 2),
+            round((float) $debts->reject(fn ($d) => $d->regular_payment_only)->sum(fn ($d) => (float) $d->balance), 2),
             [
                 'current_payment' => $context['comparison']['baseline']['monthly_total'] ?? null,
                 'markers' => $markers,
@@ -231,13 +240,17 @@ class DebtAdvisorController extends Controller
      * `strategy` and `extra_payment` are absent on purpose; see
      * PaymentAxis::project(), which explains why neither could be honoured.
      *
-     * @return array{rollover: bool, min_cascade_apr: float}
+     * The rate is the reader's whichever row is asked, so it comes from the
+     * settings row both times.
+     *
+     * @return array{rollover: bool, min_cascade_apr: float, high_interest_apr: float}
      */
-    private function courseSettings(DebtPlan|DebtPlanSetting $of): array
+    private function courseSettings(DebtPlan|DebtPlanSetting $of, DebtPlanSetting $settings): array
     {
         return [
             'rollover' => (bool) $of->rollover,
             'min_cascade_apr' => (float) $of->min_cascade_apr,
+            'high_interest_apr' => $settings->highInterestApr(),
         ];
     }
 
@@ -304,23 +317,22 @@ class DebtAdvisorController extends Controller
         ]);
     }
 
-    public function updateSettings(Request $request): RedirectResponse
+    public function updateSettings(Request $request, GuidanceEvaluator $evaluator): RedirectResponse
     {
         $request->merge(NumericInput::sanitizeFields(
             $request->all(),
-            ['monthly_pool', 'min_cascade_apr'],
+            ['monthly_pool', 'high_interest_apr'],
         ));
 
         $validated = $request->validate([
             'monthly_pool' => ['nullable', 'numeric', 'min:0', 'max:999999'],
-            'rollover' => ['required', 'boolean'],
-            'min_cascade_apr' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'rollover_to' => ['sometimes', Rule::enum(RolloverScope::class)],
+            'high_interest_apr' => ['sometimes', 'required', 'numeric', 'gt:0', 'max:100'],
         ]);
 
         $settings = DebtPlanSetting::query()->firstOrNew(['user_id' => CurrentUser::id()]);
-        // Each is assigned only when its field was posted, the rule
-        // min_cascade_apr already followed: a form that does not render a
-        // control must not wipe what it does not know about. `strategy` is
+        // Each is assigned only when its field was posted: a form that does
+        // not render a control must not wipe what it does not know about. `strategy` is
         // one of those — nothing offers it, since every projection runs
         // avalanche — and `extra_payment` joined it 2026-08-20: no form here
         // sets it above 0 any more (see the ROADMAP entry on stacking it with
@@ -331,11 +343,26 @@ class DebtAdvisorController extends Controller
                 ? null
                 : (float) $validated['monthly_pool'];
         }
-        $settings->rollover = (bool) $validated['rollover'];
-        // Absent while the form disables it (rollover off): keep the stored
-        // value so re-enabling rollover restores the gate
-        if ($request->has('min_cascade_apr')) {
-            $settings->min_cascade_apr = (float) ($validated['min_cascade_apr'] ?? 0);
+        if ($request->hasAny(['rollover_to', 'high_interest_apr'])) {
+            $was = $settings->highInterestApr();
+            $rate = (float) ($validated['high_interest_apr'] ?? $was);
+
+            $settings->choose(
+                isset($validated['rollover_to']) ? RolloverScope::from($validated['rollover_to']) : $settings->scope(),
+                $rate,
+            );
+
+            // A plan on "High-interest debts only" was following the old rate,
+            // and the rate is the reader's rather than the plan's. One holding
+            // a different limit, saved before there was a rate, keeps it.
+            if (abs($rate - $was) > 0.00005) {
+                DebtPlan::forUser()->where('min_cascade_apr', round($was, 4))
+                    ->where('min_cascade_apr', '>', 0)
+                    ->update(['min_cascade_apr' => $rate]);
+
+                // The savings suggestions read this rate.
+                $evaluator->forget($request->user());
+            }
         }
         $settings->save();
 

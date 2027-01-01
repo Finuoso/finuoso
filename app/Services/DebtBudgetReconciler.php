@@ -80,6 +80,13 @@ class DebtBudgetReconciler
                 $on = $linked->where('category_id', $id);
                 $monthly = round((float) ($row->annual_budget ?? 0) / 12, 2);
                 $mins = round($on->sum(fn (DebtAccount $d) => (float) $d->minimum_payment), 2);
+                // A line that only pays loans kept to their regular payment has
+                // no spare to offer: what it holds past the payment is escrow or
+                // the like. Its shortfall still counts.
+                $beyond = $on->every(fn (DebtAccount $d) => $d->regular_payment_only)
+                    ? round(max(0, $monthly - $mins), 2)
+                    : 0.0;
+                $monthly = round($monthly - $beyond, 2);
 
                 return [
                     'id' => $id,
@@ -93,6 +100,7 @@ class DebtBudgetReconciler
                     // which line is short and which has room.
                     'minimums' => $mins,
                     'headroom' => round($monthly - $mins, 2),
+                    'beyond' => $beyond,
                 ];
             })
             ->values();
@@ -106,6 +114,9 @@ class DebtBudgetReconciler
             'categories' => $categories->all(),
             'budgeted' => $budgeted,
             'minimums' => $minimums,
+            // The part of both that goes to loans kept to their regular payment,
+            // which the monthly amount for debt does not include.
+            'kept' => round($linked->where('regular_payment_only', true)->sum(fn (DebtAccount $d) => (float) $d->minimum_payment), 2),
             'surplus' => round(max(0, $budgeted - $minimums), 2),
             // The other side of the surplus's max(0, ...), reported rather than
             // clamped away. A budget that does not even cover the minimums is a
@@ -118,7 +129,8 @@ class DebtBudgetReconciler
             // Whether every debt draws on a linked line. `actual` covers the
             // linked debts only and the course pays them all, so the Debts tab
             // compares the two only when they are about the same debts.
-            'covers_all' => $linked->count() === $debts->count(),
+            // Never with a kept loan among them: the course leaves those out.
+            'covers_all' => $linked->count() === $debts->count() && ! $linked->contains('regular_payment_only', true),
             // What is really being paid, which is a different question from
             // what was budgeted: an average over the months the reader has
             // *tracked*. Dividing by the calendar's called every untracked

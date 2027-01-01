@@ -3,13 +3,16 @@
 namespace App\Mcp\Figures;
 
 use App\Enums\PaymentTier;
+use App\Enums\RolloverScope;
 use App\Models\DebtAccount;
 use App\Models\DebtPlanSetting;
 use App\Services\DebtPlanProjector;
 use App\Services\PaymentCapacityService;
+use App\Services\PromoOutlook;
 use App\Support\CurrentUser;
 use App\Support\Money;
 use App\Support\PaymentCapacity;
+use App\Support\PromoGoals;
 use App\Support\UserClock;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Collection;
@@ -58,9 +61,22 @@ class DebtFigures
                 'current_apr_pct' => round($debt->currentApr($today), 2),
                 'promo_ends_on' => $debt->promo_ends_on?->toDateString(),
                 'minimum_payment' => Money::plain($debt->minimum_payment),
+                'regular_payment_only' => (bool) $debt->regular_payment_only,
                 'pay_by_date' => $debt->pay_by_date?->toDateString(),
             ])->values()->all(),
-            'course' => $this->course($this->projector->project(null, $debts, $settings, $today)),
+            'course' => $this->course($course = $this->projector->project(null, $debts, $settings, $today)),
+            'high_interest_apr_pct' => $settings->highInterestApr(),
+            'promotional_rates' => array_map(fn (array $promo) => [
+                'name' => $promo['debt']->name,
+                'ends_on' => $promo['ends_on']->toDateString(),
+                'interest_is_deferred' => (bool) $promo['debt']->deferred_interest,
+                'status' => $promo['status']->value,
+                'savings_goal' => $promo['goal']?->name,
+                'left_at_deadline' => Money::plain($promo['left']),
+                'charged_at_once' => Money::plain($promo['charged']),
+                'payment_to_clear' => Money::plain($promo['pay']),
+                'monthly_saving_to_clear' => Money::plain($promo['save']),
+            ], app(PromoOutlook::class)->of($debts, $course, $today)),
             'avalanche_vs_snowball' => [
                 // Null when either order never pays off: there is no saving to name.
                 'interest_saved_by_avalanche' => $strategies['interest_saved_by_avalanche'] === null
@@ -177,7 +193,7 @@ class DebtFigures
     private function load(): array
     {
         return [
-            DebtAccount::forUser()->open()->with(['category', 'account'])->orderByDesc('apr_pct')->get(),
+            PromoGoals::onto(DebtAccount::forUser()->open()->with(['category', 'account'])->orderByDesc('apr_pct')->get()),
             DebtPlanSetting::forUser()->first() ?? new DebtPlanSetting(['user_id' => CurrentUser::id()]),
         ];
     }
@@ -193,6 +209,15 @@ class DebtFigures
         return [
             'monthly_amount' => Money::plain($projection['monthly_total']),
             'minimum_monthly' => Money::plain($projection['committed_total']),
+            'on_regular_payments' => array_map(fn (array $loan) => [
+                'name' => $loan['name'],
+                'monthly_payment' => Money::plain($loan['monthly_payment']),
+                'paid_off' => $loan['date'],
+                'total_interest' => $money($loan['total_interest']),
+            ], $projection['kept']),
+            'finished_payments_go_to' => $projection['scope']->value,
+            'left_to_save_monthly' => Money::plain($projection['idle_now']),
+            'high_interest_clear' => $projection['high_cleared_date'],
             'pays_off' => ! $projection['never_pays_off'],
             'debt_free' => $projection['never_pays_off'] ? null : $projection['debt_free_date'],
             'months' => $projection['never_pays_off'] ? null : (int) $projection['months'],
@@ -251,6 +276,16 @@ class DebtFigures
         return [
             'monthly_amount' => $schema->string(),
             'minimum_monthly' => $schema->string()->description('Every debt\'s own minimum or pay-by requirement; a lower monthly amount is raised to this.'),
+            'on_regular_payments' => $schema->array()->items($schema->object([
+                'name' => $schema->string(),
+                'monthly_payment' => $schema->string(),
+                'paid_off' => $schema->string()->nullable(),
+                'total_interest' => $schema->string()->nullable(),
+            ]))->description('Loans the user keeps to their regular payment, paid on top of monthly_amount. The course\'s dates and interest leave them out, unless every debt is one.'),
+            'finished_payments_go_to' => $schema->string()->enum(array_column(RolloverScope::cases(), 'value'))
+                ->description('Where a finished debt\'s payment goes: "all" debts, only "high" interest ones, or "none" of them, which leaves it to save.'),
+            'left_to_save_monthly' => $schema->string()->description('The part of the monthly amount no debt is sent this month.'),
+            'high_interest_clear' => $schema->string()->nullable()->description('When the last debt at or above the user\'s high-interest rate is paid off.'),
             'pays_off' => $schema->boolean(),
             'debt_free' => $schema->string()->nullable()->description('Month and year, e.g. "Mar 2029".'),
             'months' => $schema->integer()->nullable(),

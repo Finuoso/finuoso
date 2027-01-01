@@ -165,7 +165,7 @@ enum GoalTargetSource: string
                 'groups' => ['nullable', 'array'],
                 'groups.*' => ['string', 'max:40'],
                 // The emergency-fund ladder: the starter cushion kept while a
-                // debt at 15% or more is paid down, and whether to hold a month
+                // high-interest debt is paid down, and whether to hold a month
                 // of these expenses instead. Both optional — blank is "not
                 // decided", which the emergency-cushion nudge asks about.
                 'cushion' => ['nullable', 'numeric', 'min:0', 'max:999999999'],

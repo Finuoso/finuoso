@@ -67,7 +67,7 @@ class EmergencyFundVariableIncomeRule extends GuidanceRule
 
     public function evaluate(User $user): ?Nudge
     {
-        if (DebtAccount::forUser()->open()->where('apr_pct', '>=', EmergencyLadder::HIGH_RATE)->exists()) {
+        if (DebtAccount::forUser()->open()->payingDown()->where('apr_pct', '>=', EmergencyLadder::highRate())->exists()) {
             return null;
         }
 

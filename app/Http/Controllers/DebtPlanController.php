@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\DebtPlanning\ActionRegistry;
+use App\Enums\RolloverScope;
 use App\Http\Controllers\Concerns\BuildsDebtContext;
 use App\Models\DebtPlan;
+use App\Models\DebtPlanSetting;
 use App\Models\EnactmentItem;
 use App\Services\DebtPlanApplier;
 use App\Services\DebtPlanProjector;
@@ -13,6 +15,7 @@ use App\Support\GoalSeeds;
 use App\Support\NumericInput;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -129,10 +132,10 @@ class DebtPlanController extends Controller
     {
         $request->merge(NumericInput::sanitizeFields(
             $request->all(),
-            ['monthly_pool', 'min_cascade_apr'],
+            ['monthly_pool'],
         ));
 
-        return $request->validate([
+        $validated = $request->validate([
             'name' => [
                 'required', 'string', 'max:60',
                 Rule::unique('debt_plans', 'name')
@@ -140,9 +143,12 @@ class DebtPlanController extends Controller
                     ->ignore($plan?->id),
             ],
             'monthly_pool' => ['nullable', 'numeric', 'min:0', 'max:999999'],
-            'rollover' => ['required', 'boolean'],
-            'min_cascade_apr' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'rollover_to' => ['required', Rule::enum(RolloverScope::class)],
             'note' => ['nullable', 'string', 'max:2000'],
         ]);
+
+        // A plan makes the choice; the rate it is made at is the reader's own.
+        return Arr::except($validated, 'rollover_to')
+            + RolloverScope::from($validated['rollover_to'])->columns(DebtPlanSetting::highInterestRate());
     }
 }

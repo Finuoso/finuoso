@@ -205,7 +205,7 @@ class DebtGuidanceTest extends TestCase
     {
         $rule = $this->rule(HighAprVersusSavingsRule::class);
 
-        $this->assertStringContainsString('15%', $rule->dormantReason($this->user));
+        $this->assertStringContainsString('8%', $rule->dormantReason($this->user));
 
         DebtAccount::factory()->for($this->user)->create([
             'balance' => 4000, 'apr_pct' => 22.9, 'minimum_payment' => 100,

@@ -32,12 +32,12 @@ class DebtPayoffCalculator
      *
      * @param  Collection<int, DebtAccount>  $debts
      */
-    public function compare(Collection $debts, float $extra = 0, ?Carbon $today = null, bool $rollover = true, float $minCascadeApr = 0, ?float $pool = null): array
+    public function compare(Collection $debts, float $extra = 0, ?Carbon $today = null, bool $rollover = true, float $minCascadeApr = 0, ?float $pool = null, ?float $highRate = null): array
     {
         $today ??= UserClock::today();
 
-        $avalanche = $this->simulate($debts, 'avalanche', $extra, $today, $rollover, $minCascadeApr, $pool);
-        $snowball = $this->simulate($debts, 'snowball', $extra, $today, $rollover, $minCascadeApr, $pool);
+        $avalanche = $this->simulate($debts, 'avalanche', $extra, $today, $rollover, $minCascadeApr, $pool, $highRate);
+        $snowball = $this->simulate($debts, 'snowball', $extra, $today, $rollover, $minCascadeApr, $pool, $highRate);
 
         return [
             'avalanche' => $avalanche,
@@ -71,16 +71,63 @@ class DebtPayoffCalculator
      * read: this class stays query-free, and App\Services\CardChargeObserver is
      * the only thing that looks at transactions. See the charge forecast rule
      * in docs/debt-rules.md.
+     *
+     * $highRate is the reader's high-interest rate, and it turns the promo
+     * deadline rule on: a card on a promotional rate gets what clears it by the
+     * date, behind the debts at or above this rate and ahead of extra for
+     * cheaper ones (see extras()). It also says when the last debt at or above
+     * it cleared (`high_cleared_date`). Null runs the plain strategy order.
+     * What the gate or a stopped rollover leaves unspent is each row's `idle`,
+     * since the pool is then more than the debts are paid.
+     *
+     * A card whose interest is only *deferred* is put first only when waiting
+     * would miss its date, so the first run waits and the second, needed only
+     * if that missed, does not. Where even that misses, the deadline is not
+     * worth chasing at any price: the card is ranked at the rate it is really
+     * accruing, and the cheapest of the three is kept.
      */
-    public function simulate(Collection $debts, string $strategy, float $extra = 0, ?Carbon $today = null, bool $rollover = true, float $minCascadeApr = 0, ?float $pool = null): array
+    public function simulate(Collection $debts, string $strategy, float $extra = 0, ?Carbon $today = null, bool $rollover = true, float $minCascadeApr = 0, ?float $pool = null, ?float $highRate = null): array
     {
         $today ??= UserClock::today();
+        $run = fn (bool $urgent, array $lost = []) => $this->run($debts, $strategy, $extra, $today, $rollover, $minCascadeApr, $pool, $highRate, $urgent, $lost);
+
+        $waiting = $run(false);
+
+        if ($highRate === null || $waiting['deferred_charged'] === []) {
+            return $waiting;
+        }
+
+        $racing = $run(true);
+
+        if ($racing['deferred_charged'] === []) {
+            return $racing;
+        }
+
+        $runs = [$racing, $run(true, array_keys($racing['deferred_charged'])), $waiting];
+        $cost = fn (array $result) => $result['never_pays_off'] ? INF : $result['total_interest'];
+        usort($runs, fn (array $a, array $b) => $cost($a) <=> $cost($b));
+
+        return $runs[0];
+    }
+
+    /**
+     * simulate()'s one pass. $urgent puts a deferred-interest card first when
+     * it cannot wait, and $lost names those already known to miss their date.
+     *
+     * @param  Collection<int, DebtAccount>  $debts
+     * @param  list<int>  $lost
+     */
+    private function run(Collection $debts, string $strategy, float $extra, Carbon $today, bool $rollover, float $minCascadeApr, ?float $pool, ?float $highRate, bool $urgent, array $lost): array
+    {
+        $kept = $this->keptLoans($debts, $today, $highRate);
+        $debts = $debts->reject(fn (DebtAccount $d) => $d->regular_payment_only)->values();
 
         $open = $debts
-            ->map(function (DebtAccount $d) use ($today) {
+            ->map(function (DebtAccount $d) use ($today, $highRate, $lost) {
                 $target = (float) ($d->balance_target ?? 0);
                 $promoMonths = $this->promoMonths($d, $today);
                 $required = $this->requiredPayment($d, $target, $promoMonths, $today);
+                $goal = $highRate !== null && $d->hasPromo() && ! $d->promoExpired($today->copy()) ? $d->promoGoal : null;
 
                 return (object) [
                     'id' => $d->id,
@@ -102,6 +149,16 @@ class DebtPayoffCalculator
                     // promo unless the balance was cleared in time.
                     'defers' => (bool) $d->deferred_interest && $promoMonths > 0,
                     'deferred' => 0.0,
+                    // Savings that pay it at the deadline, and so a payoff plan
+                    // of its own: such a card takes only its minimum until then.
+                    'cover' => $goal?->amount,
+                    'cover_month' => max(1, $promoMonths),
+                    // Needs clearing by a date, out of the monthly amount.
+                    'races' => $highRate !== null && $goal === null && $promoMonths > 0
+                        && (float) $d->apr_pct > (float) ($d->promo_apr_pct ?? 0),
+                    // Never one a goal is paying: a goal that falls short is said so,
+                    // not quietly made up out of the monthly amount.
+                    'lost' => $goal === null && in_array($d->id, $lost, true),
                     'done' => false,
                 ];
             })
@@ -121,20 +178,37 @@ class DebtPayoffCalculator
         $firstPayments = [];
         $schedule = [];
         $focus = [];
+        $extraTo = [];
+        $released = 0.0; // finished payments that left the plan, rollover off
+        $highClearedIn = null;
+        $deferredCharged = [];
+        $promoLeft = [];
+        $fromSavings = [];
+        $totalPaid = 0.0;
         $month = 0;
+
+        if ($open->isEmpty() && $kept['loans'] !== []) {
+            return $this->onlyKept($strategy, $kept);
+        }
 
         while ($open->contains(fn ($d) => ! $d->done) && $month < self::MAX_MONTHS) {
             $month++;
 
             foreach ($open as $debt) {
                 $debt->current_apr = $this->rateFor($debt, $month);
+                // A deferred rate that will be missed is really charging its
+                // regular one all along.
+                $debt->rank_apr = $debt->lost ? max($debt->current_apr, $debt->apr) : $debt->current_apr;
             }
             $ordered = $strategy === 'avalanche'
-                ? $open->sortBy([['current_apr', 'desc'], ['balance', 'asc']])->values()
+                ? $open->sortBy([['rank_apr', 'desc'], ['balance', 'asc']])->values()
                 : $snowballOrder;
 
             if ($month === 1) {
                 $focus = $ordered->pluck('name')->all();
+            }
+            if ($highRate !== null && $open->contains(fn ($d) => ! $d->done && $d->current_apr >= $highRate)) {
+                $highClearedIn = $month;
             }
 
             // Accrue interest at the rate in effect this month, then post the
@@ -173,13 +247,18 @@ class DebtPayoffCalculator
                     // at the foot of that month and never reaches this.
                     $debt->balance += $debt->deferred;
                     $monthInterest += $debt->deferred;
+                    $deferredCharged[$debt->id] = round($debt->deferred, 2);
                     $debt->deferred = 0.0;
                 }
             }
             $totalInterest += $monthInterest;
             $totalCharged += $recurringCharge;
 
-            $available = $pool - $reserved;
+            // What the loans kept to their regular payment have freed by now.
+            // It joins the pool, or under "don't roll" leaves the plan.
+            $fromKept = $this->freedByKept($kept['loans'], $month);
+            $joined = $rollover ? $fromKept : 0.0;
+            $available = $pool + $joined - $reserved;
 
             // Payments never cover what the balances take on: they only grow
             // (promo rates only ever step up to the regular APR, never down,
@@ -193,6 +272,10 @@ class DebtPayoffCalculator
                 $gap = $recurringInterest + $recurringCharge - $available + 1;
 
                 return $this->result($strategy, $pool, $committedTotal, [
+                    'deferred_charged' => $deferredCharged + $kept['deferred_charged'],
+                    'promo_left' => $promoLeft + $kept['promo_left'],
+                    'from_savings' => $fromSavings + $kept['from_savings'],
+                    'kept' => $kept['loans'],
                     'never_pays_off' => true,
                     'monthly_increase_needed' => round($gap, 2),
                     // The second lever, and usually the one the reader actually
@@ -206,6 +289,7 @@ class DebtPayoffCalculator
                         : null,
                     'payoffs' => array_values($payoffs),
                     'focus' => $focus,
+                    'extra_to' => $extraTo,
                 ]);
             }
 
@@ -234,20 +318,22 @@ class DebtPayoffCalculator
                 $available -= $unused;
             }
 
-            // Remainder (extra + freed payments) cascades in strategy order,
-            // never paying a debt below its balance target and skipping debts
-            // cheaper than the cascade APR threshold
-            foreach ($ordered as $debt) {
+            // Remainder (extra + freed payments), to each debt extras() names in
+            // turn, never paying one below its balance target.
+            $spread = max(0.0, $pool + $joined - $reserved - (float) $open->where('done', false)->sum('committed'));
+            $steps = $this->extras($ordered, $strategy, $month, $urgent ? $spread : INF, $minCascadeApr, $highRate);
+            if ($month === 1) {
+                $extraTo = array_values(array_unique(array_map(fn (array $step) => $step[0]->name, $steps)));
+                $focus = array_values(array_unique([...$extraTo, ...$focus]));
+            }
+            foreach ($steps as [$debt, $limit]) {
                 if ($available <= 0.005) {
                     break;
                 }
-                if ($debt->done || $debt->balance - $debt->target <= 0) {
+                $payment = min($available, $limit, $debt->balance - $debt->target);
+                if ($payment <= 0) {
                     continue;
                 }
-                if ($debt->current_apr < $minCascadeApr) {
-                    continue;
-                }
-                $payment = min($available, $debt->balance - $debt->target);
                 $debt->balance -= $payment;
                 $available -= $payment;
                 $monthPayments[$debt->id] += $payment;
@@ -256,11 +342,42 @@ class DebtPayoffCalculator
                 }
             }
 
+            // The goal pays last, on the deadline: whatever the monthly amount
+            // did not clear, out of savings and never out of the pool.
+            $saved = 0.0;
+            foreach ($open as $debt) {
+                if ($debt->done) {
+                    continue;
+                }
+                if ($debt->cover !== null && $month === $debt->cover_month) {
+                    $payment = max(0.0, min($debt->cover, $debt->balance - $debt->target));
+                    $debt->balance -= $payment;
+                    $monthPayments[$debt->id] += $payment;
+                    $fromSavings[$debt->id] = round($payment, 2);
+                    $saved += $payment;
+                }
+                if ($month === $debt->promo_months || $month === $debt->cover_month && $debt->cover !== null) {
+                    $promoLeft[$debt->id] = round(max(0.0, $debt->balance - $debt->target), 2);
+                }
+            }
+
+            $totalPaid += array_sum(array_map(fn ($p) => round($p, 2), $monthPayments));
+            foreach ($kept['loans'] as $loan) {
+                if (isset($loan['payments'][$month])) {
+                    $monthPayments[$loan['id']] = $loan['payments'][$month];
+                }
+                $saved += $loan['from_savings'][$month] ?? 0.0;
+            }
+
             $schedule[] = [
                 'month' => $month,
                 'date' => $today->copy()->addMonthsNoOverflow($month)->format('M Y'),
                 'payments' => array_map(fn ($p) => round($p, 2), $monthPayments),
                 'charges' => round($recurringCharge, 2),
+                // Paid out of a savings goal rather than the monthly amount.
+                'from_savings' => round($saved, 2),
+                // Part of the monthly amount no debt took this month.
+                'idle' => round(max(0.0, $available) + $released + $fromKept - $joined, 2),
             ];
 
             foreach ($ordered as $debt) {
@@ -273,6 +390,9 @@ class DebtPayoffCalculator
                     // every month. Rollover off: the freed payment leaves the
                     // plan instead of cascading.
                     $reserved += $debt->committed;
+                    if ($debt->target <= 0) {
+                        $released += max(0.0, $debt->committed - $debt->charge);
+                    }
                 } elseif ($debt->charge > 0) {
                     // A card that reaches zero and is *still being charged* has
                     // not freed its whole payment: only the part that was
@@ -295,15 +415,28 @@ class DebtPayoffCalculator
             }
         }
 
+        // Null while one is still open at the cap, which is not a clearing date.
+        $facts = [
+            'deferred_charged' => $deferredCharged + $kept['deferred_charged'],
+            'promo_left' => $promoLeft + $kept['promo_left'],
+            'from_savings' => $fromSavings + $kept['from_savings'],
+            'kept' => $kept['loans'],
+        ] + ($highClearedIn === null || $highClearedIn >= self::MAX_MONTHS ? [] : [
+            'high_cleared_month' => $highClearedIn,
+            'high_cleared_date' => $today->copy()->addMonthsNoOverflow($highClearedIn)->format('M Y'),
+        ]);
+
         if ($open->contains(fn ($d) => ! $d->done)) {
-            return $this->result($strategy, $pool, $committedTotal, [
+            return $this->result($strategy, $pool, $committedTotal, $facts + [
                 'never_pays_off' => true,
                 'payoffs' => array_values($payoffs),
                 'focus' => $focus,
+                'extra_to' => $extraTo,
+                'schedule' => $schedule,
             ]);
         }
 
-        return $this->result($strategy, $pool, $committedTotal, [
+        return $this->result($strategy, $pool, $committedTotal, $facts + [
             'months' => $month,
             'debt_free_date' => $today->copy()->addMonthsNoOverflow($month)->format('M Y'),
             // What is still owed when the run ends: every debt with a balance target
@@ -317,10 +450,7 @@ class DebtPayoffCalculator
                 return $target > 0 ? min((float) $d->balance, $target) : 0.0;
             }), 2),
             'total_interest' => round($totalInterest, 2),
-            'total_paid' => round(array_sum(array_map(
-                fn (array $m) => array_sum($m['payments']),
-                $schedule,
-            )), 2),
+            'total_paid' => round($totalPaid, 2),
             // New spending added over the whole run. Deliberately *not* folded
             // into total_interest or total_paid: it is neither, and a total
             // that quietly absorbed it would flatter nothing but would make
@@ -330,8 +460,191 @@ class DebtPayoffCalculator
             'total_charged' => round($totalCharged, 2),
             'payoffs' => array_values($payoffs),
             'focus' => $focus,
+            'extra_to' => $extraTo,
             'schedule' => $schedule,
         ]);
+    }
+
+    /**
+     * The loans kept to their regular payment, each run alone, since nothing
+     * any other debt does can move one. The regular-payment rule in
+     * docs/debt-rules.md.
+     *
+     * @param  Collection<int, DebtAccount>  $debts
+     * @return array{loans: list<array<string, mixed>>, deferred_charged: array<int, float>, promo_left: array<int, float>, from_savings: array<int, float>}
+     */
+    private function keptLoans(Collection $debts, Carbon $today, ?float $highRate): array
+    {
+        $kept = ['loans' => [], 'deferred_charged' => [], 'promo_left' => [], 'from_savings' => []];
+
+        foreach ($debts as $debt) {
+            if (! $debt->regular_payment_only || (float) $debt->balance <= (float) ($debt->balance_target ?? 0)) {
+                continue;
+            }
+
+            $alone = clone $debt;
+            $alone->regular_payment_only = false;
+            $run = $this->run(collect([$alone]), 'avalanche', 0, $today, true, 0, null, $highRate, false, []);
+
+            foreach (['deferred_charged', 'promo_left', 'from_savings'] as $fact) {
+                $kept[$fact] += $run[$fact];
+            }
+
+            $kept['loans'][] = [
+                'id' => $debt->id,
+                'name' => $debt->name,
+                'monthly_payment' => $run['committed_total'],
+                'month' => $run['months'],
+                'date' => $run['debt_free_date'],
+                'never_pays_off' => $run['never_pays_off'],
+                'increase_needed' => $run['never_pays_off'] ? $run['monthly_increase_needed'] : null,
+                'total_interest' => $run['total_interest'],
+                'total_charged' => $run['total_charged'],
+                'held_balance' => $run['held_balance'],
+                // Month => what was paid, and how much of it came from a goal.
+                'payments' => array_map(fn (array $row) => $row['payments'][$debt->id] ?? 0.0, array_column($run['schedule'], null, 'month')),
+                'from_savings' => array_filter(array_column($run['schedule'], 'from_savings', 'month')),
+                // A loan held at a balance target, or still being charged,
+                // goes on needing its payment.
+                'frees' => $run['never_pays_off'] || $run['held_balance'] > 0
+                    ? 0.0
+                    : max(0.0, $run['committed_total'] - $debt->monthlyCharge()),
+            ];
+        }
+
+        return $kept;
+    }
+
+    /**
+     * What those loans no longer take in a given month: a finished one's whole
+     * payment, and in its last month the part it did not need.
+     *
+     * @param  list<array<string, mixed>>  $loans
+     */
+    private function freedByKept(array $loans, int $month): float
+    {
+        return array_sum(array_map(fn (array $loan) => match (true) {
+            $loan['month'] === null || $month < $loan['month'] => 0.0,
+            $month > $loan['month'] => $loan['frees'],
+            default => max(0.0, min($loan['frees'], $loan['monthly_payment']
+                - $loan['payments'][$month] + ($loan['from_savings'][$month] ?? 0.0))),
+        }, $loans));
+    }
+
+    /**
+     * Every debt is on its regular payment, so there is nothing to put a
+     * monthly amount toward and the last loan's end is the whole answer.
+     *
+     * @param  array<string, mixed>  $kept
+     * @return array<string, mixed>
+     */
+    private function onlyKept(string $strategy, array $kept): array
+    {
+        $loans = $kept['loans'];
+        $never = in_array(true, array_column($loans, 'never_pays_off'), true);
+        $sum = fn (string $key) => round(array_sum(array_column($loans, $key)), 2);
+        usort($loans, fn (array $a, array $b) => $b['month'] <=> $a['month']);
+
+        return $this->result($strategy, 0.0, 0.0, [
+            'only_kept' => true,
+            'kept' => $kept['loans'],
+            'deferred_charged' => $kept['deferred_charged'],
+            'promo_left' => $kept['promo_left'],
+            'from_savings' => $kept['from_savings'],
+            'never_pays_off' => $never,
+        ] + ($never ? ['monthly_increase_needed' => $sum('increase_needed')] : [
+            'months' => $loans[0]['month'],
+            'debt_free_date' => $loans[0]['date'],
+            'held_balance' => $sum('held_balance'),
+            'total_interest' => $sum('total_interest'),
+            'total_charged' => $sum('total_charged'),
+        ]));
+    }
+
+    /**
+     * Who gets the money past the required payments this month, in order, each
+     * with the most it takes. The promo deadline rule in docs/debt-rules.md.
+     *
+     * 1. A deferred-interest card that waiting would make miss its date, for
+     *    what cannot be left to later months.
+     * 2. Debts at or above the reader's rate, highest first, each in full.
+     * 3. Everything else in rate order. A card on a promotional rate is in it
+     *    twice: for the even share that clears it by the date, at the rate it
+     *    is about to charge and whatever the APR gate says; then, as any debt
+     *    is, in full at today's rate if the gate allows it.
+     *
+     * Snowball keeps its own order and has no second group: the deadlines come
+     * first, then the smallest balance.
+     *
+     * @param  Collection<int, object>  $ordered  every debt, in the strategy's order
+     * @param  float  $spread  what there is past the required payments in a month; INF never hurries
+     * @return list<array{0: object, 1: float}>
+     */
+    private function extras(Collection $ordered, string $strategy, int $month, float $spread, float $minCascadeApr, ?float $highRate): array
+    {
+        $owing = $ordered->filter(fn ($d) => ! $d->done && $d->balance - $d->target > 0)->values();
+        $plain = fn (Collection $debts) => $debts
+            ->filter(fn ($d) => $d->rank_apr >= $minCascadeApr)
+            ->map(fn ($d) => [$d, INF, $d->rank_apr, 0])->values()->all();
+
+        $racing = $owing->filter(fn ($d) => $d->races && ! $d->lost && $month <= $d->promo_months)
+            ->sortBy('promo_months')->values();
+
+        if ($racing->isEmpty() && $strategy !== 'avalanche' || $highRate === null) {
+            return $plain($owing);
+        }
+
+        $urgent = [];
+        $shares = [];
+        $owedByDeadlines = 0.0;
+        $handed = 0.0;
+
+        foreach ($racing as $debt) {
+            // What its own required payment leaves at the deadline, this
+            // month's having been made, with interest and new charges on the way.
+            $monthsAfter = $debt->promo_months - $month;
+            $rate = 1 + $debt->promo_apr / 1200;
+            $growth = 1.0;
+            $sum = 0.0;
+            for ($m = 1; $m <= $monthsAfter; $m++) {
+                $sum = $sum * $rate + 1;
+                $growth *= $rate;
+            }
+            $short = $debt->balance * $growth + ($debt->charge - $debt->committed) * $sum - $debt->target;
+
+            if ($short <= 0.005) {
+                continue;
+            }
+
+            $share = $short / ($sum * $rate + 1);
+
+            if ($debt->defers) {
+                // Cards with a date share one pool of later months, so each is
+                // tested with everything due before it.
+                $owedByDeadlines += $short;
+                $now = is_infinite($spread) ? 0.0 : $owedByDeadlines - $spread * $monthsAfter - $handed;
+                if ($now > 0.005) {
+                    $urgent[] = [$debt, min($now, $short), $debt->apr, 1];
+                    $handed += min($now, $short);
+                    $share = max(0.0, $share - $now);
+                }
+            }
+
+            if ($share > 0.005) {
+                $shares[] = [$debt, $share, $debt->apr, 1];
+            }
+        }
+
+        if ($strategy !== 'avalanche') {
+            return [...$urgent, ...$shares, ...$plain($owing)];
+        }
+
+        [$high, $rest] = $owing->partition(fn ($d) => $d->rank_apr >= $highRate);
+        $others = [...$shares, ...$plain($rest)];
+        // Stable, so the strategy's own tie-break stands.
+        usort($others, fn (array $a, array $b) => [$b[2], $b[3]] <=> [$a[2], $a[3]]);
+
+        return [...$urgent, ...$plain($high), ...$others];
     }
 
     /**
@@ -728,6 +1041,23 @@ class DebtPayoffCalculator
             // the debts finish in — a small low-rate loan can finish before the
             // card the extra is going to.
             'focus' => [],
+            // `focus` without the debts the APR gate keeps at their required
+            // payment: who an extra dollar can reach at all this month.
+            'extra_to' => [],
+            'high_cleared_date' => null,
+            'high_cleared_month' => null,
+            // By debt id. Interest a deferred promo charged all at once; what
+            // was still owed the month a promotional rate ended; and what a
+            // savings goal paid that month.
+            'deferred_charged' => [],
+            'promo_left' => [],
+            'from_savings' => [],
+            // Loans kept to their regular payment, each with its own end. Never
+            // in the figures above, which are about the debts being paid down,
+            // unless there is nothing else (`only_kept`).
+            'kept' => [],
+            'kept_monthly' => round(array_sum(array_column($overrides['kept'] ?? [], 'monthly_payment')), 2),
+            'only_kept' => false,
             'schedule' => [],
             'monthly_total' => round($pool, 2),
             // What these debts actually require before a dollar of extra or

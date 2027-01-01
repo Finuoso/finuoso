@@ -5,6 +5,7 @@ namespace App\Mcp\Figures;
 use App\Enums\OfferKind;
 use App\Mcp\Tools\ToolRefusal;
 use App\Models\DebtAccount;
+use App\Models\DebtPlanSetting;
 use App\Services\OfferAnalyzer;
 use App\Services\PaymentCapacityService;
 use App\Support\CurrentUser;
@@ -62,6 +63,7 @@ class OfferFigures
             'deferred_interest' => false, 'payment' => null, 'credit_limit' => null,
         ];
         unset($terms['debts']);
+        $terms['high_interest_apr'] = DebtPlanSetting::highInterestRate();
 
         // TransferAnalyzerController::checkAgainstTheDebts(), the half that
         // applies without a payment field.

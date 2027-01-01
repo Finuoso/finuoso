@@ -36,6 +36,12 @@
              App\Services\StaleFigureReview. --}}
         <a class="btn btn-outline-secondary" href="{{ route('balances.index') }}">Update balances</a>
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#goalModal"
+                @if ($saveFor)
+                    data-guidance-arrival="saving"
+                    data-seed-name="Pay off {{ $saveFor->name }}"
+                    data-seed-date="{{ $saveFor->promo_ends_on->toDateString() }}"
+                    data-seed-debt="{{ $saveFor->id }}"
+                @endif
                 data-mode="new">New Goal</button>
     </span>
 </div>
@@ -359,7 +365,7 @@
                             amount includes property tax.</div>
                     </div>
                     {{-- The emergency-fund ladder (docs/savings-goal-rules.md): what
-                         to keep back while a debt at 15% or more is paid down. Blank
+                         to keep back while a high-interest debt is paid down. Blank
                          is "not decided", never zero, and the app offers no figure
                          of its own. The factors list is filled from the estimate
                          response and only ever states facts beside the checkbox. --}}
@@ -372,7 +378,7 @@
                                    name="target_params[cushion]" placeholder="Your choice" disabled>
                         </div>
                         <div class="form-text">Enough for a surprise bill: a repair, or an insurance deductible.
-                            Money above it is suggested for any debt at 15% APR or more, and the fund is
+                            Money above it is suggested for any debt at {{ App\Support\Rate::plain(App\Support\EmergencyLadder::highRate()) }} APR or more, and the fund is
                             built back to its full target once that debt is gone.</div>
                         <div class="form-check mt-2">
                             <input class="form-check-input" type="checkbox" id="goalHoldMonth"
@@ -847,13 +853,16 @@ document.getElementById('goalModal').addEventListener('show.bs.modal', (e) => {
     document.getElementById('goalModalTitle').textContent = isEdit ? 'Edit Goal' : 'New Goal';
     document.getElementById('goalMethod').value = isEdit ? 'PUT' : 'POST';
     form.action = isEdit ? `/savings-goals/${trigger.dataset.id}` : '{{ route('savings-goals.store') }}';
-    document.getElementById('goalName').value = isEdit ? trigger.dataset.name : '';
+    // Filled in for the debt the reader came to save for, the first time only.
+    const seed = { name: trigger.dataset.seedName, date: trigger.dataset.seedDate, debt: trigger.dataset.seedDebt };
+    ['seedName', 'seedDate', 'seedDebt'].forEach((key) => delete trigger.dataset[key]);
+    document.getElementById('goalName').value = isEdit ? trigger.dataset.name : (seed.name || '');
     document.getElementById('goalTarget').value = isEdit ? trigger.dataset.target : '';
-    document.getElementById('goalDate').value = isEdit ? (trigger.dataset.date || '') : '';
+    document.getElementById('goalDate').value = isEdit ? (trigger.dataset.date || '') : (seed.date || '');
     document.getElementById('goalStart').value = isEdit ? trigger.dataset.start : '';
     ongoingInput.checked = isEdit && trigger.dataset.ongoing === '1';
     syncGoalDateFields();
-    sourceSelect.value = isEdit ? (trigger.dataset.source || '') : '';
+    sourceSelect.value = isEdit ? (trigger.dataset.source || '') : (seed.debt ? 'debt_balances' : '');
     monthsInput.value = isEdit ? (trigger.dataset.months || '6') : '6';
     cushionInput.value = isEdit ? (trigger.dataset.cushion || '') : '';
     holdMonthInput.checked = isEdit && trigger.dataset.holdMonth === '1';
@@ -871,7 +880,7 @@ document.getElementById('goalModal').addEventListener('show.bs.modal', (e) => {
         ? `cat:${trigger.dataset.category}`
         : (isEdit && trigger.dataset.groupName ? `grp:${trigger.dataset.groupName}` : '');
     if (debtsSelect) {
-        const chosen = (isEdit ? trigger.dataset.debts || '' : '').split(',').filter(Boolean);
+        const chosen = (isEdit ? trigger.dataset.debts || '' : seed.debt || '').split(',').filter(Boolean);
         [...debtsSelect.options].forEach((option) => {
             option.selected = chosen.includes(option.value);
         });

@@ -2,7 +2,7 @@
 title: Promotional rates and deferred interest
 summary: What happens when a promotional APR ends, and why deferred interest is not the same as 0%.
 category: planning-tools
-related: [debt-advisor]
+related: [debt-advisor, savings-goals]
 cta: Look at your debts
 cta_route: debt-advisor.debts
 ---
@@ -23,6 +23,25 @@ it does.
 That is why a promotion ending is worth knowing about a few months ahead: paying the balance
 down while the rate is still low costs nothing extra, and the same dollars buy less once it is
 not.
+
+## Two ways to beat the date
+
+The card does not have to be paid off straight away. It has to be paid off **before the rate ends**,
+so you can either pay it down or keep its regular payment and save the rest in a savings goal until
+then. Saving keeps the money within reach in the meantime.
+
+**Promotional rates and their deadlines**, on the debt advisor's Overview, says whether each card
+clears in time and what either way would take a month. **Save for it** opens a new goal filled in
+for that card. Once a goal is there, the advisor counts on it: the card gets its regular payment,
+and the goal pays the rest just before the rate ends. If the goal won't hold enough by then, the
+page says how far short it is.
+
+A goal counts only when its target is **Clearing a debt outright**, for that debt. A goal you typed
+a figure for is not matched to a card by its name.
+
+Without a goal, extra money goes to your high-interest debts first, and then to what clears the
+card in time. A card whose interest is **deferred** is the exception: if it would miss its date, it
+goes first.
 
 ## Deferred interest is a different product
 

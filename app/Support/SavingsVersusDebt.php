@@ -30,8 +30,8 @@ use Illuminate\Support\Number;
  * stays and states its condition, rather than being withheld or being left to
  * bury the caveat in picker help text.
  *
- * **The threshold is `AssetClass::Cash`, and it is deliberately not the 15% that
- * `HighAprVersusSavingsRule` uses.** The two answer different questions. That
+ * **The threshold is `AssetClass::Cash`, and it is deliberately not the
+ * reader's high-interest rate that `HighAprVersusSavingsRule` uses.** The two answer different questions. That
  * rule interrupts a reader who did not ask, so its bar is "is this worth a
  * nudge at all", set high enough that a genuinely arguable case stays quiet.
  * This one answers a reader mid-decision who has already pointed at a debt, and
@@ -134,7 +134,8 @@ final readonly class SavingsVersusDebt
         $ceiling = max($cash, (float) $promotional->max(fn (DebtAccount $debt) => (float) $debt->apr_pct));
 
         $worst = $others
-            ->filter(fn (DebtAccount $debt) => (float) $debt->balance > 0 && $debt->currentApr($today) > $ceiling)
+            // A loan kept to its regular payment is not one this cash would go to.
+            ->filter(fn (DebtAccount $debt) => (float) $debt->balance > 0 && ! $debt->regular_payment_only && $debt->currentApr($today) > $ceiling)
             ->sortByDesc(fn (DebtAccount $debt) => $debt->currentApr($today))
             ->first();
 

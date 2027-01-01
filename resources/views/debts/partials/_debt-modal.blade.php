@@ -26,8 +26,9 @@
             </div>
             <div class="modal-body">
                 <div class="mb-3">
-                    <div class="form-text">Mortgages and Car Loans are often better left out of this mix unless you
-                        have a reason to pay them off early, such as a high interest rate.</div>
+                    <div class="form-text">Add your mortgage and car loan too, so your net worth, life insurance and
+                        retirement plans can count them. If you don't plan to pay one off early, keep it to its
+                        regular payment below.</div>
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-bold" for="debtName">Name</label>
@@ -42,12 +43,13 @@
                             @foreach ($accounts as $account)
                                 <option value="{{ $account->id }}"
                                         data-balance="{{ $account->owedBalance() }}"
+                                        @if ($account->type === App\Enums\AccountType::Loan) data-loan @endif
                                         @if ($account->debtAccount) data-linked-debt="{{ $account->debtAccount->id }}" @endif>
                                     {{ $account->name }}
                                 </option>
                             @endforeach
                         </select>
-                        <div class="form-text">If this debt is a credit card you already track in your ledger, link
+                        <div class="form-text">If you already track this card or loan in your ledger, link
                             it here and its balance fills in on its own — no need to copy it over by hand.</div>
                     </div>
                 @endif
@@ -93,6 +95,14 @@
                     <label class="form-label fw-bold" for="debtMinimum">Minimum monthly payment</label>
                     <div class="input-group"><span class="input-group-text">$</span>
                         <input type="text" inputmode="decimal" class="form-control money-input" id="debtMinimum" name="minimum_payment" required></div>
+                </div>
+                <div class="form-check mb-3">
+                    <input type="hidden" name="regular_payment_only" value="0">
+                    <input class="form-check-input" type="checkbox" id="debtRegularOnly" name="regular_payment_only" value="1">
+                    <label class="form-check-label" for="debtRegularOnly">Keep this debt to its regular payment</label>
+                    <div class="form-text">For a mortgage or car loan you'll pay on schedule. No extra goes to it, and its
+                        payment is on top of your monthly amount for debt. When it ends, that payment can go to your
+                        other debts.</div>
                 </div>
                 {{-- Ongoing charges, in the same disclosure shell the promotional
                      block and the payoff constraints use.

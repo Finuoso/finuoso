@@ -244,7 +244,8 @@ check produced one removal and one gate rather than a caveat on each.
   money, favorable with the date the goal has to beat, and **null for everything else** (a cheap
   fixed-rate loan neither loses money nor races a deadline). The figure is produced either way; the
   verdict states the condition rather than withholding the answer.
-- **The threshold is `AssetClass::Cash` (~3%), deliberately not `HighAprVersusSavingsRule`'s 15%.**
+- **The threshold is `AssetClass::Cash` (~3%), deliberately not the high-interest rate
+  `HighAprVersusSavingsRule` uses.**
   That rule interrupts a reader who did not ask, so its bar is *is this worth a nudge at all*; this one
   answers a reader mid-decision who has pointed at a debt, so its bar is *does this lose money*, the
   app's own bundled cash rate. Unifying them would break whichever lost; `SavingsVersusDebt`'s
@@ -315,7 +316,8 @@ emergency fund is the goal whose `target_source` is `MonthsOfExpenses`.
 
 - **Five stages** (`App\Enums\LadderStage`), derived on every read and never stored: *NoFund* (no
   such goal), *Reserve* (no open debt whose **promo-aware** `currentApr()` is at or above
-  `EmergencyLadder::HIGH_RATE`, 15%), *Unsized* (no cushion chosen), *Cushion* (below it) and *Payoff*
+  the reader's high-interest rate, `EmergencyLadder::highRate()`, 8% unless they change it, leaving out
+  loans kept to their regular payment), *Unsized* (no cushion chosen), *Cushion* (below it) and *Payoff*
   (at or above it). The rules reading it are disjoint by stage: `emergency-cushion` speaks in NoFund,
   Unsized and Cushion; `high-apr-vs-savings` in Payoff (and, for money past other goals' targets, in
   NoFund and Unsized); neither in Reserve.
@@ -347,4 +349,4 @@ emergency fund is the goal whose `target_source` is `MonthsOfExpenses`.
   re-arms at 30, 14 and 7 days, and when a short goal becomes covered.
 - **Known limits, on purpose for now** (all in `ROADMAP.md`): a fund typed as a flat figure reads as
   NoFund (whose nudge says how to mark one, rather than guessing from a name); the reader's preferred
-  approach and their own high-rate line are not settings; and there is no cushion calculator.
+  approach is not a setting; and there is no cushion calculator.

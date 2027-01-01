@@ -68,7 +68,7 @@ class DebtBudgetSurplusRule extends GuidanceRule
         $settings = DebtPlanSetting::forUser()->first();
         $committed = max(
             (float) ($settings->extra_payment ?? 0),
-            (float) ($settings->monthly_pool ?? 0) - $reconciliation['minimums'],
+            (float) ($settings->monthly_pool ?? 0) - ($reconciliation['minimums'] - $reconciliation['kept']),
         );
 
         // Already spending it: nothing to say.

@@ -38,15 +38,21 @@ that matters, such as the amount you could put toward the debt growing.
 
 ## A goal saved to clear a debt
 
-If you set up a goal to pay off a debt before its promotional rate ends, Finuoso reminds you as
+If you set up a goal to pay off a debt before its promotional rate ends, the debt advisor counts on
+it: the card keeps its regular payment, and your extra goes elsewhere. Finuoso reminds you as
 that date gets close. Once the goal holds enough, the reminder opens the goal's **Finish**
 window, which records the payment and closes the debt in one step.
 
 ## When it applies
 
-The suggestion only looks at debts charging 15% APR or more today. A card on a 0% promotional
-rate is not expensive until the promotion ends. Below 15% the comparison is genuinely arguable,
-and it depends on your situation more than on the rates.
+The suggestion only looks at debts at or above **your high-interest rate**. That is 8% unless you
+change it, under **High-interest starts at** on the debt advisor's Overview. Below it the comparison
+is genuinely arguable, and it depends on your situation more than on the rates.
+
+A card on a 0% promotional rate is not expensive until the promotion ends, so it does not count
+either. It does have a date to beat, which you can do by saving: see
+[promotional rates](/help/debt-promotional-rates). A loan you keep to its regular payment is left
+out too, whatever its rate.
 
 ## Trying it out
 

@@ -49,9 +49,9 @@
         @if ($baseline['never_pays_off'])
             never paid off at this payment
         @else
-            <x-debt-free-label :held="$baseline['held_balance']" owed lower /> {{ $baseline['debt_free_date'] }},
+            <x-debt-free-label :held="$baseline['held_balance']" :kept="$baseline['leaves_loans']" owed lower /> {{ $baseline['debt_free_date'] }},
             <x-money :amount="$baseline['total_cost']" /> total,
-            <x-money :amount="$baseline['monthly_total']" />/mo
+            <x-money :amount="$baseline['monthly_total'] + $baseline['kept_monthly']" />/mo
         @endif
         — <a href="{{ route('debt-advisor') }}">change it on the Overview</a>.
     </p>
@@ -82,8 +82,7 @@
                         data-id="{{ $plan->id }}"
                         data-name="{{ $plan->name }}"
                         data-pool="{{ $plan->monthly_pool === null ? '' : (float) $plan->monthly_pool }}"
-                        data-rollover="{{ $plan->rollover ? 1 : 0 }}"
-                        data-min-apr="{{ (float) $plan->min_cascade_apr }}"
+                        data-rollover-to="{{ $plan->scope()->value }}"
                         data-note="{{ $plan->note }}"
                         aria-label="Edit {{ $plan->name }}" title="Edit"
                 ><span class="d-none d-md-inline">Edit</span><x-icon-pencil class="d-md-none" /></button>
@@ -111,6 +110,8 @@
             @endif
 
             @include('debts.partials._plan-stats', ['row' => $row])
+            <p class="small text-muted mt-2 mb-0">Roll finished payments into:
+                {{ $plan->scope()->labelAt((float) $plan->min_cascade_apr) }}</p>
             @include('debts.partials._capacity-warning', [
                 'capacity' => $capacity,
                 'monthly' => $row['monthly_total'],
@@ -186,6 +187,9 @@
     </div>
 @endforelse
 
-@include('debts.partials._plan-modal', ['coursePool' => $baseline['monthly_total'] ?? null])
+@include('debts.partials._plan-modal', [
+    'coursePool' => $baseline['monthly_total'] ?? null,
+    'highRate' => $settings->highInterestApr(),
+])
 @include('debts.partials._action-modal')
 @endsection

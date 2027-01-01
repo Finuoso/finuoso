@@ -10,11 +10,80 @@ Read this before changing anything on those screens or in that service layer.
   pay-by date commits `max(minimum, required)`. `$rollover` (on by default) cascades freed payments
   in strategy order; off, they leave the plan, including what a debt leaves unused in the month it
   clears. `$minCascadeApr` keeps extra and freed payments off any debt whose current promo-aware
-  rate is below it. Results carry a per-month `schedule`.
+  rate is below it. `$highRate`, the reader's high-interest rate, turns on the promo deadline rule
+  below. Results carry a per-month `schedule`, whose `idle` is what the plan leaves unspent that month.
   `promoPayByRelief()` reports how much a promo lowers a pay-by payment, and that drop shrinks the
   pool, which is why adding a promo can *raise* plan-wide interest. `yearStartBalances()`, a
   standalone Jan-1 series for one debt, feeds linked insurance rows and the retirement spend
   worksheet.
+
+- **Finished-payments rule**: what happens to the money a finished debt frees is the reader's choice,
+  three ways (`App\Enums\RolloverScope`): **Every debt**, **High-interest debts only**, or **Don't
+  roll**. It is one choice over two stored columns, `rollover` and `min_cascade_apr`, so nothing was
+  migrated and a plan keeps its own. Under *High-interest debts only* the extra obeys the same limit,
+  and what has nowhere to go is the reader's to save, which every screen that shows the choice says.
+  **Your high-interest rate** (`debt_plan_settings.high_interest_apr`, blank reads as
+  `DebtPlanSetting::DEFAULT_HIGH_RATE`, 8%) is the one line for "expensive" across the debt and savings
+  advice: this choice, the promo deadline rule, and every guidance rule through
+  `EmergencyLadder::highRate()`. **Why one:** the advisor once ranked a 12% loan first while the savings
+  nudges, at 15%, told the same reader to save instead. Changing the rate moves the limit on the course
+  and on each plan that was using the old one. `App\Services\RolloverComparison` runs the same monthly
+  amount all three ways for the Overview's card. *Every debt* always costs the least interest, so the
+  card says that and shows beside it when money starts coming back; it recommends none of them.
+
+- **Promo deadline rule**: a 0% card is not urgent, but it has a date, and the date can be met by
+  paying the card down **or by saving the money in a goal**. So its place is worked out and never simply
+  first or last. With `$highRate` given, after the minimums the extra goes to:
+  1. a **deferred-interest** card that would miss its date, since missing it charges the whole term;
+  2. debts at or above the high-interest rate;
+  3. a waived promo card's monthly share of what clears it in time, ranked with the remaining debts at
+     the rate it will step up to.
+
+  `simulate()` runs **without** the first step and adds it only when deferred interest was charged, then
+  keeps the cheapest run. **Why:** racing a card that would have cleared anyway cost $8 more than
+  waiting. This reorders payments only for someone with a promo card.
+  - **A goal that names the card is its payoff plan**, under all three choices.
+    `App\Support\PromoGoals::onto()` reads the goals whose target is *Clearing a debt outright* for that
+    debt and attaches what each will hold by the date. The card then gets its regular payment, and the engine pays
+    the goal's money in on the last month of the promotion (`from_savings`), never more than the goal will
+    hold and never counted as part of the monthly amount. A goal naming no debt covers nothing: the app
+    does not guess from its name. A goal that falls short is reported as short, and the card is **not**
+    then quietly paid from the monthly amount.
+  - **The Overview's *Promotional rates and their deadlines* card** (`App\Services\PromoOutlook`) gives
+    each card one of four answers (`App\Enums\PromoStatus`), with both ways to fix a miss: pay so much on
+    it, or keep the regular payment and save so much. *Save for it* opens the New Goal dialog filled in
+    (`/savings-goals?save_for={debt}`).
+  - **The offer analyzer ignores goals**, on purpose: it asks what an offer does to a balance, and money
+    saved elsewhere is not part of either answer.
+
+- **Regular-payment rule**: a mortgage or a car loan belongs in the app, since net worth, life insurance
+  and retirement all read it, but the reader may have no intention of paying it off early.
+  `debt_accounts.regular_payment_only` says so. Such a loan gets **no extra**, is run **on its own**
+  (`DebtPayoffCalculator::keptLoans()`), and is paid **on top of** the monthly amount. The app used to
+  tell readers to leave these loans out, which fixed the payoff order by making three other tools wrong.
+  - **It never moves another debt's date, until it ends.** Then its payment joins the monthly amount
+    under the finished-payments rule, the unused part of its last payment included, or leaves the plan
+    under *Don't roll*. A loan held at a balance target frees nothing.
+  - **The headline is about the debts being paid down.** `months`, `debt_free_date`, `total_interest`
+    and `monthly_total` all leave these loans out; `kept` lists each with its own end, and
+    `kept_monthly` is what they take. A 2055 mortgage would otherwise be the answer to "when are my
+    cards gone". So the word over that date is *Paid down by* rather than *Debt-free*
+    (`debt-free-label`'s `kept`), and the screens print the monthly figure **with** these payments in it.
+    When **every** debt is one (`only_kept`), the last loan's end is the date, *Debt-free* is right
+    again, and the payment chart and the monthly amount stand down.
+  - **Ticking the box moves a typed monthly amount** (`App\Services\DebtMonthlyAmount`), on the course
+    and on each plan with its own, and the save says so. **Why:** left alone, a $1,450 mortgage payment
+    would stay in the amount and the projection would send it to the cards.
+  - **Its budget line offers no spare.** What a mortgage line holds past the payment is escrow, so
+    `DebtBudgetReconciler` reports it as `beyond` and keeps it out of `budgeted` and `surplus`. A line
+    below the payment is still short. `PaymentCapacity::$committed` leaves the loan out, and its payment
+    still comes off unallocated income when no line covers it.
+  - **The savings advice skips it** (`DebtAccount::payingDown()`, `EmergencyLadder`): "pay this down
+    first" is no answer for a debt the reader has said they will not pay down early.
+  - **The offer analyzer clears the flag on its own copies**, since there the reader is asking what paying
+    that loan would do.
+  - **Existing debts were left alone**, so no projection moved on upgrade. A **new** debt linked to an
+    account of type Loan starts ticked, until the reader touches the box.
 
 - **Debt plans rule**: the debt advisor has **one level, not two**, and that is the deliberate
   difference from the insurance planner. Insurance needs *scenario × plan* because a household
@@ -353,7 +422,7 @@ Read this before changing anything on those screens or in that service layer.
   or a lower `MAX_POINTS`.
   **A course carries its own behaviour; the axis owns only the payment.** `PaymentAxis::project()`
   builds a transient `DebtPlan` per point, and a course takes an optional `settings` bag
-  (`{rollover?, min_cascade_apr?}`), defaulted to the calculator's own defaults so the analyzer's
+  (`{rollover?, min_cascade_apr?, high_interest_apr?}`), defaulted to the calculator's own defaults so the analyzer's
   courses get what they always did. **Not:** hardcoding them, which once drew two plans differing
   only in rollover as identical lines, and drew the baseline ignoring the reader's own switches.
   Three fields stay out, each for its reason: `monthly_pool`, because the axis *is* the pool;
@@ -778,9 +847,9 @@ Read this before changing anything on those screens or in that service layer.
   making `minimum_payment`'s `required|gt:0` and `balance_target`'s `lt:balance` answer for a $0
   row), while `destroy()` goes through a bare `owns()`. The guidance half is `debt-paid-off`.
 
-- **Debt–savings contact rule**: the two features meet in exactly **five** places, and none is a
+- **Debt–savings contact rule**: the two features meet in exactly **six** places, and none is a
   link. The hard constraint: **no debt page may read `SavingsGoal` directly** — it asks the capacity
-  service, `GoalSeeds` or `CloseoutPartners`.
+  service, `GoalSeeds`, `PromoGoals` or `CloseoutPartners`.
   1. **A lump sum may be seeded from a goal** (`App\Support\GoalSeeds`, shared by the Plans tab's
      action modal and the analyzer's lump-sum field). The number is captured into the params on
      click and never read again; the pairs deliberately carry no id, which is much of why the seam
@@ -801,20 +870,23 @@ Read this before changing anything on those screens or in that service layer.
      and rate (`DebtAccount::currentApr()`) to decide whether saving cash beside those debts loses
      money, gating `GoalTargetSource::DebtBalances`. Otherwise funding the goal the app suggested
      would trip the nudge telling the reader to spend it. Its threshold is the cash rate, not the
-     15% beside it, and the two must **not** be unified (the cross-feature sources rule in
+     reader's high-interest rate beside it, and the two must **not** be unified (the cross-feature sources rule in
      `docs/savings-goal-rules.md`).
   5. **The close-out** (`App\Support\CloseoutPartners`, `App\Services\CloseoutService`) may write
      both records in one transaction — finishing a goal against the debt its money paid off. It is
      a **moment, not a link**: it writes both once and neither recomputes from the other, so it owes
      `AccountLinkReleaser` nothing.
+  6. **A goal can be a promo card's payoff plan** (`App\Support\PromoGoals`, the promo deadline rule).
+     It reads the pairing the reader already made by pointing the goal's target at the card, afresh on
+     every projection, and writes nothing.
 
   **Not:** a live debt↔goal link — the app's first bidirectional one, re-answering a question that
   stops changing the moment the money moves. The useful version, competition for one monthly pool,
   is a budget-level question and does not belong behind a debt page.
-  **`/balances` is a co-location, not a sixth contact.** `StaleFigureReview` reads, asks about and
+  **`/balances` is a co-location, not a seventh contact.** `StaleFigureReview` reads, asks about and
   writes each side independently. That is a constraint: **no figure on that page may be computed
   from, compared against, or named in the same sentence as a figure from the other side.** The
-  moment it says *your savings could clear this debt*, it is contact six and needs the close-out's
+  moment it says *your savings could clear this debt*, it is contact seven and needs the close-out's
   justification.
 
 ## Guidance

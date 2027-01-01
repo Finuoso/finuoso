@@ -91,6 +91,9 @@
                                 </td>
                                 <td class="text-end d-none d-sm-table-cell" data-sort-value="{{ \App\Support\Money::plain($debt->minimum_payment) }}">
                                     <x-money :amount="$debt->minimum_payment" />
+                                    @if ($debt->regular_payment_only)
+                                        <div class="small text-muted">regular payment only</div>
+                                    @endif
                                     @if ($debt->pay_by_date !== null)
                                         <div class="small text-muted">pay by {{ $debt->pay_by_date->format('M j, Y') }}</div>
                                     @endif
@@ -135,6 +138,7 @@
                                             data-promo-ends="{{ $debt->promo_ends_on?->toDateString() }}"
                                             data-deferred="{{ $debt->deferred_interest ? 1 : 0 }}"
                                             data-minimum="{{ $debt->minimum_payment }}"
+                                            data-regular-only="{{ $debt->regular_payment_only ? 1 : 0 }}"
                                             data-balance-target="{{ $debt->balance_target }}"
                                             data-charge-basis="{{ $chargeDerivation->basis ?: '' }}"
                                             data-charge-pct="{{ $chargeDerivation->pct }}"
@@ -277,7 +281,11 @@
                             <tr>
                                 <th scope="row" class="fw-normal">{{ $line['name'] }}</th>
                                 <td class="small text-muted d-none d-sm-table-cell">{{ implode(', ', $line['debts']) }}</td>
-                                <td class="text-end"><x-money :amount="$line['monthly']" /></td>
+                                <td class="text-end"><x-money :amount="$line['monthly']" />
+                                    @if ($line['beyond'] > 0)
+                                        <div class="small text-muted">plus <x-money :amount="$line['beyond']" /> beyond the payment</div>
+                                    @endif
+                                </td>
                                 <td class="text-end"><x-money :amount="$line['minimums']" /></td>
                                 <td class="text-end d-none d-sm-table-cell {{ $line['headroom'] < 0 ? 'text-warning-emphasis' : '' }}">
                                     <x-money :amount="$line['headroom']" />
@@ -324,12 +332,14 @@
                  change the debts themselves). --}}
             {{-- Floored at committedTotal so a pay-by date already pushing a
                  debt above its minimum is never under-committed. --}}
-            @php($budgetedPool = round(max($reconciliation['budgeted'], $committedTotal), 2))
+            {{-- Less what goes to loans kept to their regular payment, which the
+                 monthly amount does not include. --}}
+            @php($budgetedPool = round(max($reconciliation['budgeted'] - $reconciliation['kept'], $committedTotal), 2))
             @php($poolGap = round($budgetedPool - $currentPool, 2))
             <p class="mb-2">
                 Your current course puts
                 <strong><a href="{{ route('debt-advisor') }}"><x-money :amount="$currentPool" />/mo</a></strong>
-                toward these debts.
+                toward {{ $reconciliation['kept'] > 0 ? 'the debts you\'re paying down' : 'these debts' }}.
                 @if ($poolGap >= App\Services\DebtBudgetReconciler::MIN_MEANINGFUL_SURPLUS)
                     <strong class="text-success"><x-money :amount="$poolGap" />/mo of what you budget
                         for debt is not in it.</strong>
@@ -346,16 +356,11 @@
                 @endif
             </p>
             @if ($poolGap >= App\Services\DebtBudgetReconciler::MIN_MEANINGFUL_SURPLUS)
-                {{-- Posts to monthly_pool, not extra_payment (retired
-                     2026-08-20). `rollover` rides along because it is `required`
-                     on the settings endpoint and this form renders no switch of
-                     its own — without it the submit 422s on a field nothing here
-                     shows, so the click silently does nothing. --}}
+                {{-- Posts to monthly_pool, not extra_payment (retired 2026-08-20). --}}
                 <form method="post" action="{{ route('debt-advisor.settings') }}">
                     @csrf
                     @method('PUT')
                     <input type="hidden" name="monthly_pool" value="{{ $budgetedPool }}">
-                    <input type="hidden" name="rollover" value="{{ $settings->rollover ? 1 : 0 }}">
                     <button type="submit" class="btn btn-sm btn-primary btn-wrap">Raise it to your
                         <x-money :amount="$budgetedPool" />/mo budget</button>
                     <p class="form-text mt-2 mb-0">Replaces the <x-money :amount="$currentPool" />/mo
@@ -387,13 +392,14 @@
          seen a single number. Every projection runs avalanche now, so this is
          the one place the two orders still meet — as the *reason* for the order
          above, never as a choice to make. --}}
-    @if ($strategies && ! $strategies['avalanche']['never_pays_off'] && ! $strategies['snowball']['never_pays_off'])
+    @if ($strategies && ! $strategies['avalanche']['only_kept'] && ! $strategies['avalanche']['never_pays_off'] && ! $strategies['snowball']['never_pays_off'])
         @php($a = $strategies['avalanche'])
         @php($s = $strategies['snowball'])
-        @php($courseRollover = $settings->rollover)
+        @php($scope = $settings->scope())
+        @php($limit = App\Support\Rate::plain($settings->highInterestApr()))
         {{-- One debt has no order: both strategies are the same projection, so
              the card shows it once and drops the comparison and its reason. --}}
-        @php($oneDebt = $debts->count() === 1)
+        @php($oneDebt = $debts->reject(fn ($d) => $d->regular_payment_only)->count() === 1 && $strategies['avalanche']['kept'] === [])
         @php($orders = $oneDebt ? ['Your payoff plan' => $a] : ['Your payoff order' => $a, 'The alternative' => $s])
         <div class="card mb-4" id="payoff-plan">
             <div class="card-header section-head">
@@ -404,12 +410,19 @@
             @unless ($oneDebt)
             <p class="text-muted">Pay every debt its minimum each month, then put everything left over against
                 whichever is top of this list. When it clears,
-                @if ($courseRollover)
+                @if ($scope === App\Enums\RolloverScope::All)
                     its payment moves down to the next one.
+                @elseif ($scope === App\Enums\RolloverScope::HighInterest)
+                    its payment moves down to the next one that charges {{ $limit }} or more. Cheaper debts keep
+                    their regular payment, and what is left over is yours to save.
                 @else
                     your monthly outlay drops by its payment.
                 @endif
             </p>
+            @if ($debts->contains(fn ($d) => $d->hasPromo() && ! $d->promoExpired()))
+                <p class="text-muted">A card on a promotional rate also has a date to beat, so it can sit above a debt
+                    with a higher rate. <a class="text-nowrap" href="{{ route('debt-advisor') }}#promo-deadlines">See the deadlines</a></p>
+            @endif
             @endunless
     
             <div @class(['row row-cols-1 g-3 mb-2', 'row-cols-md-2' => ! $oneDebt])>
@@ -423,7 +436,7 @@
                                 @endunless
                             </div>
                             <div class="card-body">
-                                <p class="mb-1"><x-debt-free-label :held="$result['held_balance']" />: <strong>{{ $result['debt_free_date'] }}</strong>
+                                <p class="mb-1"><x-debt-free-label :held="$result['held_balance']" :kept="$result['kept'] !== []" />: <strong>{{ $result['debt_free_date'] }}</strong>
                                     ({{ intdiv($result['months'], 12) }}y {{ $result['months'] % 12 }}m)
                                     @if ($result['held_balance'] > 0)
                                         — <x-money :amount="$result['held_balance']" /> still owed
@@ -449,10 +462,14 @@
                                 </ol>
                                 @unless ($oneDebt)
                                 <p class="small text-muted mt-2 mb-0">
-                                    @if ($courseRollover)
+                                    @if ($scope === App\Enums\RolloverScope::All)
                                         Payments shown are this month's plan; when a debt is finished, its payment rolls
                                         into the highest one on the list that is still open, so the total monthly
                                         commitment stays the same until everything is paid off.
+                                    @elseif ($scope === App\Enums\RolloverScope::HighInterest)
+                                        Payments shown are this month's plan; when a debt is finished, its payment rolls
+                                        into the highest one still open at {{ $limit }} or more. Once none is, your monthly
+                                        outlay drops.
                                     @else
                                         Payments shown are this month's plan; when a debt is finished, its payment leaves
                                         the plan and your monthly outlay drops.
@@ -531,7 +548,7 @@
                 <p class="small text-muted text-center mt-2 mb-0">A bold payment increased from the month before —
                     @if ($oneDebt)
                         that's what the debt requires going up, such as when a promotional rate ends.
-                    @elseif ($courseRollover)
+                    @elseif ($scope !== App\Enums\RolloverScope::None)
                         that's a finished debt's payment rolling in.
                     @else
                         with rolling off that's the extra moving down the list, or a promotional rate ending.

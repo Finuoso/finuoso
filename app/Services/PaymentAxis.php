@@ -80,7 +80,7 @@ class PaymentAxis
 
     /**
      * @param  Collection<int, DebtAccount>  $debts
-     * @param  array<int, array{key: string, label: string, slot: int, actions: array<int, array<string, mixed>>, settings?: array{rollover?: bool, min_cascade_apr?: float}}>  $courses
+     * @param  array<int, array{key: string, label: string, slot: int, actions: array<int, array<string, mixed>>, settings?: array{rollover?: bool, min_cascade_apr?: float, high_interest_apr?: float}}>  $courses
      * @param  array{
      *     anchors?: array<int, float>,
      *     reach?: array<int, float>,
@@ -241,7 +241,7 @@ class PaymentAxis
      *
      * @param  Collection<int, DebtAccount>  $debts
      * @param  array<int, array<string, mixed>>  $actionSpecs
-     * @param  array{rollover?: bool, min_cascade_apr?: float}  $settings
+     * @param  array{rollover?: bool, min_cascade_apr?: float, high_interest_apr?: float}  $settings
      * @return array<string, mixed>
      */
     public function project(
@@ -280,7 +280,12 @@ class PaymentAxis
             // reader's own settings row — the course above is where its
             // behaviour enters, and passing it twice would be a second place
             // for the same answer to come from.
-            new DebtPlanSetting(['extra_payment' => 0, 'rollover' => true, 'min_cascade_apr' => 0]),
+            // Its rate is the exception: it is the reader's, not the course's,
+            // so it can only come from here.
+            new DebtPlanSetting([
+                'extra_payment' => 0, 'rollover' => true, 'min_cascade_apr' => 0,
+                'high_interest_apr' => $settings['high_interest_apr'] ?? null,
+            ]),
             $today,
         );
     }

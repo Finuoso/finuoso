@@ -75,7 +75,7 @@
             <div class="small text-muted" data-impact-delta="payment"></div>
         </div>
         <div class="col-6 col-lg-4">
-            <div class="text-muted small"><x-debt-free-label :held="$impactAt['held_balance'] ?? 0" /></div>
+            <div class="text-muted small"><x-debt-free-label :held="$impactAt['held_balance'] ?? 0" :kept="$comparison['baseline']['leaves_loans'] ?? false" /></div>
             <div class="fs-4 fw-bold" data-impact="date">{{ $impactAt['debt_free_date'] ?? '—' }}</div>
             <div class="small text-muted" data-impact-delta="date"></div>
         </div>

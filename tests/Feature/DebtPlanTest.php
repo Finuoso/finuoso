@@ -67,16 +67,17 @@ class DebtPlanTest extends TestCase
     {
         $this->post('/debt-plans', [
             'name' => 'Transfer idea', 'strategy' => 'snowball',
-            'monthly_pool' => '$500.00', 'rollover' => 1, 'min_cascade_apr' => 0,
+            'monthly_pool' => '$500.00', 'rollover_to' => 'high',
         ])->assertRedirect('/debt-advisor/plans');
 
         $plan = DebtPlan::firstOrFail();
         $this->assertSame($this->user->id, $plan->user_id);
         $this->assertSame('500.00', $plan->monthly_pool);
+        $this->assertSame('8.0000', $plan->min_cascade_apr);
 
         $this->put("/debt-plans/{$plan->id}", [
             'name' => 'Transfer idea', 'strategy' => 'avalanche',
-            'monthly_pool' => 600, 'rollover' => 0, 'min_cascade_apr' => 0,
+            'monthly_pool' => 600, 'rollover_to' => 'none',
         ])->assertRedirect('/debt-advisor/plans');
         $this->assertSame('600.00', $plan->refresh()->monthly_pool);
         $this->assertFalse($plan->rollover);
@@ -90,7 +91,7 @@ class DebtPlanTest extends TestCase
         $this->plan(['name' => 'Taken']);
 
         $this->post('/debt-plans', [
-            'name' => 'Taken', 'strategy' => 'avalanche', 'rollover' => 1,
+            'name' => 'Taken', 'strategy' => 'avalanche', 'rollover_to' => 'all',
         ])->assertSessionHasErrors('name');
     }
 
@@ -387,7 +388,7 @@ class DebtPlanTest extends TestCase
     public function test_a_plan_saves_without_a_posted_strategy(): void
     {
         $this->post('/debt-plans', [
-            'name' => 'No strategy', 'monthly_pool' => 500, 'rollover' => 1,
+            'name' => 'No strategy', 'monthly_pool' => 500, 'rollover_to' => 'all',
         ])->assertRedirect();
 
         // The column keeps its default rather than becoming a required field
@@ -413,7 +414,7 @@ class DebtPlanTest extends TestCase
     public function test_a_plan_saves_without_a_posted_extra_payment(): void
     {
         $this->post('/debt-plans', [
-            'name' => 'No extra field', 'monthly_pool' => 500, 'rollover' => 1,
+            'name' => 'No extra field', 'monthly_pool' => 500, 'rollover_to' => 'all',
         ])->assertRedirect();
 
         $this->assertSame('0.00', DebtPlan::whereName('No extra field')->firstOrFail()->extra_payment);

@@ -12,6 +12,8 @@ use App\Models\RetirementPlan;
 use App\Models\User;
 use App\Services\PaymentCapacityService;
 use App\Services\RetirementProjector;
+use App\Support\EmergencyLadder;
+use App\Support\Rate;
 use Illuminate\Support\Number;
 
 /**
@@ -28,21 +30,16 @@ use Illuminate\Support\Number;
  * visible to the debt advisor and to this page at once, and both could
  * truthfully report the same dollars. Two nudges each claiming them would be
  * the app talking over itself, and the ladder already says which wins — money
- * costing 15% a year beats money that might earn 7%, and nothing about a
+ * costing 20% a year beats money that might earn 7%, and nothing about a
  * decades-long horizon changes that arithmetic. So where such a debt exists
  * this stands down entirely and lets DebtBudgetSurplusRule and
  * HighAprVersusSavingsRule speak.
  *
- * The threshold matches HighAprVersusSavingsRule's deliberately. One number, in
- * two rules, meaning the same thing: if it ever moves it has to move in both,
- * and a comment in each is cheaper than a shared constant that would make one
- * rule depend on another.
+ * The threshold is the reader's own high-interest rate, the one every savings
+ * rule reads (EmergencyLadder::highRate()).
  */
 class RetirementContributionHeadroomRule extends GuidanceRule
 {
-    /** Kept in step with HighAprVersusSavingsRule::APR_THRESHOLD on purpose. */
-    private const APR_THRESHOLD = 15.0;
-
     /** Below this the surplus is rounding rather than a decision. */
     private const MIN_SURPLUS = 50.0;
 
@@ -90,8 +87,10 @@ class RetirementContributionHeadroomRule extends GuidanceRule
         // the guidance page then says *why* this is not speaking, which is a
         // more useful answer than "all clear" for a rule that is standing aside
         // rather than satisfied.
-        return DebtAccount::forUser()->open()->where('apr_pct', '>=', self::APR_THRESHOLD)->exists()
-            ? 'once your debts above 15% APR are cleared — they have first claim on spare money'
+        $rate = EmergencyLadder::highRate();
+
+        return DebtAccount::forUser()->open()->payingDown()->where('apr_pct', '>=', $rate)->exists()
+            ? 'once your debts at '.Rate::plain($rate).' APR or more are cleared — they have first claim on spare money'
             : null;
     }
 
@@ -154,7 +153,7 @@ class RetirementContributionHeadroomRule extends GuidanceRule
                 .' a month short of its target. Moving '.Number::currency($useful).' of it into '
                 .'your contributions '
                 .($useful >= $gap ? 'closes the gap outright.' : 'covers most of the difference.')
-                .' You have no debt above 15% with a better claim on it.',
+                .' You have no debt at '.Rate::plain(EmergencyLadder::highRate()).' or more with a better claim on it.',
             ctaLabel: 'See what it would buy',
             ctaUrl: route('retirement.index'),
             context: [

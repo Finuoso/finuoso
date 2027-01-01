@@ -491,7 +491,7 @@ See `docs/savings-goal-rules.md`.
 - **The leftover after closing a linked goal.** Only manual goals can take it today; the general
   answer is the monthly pool.
 - **Emergency-fund ladder:** the reader's own approach (debt-first, balanced, saving-first) as a
-  `user_settings` column read by `EmergencyLadder::floorOf()`; the reader's own high-rate line; a
+  `user_settings` column read by `EmergencyLadder::floorOf()`; a
   "what is modest for me?" calculator seeded from deductibles, with any ranges bundled, dated and
   cited; an "this is my emergency fund" flag for a flat-target goal.
 

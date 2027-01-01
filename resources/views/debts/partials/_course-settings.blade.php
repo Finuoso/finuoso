@@ -1,6 +1,6 @@
 {{--
-    The settings that *are* the current course: the monthly amount, the
-    cascade gate and the rollover switch.
+    The settings that *are* the current course: the monthly amount, where
+    finished payments go, and the reader's high-interest rate.
 
     This lived on the Plans tab for a release, beneath a card that rendered the
     same baseline figures the Overview's own card already showed. That split the
@@ -22,15 +22,14 @@
     Applying a plan transplants every one of these onto debt_plan_settings, so
     the field list has to stay in step with DebtPlanApplier's diff table.
 
-    Field order follows dependency: the cascade-APR field only means anything
-    once rollover is on (cascading freed payments *is* what the rollover
-    switch turns on), so it sits below the switch rather than beside the
-    monthly amount, and is disabled (with the whole block muted) whenever
-    rollover is off.
+    The three-way choice saves as it is picked. The rate beside it is the
+    reader's own and is asked whichever choice is on, since the savings advice
+    reads it too (the finished-payments rule in docs/debt-rules.md).
 
     Expects: $settings, $committedTotal (DebtPlanProjector's committed_total
     for the baseline — every debt's own minimum or pay-by requirement, the
-    figure a monthly amount can never usefully be set below).
+    figure a monthly amount can never usefully be set below), $keptMonthly (what
+    the loans kept to their regular payment take on top of it).
 --}}
 <form method="post" action="{{ route('debt-advisor.settings') }}" class="mt-3" id="planSettingsForm">
     @csrf
@@ -57,24 +56,22 @@
             <button type="submit" class="btn btn-outline-primary">Recalculate</button>
         </div>
     </div>
-    <div class="form-check form-switch mt-2">
-        <input type="hidden" name="rollover" value="0">
-        <input class="form-check-input" type="checkbox" role="switch" id="rollover" name="rollover"
-               value="1" @checked($settings->rollover)>
-        <label class="form-check-label" for="rollover">Roll finished payments into the next debt</label>
-    </div>
-    {{-- Only meaningful once rollover is on — cascading is what "roll finished
-         payments" means, so the field is disabled (and visually muted to
-         match) rather than merely inert whenever that switch is off. --}}
-    <div class="mt-2 {{ $settings->rollover ? '' : 'text-muted' }}">
-        <label class="form-label mb-1" for="minApr">Cascade only to debts at or above</label>
+    @if ($keptMonthly > 0)
+        <p class="form-text mb-0">Your regular payments of {{ Number::currency($keptMonthly) }}/mo are paid on top of this.</p>
+    @endif
+    @include('debts.partials._rollover-fields', [
+        'idPrefix' => 'course',
+        'chosen' => $settings->scope(),
+        'rate' => $settings->highInterestApr(),
+    ])
+    <div class="mt-3">
+        <label class="form-label mb-1" for="highInterestApr">High-interest starts at</label>
         <div class="input-group" style="max-width: 12rem;">
-            <input type="number" step="0.0001" min="0" max="100" class="form-control" id="minApr"
-                   name="min_cascade_apr" value="{{ (float) $settings->min_cascade_apr }}"
-                   @disabled(! $settings->rollover)>
+            <input type="number" step="0.0001" min="0.0001" max="100" class="form-control" id="highInterestApr"
+                   name="high_interest_apr" value="{{ $settings->highInterestApr() }}" required>
             <span class="input-group-text">% APR</span>
         </div>
+        <div class="form-text">Your call. Debts at this rate or more are worth paying down before saving past a
+            starter cushion, and the savings suggestions use the same rate.</div>
     </div>
-    <div class="form-text">Debts below the rate receive only their committed payments — e.g. set 6% to
-        keep cheap debt at minimums and invest the difference instead.</div>
 </form>

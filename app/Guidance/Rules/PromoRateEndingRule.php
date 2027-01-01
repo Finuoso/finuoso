@@ -8,6 +8,7 @@ use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
 use App\Models\DebtAccount;
 use App\Models\User;
+use App\Support\PromoGoals;
 use App\Support\UserClock;
 use Illuminate\Support\Number;
 
@@ -78,6 +79,9 @@ class PromoRateEndingRule extends GuidanceRule
             ->whereBetween('promo_ends_on', [UserClock::today(), UserClock::today()->addMonths(self::MONTHS_AHEAD)])
             ->orderBy('promo_ends_on')
             ->get();
+
+        // A goal that will have the money is a decision already made.
+        $ending = PromoGoals::onto($ending)->reject(fn (DebtAccount $debt) => $debt->promoGoal?->covers)->values();
 
         if ($ending->isEmpty()) {
             return null;

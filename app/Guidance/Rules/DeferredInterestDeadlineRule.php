@@ -8,8 +8,11 @@ use App\Guidance\GuidanceRule;
 use App\Guidance\Nudge;
 use App\Guidance\Severity;
 use App\Models\DebtAccount;
+use App\Models\DebtPlanSetting;
 use App\Models\User;
-use App\Services\DebtPayoffCalculator;
+use App\Services\DebtPlanProjector;
+use App\Support\CurrentUser;
+use App\Support\PromoGoals;
 use App\Support\UserClock;
 use Illuminate\Support\Number;
 
@@ -32,7 +35,7 @@ class DeferredInterestDeadlineRule extends GuidanceRule
     /** Far enough out to still be fixable by changing the monthly payment. */
     private const MONTHS_AHEAD = 6;
 
-    public function __construct(private DebtPayoffCalculator $calculator) {}
+    public function __construct(private DebtPlanProjector $projector) {}
 
     public function key(): string
     {
@@ -86,15 +89,25 @@ class DeferredInterestDeadlineRule extends GuidanceRule
 
     public function evaluate(User $user): ?Nudge
     {
-        $exposed = DebtAccount::forUser()->open()
-            ->where('deferred_interest', true)
-            ->whereNotNull('promo_ends_on')
-            ->whereBetween('promo_ends_on', [UserClock::today(), UserClock::today()->addMonths(self::MONTHS_AHEAD)])
-            ->get()
-            ->map(fn (DebtAccount $debt) => [
-                'debt' => $debt,
-                'at_risk' => $this->calculator->deferredInterestAtRisk($debt),
-            ])
+        $today = UserClock::today();
+        $debts = DebtAccount::forUser()->open()->get();
+        $ending = $debts->filter(fn (DebtAccount $debt) => $debt->deferred_interest
+            && $debt->promo_ends_on?->betweenIncluded($today, $today->copy()->addMonths(self::MONTHS_AHEAD)));
+
+        if ($ending->isEmpty()) {
+            return null;
+        }
+
+        // The course itself, as the Overview projects it: a card the monthly
+        // amount or a savings goal clears in time is nothing to warn about.
+        $risks = $this->projector->project(
+            null,
+            PromoGoals::onto($debts),
+            DebtPlanSetting::forUser()->first() ?? new DebtPlanSetting(['user_id' => CurrentUser::id()]),
+        )['deferred_risks'];
+
+        $exposed = $ending
+            ->map(fn (DebtAccount $debt) => ['debt' => $debt, 'at_risk' => $risks[$debt->id] ?? 0.0])
             ->filter(fn (array $row) => $row['at_risk'] > 0)
             ->sortByDesc('at_risk')
             ->values();

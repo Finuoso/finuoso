@@ -264,7 +264,7 @@ off the address so a reload does not reopen.
   never a 404. No text travels in the URL: the note's sentence is the nudge's title, read from the
   snapshot.
 - **The page owns its focus whitelist**, passed to `fromRequest()` (debts: `charges`, `closeout`, `asset`; savings:
-  `finish`, `cushion`, `months`; scenarios: `insured`), and the JS looks each section up *inside the opened modal*.
+  `finish`, `cushion`, `months`, and `saving`, which the debt Overview's *Save for it* uses; scenarios: `insured`), and the JS looks each section up *inside the opened modal*.
 - **It goes through the real trigger, never around it.** Each modal's `show.bs.modal` handler fills the
   form from `relatedTarget`'s `data-*`, so clicking the button is the only way to get it filled exactly as
   by hand. **Not:** opening the modal programmatically, a second way in for every page to learn.

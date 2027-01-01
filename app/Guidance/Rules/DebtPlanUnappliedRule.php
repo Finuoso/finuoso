@@ -11,6 +11,7 @@ use App\Models\DebtPlanSetting;
 use App\Models\User;
 use App\Services\DebtPlanProjector;
 use App\Support\CurrentUser;
+use App\Support\PromoGoals;
 use Illuminate\Support\Number;
 
 /**
@@ -87,7 +88,7 @@ class DebtPlanUnappliedRule extends GuidanceRule
 
     public function evaluate(User $user): ?Nudge
     {
-        $debts = DebtAccount::forUser()->open()->get();
+        $debts = PromoGoals::onto(DebtAccount::forUser()->open()->get());
 
         if ($debts->isEmpty()) {
             return null;

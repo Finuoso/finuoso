@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\GoalTargetSource;
 use App\Enums\LadderStage;
 use App\Models\DebtAccount;
+use App\Models\DebtPlanSetting;
 use App\Models\SavingsGoal;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -39,10 +40,14 @@ final readonly class EmergencyLadder
 {
     /**
      * The high-rate line, shared by every rule that asks "is this debt
-     * expensive". The user may set their own one day (ROADMAP); until then it
-     * lives here, not as a copy in each rule.
+     * expensive". It is the reader's own (the finished-payments rule in
+     * docs/debt-rules.md), so the savings advice and the debt advisor cannot
+     * call the same debt two different things.
      */
-    public const HIGH_RATE = 15.0;
+    public static function highRate(): float
+    {
+        return DebtPlanSetting::highInterestRate();
+    }
 
     /**
      * @param  Collection<int, SavingsGoal>  $goals  every open goal
@@ -69,11 +74,14 @@ final readonly class EmergencyLadder
         $goals ??= SavingsGoal::forUser()->open()->with('accounts')->get();
         $debts ??= DebtAccount::forUser()->open()->get();
 
+        $rate = self::highRate();
+
         $funds = $goals->filter(fn (SavingsGoal $goal) => self::isFund($goal))->values();
 
         $expensive = $debts
             ->filter(fn (DebtAccount $debt) => (float) $debt->balance > 0
-                && $debt->currentApr($today) >= self::HIGH_RATE)
+                && ! $debt->regular_payment_only
+                && $debt->currentApr($today) >= $rate)
             ->sortByDesc(fn (DebtAccount $debt) => $debt->currentApr($today))
             ->values();
 

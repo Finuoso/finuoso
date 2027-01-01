@@ -51,6 +51,11 @@ deploy a changed host file anyway, add `--allow-local-changes`.
 
 ## 0.6.0
 
+**Some debt projections will change, only for people with a card on a promotional rate.** The debt advisor
+now plans around the date the rate ends. Everyone else's stay as they were. **If you roll back to 0.5**, a
+loan marked *Keep this debt to its regular payment* is treated as any other debt again, and its payment is
+no longer in the monthly amount for debt, so check that figure on the debt Overview.
+
 **If you set `FINUOSO_TERMS_FEES=grandfathered`**, that wording is gone, and your terms will show no
 Fees section. You still owe your users what it promised. To keep it on the page, put this in a
 `fees.md` of your own before you upgrade, dated the day you write it:

@@ -19,13 +19,21 @@
                 <div class="widget-hero">{{ $payoff['debt_free_date'] }}</div>
                 <p class="widget-caption">
                     <x-fit>
-                        <x-debt-free-label :held="$payoff['held_balance']" /> date on your current course
+                        @if ($payoff['leaves_loans'] && $payoff['held_balance'] <= 0)
+                            The debts you're paying down clear on your current course
+                        @else
+                            <x-debt-free-label :held="$payoff['held_balance']" /> date on your current course
+                        @endif
                         @if ($payoff['held_balance'] > 0)
                             — <x-money :amount="$payoff['held_balance']" :precision="0" /> still owed
                         @endif
                         <x-slot:compact>
                             {{-- The word stays: "Targets met" and "Debt-free" are different news. --}}
-                            <x-debt-free-label :held="$payoff['held_balance']" /> on current course
+                            {{ $payoff['leaves_loans'] && $payoff['held_balance'] <= 0 ? 'Paid down' : '' }}
+                            @unless ($payoff['leaves_loans'] && $payoff['held_balance'] <= 0)
+                                <x-debt-free-label :held="$payoff['held_balance']" />
+                            @endunless
+                            on current course
                             @if ($payoff['held_balance'] > 0)
                                 &middot; <x-money :amount="$payoff['held_balance']" :precision="0" /> owed
                             @endif
@@ -45,7 +53,7 @@
         </div>
         <div class="d-flex justify-content-between gap-2 mb-1">
             <strong>Monthly payments</strong>
-            <span class="text-nowrap"><x-money :amount="$payoff['monthly_total']" :precision="0" /></span>
+            <span class="text-nowrap"><x-money :amount="$payoff['monthly_total'] + $payoff['kept_monthly']" :precision="0" /></span>
         </div>
         @unless ($payoff['never_pays_off'])
             <div class="d-flex justify-content-between gap-2">

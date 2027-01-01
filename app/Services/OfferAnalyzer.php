@@ -307,7 +307,10 @@ class OfferAnalyzer
 
         $moved = round((float) array_sum(array_column($sources, 'moved')), 2);
         $fee = $this->feeOn($moved, $input);
-        $courses = $this->courses($sources, $input, $kind, $moved, $fee);
+        $courses = array_map(
+            fn (array $course) => $course + ['settings' => ['high_interest_apr' => $input['high_interest_apr'] ?? null]],
+            $this->courses($sources, $input, $kind, $moved, $fee),
+        );
 
         $currentPayment = $this->currentPayment($ordered, $today);
         $clearingPayment = $this->offerPayment($kind, $input, $sources, $moved, $fee);
@@ -315,12 +318,12 @@ class OfferAnalyzer
         // Asked for today's payment and read back: the engine raises a pool
         // the course's own commitments do not fit in, so what comes back is
         // the least this offer can be paid.
-        $offerLeast = $this->project($ordered, $courses[1]['actions'], $currentPayment, $today);
+        $offerLeast = $this->project($ordered, $courses[1], $currentPayment, $today);
         $needsMore = $offerLeast['monthly_total'] > $currentPayment + 0.005;
         $leastPayment = $needsMore ? round($offerLeast['monthly_total'], 2) : $currentPayment;
         $higherPayment = max($leastPayment, $clearingPayment);
 
-        $stayNow = $this->project($ordered, $courses[0]['actions'], $currentPayment, $today);
+        $stayNow = $this->project($ordered, $courses[0], $currentPayment, $today);
 
         return [
             'lump' => $lump,
@@ -346,11 +349,11 @@ class OfferAnalyzer
             'stay_now' => $stayNow,
             'offer_now' => $needsMore ? null : $offerLeast,
             'stay_least' => $needsMore
-                ? $this->project($ordered, $courses[0]['actions'], $leastPayment, $today)
+                ? $this->project($ordered, $courses[0], $leastPayment, $today)
                 : $stayNow,
             'offer_least' => $offerLeast,
-            'stay_more' => $this->project($ordered, $courses[0]['actions'], $higherPayment, $today),
-            'offer_more' => $this->project($ordered, $courses[1]['actions'], $higherPayment, $today),
+            'stay_more' => $this->project($ordered, $courses[0], $higherPayment, $today),
+            'offer_more' => $this->project($ordered, $courses[1], $higherPayment, $today),
         ];
     }
 
@@ -495,12 +498,24 @@ class OfferAnalyzer
      * the transient plan it is run through.
      *
      * @param  Collection<int, DebtAccount>  $debts
-     * @param  array<int, array<string, mixed>>  $actionSpecs
+     * @param  array<string, mixed>  $course  from courses()
      * @return array<string, mixed>
      */
-    private function project(Collection $debts, array $actionSpecs, float $payment, Carbon $today): array
+    private function project(Collection $debts, array $course, float $payment, Carbon $today): array
     {
-        return $this->axis->project($debts, $actionSpecs, $payment, $today);
+        return $this->axis->project($this->payingDown($debts), $course['actions'], $payment, $today, $course['settings']);
+    }
+
+    /**
+     * The balances as debts to pay down, whatever they are kept to elsewhere:
+     * here the reader is asking what paying this much on them would do.
+     *
+     * @param  Collection<int, DebtAccount>  $debts
+     * @return Collection<int, DebtAccount>
+     */
+    private function payingDown(Collection $debts): Collection
+    {
+        return $debts->map(fn (DebtAccount $debt) => (clone $debt)->setAttribute('regular_payment_only', false));
     }
 
     /**
@@ -528,7 +543,7 @@ class OfferAnalyzer
         Carbon $today,
     ): array {
         return $this->axis->build(
-            $debts,
+            $this->payingDown($debts),
             $courses,
             $capacity,
             $cap,

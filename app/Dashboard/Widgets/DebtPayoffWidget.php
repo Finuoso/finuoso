@@ -8,6 +8,7 @@ use App\Models\DebtAccount;
 use App\Models\DebtPlanSetting;
 use App\Services\DebtPlanProjector;
 use App\Support\CurrentUser;
+use App\Support\PromoGoals;
 
 class DebtPayoffWidget extends WidgetType
 {
@@ -30,7 +31,7 @@ class DebtPayoffWidget extends WidgetType
 
     public function data(DashboardWidget $widget): array
     {
-        $debts = DebtAccount::forUser()->open()->get();
+        $debts = PromoGoals::onto(DebtAccount::forUser()->open()->get());
 
         if ($debts->isEmpty()) {
             return ['payoff' => null];

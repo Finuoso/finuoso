@@ -3,7 +3,7 @@ title: The debt advisor
 summary: What your debts cost, what paying more would buy, and which order to clear them in.
 category: planning-tools
 order: 2
-related: [savings-goals, budget-planner]
+related: [debt-versus-savings, debt-promotional-rates, savings-goals]
 cta: Open the debt advisor
 cta_route: debt-advisor
 pages: [debt-advisor, debt-advisor.debts, debt-plans.index, debt-advisor.analyzer]
@@ -19,6 +19,36 @@ monthly amount and everything else follows.
 
 A card asks **"What would paying more buy me?"** and draws the answer as a curve. Its top is
 set by what you could plausibly pay rather than by what the debts could absorb.
+
+## Where finished payments go
+
+When a debt is paid off, its payment is free. Under **Roll finished payments into** you choose where
+it goes:
+
+- **Every debt.** It moves to the next debt, highest rate first, until everything is paid off. This
+  always costs the least interest.
+- **High-interest debts only.** Extra money and finished payments go only to debts at or above the
+  rate you set under **High-interest starts at**. Cheaper debts get their regular payment, and the
+  rest is yours to save or invest.
+- **Don't roll.** A finished payment stops, and is yours to save.
+
+**Where should finished payments go?** on the same page shows all three for your own debts: when
+each finishes, what it costs in interest, and when money starts coming back to you.
+
+## Mortgages and car loans
+
+Add them. Your net worth, life insurance and retirement plans all use what you owe. If you don't
+plan to pay one off early, tick **Keep this debt to its regular payment**. Then:
+
+- no extra goes to it, and its payment is on top of your monthly amount for debt
+- the Overview gives the date your other debts are paid down, and lists this loan with its own end date
+- anything in its budget category past the payment, such as property tax and insurance, is not
+  counted as money you could put toward debt
+- when it ends, its payment can go to your other debts, if you chose to roll finished payments
+
+If you type your own monthly amount for debt, ticking or clearing the box takes the loan's payment
+out of it or puts it back, and Finuoso tells you the new figure. A new debt linked to a loan account
+starts with the box ticked.
 
 ## Which order to pay them in
 

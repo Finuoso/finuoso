@@ -85,8 +85,10 @@ class DebtPlanProjector
             // to bare minimums, which is what a blank field used to mean by
             // accident. DebtPlan::effectivePool() owns that resolution.
             $plan !== null ? $plan->effectivePool($settings) : $settings->pool(),
+            $settings->highInterestApr(),
         );
 
+        $risks = $this->deferredRisks($derived, $result, $today);
         $totalCost = $result['never_pays_off']
             ? null
             : round($result['total_interest'] + $fees, 2);
@@ -124,8 +126,24 @@ class DebtPlanProjector
             'committed_total' => $result['committed_total'],
             'payoffs' => $result['payoffs'],
             'focus' => $result['focus'],
+            'extra_to' => $result['extra_to'],
+            // What this row does with money past the required payments, and the
+            // part of the monthly amount that leaves unspent from month one.
+            'scope' => $plan !== null ? $plan->scope() : $settings->scope(),
+            'gate' => $rollover ? $minApr : 0.0,
+            'idle_now' => $result['schedule'][0]['idle'] ?? 0.0,
+            'high_cleared_date' => $result['high_cleared_date'],
+            'high_cleared_month' => $result['high_cleared_month'],
             'schedule' => $result['schedule'],
-            'deferred_at_risk' => $this->deferredAtRisk($derived, $today),
+            'deferred_at_risk' => round(array_sum($risks), 2),
+            'deferred_risks' => $risks,
+            'promo_left' => $result['promo_left'],
+            'from_savings' => $result['from_savings'],
+            'kept' => $result['kept'],
+            'kept_monthly' => $result['kept_monthly'],
+            'only_kept' => $result['only_kept'],
+            // The date above leaves loans running, so it is not "debt-free".
+            'leaves_loans' => $result['kept'] !== [] && ! $result['only_kept'],
             'debts' => $derived,
         ];
     }
@@ -158,6 +176,7 @@ class DebtPlanProjector
             $rollover,
             $rollover ? $minApr : 0,
             $plan !== null ? $plan->effectivePool($settings) : $settings->pool(),
+            $settings->highInterestApr(),
         );
     }
 
@@ -334,16 +353,28 @@ class DebtPlanProjector
     }
 
     /**
-     * Retroactive interest this projection is exposed to, summed across every
-     * debt carrying a deferred-interest promo it will not clear in time.
+     * Retroactive interest this projection is exposed to, by debt: each
+     * deferred-interest promo it will not clear in time.
+     *
+     * What the run itself charged, so a card the monthly amount or a savings
+     * goal clears by its date is not warned about. A run that never converged
+     * may have stopped before the date came, so there the required payments
+     * alone answer, except for a card its goal covers.
      *
      * @param  Collection<int, DebtAccount>  $debts
+     * @param  array<string, mixed>  $result
+     * @return array<int, float>
      */
-    private function deferredAtRisk(Collection $debts, Carbon $today): float
+    private function deferredRisks(Collection $debts, array $result, Carbon $today): array
     {
-        return round($debts->sum(
-            fn (DebtAccount $d) => $this->calculator->deferredInterestAtRisk($d, $today),
-        ), 2);
+        if (! $result['never_pays_off'] || $result['deferred_charged'] !== []) {
+            return $result['deferred_charged'];
+        }
+
+        return $debts->reject(fn (DebtAccount $d) => $d->promoGoal?->covers)
+            ->mapWithKeys(fn (DebtAccount $d) => [$d->id => $this->calculator->deferredInterestAtRisk($d, $today)])
+            ->filter(fn (float $risk) => $risk > 0)
+            ->all();
     }
 
     /** Improvement over the baseline, or null when either side never finishes. */

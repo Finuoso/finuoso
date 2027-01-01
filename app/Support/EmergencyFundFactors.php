@@ -101,6 +101,7 @@ final class EmergencyFundFactors
             return null;
         }
 
+        $rate = Rate::plain(EmergencyLadder::highRate());
         $owed = round(EmergencyLadder::read()->expensiveDebts->sum(fn ($debt) => (float) $debt->balance), 2);
         $months = $owed / $monthly;
 
@@ -108,7 +109,7 @@ final class EmergencyFundFactors
             return null;
         }
 
-        return 'Your debts at 15% APR or more total '.Number::currency($owed).', about '.(int) floor($months)
+        return 'Your debts at '.$rate.' APR or more total '.Number::currency($owed).', about '.(int) floor($months)
             .' months of these expenses. Paying them off will take a while, and the cushion has to last '
             .'that long.';
     }

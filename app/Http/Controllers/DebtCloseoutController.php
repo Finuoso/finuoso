@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\RolloverScope;
 use App\Guidance\FollowThrough;
 use App\Http\Controllers\Concerns\ClosesOutRecords;
 use App\Models\DebtAccount;
+use App\Models\DebtPlanSetting;
 use App\Services\CloseoutService;
 use App\Support\CurrentUser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Number;
 
 /**
  * Marking a debt paid off.
@@ -58,7 +61,7 @@ class DebtCloseoutController extends Controller
 
         return redirect()
             ->route('debt-advisor.debts')
-            ->with('status', $followThrough->status($request, "{$debt->name} is paid off."));
+            ->with('status', $followThrough->status($request, trim("{$debt->name} is paid off. ".$this->freed($debt))));
     }
 
     public function destroy(DebtAccount $debt): RedirectResponse
@@ -71,6 +74,24 @@ class DebtCloseoutController extends Controller
         return redirect()
             ->route('debt-advisor.debts')
             ->with('status', "{$debt->name} is back in your debts, at the balance it closed with.");
+    }
+
+    /**
+     * A loan kept to its regular payment was never in the monthly amount, and
+     * the projection has been counting on its payment joining once it ended.
+     * Said rather than done: the amount is the reader's own figure.
+     */
+    private function freed(DebtAccount $debt): string
+    {
+        $settings = DebtPlanSetting::forUser()->first();
+
+        return $debt->regular_payment_only
+            && $settings?->pool() !== null
+            && $settings->scope() !== RolloverScope::None
+            && DebtAccount::forUser()->open()->payingDown()->exists()
+                ? 'To put its '.Number::currency((float) $debt->minimum_payment)
+                    .' payment toward your other debts, raise your monthly amount on the Overview.'
+                : '';
     }
 
     private function authorizeOpen(DebtAccount $debt): void

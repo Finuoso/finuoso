@@ -22,7 +22,6 @@
          these debts — so there is no second "in force" answer to pick between,
          and the comparison table below is where plans are judged. --}}
     @php($course = $comparison['baseline'])
-    @php($courseRollover = $settings->rollover)
 
     <div class="card mb-4">
         <div class="card-header">Your current course</div>
@@ -47,7 +46,6 @@
                         @csrf
                         @method('PUT')
                         <input type="hidden" name="monthly_pool" value="{{ $fixValue }}">
-                        <input type="hidden" name="rollover" value="{{ $settings->rollover ? 1 : 0 }}">
                     </form>
                     <p class="mb-0">Payments must rise by at least
                         <strong><x-money :amount="$course['monthly_increase_needed']" /></strong>/mo
@@ -59,7 +57,9 @@
                         just to outpace {{ $course['charge_reduction_needed']
                             ? 'the interest and what you keep charging'
                             : 'the interest' }}.
+                        @unless ($course['only_kept'])
                         <button type="submit" form="fixInterestForm" class="btn btn-link p-0 align-baseline">Fix this</button>
+                        @endunless
                     </p>
                     {{-- The second lever, and usually the one the reader
                          actually controls. Rendered as a sentence with no
@@ -91,17 +91,17 @@
                 <div class="row text-center g-3">
                     <div class="col-6 col-md-3" data-total-owed>
                         <div class="text-muted small">Total owed</div>
-                        <div class="fs-4 fw-bold"><x-money :amount="$owed['total']" /></div>
+                        <div class="fs-4 fw-bold course-figure"><x-money :amount="$owed['total']" /></div>
                         <div class="small text-muted">across {{ $owed['count'] }} {{ Str::plural('debt', $owed['count']) }}</div>
                     </div>
                     <div class="col-6 col-md-3">
                         <div class="text-muted small">Total payment(s)</div>
-                        <div class="fs-4 fw-bold"><x-money :amount="$course['monthly_total']" /></div>
+                        <div class="fs-4 fw-bold course-figure"><x-money :amount="$course['monthly_total'] + $course['kept_monthly']" /></div>
                         <div class="small text-muted">per month</div>
                     </div>
                     <div class="col-6 col-md-3">
-                        <div class="text-muted small"><x-debt-free-label :held="$course['held_balance']" /></div>
-                        <div class="fs-4 fw-bold">{{ $course['debt_free_date'] }}</div>
+                        <div class="text-muted small"><x-debt-free-label :held="$course['held_balance']" :kept="$course['leaves_loans']" /></div>
+                        <div class="fs-4 fw-bold course-figure">{{ $course['debt_free_date'] }}</div>
                         <div class="small text-muted">{{ intdiv($course['months'], 12) }}y {{ $course['months'] % 12 }}m</div>
                         @if ($course['held_balance'] > 0)
                             <div class="small text-muted"><x-money :amount="$course['held_balance']" /> still owed</div>
@@ -109,10 +109,21 @@
                     </div>
                     <div class="col-6 col-md-3">
                         <div class="text-muted small">Interest</div>
-                        <div class="fs-4 fw-bold"><x-money :amount="$course['total_interest']" /></div>
-                        <div class="small text-muted">Left to pay</div>
+                        <div class="fs-4 fw-bold course-figure"><x-money :amount="$course['total_interest']" /></div>
+                        <div class="small text-muted">{{ $course['leaves_loans'] ? 'Left to pay on those' : 'Left to pay' }}</div>
                     </div>
                 </div>
+                {{-- The date above is about the debts being paid down. These
+                     run on their own schedule, whatever the rest do. --}}
+                @if ($course['leaves_loans'])
+                    <p class="text-center text-muted mt-3 mb-0" data-kept-loans>
+                        On their regular payment:
+                        @foreach ($course['kept'] as $loan)
+                            <span class="text-nowrap"><strong>{{ $loan['name'] }}</strong>
+                                {{ $loan['never_pays_off'] ? 'never ends at this payment' : 'until '.$loan['date'] }}{{ $loop->last ? '.' : ',' }}</span>
+                        @endforeach
+                    </p>
+                @endif
                 {{-- The next step, in one line. The payoff order and the reason
                      for it are the Debts tab's closing advice and stay there
                      (the debt tabs rule); this only names where the extra goes
@@ -125,8 +136,19 @@
                      never converges, where "Fix this" is the next step. --}}
                 @if (count($course['focus']) > 1)
                     <p class="text-center mt-3 mb-0" data-next-step>
-                        Put anything extra toward <strong>{{ $course['focus'][0] }}</strong>,
-                        then <strong>{{ $course['focus'][1] }}</strong>.
+                        {{-- `extra_to` rather than `focus`: under "High-interest
+                             debts only" the next debt down may be one this
+                             course never sends an extra dollar to. --}}
+                        @if ($course['extra_to'] === [])
+                            None of these charge {{ App\Support\Rate::plain($course['gate']) }} or more, so each gets its
+                            regular payment and anything extra is yours to save.
+                        @elseif (count($course['extra_to']) === 1)
+                            Put anything extra toward <strong>{{ $course['extra_to'][0] }}</strong>.
+                            The rest get their regular payment.
+                        @else
+                            Put anything extra toward <strong>{{ $course['extra_to'][0] }}</strong>,
+                            then <strong>{{ $course['extra_to'][1] }}</strong>.
+                        @endif
                         <a class="text-nowrap" href="{{ route('debt-advisor.debts') }}#payoff-plan">Payoff order &rarr;</a>
                     </p>
                 @endif
@@ -177,8 +199,22 @@
                                     </td>
                                 </tr>
                             @endforeach
+                            @foreach ($course['kept'] as $loan)
+                                <tr data-kept-row>
+                                    <td>{{ $loan['name'] }}
+                                        <div class="small text-muted">regular payment only</div></td>
+                                    <td><strong><x-money :amount="$loan['monthly_payment']" /></strong>/mo</td>
+                                    <td class="d-none d-sm-table-cell">
+                                        @if ($loan['never_pays_off'])
+                                            <span class="text-danger">Never</span>
+                                        @else
+                                            {{ $loan['date'] }}
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
                         </tbody>
-                        @php($minimumsTotal = round($debts->sum(fn ($d) => (float) $d->minimum_payment), 2))
+                        @php($minimumsTotal = round($debts->reject(fn ($d) => $d->regular_payment_only)->sum(fn ($d) => (float) $d->minimum_payment), 2))
                     {{-- The two ways the commitment can exceed the minimums, kept
                          separate rather than lumped into one "pay-by dates and
                          extra" phrase: a pay-by requirement is the debts' own
@@ -204,11 +240,24 @@
                         <tfoot>
                             <tr>
                                 <td colspan="3" class="text-center text-muted small">
-                                    Total: <strong><x-money :amount="$course['monthly_total']" /></strong>
+                                    @if ($course['only_kept'])
+                                        Total: <strong><x-money :amount="$course['kept_monthly']" /></strong>, all on regular payments
+                                    @else
+                                    {{ $course['leaves_loans'] ? 'Debts you\'re paying down' : 'Total' }}: <strong><x-money :amount="$course['monthly_total']" /></strong>
                                     @if ($commitmentParts)
                                         ({{ implode(', ', array_merge(['minimums '.\Illuminate\Support\Number::currency($minimumsTotal)], $commitmentParts)) }})
                                     @else
                                         (minimum balance only)
+                                    @endif
+                                    {{-- The total above is what was set aside, not what
+                                         is paid, once the APR limit holds some back. --}}
+                                    @if ($course['idle_now'] > 0.5)
+                                        <div data-idle>{{ \Illuminate\Support\Number::currency($course['idle_now']) }} of it
+                                            has no high-interest debt to go to, so it is yours to save.</div>
+                                    @endif
+                                    @if ($course['leaves_loans'])
+                                        <div>Regular payments on top: <strong><x-money :amount="$course['kept_monthly']" /></strong></div>
+                                    @endif
                                     @endif
                                 </td>
                             </tr>
@@ -222,16 +271,24 @@
                 <div class="col-12 col-lg-6">
                     <div class="card h-100">
                         <div class="card-body">
+                            @if ($course['only_kept'])
+                                <p class="text-muted mb-0">Every debt here is on its regular payment, so there is no
+                                    extra to plan. To put more toward one, open it on the
+                                    <a href="{{ route('debt-advisor.debts') }}">Debts tab</a> and untick
+                                    <em>Keep this debt to its regular payment</em>.</p>
+                            @else
                             @include('debts.partials._course-settings', [
                                 'settings' => $settings,
                                 'committedTotal' => $course['committed_total'],
+                                'keptMonthly' => $course['kept_monthly'],
                             ])
+                            @endif
                         </div>
                     </div>
                 </div>
             </div>
 
-            @include('debts.partials._capacity-warning', [
+            @includeUnless($course['only_kept'], 'debts.partials._capacity-warning', [
                 'capacity' => $capacity,
                 'monthly' => $course['monthly_total'],
             ])
@@ -287,20 +344,11 @@
                     <a class="text-nowrap" href="{{ route('debt-advisor.debts') }}">See which line is short</a>.
                 </div>
             @endif
-
-            @if ($course['deferred_at_risk'] > 0)
-                <div class="alert alert-warning mt-3 mb-0">
-                    <strong><x-money :amount="$course['deferred_at_risk']" /> of deferred interest is at risk.</strong>
-                    One of these debts postpones its interest rather than waiving it, and this plan does not
-                    clear the balance before the promotional period ends — so all of it is charged at once.
-                    This counts only what accrues from today; anything owed from before the promotion started
-                    is on top.
-                </div>
-            @endif
-
         </div>
     </div>
             
+    @includeWhen($promos !== [], 'debts.partials._promos', ['promos' => $promos, 'course' => $course, 'highRate' => $settings->highInterestApr()])
+
     {{-- The third answer to "what should I pay?", and the only one that is not
          a property of a single debt. A balance target and a pay-by date
          constrain one debt; how much to put toward the debts at all is a budget
@@ -351,12 +399,6 @@
                     @method('PUT')
                     <input type="hidden" name="monthly_pool" value="{{ $curve['points'][$curve['selected']] }}"
                            data-curve-payment>
-                    {{-- rollover is `required` on the settings endpoint and
-                         this form carries no checkbox of its own — without
-                         this the submit 422s on "The rollover field is
-                         required", which nothing here renders, so the click
-                         silently did nothing. --}}
-                    <input type="hidden" name="rollover" value="{{ $settings->rollover ? 1 : 0 }}">
                     {{-- Disabled, and saying so, while the handle sits on the
                          amount already stored: "Raise it to your $750 budget"
                          landed here on a button offering to set the $750 it had
@@ -381,6 +423,8 @@
         </div>
     @endif
 
+    @includeWhen($choices, 'debts.partials._rollover-choices', ['choices' => $choices])
+
     {{-- Every plan against the baseline. The comparison is scalar per plan —
          months and dollars — so it is a table rather than the insurance
          planner's chart, which compares a coverage series per plan. --}}
@@ -399,7 +443,7 @@
                     <thead>
                         <tr>
                             <th>Plan</th>
-                            <th class="text-end">Debt-free</th>
+                            <th class="text-end">{{ $course['leaves_loans'] ? 'Paid down by' : 'Debt-free' }}</th>
                             {{-- The figure the reader actually has to find each
                                  month. Another scalar, so the table stays a
                                  table; without it two plans were ranked on
@@ -421,7 +465,7 @@
                                         <div class="small text-muted">Your debts as they stand, changing nothing</div>
                                     @endif
                                 </td>
-                                <td class="text-end stack-half" data-label="Debt-free">
+                                <td class="text-end stack-half" data-label="{{ $course['leaves_loans'] ? 'Paid down by' : 'Debt-free' }}">
                                     @if ($row['never_pays_off'])
                                         <span class="text-danger">Never</span>
                                     @else
@@ -432,7 +476,7 @@
                                     @endif
                                 </td>
                                 <td class="text-end stack-half" data-label="Monthly">
-                                    <x-money :amount="$row['monthly_total']" />
+                                    <x-money :amount="$row['monthly_total'] + $row['kept_monthly']" />
                                     {{-- Every plan following the course shows the
                                          same figure as the baseline, which is the
                                          point — the row then isolates what its

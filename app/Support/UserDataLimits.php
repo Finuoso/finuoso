@@ -26,7 +26,7 @@ final class UserDataLimits
         'tracking-entries' => ['month' => [1, 12]],
         'debts' => ['apr_pct' => self::RATE, 'promo_apr_pct' => self::RATE],
         'debt-plans' => ['min_cascade_apr' => self::RATE],
-        'debt-settings' => ['min_cascade_apr' => self::RATE],
+        'debt-settings' => ['min_cascade_apr' => self::RATE, 'high_interest_apr' => self::RATE],
         'situation' => ['federal_rate_pct' => [0, 50], 'state_rate_pct' => [0, 20]],
         'retirement-plan' => [
             'target_retirement_age' => [30, 100],

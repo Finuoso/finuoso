@@ -92,7 +92,7 @@ Half the design is refusal. Something that cannot honestly be ticked is worse th
 | Source | Silent because |
 |---|---|
 | a `cleared` debt | a consequence of the payment above it; closing the card is a decision the confirm modal already hands back |
-| `strategy`, `rollover`, `min_cascade_apr` | how the app *models* a payoff; no counterparty |
+| `strategy`, `rollover`, `min_cascade_apr`, `high_interest_apr` | how the app *models* a payoff; no counterparty |
 | `extra_payment` | folded into what the reader pays, not a second instruction |
 | a changed retirement age | a plan, not an act — nothing to do today |
 | milestones | *"a milestone dated 2040 has no effect to commit today"*; dated intentions at a different grain |

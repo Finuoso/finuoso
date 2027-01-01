@@ -137,7 +137,11 @@ class SavingsGoalController extends Controller
             // own table, so a user who keeps neither simply sees an empty list
             // and the source explains itself as unavailable.
             'bills' => $this->billsToSaveFor(),
-            'debts' => DebtAccount::forUser()->open()->orderBy('name')->get(),
+            'debts' => $debts = DebtAccount::forUser()->open()->orderBy('name')->get(),
+            // Sent here by the debt Overview to save for one card: the New Goal
+            // button opens by itself, filled in from that debt. Nothing is saved.
+            'saveFor' => $debts->first(fn (DebtAccount $debt) => $debt->id === (int) $request->query('save_for')
+                && $debt->hasPromo() && ! $debt->promoExpired()),
             'insuranceScenarios' => GoalTargetSource::InsuranceGap->isAvailable()
                 ? InsuranceScenario::forUser()->orderBy('name')->get()
                 : collect(),

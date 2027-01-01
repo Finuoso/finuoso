@@ -192,7 +192,7 @@ class PortfolioPaymentAxisTest extends TestCase
     {
         $this->debts();
 
-        $this->put('/debt-advisor/settings', ['monthly_pool' => 600, 'rollover' => 0])
+        $this->put('/debt-advisor/settings', ['monthly_pool' => 600, 'rollover_to' => 'none'])
             ->assertRedirect('/debt-advisor');
 
         $response = $this->get('/debt-advisor')->assertOk();
@@ -294,7 +294,7 @@ class PortfolioPaymentAxisTest extends TestCase
     {
         $this->debts();
 
-        $this->put('/debt-advisor/settings', ['monthly_pool' => 600, 'rollover' => 1])
+        $this->put('/debt-advisor/settings', ['monthly_pool' => 600, 'rollover_to' => 'all'])
             ->assertRedirect('/debt-advisor');
 
         $this->assertDatabaseHas('debt_plan_settings', [
@@ -380,7 +380,7 @@ class PortfolioPaymentAxisTest extends TestCase
     public function test_the_slider_opens_on_what_is_paid_today(): void
     {
         $this->debts();
-        $this->put('/debt-advisor/settings', ['monthly_pool' => 700, 'rollover' => 1]);
+        $this->put('/debt-advisor/settings', ['monthly_pool' => 700, 'rollover_to' => 'all']);
 
         $curve = $this->get('/debt-advisor')->assertOk()->viewData('curve');
 
@@ -482,7 +482,7 @@ class PortfolioPaymentAxisTest extends TestCase
     public function test_the_button_offers_nothing_on_the_amount_already_stored(): void
     {
         $this->debts();
-        $this->put('/debt-advisor/settings', ['monthly_pool' => 700, 'rollover' => 1]);
+        $this->put('/debt-advisor/settings', ['monthly_pool' => 700, 'rollover_to' => 'all']);
 
         $html = $this->get('/debt-advisor')->assertOk()
             ->assertSee('data-curve-committed="700.00" disabled', false)

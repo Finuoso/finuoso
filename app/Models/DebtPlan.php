@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PayoffStrategy;
+use App\Enums\RolloverScope;
 use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -79,5 +80,10 @@ class DebtPlan extends Model
     public function effectivePool(DebtPlanSetting $settings): ?float
     {
         return $this->pool() ?? $settings->pool();
+    }
+
+    public function scope(): RolloverScope
+    {
+        return RolloverScope::of((bool) $this->rollover, (float) $this->min_cascade_apr);
     }
 }

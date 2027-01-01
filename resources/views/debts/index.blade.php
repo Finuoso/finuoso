@@ -91,17 +91,17 @@
                 <div class="row text-center g-3">
                     <div class="col-6 col-md-3" data-total-owed>
                         <div class="text-muted small">Total owed</div>
-                        <div class="fs-4 fw-bold"><x-money :amount="$owed['total']" /></div>
+                        <div class="fs-4 fw-bold course-figure"><x-money :amount="$owed['total']" /></div>
                         <div class="small text-muted">across {{ $owed['count'] }} {{ Str::plural('debt', $owed['count']) }}</div>
                     </div>
                     <div class="col-6 col-md-3">
                         <div class="text-muted small">Total payment(s)</div>
-                        <div class="fs-4 fw-bold"><x-money :amount="$course['monthly_total']" /></div>
+                        <div class="fs-4 fw-bold course-figure"><x-money :amount="$course['monthly_total']" /></div>
                         <div class="small text-muted">per month</div>
                     </div>
                     <div class="col-6 col-md-3">
                         <div class="text-muted small"><x-debt-free-label :held="$course['held_balance']" /></div>
-                        <div class="fs-4 fw-bold">{{ $course['debt_free_date'] }}</div>
+                        <div class="fs-4 fw-bold course-figure">{{ $course['debt_free_date'] }}</div>
                         <div class="small text-muted">{{ intdiv($course['months'], 12) }}y {{ $course['months'] % 12 }}m</div>
                         @if ($course['held_balance'] > 0)
                             <div class="small text-muted"><x-money :amount="$course['held_balance']" /> still owed</div>
@@ -109,7 +109,7 @@
                     </div>
                     <div class="col-6 col-md-3">
                         <div class="text-muted small">Interest</div>
-                        <div class="fs-4 fw-bold"><x-money :amount="$course['total_interest']" /></div>
+                        <div class="fs-4 fw-bold course-figure"><x-money :amount="$course['total_interest']" /></div>
                         <div class="small text-muted">Left to pay</div>
                     </div>
                 </div>

@@ -112,6 +112,44 @@ class DebtGuidanceTest extends TestCase
         $this->assertNull($this->rule(DeferredInterestDeadlineRule::class)->evaluate($this->user));
     }
 
+    /** The minimum alone would miss the date; the course puts more than the minimum on it. */
+    public function test_deferred_interest_stays_quiet_when_the_monthly_amount_clears_it(): void
+    {
+        DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Store Card', 'balance' => 1200, 'apr_pct' => 24.9, 'minimum_payment' => 50,
+            'promo_apr_pct' => 0, 'promo_ends_on' => now()->addMonths(5)->toDateString(),
+            'deferred_interest' => true,
+        ]);
+        $settings = DebtPlanSetting::create(['monthly_pool' => 400]);
+        $rule = $this->rule(DeferredInterestDeadlineRule::class);
+
+        $this->assertNull($rule->evaluate($this->user));
+        $this->get('/debt-advisor')->assertOk()->assertDontSee('deferred interest is at risk');
+
+        // An amount that leaves a balance on the date still warns, on both.
+        $settings->update(['monthly_pool' => 150]);
+        $this->assertNotNull($rule->evaluate($this->user));
+        $this->get('/debt-advisor')->assertOk()->assertSee('deferred interest is at risk');
+    }
+
+    public function test_deferred_interest_still_warns_when_the_extra_goes_to_another_debt(): void
+    {
+        $card = DebtAccount::factory()->for($this->user)->create([
+            'name' => 'Store Card', 'balance' => 1200, 'apr_pct' => 24.9, 'minimum_payment' => 50,
+            'promo_apr_pct' => 0, 'promo_ends_on' => now()->addMonths(5)->toDateString(),
+            'deferred_interest' => true,
+        ]);
+        DebtAccount::factory()->for($this->user)->create(['balance' => 9000, 'apr_pct' => 22, 'minimum_payment' => 250]);
+        DebtPlanSetting::create(['monthly_pool' => 500]);
+
+        $nudge = $this->rule(DeferredInterestDeadlineRule::class)->evaluate($this->user);
+        $this->assertSame([$card->id], $nudge?->context['debt_ids']);
+
+        // And when the payments never cover the interest, so the run stops early.
+        DebtAccount::query()->where('balance', 9000)->update(['apr_pct' => 60]);
+        $this->assertNotNull($this->rule(DeferredInterestDeadlineRule::class)->evaluate($this->user));
+    }
+
     public function test_deferred_interest_ignores_a_distant_deadline(): void
     {
         DebtAccount::factory()->for($this->user)->create([

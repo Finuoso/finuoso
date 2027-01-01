@@ -79,6 +79,10 @@ Read this before changing anything on those screens or in that service layer.
   not a permanent condition. `deferredInterestAtRisk()` accrues **from today forward only**: exact
   for an offer being evaluated, a floor for a promo already running, because no promo *start* date
   is stored. Say so wherever it is printed.
+  **The warnings read what the run charged** (`deferred_charged`, as `deferred_risks`), so the monthly
+  amount counts. Each card was once judged on its required payment alone, and one the course cleared in
+  three months was still warned about. `deferredInterestAtRisk()` answers only for a run that never
+  converges, which can stop before the date comes.
 
 - **Plan-payment inheritance rule**: a plan's **Monthly amount for debt** inherits the current
   course when blank and overrides it when set, and the default is shown as a **placeholder, never

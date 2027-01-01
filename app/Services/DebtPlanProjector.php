@@ -91,6 +91,8 @@ class DebtPlanProjector
             ? null
             : round($result['total_interest'] + $fees, 2);
 
+        $risks = $this->deferredRisks($derived, $result, $today);
+
         return [
             'plan_id' => $plan?->id,
             'name' => $plan?->name ?? 'Current course',
@@ -125,7 +127,8 @@ class DebtPlanProjector
             'payoffs' => $result['payoffs'],
             'focus' => $result['focus'],
             'schedule' => $result['schedule'],
-            'deferred_at_risk' => $this->deferredAtRisk($derived, $today),
+            'deferred_at_risk' => round(array_sum($risks), 2),
+            'deferred_risks' => $risks,
             'debts' => $derived,
         ];
     }
@@ -334,16 +337,27 @@ class DebtPlanProjector
     }
 
     /**
-     * Retroactive interest this projection is exposed to, summed across every
-     * debt carrying a deferred-interest promo it will not clear in time.
+     * Retroactive interest this projection is exposed to, by debt: each
+     * deferred-interest promo it will not clear in time.
+     *
+     * What the run itself charged, so a card the monthly amount clears by its
+     * date is not warned about. A run that never converged may have stopped
+     * before the date came, so there the required payments alone answer.
      *
      * @param  Collection<int, DebtAccount>  $debts
+     * @param  array<string, mixed>  $result
+     * @return array<int, float>
      */
-    private function deferredAtRisk(Collection $debts, Carbon $today): float
+    private function deferredRisks(Collection $debts, array $result, Carbon $today): array
     {
-        return round($debts->sum(
-            fn (DebtAccount $d) => $this->calculator->deferredInterestAtRisk($d, $today),
-        ), 2);
+        if (! $result['never_pays_off'] || $result['deferred_charged'] !== []) {
+            return $result['deferred_charged'];
+        }
+
+        return $debts
+            ->mapWithKeys(fn (DebtAccount $d) => [$d->id => $this->calculator->deferredInterestAtRisk($d, $today)])
+            ->filter(fn (float $risk) => $risk > 0)
+            ->all();
     }
 
     /** Improvement over the baseline, or null when either side never finishes. */

@@ -121,6 +121,7 @@ class DebtPayoffCalculator
         $firstPayments = [];
         $schedule = [];
         $focus = [];
+        $deferredCharged = []; // debt id => postponed interest this run was charged
         $month = 0;
 
         while ($open->contains(fn ($d) => ! $d->done) && $month < self::MAX_MONTHS) {
@@ -173,6 +174,7 @@ class DebtPayoffCalculator
                     // at the foot of that month and never reaches this.
                     $debt->balance += $debt->deferred;
                     $monthInterest += $debt->deferred;
+                    $deferredCharged[$debt->id] = round($debt->deferred, 2);
                     $debt->deferred = 0.0;
                 }
             }
@@ -206,6 +208,7 @@ class DebtPayoffCalculator
                         : null,
                     'payoffs' => array_values($payoffs),
                     'focus' => $focus,
+                    'deferred_charged' => $deferredCharged,
                 ]);
             }
 
@@ -300,10 +303,12 @@ class DebtPayoffCalculator
                 'never_pays_off' => true,
                 'payoffs' => array_values($payoffs),
                 'focus' => $focus,
+                'deferred_charged' => $deferredCharged,
             ]);
         }
 
         return $this->result($strategy, $pool, $committedTotal, [
+            'deferred_charged' => $deferredCharged,
             'months' => $month,
             'debt_free_date' => $today->copy()->addMonthsNoOverflow($month)->format('M Y'),
             // What is still owed when the run ends: every debt with a balance target
@@ -729,6 +734,7 @@ class DebtPayoffCalculator
             // card the extra is going to.
             'focus' => [],
             'schedule' => [],
+            'deferred_charged' => [],
             'monthly_total' => round($pool, 2),
             // What these debts actually require before a dollar of extra or
             // pool-above-minimum enters the picture: every debt's own minimum,

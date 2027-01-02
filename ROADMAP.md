@@ -34,9 +34,11 @@ See `docs/user-accounts.md` and `docs/google-sign-in.md`.
   not the shortcut: an unknown name there is an error by design.
 - **More sign-in providers** (GitHub, Microsoft, Apple): a Socialite block plus an entry in
   `services.socialite_providers`.
-- **Public registration.** Accounts come only from `finuoso:invite` and `/setup`. That is not an
-  onboarding story for a wide release; it needs a decision (open registration, or a guided
-  multi-tenant sign-up) before one. Invitations stay either way.
+- **Public registration.** Accounts come only from `finuoso:invite` and `/setup`. Add open sign-up behind an
+  operator's switch, off by default, so an install stays invite-only until its operator says otherwise.
+  Invitations stay. It needs an emailed code, the terms agreed to and recorded, limits per address and per
+  email, and one answer for every address, so the page never says who has an account. It also has to carry on
+  to `/oauth/authorize` when an app opened it. `docs/user-accounts.md` changes with it.
 - **Bank sync's dates on the reader's clock.** The reader's own day is built (the reader's-day rule in
   `docs/architecture.md`), and bank sync's posted and balance dates were left out of it on purpose.
   SimpleFIN sends them as timestamps (`SimpleFinProvider::day()`) and banks mostly report dates, so
@@ -45,7 +47,8 @@ See `docs/user-accounts.md` and `docs/google-sign-in.md`.
 - **Shared logins (reviewer, contributor).** Low priority: build only when someone asks, and do not
   propose it. Most of the cost is splitting "signed-in person" from "data owner" across ~75
   `$request->user()` sites. Server-side, a `web`-group middleware refusing writes is a complete
-  backstop for a reviewer; demo mode's field lock is its UI. Ship reviewer first.
+  backstop for a reviewer; demo mode's field lock is its UI. Ship reviewer first. A financial advisor
+  looking at a client's plan is the same view-only reviewer, with several accounts to choose between.
 
 ## Guidance framework
 
@@ -197,24 +200,35 @@ a reason not to try the planning half. Export (ledger CSV and QIF) and remembere
   feeds the worksheet. If that changes, decide it once for the ghosts, the clear-impact count,
   `adoptLedger()` and `MonthlyCashFlowWidget`.
 
-## Mobile app
+## Client API
 
-A native Expo app for the hosted instance, proprietary and in a private repo, speaking only to
-`/api/v1` (`docs/api-rules.md`). Jobs: quick capture, a glance plus notifications, the bank-sync
-review queue.
+`/api/v1` (`docs/api-rules.md`). Every entry is additive, goes through the service its page uses, and ships with its
+scope, its fixtures and its `openapi.yaml` change. `docs/api/README.md`, "What v1 does not cover", gets shorter as
+they do.
 
-- **Phase B, the app.** Gate before starting: a passkey sign-in on a real iPhone and Android phone
-  against a test deployment, and a token dying at suspension and at sign-out-everywhere.
-- **An endpoint for the category suggestion review**, once the app wants more than one row at a time.
-  Additive only. `GET /counts` is where its count belongs.
-- **A claimed https redirect** (universal links / app links) instead of `finuoso://`.
-- **App Store 4.8.** Decide before submitting whether to turn on `FINUOSO_API_HIDE_SOCIAL_SIGN_IN` (the app
-  sign-in rule in `docs/api-rules.md`), so the app uses Finuoso's own accounts. Someone with only Google
-  needs a password or passkey first.
-- **Account deletion from the app** by opening `/settings/data`; no API endpoint needed.
-- **Phase C, push.** A `PushChannel` gated by env, content-free payloads, a device-token table and a
-  manifest entry, with the privacy policy updated in the same change. Decide whether push replaces
-  the digest for someone who has the app.
+- **An endpoint for the category suggestion review**, for a client that wants more than one row at a time.
+  `GET /counts` is where its count belongs.
+- **Grouped consent.** With more scopes the consent screen becomes a list nobody reads. Group them by subject, each
+  opening to its full list.
+- **A bank limit an operator's package can set.** `RowQuota::limitFor(BankConnection::class)` is one number from
+  config. Ask a small per-user contract instead, bound the way `AccountAccess` is (`docs/access-rules.md`). The
+  default answers the config's ten, so an install with no package does not change. `GET /bank-connections` sends the
+  limit and what is used.
+- **Bank connections:** connect, repair, link and disconnect, over `BankConnector`. The bank terms are shown and agreed
+  to on a page of the server's, opened in the system browser, which records the agreement and then goes on to the
+  provider. **Not:** terms drawn by the client, which could report them accepted unseen. For Plaid that is its Hosted
+  Link, with the result read by the server from `/link/token/get`. `WidgetNonces` lives in the web session, which a
+  token does not have, so the pending session needs a row of its own.
+- **Budget and categories:** set a line's amount and items, and add, rename, reorder and delete a category.
+- **Savings goals and debts:** list, add, edit and delete, with the figures their pages show. The controllers answer
+  redirects, so each write moves into a service both can call.
+- **Bills:** the entry is under Bills & Subscriptions, Phase 2.
+- **A destination on each suggestion.** `GET /guidance` sends a web address. Add a stable name for the screen it is
+  about, null where only the web has one.
+- **Push.** A `PushChannel` gated by env, content-free payloads, a device-token table and a manifest entry, with the
+  privacy policy updated in the same change. Decide whether push replaces the digest.
+- **Close the account and export its data**, over `UserAccountDeleter` and `UserDataExportService`, with a fresh proof
+  of who is asking, and open to a read-only account (the exit rule in `docs/access-rules.md`).
 
 ## LLM access (MCP server)
 
@@ -309,11 +323,11 @@ The budget by month reads bills only in 0.6.0, so months with three paychecks wa
   data the candidate guidance rules lack. Settle first what it says when an account's spending is mostly
   unscheduled: bills alone understate what leaves, so the figure must say what it leaves out.
 - **Debt payments as bills.** A debt has a minimum payment and a budget line but no due day. The debt
-  stays the owner of the amount. A synced card payment is two rows until pairing is built ("Pairing a card
-  payment"), so build on that and do not match around it.
+  stays the owner of the amount. A card payment recorded in both accounts is two rows until the reader
+  links them (`docs/transfer-rules.md`), so build on that link and do not match around it.
 - **A connector tool** listing upcoming bills: read-only, with its bounds, in `docs/mcp-rules.md`.
-- **Client API endpoints** for the mobile app: upcoming bills, and marking one paid or skipped. Additive,
-  under a scope (`docs/api-rules.md`). Push reminders wait for the app's `PushChannel`.
+- **Client API endpoints** for the mobile app: upcoming bills, suggestions, and marking one paid or skipped.
+  Additive, under a scope (`docs/api-rules.md`). Push reminders wait for the app's `PushChannel`.
 
 ### Its own decision, not scheduled
 
